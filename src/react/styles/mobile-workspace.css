@@ -90,36 +90,23 @@
 }
 
 @media(max-width:700px){
- .plan-screen-v2 .planner-tools-fixed,.plan-screen-v2 .planner-tools button,.plan-screen-v2 .plan-layer-tab,.plan-screen-v2 .plan-layer-tabs button,.plan-screen-v2 .canvas-history-controls button,.plan-screen-v2 .plan-right-tabs,.plan-screen-v2 .plan-right-tabs button,.plan-screen-v2 .planner-inspector-detail .parameter-section,.plan-screen-v2 .planner-inspector-detail .parameter-section>header,.plan-screen-v2 .planner-inspector-detail .parameter-section>summary,.plan-screen-v2 .planner-inspector-detail .stat{background:transparent!important;border-color:transparent!important;box-shadow:none!important;color:#000!important;outline-color:transparent!important}
+ .plan-screen-v2 .planner-tools-fixed,.plan-screen-v2 .planner-tools button,.plan-screen-v2 .plan-layer-tab,.plan-screen-v2 .plan-layer-tabs button,.plan-screen-v2 .canvas-history-controls button{background:transparent!important;border-color:transparent!important;box-shadow:none!important;color:#000!important;outline-color:transparent!important}
  .plan-screen-v2 .plan-canvas-toolbars,.plan-screen-v2 .plan-layer-tabs,.plan-screen-v2 .canvas-history-controls{background:transparent!important;border-color:transparent!important;box-shadow:none!important;color:#000!important}
- .plan-screen-v2 .planner-tools button svg,.plan-screen-v2 .plan-layer-tabs svg,.plan-screen-v2 .canvas-history-controls svg,.plan-screen-v2 .plan-right-tabs svg{color:#000!important}
- .plan-screen-v2 .planner-tools button.active,.plan-screen-v2 .plan-layer-tabs .layer-select.active,.plan-screen-v2 .plan-right-tabs button[aria-pressed=true]{position:relative}
- .plan-screen-v2 .planner-tools button.active::after,.plan-screen-v2 .plan-layer-tabs .layer-select.active::after,.plan-screen-v2 .plan-right-tabs button[aria-pressed=true]::after{content:'';position:absolute;right:3px;bottom:3px;width:4px;height:4px;border-radius:50%;background:#000}
- .plan-screen-v2 .planner-inspector-detail .parameter-section header *, .plan-screen-v2 .planner-inspector-detail .parameter-section summary *, .plan-screen-v2 .planner-inspector-detail .stat *{color:#000!important}
- .plan-screen-v2 .planner-inspector-detail .parameter-section header svg,.plan-screen-v2 .planner-inspector-detail .parameter-section summary svg{background:transparent!important}
+ .plan-screen-v2 .planner-tools button svg,.plan-screen-v2 .plan-layer-tabs svg,.plan-screen-v2 .canvas-history-controls svg{color:#000!important}
+ .plan-screen-v2 .planner-tools button.active,.plan-screen-v2 .plan-layer-tabs .layer-select.active{position:relative}
+ .plan-screen-v2 .planner-tools button.active::after,.plan-screen-v2 .plan-layer-tabs .layer-select.active::after{content:'';position:absolute;right:3px;bottom:3px;width:4px;height:4px;border-radius:50%;background:#000}
  .mobile-plan-tool-label{background:transparent;color:#000;box-shadow:none;border-color:transparent;font-weight:600}
 }
 
-@media(max-width:700px){
- .plan-screen-v2 .planner-inspector-detail .parameter-section-icon,.plan-screen-v2 .planner-inspector-detail .parameter-preset-button,.plan-screen-v2 .planner-inspector-detail .readout,.plan-screen-v2 .planner-inspector-detail .mini-stat,.plan-screen-v2 .planner-inspector-detail .mini-stats>div,.plan-screen-v2 .planner-inspector-detail button{background:transparent!important;border-color:transparent!important;box-shadow:none!important;color:#000!important}
- .plan-screen-v2 .planner-inspector-detail .parameter-section-icon svg,.plan-screen-v2 .planner-inspector-detail .parameter-preset-button svg,.plan-screen-v2 .planner-inspector-detail .readout *,.plan-screen-v2 .planner-inspector-detail .mini-stats *{color:#000!important}
-}
-
-@media(max-width:700px){
- .plan-screen-v2 .planner-inspector-detail :is(input,select,textarea){background:transparent!important;border-color:transparent!important;color:#000!important}
- .plan-screen-v2 .planner-inspector-detail :is(label,summary,strong,span,small,p,h2,h3,button,em){color:#000!important}
- .plan-screen-v2 .planner-inspector-detail :is(input,select,textarea):focus-visible{outline:1px solid #000;outline-offset:-1px}
-}
-
-@media(max-width:700px){.plan-screen-v2 .planner-inspector-detail .parameter-section-icon svg{stroke:#000!important;width:25px;height:25px}}
+@media(max-width:700px){.plan-screen-v2 .planner-inspector-detail .parameter-section-icon svg{width:25px;height:25px}}
 
 .canvas-history-controls>.canvas-undo-redo,.canvas-history-controls>.canvas-view-actions{display:flex;align-items:center;gap:inherit;flex:none}
 @media(max-width:700px){
- .plan-screen-v2 .planner-shell .planner-canvas>.plan-canvas-toolbars{display:grid!important;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:4px}
+ .plan-screen-v2 .planner-shell .planner-canvas>.plan-canvas-toolbars{display:grid!important;grid-template-columns:minmax(0,1fr) auto;gap:4px}
  .plan-screen-v2 .planner-shell .plan-canvas-toolbars>.plan-layer-tabs{grid-column:1;grid-row:1;width:100%!important}
  .plan-screen-v2 .planner-shell .plan-canvas-toolbars>.canvas-history-controls{display:contents!important}
- .plan-screen-v2 .canvas-history-controls>.canvas-undo-redo{grid-column:2;grid-row:1;gap:0;justify-self:center}
- .plan-screen-v2 .canvas-history-controls>.canvas-view-actions{grid-column:3;grid-row:1;gap:0;justify-self:end}
+ .plan-screen-v2 .canvas-history-controls>.canvas-undo-redo{grid-column:1 / -1;grid-row:2;gap:0;justify-self:center;pointer-events:auto;background:transparent;border:0;box-shadow:none}
+ .plan-screen-v2 .canvas-history-controls>.canvas-view-actions{grid-column:2;grid-row:1;gap:0;justify-self:end}
 }
 
 .mobile-plan-warning{display:none}
@@ -145,3 +132,6 @@
 
 @keyframes mobile-caption-life{0%,99%{opacity:1;visibility:visible}100%{opacity:0;visibility:hidden}}
 .mobile-nav-label,.mobile-plan-tool-label{animation:mobile-caption-life 1.5s linear forwards}
+
+/* Phone plan summaries are available in parameters, without footer cards. */
+@media(max-width:700px){.plan-screen-v2>.planner-stats{display:none}}
