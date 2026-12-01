@@ -3,6 +3,13 @@ import {inheritFacadeMaterial} from './facade-frame-material.js';
 import { AUTO_ROOF_LAYOUT } from '../state/auto-roof-supports.js';
 import { mauerlatProfile } from './roof-wall-plate.js';
 
+export function supportBoardCount(item) {
+ return (item.facadeId||item.frameWallId||item.beamPackage)&&item.packagePricing!=='package'?Math.max(1,Math.min(8,Number(item.packageCount)||1)):1;
+}
+export function supportBoardProfile(item) {
+ return (item.facadeId||item.frameWallId||item.beamPackage)&&item.packagePricing!=='package'?item.packageProfile||item.profile:item.profile;
+}
+
 export function supportCatalog(project, profile, id) {
   const rows = (project.priceMat || []).filter(row => ['м³', 'м3', 'м.п.', 'м'].includes(row.unit));
   const exact = rows.find(row => row.id === id);

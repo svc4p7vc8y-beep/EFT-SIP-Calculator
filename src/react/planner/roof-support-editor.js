@@ -1,3 +1,4 @@
+import {applyFrameBeamPackage} from '../calculations/frame-beam-package.js';
 // All editor coordinates are millimetres. XY editing never changes roof planes or Z.
 export function normalizeRoofEditor(value={}) {
  const v=value&&typeof value==='object'?value:{};
@@ -59,11 +60,13 @@ export function transformRoofMembers(items,ids,operation,config={}) {
    if(!old)throw new Error('Нулевая исходная длина.');
   }else if(operation.kind==='patch'){
    const patch=operation.patch||{};
+   if(next.editorLayer==='frame'&&next.type==='beam'&&patch.beamPackage)next.beamPackage=patch.beamPackage;
    for(const key of ['profile','nodeRef','startSupport','endSupport','foundationRef','name','estimateCatalogId','estimateEnabled'])if(key in patch)next[key]=patch[key];
    if(patch.profile!==undefined&&patch.profile!==m.profile&&!('estimateCatalogId' in patch))next.estimateCatalogId='';
    for(const key of ['z1','z2'])if(key in patch)next[key]=Number(patch[key]);
   }
   next.lengthMm=roofMemberLength(next);next.angleDeg=roofMemberAngle(next);
+  if(next.editorLayer==='frame'&&next.type==='beam'&&next.beamPackage)next=applyFrameBeamPackage(next);
   return next;
  });
  return validate(result,selected);

@@ -5,7 +5,7 @@ import {bindingWallAlignment,bindingFloorAlignment,bindingPackageWidthMm} from '
 import {applyBearingTrusses} from './bearing-truss.js';
 import {platformRafterBearings} from './platform-rafter-bearings.js';
 import { hasSeparateOverhangs } from './roof-overhangs.js';
-import { planSupportMaterials } from './plan-support-materials.js';
+import { planSupportMaterials, supportBoardCount, supportBoardProfile } from './plan-support-materials.js';
 import { houseContourPoints, roomPoints } from '../planner/geometry.js';
 import { bearingEdges } from './bearing-walls.js';
 import { roofDrawingData } from './roof-drawings.js';
@@ -168,8 +168,8 @@ export function calculateAssemblyPlan(project,calculation,settings) {
     supports.push(support);
     if(item.type!=='foundation'&&!item.referenceOnly){
       if(!item.nodeRef.trim())issues.push(`${mark}: укажите рабочий узел.`);
-      const count=(item.facadeId||item.frameWallId)&&item.packagePricing!=='package'?Math.max(1,Math.min(8,Number(item.packageCount)||1)):1;
-      for(let board=0;board<count;board++)members.push({supportId:item.id,id:count>1?`${mark}-Д${board+1}`:mark,...(item.hasStableSourceId===false?{}:sourceIdentity('roof-support',count>1?`${item.id}:board:${board+1}`:item.id)),material:item.houseFrameMaterial?`${item.houseFrameMaterial.familyLabel} · материал основного каркаса`:ASSEMBLY_TYPES[item.type],profile:((item.facadeId||item.frameWallId)&&item.packagePricing!=='package'?item.packageProfile||item.profile:item.profile).replace(/[xх]/g,'×'),length,cutLength:length+2*Number(settings.endAllowanceMm||0),source:item.houseFrameMaterial?'Фасад · материал основного каркаса, проектное сечение':item.facadeId?(item.packagePricing==='package'?'Фасад · готовый пакет':`Фасад · доска ${board+1} из ${count}`):'Проектная опора',surface:support.name,panels:[],nodeRef:item.nodeRef,processing:'По рабочему узлу'});
+      const count=supportBoardCount(item);
+      for(let board=0;board<count;board++)members.push({supportId:item.id,id:count>1?`${mark}-Д${board+1}`:mark,...(item.hasStableSourceId===false?{}:sourceIdentity('roof-support',count>1?`${item.id}:board:${board+1}`:item.id)),material:item.houseFrameMaterial?`${item.houseFrameMaterial.familyLabel} · материал основного каркаса`:ASSEMBLY_TYPES[item.type],profile:supportBoardProfile(item).replace(/[xх]/g,'×'),length,cutLength:length+2*Number(settings.endAllowanceMm||0),source:item.houseFrameMaterial?'Фасад · материал основного каркаса, проектное сечение':item.facadeId?(item.packagePricing==='package'?'Фасад · готовый пакет':`Фасад · доска ${board+1} из ${count}`):'Проектная опора',surface:support.name,panels:[],nodeRef:item.nodeRef,processing:'По рабочему узлу'});
     }
   }
   const byId=new Map(supports.map(s=>[s.id,s]));

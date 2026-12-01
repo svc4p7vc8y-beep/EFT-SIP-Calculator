@@ -33,11 +33,11 @@ test('clear room dimensions plus mixed partition thicknesses and exterior walls 
  p.plan.openings=[];assert.equal(JSON.stringify(p),snapshot);
 });
 test('manual ceiling beams are horizontal, editable, retained on the chosen floor and included in fabrication and scene',()=>{
- const p=fixture();const beam=planFrameBeam(p,1,{x:1,y:1},{x:5,y:2},'test-frame-beam');near(beam.z1,beam.z2);assert.equal(beam.profile,p.settings.sip.partitionFrameSection.replace('x','×'));
+ const p=fixture();const beam=planFrameBeam(p,1,{x:1,y:1},{x:5,y:2},'test-frame-beam');near(beam.z1,beam.z2);assert.equal(beam.packageProfile,p.settings.sip.partitionFrameSection.replace('x','×'));assert.equal(beam.packageCount,2);
  p.settings.productionCutting.roofSupports=[beam];const saved=migrateProject(JSON.parse(JSON.stringify(p)));assert.equal(saved.settings.productionCutting.roofSupports[0].editorLayer,'frame');
  assert.equal(framePlanSupportGroups([beam],1,roofEditablePlanGroups).length,1);assert.equal(framePlanSupportGroups([beam],2,roofEditablePlanGroups).length,0);
  const moved=transformRoofMembers([beam],[beam.id],{kind:'endpoint',index:1,point:{x:6000,y:2000}})[0];near(moved.x2,6000);near(moved.z1,moved.z2);
  const calc=calculateProject(p),report=calculateProductionCutting(p,calc);assert.ok(report.assembly.supports.some(s=>s.id===beam.id));assert.ok(report.members.some(m=>m.supportId===beam.id));
- const scene=productionScene(report,p),support=report.assembly.supports.find(s=>s.id===beam.id);assert.ok(scene.beams.some(o=>o.id===support.mark&&o.a[0]===beam.x1&&o.b[0]===beam.x2));
+ const scene=productionScene(report,p),support=report.assembly.supports.find(s=>s.id===beam.id),plies=scene.beams.filter(o=>o.id===support.mark||o.id.startsWith(support.mark+':ply:'));assert.equal(plies.length,2);near(plies.reduce((sum,o)=>sum+o.a[0],0)/plies.length,beam.x1);near(plies.reduce((sum,o)=>sum+o.b[0],0)/plies.length,beam.x2);
  assert.ok(calc.lines.some(l=>l.source?.includes(beam.id)||l.id?.includes(beam.id)||l.name?.includes('Балка силового каркаса')),'beam must be priced');
 });
