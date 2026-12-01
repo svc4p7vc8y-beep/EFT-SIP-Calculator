@@ -80,6 +80,7 @@ const PlacementScreen = lazy(() => import("../screens/PlacementScreen.jsx"));
 const ParametersScreen = lazy(() => import("../screens/ParametersScreen.jsx"));
 const Calculators = lazy(() => import("../screens/Calculators.jsx"));
 const PriceScreen = lazy(() => import("../screens/PriceScreen.jsx"));
+const TechnicalAssignmentScreen = lazy(() => import('../screens/TechnicalAssignmentScreen.jsx'));
 const RequestScreen = lazy(() => import("../screens/RequestScreen.jsx"));
 const EstimateScreen = lazy(() => import("../screens/EstimateScreen.jsx"));
 const SipPanelOrderScreen = lazy(() => import("../screens/SipPanelOrderScreen.jsx"));
@@ -128,6 +129,7 @@ const NAV_ITEMS = [
   { id: "delivery", label: "Доставка", icon: Truck, group: "calculate" },
   { id: "price", label: "Прайс-лист", icon: Tags, group: "data" },
   { id: "local-backup", label: "Резервные копии", icon: Save, group: "data" },
+  { id: "technical-assignment", label: "Техническое задание", icon: ClipboardList, group: "data" },
   { id: "request", label: "Заявка", icon: ClipboardCheck, group: "data" },
   {
     id: "knowledge",
@@ -169,6 +171,7 @@ function Screen({ active, calculation, teamProps, onNavigate, onOpenLibraryPlan,
   if (active === "parameters") return <ParametersScreen />;
   if (active === "price") return <PriceScreen />;
   if (active === 'local-backup') return <LocalBackupScreen />;
+  if (active === "technical-assignment") return <TechnicalAssignmentScreen />;
   if (active === "request") return <RequestScreen />;
   if (active === "estimate") return <EstimateScreen />;
   if (active === "sip-panel-order") return <SipPanelOrderScreen calculation={calculation} onNavigate={onNavigate} />;

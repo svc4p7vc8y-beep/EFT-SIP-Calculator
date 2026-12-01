@@ -1,0 +1,44 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createDefaultProject,migrateProject} from '../src/react/state/project-model.js';
+import {createTechnicalAssignment,applyAssignmentType,refreshAssignmentSources,normalizeTechnicalAssignment,assignmentIssues} from '../src/react/state/technical-assignment.js';
+import {createPlanTransfer,projectFromPlanFile,applyPlanTransfer} from '../src/react/storage/plan-transfer.js';
+
+test('technical assignment is an isolated editable snapshot and building templates preserve manual content',()=>{
+ const p=createDefaultProject();p.meta.projectName='Бытовка с верандой';p.meta.buildingType='Жилой дом';
+ const before=structuredClone(p),doc=createTechnicalAssignment(p);
+ assert.equal(doc.type,'cabin');assert.deepEqual(p,before);
+ const row=doc.sections.find(s=>s.id==='structure').rows.find(r=>r.id==='walls');row.value='Стены по отдельной спецификации';row.manual=true;row.scope='excluded';row.scopeManual=true;
+ const next=applyAssignmentType(doc,'residential');assert.equal(next.sections.find(s=>s.id==='type-residential').enabled,true);assert.equal(next.sections.find(s=>s.id==='type-cabin').enabled,false);
+ assert.equal(next.sections.find(s=>s.id==='structure').rows.find(r=>r.id==='walls').value,row.value);
+ assert.equal(doc.type,'cabin');
+ p.settings.sip.wallThickness='224';p.plan.wallHeight=3.1;
+ assert.ok(assignmentIssues(doc,p).some(s=>s.includes('Наружные стены')));
+ const updated=refreshAssignmentSources(doc,p);
+ assert.equal(updated.sections.find(s=>s.id==='structure').rows.find(r=>r.id==='walls').value,row.value);
+ assert.equal(updated.sections.find(s=>s.id==='structure').rows.find(r=>r.id==='walls').scope,'excluded');
+ assert.match(updated.sections.find(s=>s.id==='geometry').rows.find(r=>r.id==='height').value,/3100/);
+ assert.equal(doc.sections.find(s=>s.id==='geometry').rows.find(r=>r.id==='height').value,'2500 мм');
+});
+test('custom document rows, hidden sections and document options survive migration, file roundtrip and plan transfer',()=>{
+ const p=createDefaultProject();p.technicalAssignment=createTechnicalAssignment(p,'residential');
+ p.technicalAssignment.showPlan=false;p.technicalAssignment.header.contract='Д-22';
+ p.technicalAssignment.sections[0].enabled=false;
+ p.technicalAssignment.sections.push({id:'custom',title:'Требования клиента',enabled:true,rows:[{id:'one',label:'Материал',value:'Вариант заказчика',notes:'Образец №5',enabled:true,scope:'agree'}]});
+ const before=structuredClone(p);
+ const restored=migrateProject(JSON.parse(JSON.stringify(p)));
+ assert.deepEqual(restored.technicalAssignment,p.technicalAssignment);
+ const transfer=projectFromPlanFile(createDefaultProject(),JSON.parse(JSON.stringify(createPlanTransfer(restored))));
+ assert.deepEqual(transfer.technicalAssignment,p.technicalAssignment);
+ assert.deepEqual(p,before);
+ const old=createDefaultProject();delete old.technicalAssignment;assert.equal(migrateProject(old).technicalAssignment,null);
+});
+test('assignment includes upper-floor openings and warns about terrace geometry mismatch without changing it',()=>{
+ const p=createDefaultProject();p.upperFloors=[{openings:[{type:'window',width:1,height:1.5}],rooms:[]}];p.plan.platforms=[{include:true,y:3.75,y2:5.7,h:2,w:10}];
+ const doc=createTechnicalAssignment(p);assert.match(doc.sections.find(s=>s.id==='openings').rows[0].value,/Этаж 2, окно: 1000 мм × 1500 мм/);
+ assert.ok(assignmentIssues(doc,p).some(s=>s.includes('Глубина террасы')));
+ const malformed=normalizeTechnicalAssignment({type:'invalid',note:{bad:true},header:{customer:7},sections:[null,{id:'a',rows:[null,{id:'a',scope:'bad',value:{}}]}]},p);
+ assert.equal(malformed.type,'custom');assert.equal(malformed.note,'');assert.equal(malformed.sections[0].rows[0].value,'');assert.equal(malformed.sections[0].rows[0].scope,'agree');
+});
+
+test('importing an older plan does not erase an existing manually edited assignment',()=>{const p=createDefaultProject();p.technicalAssignment=createTechnicalAssignment(p);p.technicalAssignment.header.contract='К-22';const old=createPlanTransfer(createDefaultProject());delete old.technicalAssignment;assert.equal(applyPlanTransfer(p,old).technicalAssignment.header.contract,'К-22');});

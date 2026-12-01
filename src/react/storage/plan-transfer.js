@@ -17,6 +17,7 @@ export function createPlanTransfer(project) {
     savedAt: new Date().toISOString(),
     sourceProject: project.meta?.projectNum || '',
     meta: structuredClone(project.meta || {}),
+    technicalAssignment: project.technicalAssignment ? structuredClone(project.technicalAssignment) : null,
     clientBrief: project.clientBrief ? structuredClone(project.clientBrief) : null,
     plan: structuredClone(project.plan),
     floors: Math.max(1, Math.min(2, Number(project.meta?.floors) || 1)),
@@ -41,6 +42,7 @@ export function validatePlanTransfer(raw) {
     settings: raw.settings || {},
     services: raw.services || {},
     meta: raw.meta && typeof raw.meta === 'object' ? raw.meta : {},
+    technicalAssignment: raw.technicalAssignment || null,
     clientBrief: raw.clientBrief || null,
     sourceProject: raw.sourceProject || raw.meta?.projectNum || ''
   };
@@ -53,6 +55,7 @@ export function applyPlanTransfer(project, raw) {
   for (const key of ['customer', 'address', 'buildingType', 'phone', 'email']) {
     if (incoming.meta[key] !== undefined) next.meta[key] = incoming.meta[key];
   }
+  if (incoming.technicalAssignment) next.technicalAssignment = structuredClone(incoming.technicalAssignment);
   if (incoming.clientBrief) next.clientBrief = structuredClone(incoming.clientBrief);
   next.meta.floors = incoming.floors;
   next.upperFloors = incoming.upperFloors;

@@ -1,3 +1,4 @@
+import {normalizeTechnicalAssignment} from './technical-assignment.js';
 import { exteriorHeight, partitionHeight } from '../../calculations/floor-height.js';
 import { normalizeCargoVolumes } from '../calculations/delivery-volume.js';
 import catalog from "../data/default-catalog.json" with { type: "json" };
@@ -520,6 +521,7 @@ export function createDefaultProject() {
     format: "eft-project",
     schemaVersion: 4,
     appVersion: REACT_PROJECT_VERSION,
+    technicalAssignment: null,
     documentation: normalizeDocumentation(),
     savedAt: new Date().toISOString(),
     meta: {
@@ -1175,6 +1177,7 @@ export function migrateProject(raw) {
       ? raw.customEstimateGroups.filter((group) => group && typeof group.id === 'string' && typeof group.name === 'string')
       : [],
   };
+  migrated.technicalAssignment = raw.technicalAssignment ? normalizeTechnicalAssignment(raw.technicalAssignment, migrated) : null;
   migrated.settings.residentialStandards = normalizeResidentialStandards(raw.settings?.residentialStandards, migrated);
   return migrated;
 }
