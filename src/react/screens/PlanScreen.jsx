@@ -46,6 +46,8 @@ import { stairStepGeometry, stairOpeningPolygon, STAIR_TYPES, normalizeStairType
 import PlanLabelLeader from '../components/PlanLabelLeader.jsx';
 import { floorOpenings as getFloorOpenings, replaceFloorOpening, floorOpeningSummary } from '../planner/floor-openings.js';
 import { calculateClearAreas } from '../calculations/plan-clear-area.js';
+import { openingLineGeometry, diagonalDoorSwing } from '../planner/opening-drawing.js';
+import { planFrameBeam, framePlanSupportGroups } from '../calculations/plan-frame-beam.js';
 import { guideFromOuterWall, moveTemporaryGuide, guideFromGuide } from '../planner/temporary-guides.js';
 import { platformRoofFrame } from '../planner/platform-roof-frame.js';
 import { roofLineIntervals } from '../calculations/roof-fabrication.js';
@@ -221,7 +223,7 @@ const DRAW_TOOLS = new Set([
   "terrace",
   "porch",
   "stairOpening",
-  "roofAxis", "roofBeam", "roofTruss",
+  "roofAxis", "roofBeam", "roofTruss", "frameBeam",
 ]);
 const TOOLS = [
   ["frameTerrace", "Столбы террасы", BrickWall],
@@ -235,7 +237,7 @@ const TOOLS = [
   ["wall", "Перегородка", BrickWall],
   ["bearingWall", "Доски / несущие", BrickWall],
   ["structuralFrame", "Каркас / развёртка", PanelsTopLeft],
-  ["framePost", "Стойка", BrickWall], ["frameWindow", "Окно", PanelsTopLeft], ["frameDoor", "Дверь", DoorOpen],
+  ["framePost", "Стойка", BrickWall], ["frameBeam", "Горизонтальная балка", Ruler], ["frameWindow", "Окно", PanelsTopLeft], ["frameDoor", "Дверь", DoorOpen],
   ["roofPan", "Переместить вид", MousePointer2], ["roofAxis", "Прогон", Ruler], ["roofTruss", "Ферма-прогон", BrickWall], ["roofTrussAuto", "Ферма автоматически", RotateCw], ["roofBeam", "Балка", Ruler], ["roofPost", "Стойка кровли", BrickWall], ["roofAuto", "Авторасстановка", RotateCw],
   ["gap", "Разрыв стены", Scissors],
   ["window", "Окно", PanelsTopLeft], ["repeatWindow", "Повторить окно", Copy],
@@ -537,6 +539,7 @@ function TerraceStairs({ platform, p }) {
 }
 
 function DoorLeaf({ opening, q, size, plan }) {
+  if(opening.orientation==='d') {const geometry=diagonalDoorSwing(opening,q,size);return <g className="door-swing">{geometry.leaves.map((line,i)=><line key={i} {...line}/>)}{geometry.arcs.map((d,i)=><path key={i} d={d}/>)}</g>;}
   const left = opening.hinge === "left";
   if (opening.orientation === "h") {
     const hingeX = q.x + (left ? -size / 2 : size / 2);
@@ -1536,7 +1539,7 @@ function PlanCanvas({
   const resolvePlanPoint = (event) => {
     const raw = rawPlanPoint(event);
     const current = gestureRef.current;
-    if(activeLayer==='roof'&&(current?.type==='roofSupport'||['roofAxis','roofBeam','roofTruss','roofPost'].includes(tool))){
+    if(['roof','frame'].includes(activeLayer)&&(current?.type==='roofSupport'||['roofAxis','roofBeam','roofTruss','roofPost','frameBeam'].includes(tool))){
       const config=normalizeRoofEditor(roofEditor),excluded=[...(current?.ids||[current?.id])];
       if(current?.kind==='roofRotate')return {point:raw,snap:null};
       const source=roofSupportGroups.flatMap(g=>g.members);if(config.autoPosts)excluded.push(...source.filter(m=>m.editorAutoPost&&excluded.includes(m.parentPurlinId)).map(m=>m.id));
@@ -1663,7 +1666,7 @@ function PlanCanvas({
     });
   const objectDown = (event, type, id, extra = {}) => {
     if(pinchConsumedRef.current)return;
-    if(!canEditPlanObject(activeLayer,type))return;
+    if(!canEditPlanObject(activeLayer,type)&&!(activeLayer==='frame'&&type==='roofSupport'&&roofSupportGroups.some(g=>g.id===id&&g.members.some(m=>m.editorLayer==='frame'))))return;
     if(event.button!==0)return;
     if (type === "floorOpening") {
       if (tool === "delete") {
@@ -1690,6 +1693,8 @@ function PlanCanvas({
     }
     if(tool==='select'&&['roofAxis','roofSupport'].includes(type)){
       event.stopPropagation();
+      document.activeElement?.blur?.();
+      if(activeLayer==='frame')onSelectFrame?.(null);
       const previous=selected?.type===type?selected.ids||[selected.id]:[];
       if(type==='roofSupport'&&(event.ctrlKey||event.metaKey)){
         const ids=previous.includes(id)?previous.filter(key=>key!==id):[...previous,id];
@@ -1736,7 +1741,7 @@ function PlanCanvas({
       selectCreated({ type: "pile", id });
       return;
     }
-    const segment = nearestSegment(point, allOpeningSegments(plan));
+    const segment = nearestSegment(point, allOpeningSegments(plan,{includeDiagonal:type==='door'}));
     if (!segment) return;
     const id = uid(type);
     const common = {
@@ -1744,8 +1749,8 @@ function PlanCanvas({
       orientation: segment.axis,
       outer: segment.outer,
       wallRef: segment.ref || '',
-      x: segment.axis === "v" ? segment.fixed : segment.projected,
-      y: segment.axis === "v" ? segment.projected : segment.fixed,
+      x: segment.axis === 'd' ? point.x : segment.axis === "v" ? segment.fixed : segment.projected,
+      y: segment.axis === 'd' ? point.y : segment.axis === "v" ? segment.projected : segment.fixed,
     };
     if (type === "gap") {
       const width=Math.min(1,segment.end-segment.start);
@@ -1994,7 +1999,7 @@ function PlanCanvas({
         finalGesture.end.x - finalGesture.start.x,
         finalGesture.end.y - finalGesture.start.y,
       );
-      if(['roofAxis','roofBeam','roofTruss'].includes(current.type)){if(distance>=.3)onDrawRoofAxis?.(finalGesture.start,finalGesture.end,current.type==='roofTruss'?'bearingTruss':current.type==='roofBeam'?'beam':'purlin');
+      if(['roofAxis','roofBeam','roofTruss','frameBeam'].includes(current.type)){if(distance>=.1)onDrawRoofAxis?.(finalGesture.start,finalGesture.end,current.type==='frameBeam'?'frameBeam':current.type==='roofTruss'?'bearingTruss':current.type==='roofBeam'?'beam':'purlin');
       }else if (["room", "extension", "terrace", "porch", "stairOpening"].includes(current.type)) {
         const points = rectanglePoints(finalGesture.start, finalGesture.end);
         const bounds = boundsOf(points);
@@ -2227,6 +2232,7 @@ function PlanCanvas({
   const renderCut = (item, className) => {
     const q = p(item.x, item.y);
     const size = Math.max(18, item.width * layout.scale);
+    if(item.orientation==='d')return <line className={className} {...openingLineGeometry(item,q,size)}/>;
     return item.orientation === "v" ? (
       <line
         className={className}
@@ -2248,6 +2254,7 @@ function PlanCanvas({
   const renderOpeningHit = (item) => {
     const q = p(item.x, item.y);
     const size = Math.max(28, item.width * layout.scale);
+    if(item.orientation==='d')return <rect className="opening-hit" x={q.x-size/2} y={q.y-14} width={size} height="28" transform={`rotate(${Number(item.angle)||0} ${q.x} ${q.y})`}/>;
     return item.orientation === "v" ? (
       <rect
         className="opening-hit"
@@ -2449,7 +2456,8 @@ function PlanCanvas({
             const labelWidth = Math.max(1, bounds.w * layout.scale - 18);
             const labelHeight = Math.max(1, bounds.h * layout.scale - 18);
             const clearArea = clearAreas.rooms[room.id]?.clearArea;
-            const dimensionsLabel = `${formatNumber(bounds.w)} × ${formatNumber(bounds.h)} м`;
+            const clearBounds = clearAreas.rooms[room.id]?.clearBounds;
+            const dimensionsLabel = clearBounds ? `${formatNumber(clearBounds.w,2)} × ${formatNumber(clearBounds.h,2)} м` : 'Размеры уточнить';
             const areaLabel = clearArea != null ? `${formatNumber(clearArea,2)} м²` : 'Площадь уточнить';
             const fittedNameSize = Math.min(roomNameSize, labelWidth / Math.max(1, String(room.name).length * 0.62, dimensionsLabel.length * .75 * .56, areaLabel.length * .62), labelHeight / 5);
             const roomLabelNameSize = Number(room.labelFontSize) || fittedNameSize;
@@ -3054,7 +3062,7 @@ function PlanCanvas({
             </g>
           ))
         : null}
-      {visibleLayers.roof?<RoofSupportPlanLayer groups={roofSupportGroups} selected={selected} gesture={gesture} config={roofEditor} active={activeLayer==='roof'} p={p} objectDown={objectDown} scale={layout.scale}/>:null}
+      {visibleLayers.roof?<RoofSupportPlanLayer groups={roofSupportGroups.filter(g=>!g.members.some(m=>m.editorLayer==='frame'))} selected={selected} gesture={gesture} config={roofEditor} active={activeLayer==='roof'} p={p} objectDown={objectDown} scale={layout.scale}/>:null}
       {visibleLayers.roof?roofAxes.map(axis=>{
         const moving=gesture?.type==='roofAxis'&&gesture.id===axis.id,endpoint=moving&&gesture.kind==='roofEndpoint'?gesture.index:undefined;
         const preview=moving?editRoofLine(axis,gesture.end.x-gesture.start.x,gesture.end.y-gesture.start.y,endpoint):axis;
@@ -3067,7 +3075,7 @@ function PlanCanvas({
       {tool==='bearingWall'?bearingEdges.map(edge=>{const a=p(edge.a.x,edge.a.y),b=p(edge.b.x,edge.b.y),chosen=bearingSelection.includes(edge.key),color=edge.partitionType==='sip'?'#1688a1':edge.profile?partitionProfileColor(edge.profile):edge.bearing?'#138447':'#5083b7';return <g key={edge.key} data-bearing-edge={edge.key} onPointerDown={event=>{event.preventDefault();event.stopPropagation();onPickBearing?.(edge.key);}}><title>{edge.name} · {edge.bearing?'несущая':'обычная'} · {edge.partitionType==='sip'?`SIP ${edge.sipThickness||174} мм`:edge.profile?`доска ${partitionProfileLabel(edge.profile)}`:'общая доска проекта'} · нажмите для выбора</title><line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="transparent" strokeWidth="24" pointerEvents="stroke"/>{chosen?<line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="#f3b31b" strokeWidth="11" pointerEvents="none"/>:null}<line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={color} strokeWidth={chosen?6:4} strokeDasharray={edge.profile?undefined:'8 4'} pointerEvents="none"/></g>;}):null}
       {gesture?.kind === "draw"
         ? (() => {
-            if(['roofAxis','roofBeam','roofTruss'].includes(gesture.type)){
+            if(['roofAxis','roofBeam','roofTruss','frameBeam'].includes(gesture.type)){
               const a=p(gesture.start.x,gesture.start.y),b=p(gesture.end.x,gesture.end.y);
               return <g pointerEvents="none"><line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="#335dbe" strokeWidth="5"/><text x={(a.x+b.x)/2} y={(a.y+b.y)/2-15} fontSize="15" stroke="#fff" strokeWidth="4" fill="#173564" paintOrder="stroke">{Math.round(Math.hypot(gesture.end.x-gesture.start.x,gesture.end.y-gesture.start.y)*1000)} мм</text></g>;
             }
@@ -3183,7 +3191,8 @@ function PlanCanvas({
       }) : null}
       {visibleLayers.plan&&floorKey===1?<RailingPlanLayer layouts={railingLayouts} p={p} selected={selected} onPointerDown={objectDown}/>:null}
       {['piles','binding'].includes(activeLayer)?<FoundationGridLayer plan={shownPlan} p={p}/>:null}
-      {visibleLayers.frame&&frameProject?<Suspense fallback={null}><g pointerEvents={activeLayer==='frame'?undefined:'none'}><StructuralPlanLayer project={frameProject} floor={floorKey} p={p} onOpen={onOpenFrame} selected={frameSelection} onSelect={onSelectFrame} onMessage={onFrameMessage}/></g></Suspense>:null}
+      {visibleLayers.frame&&frameProject?<Suspense fallback={null}><g pointerEvents={activeLayer==='frame'&&tool!=='frameBeam'?undefined:'none'}><StructuralPlanLayer project={frameProject} floor={floorKey} p={p} onOpen={onOpenFrame} selected={frameSelection} onSelect={onSelectFrame} onMessage={onFrameMessage}/></g></Suspense>:null}
+      {visibleLayers.frame?<RoofSupportPlanLayer groups={roofSupportGroups.filter(g=>g.members.some(m=>m.editorLayer==='frame'))} selected={selected} gesture={gesture} config={roofEditor} active={activeLayer==='frame'} p={p} objectDown={objectDown} scale={layout.scale}/>:null}
       <g ref={setLabelLayer} className="plan-label-foreground" visibility={shownPlan.showLabels===false?"hidden":undefined}/>
       </g>
       {visibleLayers.plan && openingConflicts.length ? <foreignObject className="desktop-plan-warning" x="12" y={view.height - 148} width="650" height="140">
@@ -5657,6 +5666,13 @@ export default function PlanScreen({ onNavigate, planCommand, onPlanCommandHandl
   }, [libraryPlans, libraryOpen, project]);
   const addRoofMember=async(a,b,type='purlin')=>{
     try{
+      if(type==='frameBeam'){
+        const member=planFrameBeam(project,activeFloor,a,b);
+        if(project.settings.productionCutting.roofSupports.length>=200)throw new Error('Не более 200 элементов опор.');
+        commit(next=>{next.settings.productionCutting.roofSupports.push(member);return next;});
+        setSelected({type:'roofSupport',id:member.id});setFrameSelection(null);setTool('select');setInspectorTab('element');
+        setTransferStatus('Балка добавлена. Концы и положение меняются ручками; сечение и высота — справа.');return;
+      }
       const [{calculateProductionCutting},{productionLevels}]=await Promise.all([import('../calculations/production-cutting.js'),import('../calculations/production-levels.js')]);
       const report=calculateProductionCutting(project,projectCalculation),c=normalizeRoofEditor(project.settings.productionCutting.roofEditor);
       const member=type==='post'?{id:`manual-post-${crypto.randomUUID()}`,type:'post',name:'Ручная стойка',profile:c.postProfile,x1:a.x*1000,y1:a.y*1000,x2:a.x*1000,y2:a.y*1000,z1:productionLevels(project,report.assembly.floors.length).bases.at(-1)||0,z2:productionLevels(project,report.assembly.floors.length).roofBase,nodeRef:'',startSupport:'',endSupport:'',foundationRef:'',estimateEnabled:true,autoLocked:true}:drawPlanRoofPurlin(project,report.assembly.roofModel,a,b);
@@ -5730,6 +5746,7 @@ export default function PlanScreen({ onNavigate, planCommand, onPlanCommandHandl
           next.showPiles = true;
         });
     } else if (id === "bindingLine") setActiveLayer("binding");
+    else if(id==='frameBeam')setActiveLayer('frame');
     else if(['roofAxis','roofBeam','roofTruss','roofPost'].includes(id))setActiveLayer('roof');
     else if (id !== "select" && id !== "delete" && id !== "guide") {
       setActiveLayer("plan");
@@ -6488,7 +6505,7 @@ export default function PlanScreen({ onNavigate, planCommand, onPlanCommandHandl
       <div className="mobile-plan-stage">
         {sourceFocus?<p role="status">Из чертежа: {sourceFocus.name}. Участок выделен зелёным пунктиром. <button onClick={()=>setSourceFocus(null)}>Убрать выделение</button></p>:null}
         {tool==='stairOpening'?<div className="form-grid"><label className="field">Форма новой лестницы<select aria-label="Форма новой лестницы" value={stairPreset.stairType} onChange={e=>setStairPreset(old=>({...old,stairType:e.target.value}))}>{STAIR_TYPES.map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label><label className="field">Вырез нового проёма<select aria-label="Вырез нового проёма" value={stairPreset.contourMode} onChange={e=>setStairPreset(old=>({...old,contourMode:e.target.value}))}><option value="rectangle">Прямоугольный</option><option value="stair">По форме лестницы</option></select></label></div>:null}
-        <PlanCanvas terraceEnabled={project.services.terrace} onDrawRoofAxis={addRoofMember} onDrawRoofPost={point=>addRoofMember(point,point,'post')} roofSupportGroups={activeFloor===floorCount?roofEditablePlanGroups(project.settings.productionCutting.roofSupports):[]} roofEditor={project.settings.productionCutting.roofEditor} onMoveRoofSupport={editRoofSupports} onDeleteRoofSupport={id=>editRoofSupports([id],{kind:'delete'})} platformRoofResults={projectCalculation.roof} onMaterializeBinding={binding=>{commit(next=>{next.plan.bindingLines=[...projectCalculation.foundation.bindingLines,...(projectCalculation.foundation.platformBindingLines||[])].map(l=>({...l,auto:false}));next.settings.piles.autoSyncBinding=false;return next;});setSelected({type:'bindingLine',id:binding.id});}} windowProducts={project.windowProducts} frameProject={frameWall===null?project:null} frameSelection={activeLayer==='frame'?frameSelection:null} onSelectFrame={choice=>{setSceneSelection(null);setFrameSelection(choice);setActiveLayer('frame');setSelected(null);setInspectorTab('element');}} onFrameMessage={setTransferStatus} onOpenFrame={id=>setFrameWall(id)} minPanelWidthMm={project.settings.productionCutting.minPanelWidthMm}
+        <PlanCanvas terraceEnabled={project.services.terrace} onDrawRoofAxis={addRoofMember} onDrawRoofPost={point=>addRoofMember(point,point,'post')} roofSupportGroups={[...(activeFloor===floorCount?roofEditablePlanGroups(project.settings.productionCutting.roofSupports.filter(m=>m.editorLayer!=='frame')):[]),...framePlanSupportGroups(project.settings.productionCutting.roofSupports,activeFloor,roofEditablePlanGroups)]} roofEditor={project.settings.productionCutting.roofEditor} onMoveRoofSupport={editRoofSupports} onDeleteRoofSupport={id=>editRoofSupports([id],{kind:'delete'})} platformRoofResults={projectCalculation.roof} onMaterializeBinding={binding=>{commit(next=>{next.plan.bindingLines=[...projectCalculation.foundation.bindingLines,...(projectCalculation.foundation.platformBindingLines||[])].map(l=>({...l,auto:false}));next.settings.piles.autoSyncBinding=false;return next;});setSelected({type:'bindingLine',id:binding.id});}} windowProducts={project.windowProducts} frameProject={frameWall===null?project:null} frameSelection={activeLayer==='frame'?frameSelection:null} onSelectFrame={choice=>{setSceneSelection(null);setFrameSelection(choice);setActiveLayer('frame');setSelected(null);setInspectorTab('element');}} onFrameMessage={setTransferStatus} onOpenFrame={id=>setFrameWall(id)} minPanelWidthMm={project.settings.productionCutting.minPanelWidthMm}
           sourceFocus={sourceFocus?.floor===activeFloor?sourceFocus:null}
           stairPreset={stairPreset}
           floorKey={activeFloor}
@@ -6798,7 +6815,7 @@ export default function PlanScreen({ onNavigate, planCommand, onPlanCommandHandl
               if(line.id!==id)return line;const moved=editRoofLine(line,dx,dy,endpoint);return endpoint===undefined?{...moved,offset:snapRoofLineOffset(moved.offset,line.span,roofAxes.filter(other=>other.id!==id).map(other=>other.offset)).offset}:moved;
             })))}
             bearingEdges={bearingChoices} bearingSelection={bearingSelection} onPickBearing={key=>{const keys=bearingByLine?collinearBearingKeys(bearingChoices,key):[key];setBearingSelection(old=>keys.every(k=>old.includes(k))?old.filter(k=>!keys.includes(k)):[...new Set([...old,...keys])]);}}
-            roofSupportGroups={activeFloor===floorCount?roofEditablePlanGroups(project.settings.productionCutting.roofSupports):[]}
+            roofSupportGroups={[...(activeFloor===floorCount?roofEditablePlanGroups(project.settings.productionCutting.roofSupports.filter(m=>m.editorLayer!=='frame')):[]),...framePlanSupportGroups(project.settings.productionCutting.roofSupports,activeFloor,roofEditablePlanGroups)]}
             roofEditor={project.settings.productionCutting.roofEditor}
             onDeleteRoofSupport={id=>editRoofSupports([id],{kind:'delete'})}
             onMoveRoofSupport={editRoofSupports}

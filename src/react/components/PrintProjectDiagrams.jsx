@@ -5,6 +5,7 @@ import { stairStepGeometry, stairOpeningPolygon } from '../planner/stair-steps.j
 import { floorOpeningSummary } from '../planner/floor-openings.js';
 import PlanLabelLeader from './PlanLabelLeader.jsx';
 import { calculateClearAreas } from '../calculations/plan-clear-area.js';
+import { openingLineGeometry, diagonalDoorSwing } from '../planner/opening-drawing.js';
 import { calculateFoundation } from '../calculations/foundation-model.js';
 import { platformRoofFrame } from '../planner/platform-roof-frame.js';
 import { printDiagramLayers, printRoofBounds } from '../planner/print-diagram-layers.js';
@@ -15,6 +16,7 @@ import { formatNumber } from '../utils/format.js';
 const PLAN_VIEW = { width: 760, height: 500, margin: 62 };
 
 function doorSwingGeometry(opening, q, size, plan) {
+  if(opening.orientation==='d')return diagonalDoorSwing(opening,q,size);
   const left = opening.hinge === 'left';
   if (opening.orientation === 'h') {
     const hingeX = q.x + (left ? -size / 2 : size / 2);
@@ -156,16 +158,17 @@ function PrintRoofTopLayer({ plan, roof = {}, p }) {
   </g>;
 }
 
-export function PrintPlanDiagram({ project,railingRoof,plan, pileSettings, options = {}, roofSettings, floorOpening }) {
+export function PrintPlanDiagram({ project,railingRoof,plan, pileSettings, options = {}, roofSettings, floorOpening, renderOpeningDimensions }) {
+  const view=options.sheetView||PLAN_VIEW;
   const clearAreas=calculateClearAreas(plan);
   const wallClipId=useId().replace(/:/g,'');
   const bounds = planBounds({...plan,floorOpenings:Array.isArray(floorOpening)?floorOpening:plan.floorOpenings,floorOpening:Array.isArray(floorOpening)?undefined:floorOpening||plan.floorOpening}, options, roofSettings);
   const scale = Math.min(
-    (PLAN_VIEW.width - PLAN_VIEW.margin * 2) / Math.max(1, bounds.w),
-    (PLAN_VIEW.height - PLAN_VIEW.margin * 2) / Math.max(1, bounds.h)
+    (view.width - view.margin * 2) / Math.max(1, bounds.w),
+    (view.height - view.margin * 2) / Math.max(1, bounds.h)
   );
-  const ox = (PLAN_VIEW.width - bounds.w * scale) / 2 - bounds.x * scale;
-  const oy = (PLAN_VIEW.height - bounds.h * scale) / 2 - bounds.y * scale;
+  const ox = (view.width - bounds.w * scale) / 2 - bounds.x * scale;
+  const oy = (view.height - bounds.h * scale) / 2 - bounds.y * scale;
   const p = (x, y) => ({ x: ox + x * scale, y: oy + y * scale });
   const contour = houseContourPoints(plan);
   const houseBounds = boundsOf(contour);
@@ -183,6 +186,7 @@ export function PrintPlanDiagram({ project,railingRoof,plan, pileSettings, optio
   const openingLine = (opening) => {
     const q = p(opening.x, opening.y);
     const half = Math.max(8, opening.width * scale / 2);
+    if(opening.orientation==='d')return openingLineGeometry(opening,q,half*2);
     return opening.orientation === 'v'
       ? { x1: q.x, y1: q.y - half, x2: q.x, y2: q.y + half }
       : { x1: q.x - half, y1: q.y, x2: q.x + half, y2: q.y };
@@ -208,7 +212,7 @@ export function PrintPlanDiagram({ project,railingRoof,plan, pileSettings, optio
     </g>;
   };
   const sharedFloorOpenings = Array.isArray(floorOpening)?floorOpening:Array.isArray(plan.floorOpenings)?plan.floorOpenings:[floorOpening || plan.floorOpening || {}];
-  return <svg className="print-plan-svg" viewBox={`0 0 ${PLAN_VIEW.width} ${PLAN_VIEW.height}`} role="img" aria-label="План дома для печати">
+  return <svg className="print-plan-svg" viewBox={`0 0 ${view.width} ${view.height}`} role="img" aria-label="План дома для печати">
     <defs><marker id="print-plan-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" /></marker><marker id="print-note-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" /></marker></defs>
     {showPlatforms ? (plan.platforms || []).filter(item => item.include !== false).map((item) => {
       const q = p(item.x, item.y);
@@ -235,7 +239,7 @@ export function PrintPlanDiagram({ project,railingRoof,plan, pileSettings, optio
         <text className="print-platform-area" style={{fontSize:labelSize*.8}} x={center.x} y={center.y+labelSize}>{formatNumber(item.w*item.h)} м²</text>
       </g>;
     }) : null}
-    {showRooms ? (plan.rooms || []).map((room) => { const points = roomPoints(room); const screen = points.map((point) => p(point.x, point.y)); const roomBounds = boundsOf(points); const center = p(Number.isFinite(Number(room.labelX)) ? Number(room.labelX) : roomBounds.x + roomBounds.w / 2, Number.isFinite(Number(room.labelY)) ? Number(room.labelY) : roomBounds.y + roomBounds.h / 2); const clearArea = clearAreas.rooms[room.id]?.clearArea; const titleSize = Math.max(8, (Number(room.labelFontSize) || 22) * .55); return <g key={room.id} className="print-room"><polygon points={screen.map((point) => `${point.x},${point.y}`).join(' ')} /><text className="room-title" style={{ fontSize:titleSize }} x={center.x} y={center.y - titleSize * 1.1}>{room.name}</text><text style={{fontSize:titleSize * .75}} x={center.x} y={center.y + titleSize * .2}>{formatNumber(roomBounds.w)} × {formatNumber(roomBounds.h)} м</text><text className="room-clear-area" style={{fontSize:titleSize}} x={center.x} y={center.y + titleSize * 1.45}>{clearArea != null ? `${formatNumber(clearArea,2)} м²` : 'Площадь уточнить'}</text></g>; }) : null}
+    {showRooms ? (plan.rooms || []).map((room) => { const points = roomPoints(room); const screen = points.map((point) => p(point.x, point.y)); const roomBounds = boundsOf(points); const center = p(Number.isFinite(Number(room.labelX)) ? Number(room.labelX) : roomBounds.x + roomBounds.w / 2, Number.isFinite(Number(room.labelY)) ? Number(room.labelY) : roomBounds.y + roomBounds.h / 2); const clearArea = clearAreas.rooms[room.id]?.clearArea; const titleSize = Math.max(8, (Number(room.labelFontSize) || 22) * .55)*(options.labelScale||1); return <g key={room.id} className="print-room"><polygon points={screen.map((point) => `${point.x},${point.y}`).join(' ')} /><text className="room-title" style={{ fontSize:titleSize }} x={center.x} y={center.y - titleSize * 1.1}>{room.name}</text><text style={{fontSize:titleSize * .75}} x={center.x} y={center.y + titleSize * .2}>{clearAreas.rooms[room.id]?.clearBounds ? `${formatNumber(clearAreas.rooms[room.id].clearBounds.w,2)} × ${formatNumber(clearAreas.rooms[room.id].clearBounds.h,2)} м` : 'Размеры уточнить'}</text><text className="room-clear-area" style={{fontSize:titleSize}} x={center.x} y={center.y + titleSize * 1.45}>{clearArea != null ? `${formatNumber(clearArea,2)} м²` : 'Площадь уточнить'}</text></g>; }) : null}
     {showRooms?(plan.rooms||[]).map(r=>{const ring=roomPoints(r),b=boundsOf(ring);return <PlanLabelLeader key={'leader:'+r.id} label={{x:r.labelX??b.x+b.w/2,y:r.labelY??b.y+b.h/2}} ring={ring} p={p}/>;}):null}
     {showRooms ? (plan.annotations || []).map(item => { const label = p(item.x, item.y); const target = p(item.targetX, item.targetY); return <g key={item.id} className="print-annotation">{item.showArrow !== false ? <line x1={label.x} y1={label.y + 4} x2={target.x} y2={target.y} markerEnd="url(#print-note-arrow)" /> : null}<text x={label.x} y={label.y} style={{ fontSize: Math.max(8, (Number(item.fontSize) || 18) * .55) }}>{item.text}</text></g>; }) : null}
     {showRooms ? sharedFloorOpenings.filter(o=>o.include!==false&&o.width>0&&o.length>0).map((sharedFloorOpening,i)=>{
@@ -264,8 +268,9 @@ export function PrintPlanDiagram({ project,railingRoof,plan, pileSettings, optio
       <text x={houseStart.x + houseBounds.w * scale / 2} y={houseStart.y - 31}>{Math.round(houseBounds.w * 1000).toLocaleString('ru-RU')} мм</text>
       <line x1={houseStart.x - 24} y1={houseStart.y} x2={houseStart.x - 24} y2={houseStart.y + houseBounds.h * scale} markerStart="url(#print-plan-arrow)" markerEnd="url(#print-plan-arrow)" />
       <text transform={`translate(${houseStart.x - 31} ${houseStart.y + houseBounds.h * scale / 2}) rotate(-90)`}>{Math.round(houseBounds.h * 1000).toLocaleString('ru-RU')} мм</text>
-      {(plan.dimensions || []).map((item) => { const q = line(item); const length = Math.hypot(item.x2 - item.x1, item.y2 - item.y1); return <g className="print-custom-dimension" key={item.id}><line x1={q.a.x} y1={q.a.y} x2={q.b.x} y2={q.b.y} markerStart="url(#print-plan-arrow)" markerEnd="url(#print-plan-arrow)" /><text style={{ fontSize: Math.max(8, (Number(item.fontSize) || 16) * .65) }} x={(q.a.x + q.b.x) / 2} y={(q.a.y + q.b.y) / 2 - 7}>{Math.round(length * 1000).toLocaleString('ru-RU')} мм</text></g>; })}
+      {(plan.dimensions || []).map((item) => { const q = line(item); const length = Math.hypot(item.x2 - item.x1, item.y2 - item.y1); return <g className="print-custom-dimension" key={item.id}><line x1={q.a.x} y1={q.a.y} x2={q.b.x} y2={q.b.y} markerStart="url(#print-plan-arrow)" markerEnd="url(#print-plan-arrow)" /><text style={{ fontSize: options.dimensionFontSize||Math.max(8, (Number(item.fontSize) || 16) * .65) }} x={(q.a.x + q.b.x) / 2} y={(q.a.y + q.b.y) / 2 - 7}>{Math.round(length * 1000).toLocaleString('ru-RU')} мм</text></g>; })}
     </g> : null}
+    {renderOpeningDimensions?.({p,bounds})}
     {options.showLegend === false ? null : <g className="print-plan-legend" transform="translate(35 456)" aria-label="Условные обозначения плана">
       <rect className="legend-background" x="0" y="0" width="690" height="34" rx="6" />
       <g className="legend-item" transform="translate(14 17)"><line className="legend-outer" x1="0" y1="0" x2="25" y2="0" /><text x="32" y="4">Наружная стена</text></g>

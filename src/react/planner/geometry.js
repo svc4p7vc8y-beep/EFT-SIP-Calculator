@@ -577,13 +577,13 @@ export function preservePlanAttachments(plan,before) {
   }
 }
 
-export function allOpeningSegments(plan) {
+export function allOpeningSegments(plan, {includeDiagonal = false} = {}) {
   const contour = houseContourPoints(plan);
   const outerSegments = contour.map((point, index) => existingWallEdge(plan,point,contour[(index+1)%contour.length])?null:axialSegment(point, contour[(index + 1) % contour.length], { outer: true })).filter((segment) => segment && segment.axis !== 'd');
   const segments = [
     ...outerSegments,
-    ...unifiedWallSegments(plan).filter((segment) => segment.axis !== 'd').map((segment) => ({ ...segment, outer: false })),
-    ...(plan.walls || []).filter(w=>w.include!==false).map((wall) => ({ ...axialSegment({ x: wall.x1, y: wall.y1 }, { x: wall.x2, y: wall.y2 }), outer: false,ref:`wall:${wall.id}` })).filter((segment) => segment.axis !== 'd')
+    ...unifiedWallSegments(plan).filter((segment) => includeDiagonal || segment.axis !== 'd').map((segment) => ({ ...segment, outer: false })),
+    ...(plan.walls || []).filter(w=>w.include!==false).map((wall) => ({ ...axialSegment({ x: wall.x1, y: wall.y1 }, { x: wall.x2, y: wall.y2 }), outer: false,ref:`wall:${wall.id}` })).filter((segment) => includeDiagonal || segment.axis !== 'd')
   ];
   return segments;
 }
@@ -591,6 +591,14 @@ export function allOpeningSegments(plan) {
 export function nearestSegment(point, segments) {
   let best = null;
   for (const segment of segments) {
+    if(segment.axis==='d') {
+      const length=segment.end-segment.start;if(length<=EPS)continue;
+      const ux=(segment.b.x-segment.a.x)/length,uy=(segment.b.y-segment.a.y)/length;
+      const projected=Math.max(0,Math.min(length,(point.x-segment.a.x)*ux+(point.y-segment.a.y)*uy));
+      const distance=Math.hypot(point.x-segment.a.x-projected*ux,point.y-segment.a.y-projected*uy);
+      if(!best||distance<best.distance)best={...segment,projected,distance};
+      continue;
+    }
     const along = segment.axis === 'v' ? point.y : point.x;
     const across = segment.axis === 'v' ? point.x : point.y;
     const projected = Math.max(segment.start, Math.min(segment.end, along));
@@ -604,7 +612,7 @@ export function projectOpeningToWall(opening, point, plan, options = {}) {
   const lockDoorType = options.lockDoorType === true;
   const isDoor = opening?.type === 'door';
   const doorType = opening?.doorType;
-  let segments = allOpeningSegments(plan);
+  let segments = allOpeningSegments(plan,{includeDiagonal:isDoor&&doorType!=='garage'});
   if (isDoor && (doorType === 'garage' || (lockDoorType && doorType === 'entrance'))) {
     segments = segments.filter((segment) => segment.outer);
   } else if (isDoor && lockDoorType && doorType === 'interior') {
@@ -623,6 +631,12 @@ export function projectOpeningToWall(opening, point, plan, options = {}) {
     x: segment.axis === 'v' ? segment.fixed : projected,
     y: segment.axis === 'v' ? projected : segment.fixed
   };
+  if(segment.axis==='d') {
+    const length=segment.end-segment.start;
+    result.x=segment.a.x+(segment.b.x-segment.a.x)*projected/length;
+    result.y=segment.a.y+(segment.b.y-segment.a.y)*projected/length;
+    result.angle=Math.atan2(segment.b.y-segment.a.y,segment.b.x-segment.a.x)*180/Math.PI;
+  } else if(opening.orientation==='d') delete result.angle;
   if (isDoor) {
     if (doorType === 'garage') result.doorType = 'garage';
     else if (!lockDoorType) result.doorType = segment.outer ? 'entrance' : 'interior';
@@ -670,8 +684,8 @@ export function nudgePlanSelection(plan, selected, dx, dy) {
     const opening = byId('openings');
     if (!opening) return false;
     const target = {
-      x: roundCoord(opening.x + (opening.orientation === 'h' ? dx : 0)),
-      y: roundCoord(opening.y + (opening.orientation === 'v' ? dy : 0)),
+      x: roundCoord(opening.x + (opening.orientation !== 'v' ? dx : 0)),
+      y: roundCoord(opening.y + (opening.orientation !== 'h' ? dy : 0)),
     };
     Object.assign(opening, projectOpeningToWall(opening, target, plan, {
       lockDoorType: opening.type === 'door',
@@ -752,14 +766,16 @@ export function planIssues(plan) {
     if([a,b].every(o=>o.selectionType==='opening'&&o.sillHeight!==''&&o.sillHeight!=null&&Number.isFinite(Number(o.sillHeight))&&Number(o.height)>0)&&
       Math.max(Number(a.sillHeight),Number(b.sillHeight))>=Math.min(Number(a.sillHeight)+Number(a.height),Number(b.sillHeight)+Number(b.height))-.001)continue;
     const vertical = a.orientation === 'v';
-    const fixed = item => Number(vertical ? item.x : item.y);
-    const along = item => Number(vertical ? item.y : item.x);
+      const diagonal=a.orientation==='d',angle=(Number(a.angle)||0)*Math.PI/180,ux=Math.cos(angle),uy=Math.sin(angle);
+      if(diagonal&&Math.abs(Math.sin(((Number(a.angle)||0)-(Number(b.angle)||0))*Math.PI/180))>.001)continue;
+      const fixed = item => diagonal ? -Number(item.x)*uy+Number(item.y)*ux : Number(vertical ? item.x : item.y);
+      const along = item => diagonal ? Number(item.x)*ux+Number(item.y)*uy : Number(vertical ? item.y : item.x);
     if (Math.abs(fixed(a) - fixed(b)) > .015) continue;
     const start = Math.max(along(a) - Number(a.width) / 2, along(b) - Number(b.width) / 2);
     const end = Math.min(along(a) + Number(a.width) / 2, along(b) + Number(b.width) / 2);
     if (!(end - start > .001)) continue;
     issues.push({ type: 'opening-overlap', roomIds: [], openingIds: [a.id, b.id], selections: [a, b].map(item => ({ type: item.selectionType, id: item.id })),
-      point: vertical ? { x: (fixed(a) + fixed(b)) / 2, y: (start + end) / 2 } : { x: (start + end) / 2, y: (fixed(a) + fixed(b)) / 2 },
+        point: diagonal ? {x:(start+end)/2*ux-(fixed(a)+fixed(b))/2*uy,y:(start+end)/2*uy+(fixed(a)+fixed(b))/2*ux} : vertical ? { x: (fixed(a) + fixed(b)) / 2, y: (start + end) / 2 } : { x: (start + end) / 2, y: (fixed(a) + fixed(b)) / 2 },
       message: `${a.label} и ${b.label.toLowerCase()}: пересечение на плане ${Math.round((end - start) * 1000)} мм. Передвиньте элемент или измените ширину.` });
   }
   const gapEdges=[...partitionRuns(plan).map(([a,b],i)=>({a,b,id:`partition-${i}`})),...contour.map((a,i)=>({a,b:contour[(i+1)%contour.length],id:`outer-${i}`,outer:true}))];

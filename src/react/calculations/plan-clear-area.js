@@ -1,8 +1,9 @@
 import clipping from 'polygon-clipping';
-import { houseContourPoints, roomPoints, unifiedWallSegments, lineEndpoints } from '../planner/geometry.js';
+import { houseContourPoints, roomPoints, boundsOf } from '../planner/geometry.js';
+import { openingLineGeometry } from '../planner/opening-drawing.js';
 import { polygonArea } from '../../calculations/plan-metrics.js';
 import { partitionRuns } from '../planner/geometry.js';
-import { bearingForSegment, splitAtBearingEdges } from './bearing-walls.js';
+import { splitAtBearingEdges } from './bearing-walls.js';
 import { wallDepth } from '../planner/wall-layout.js';
 
 const shape=points=>[points.map(p=>[p.x,p.y])];
@@ -30,16 +31,24 @@ export function calculateClearAreas(plan) {
     }).filter(Boolean);
     const house=shape(contour);
     let occupied=clipping.union(...outer,...inner);
+    const wallOccupied=occupied;
     const passages=[...(plan.wallGaps||[]),...(plan.openings||[]).filter(o=>o.type==='door')].map(o=>{
       const half=Math.max(0,Number(o.width)||0)/2;
-      const a=o.orientation==='v'?{x:o.x,y:o.y-half}:{x:o.x-half,y:o.y};
-      const b=o.orientation==='v'?{x:o.x,y:o.y+half}:{x:o.x+half,y:o.y};
+      const line=openingLineGeometry(o,{x:o.x,y:o.y},half*2);
+      const a={x:line.x1,y:line.y1},b={x:line.x2,y:line.y2};
       return band(a,b,Math.max(wall,partition));
     }).filter(Boolean);
     if(passages.length)occupied=clipping.difference(occupied,clipping.union(...passages));
     const free=clipping.difference(house,occupied);
     const result={};
-    for(const room of rooms)result[room.id]={contourArea:polygonArea(roomPoints(room)),clearArea:area(clipping.intersection(shape(roomPoints(room)),free))};
+    for(const room of rooms) {
+      const outline=shape(roomPoints(room));
+      // Door thresholds contribute floor space, but must not enlarge the room's
+      // wall-to-wall dimensions back to the partition axis.
+      const clearShape=clipping.difference(clipping.intersection(outline,house),wallOccupied);
+      const points=clearShape.flatMap(poly=>poly[0].map(([x,y])=>({x,y})));
+      result[room.id]={contourArea:polygonArea(roomPoints(room)),clearArea:area(clipping.intersection(outline,free)),clearBounds:points.length?boundsOf(points):null};
+    }
     const included=rooms.filter(r=>r.include!==false).map(r=>shape(roomPoints(r)));
     return {rooms:result,clearArea:area(free),roomsClearArea:included.length?area(clipping.intersection(clipping.union(...included),free)):0,reason:null};
   } catch {return {rooms:{},clearArea:null,reason:'Контур требует проверки: площадь в свету не рассчитана.'};}
