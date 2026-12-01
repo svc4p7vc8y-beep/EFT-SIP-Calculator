@@ -1,3 +1,4 @@
+import {tabletPaneWidths} from '../planner/pane-layout.js';
 import Production3DWarnings from './Production3DWarnings.jsx';
 import {repeatedWindowOpening,addRepeatedWindow} from '../state/repeat-window.js';
 import {bindingPackageWidthMm} from '../calculations/foundation-reference.js';
@@ -5366,14 +5367,50 @@ export default function PlanScreen({ onNavigate, planCommand, onPlanCommandHandl
     const observer=new ResizeObserver(measure);observer.observe(header);measure();
     return ()=>observer.disconnect();
   },[mobilePlanEditing]);
-  const startPaneResize=(event,side)=>{if(event.button!==0)return;event.preventDefault();paneResizeRef.current={side,x:event.clientX,width:side==='inspector'?inspectorWidth:modelWidth};event.currentTarget.setPointerCapture(event.pointerId);};
-  const movePaneResize=event=>{const drag=paneResizeRef.current;if(!drag)return;const shellWidth=plannerShellRef.current?.clientWidth||1200,delta=event.clientX-drag.x;const sideBySide=typeof window!=='undefined'&&window.matchMedia('(min-width: 1401px), (min-width: 701px) and (pointer: coarse)').matches;const modelSpace=plan3DPlacement==='split'&&sideBySide?modelWidth+8:0;const limit=drag.side==='inspector'?shellWidth-100-modelSpace-320:shellWidth-100-inspectorWidth-320-16;const value=Math.round(Math.max(drag.side==='inspector'?280:240,Math.min(Math.max(drag.side==='inspector'?280:240,limit),drag.width+(drag.side==='inspector'?-delta:delta))));if(drag.side==='inspector')setInspectorWidth(value);else setModelWidth(value);};
+  const startPaneResize=(event,side)=>{
+    if(event.pointerType==='mouse'&&event.button!==0)return;
+    event.preventDefault();event.stopPropagation();
+    const shell=plannerShellRef.current;
+    const model=shell?.querySelector('.plan-3d-pane')?.getBoundingClientRect().width||0;
+    const inspector=shell?.querySelector('.planner-inspector')?.getBoundingClientRect().width||0;
+    paneResizeRef.current={side,x:event.clientX,width:side==='inspector'?inspector:model,model,inspector};
+    // Freeze the visible widths before dragging; stored desktop widths can be larger.
+    if(shell?.matches('.three-pane')&&window.matchMedia('(min-width:701px) and (pointer:coarse)').matches){
+      setModelWidth(model);if(inspector)setInspectorWidth(inspector);
+    }
+    event.currentTarget.setPointerCapture(event.pointerId);
+  };
+  const movePaneResize=event=>{
+    const drag=paneResizeRef.current;if(!drag)return;
+    event.preventDefault();
+    const shell=plannerShellRef.current,shellWidth=shell?.clientWidth||1200,delta=event.clientX-drag.x;
+    const tablet=window.matchMedia('(min-width:701px) and (pointer:coarse)').matches;
+    const sideBySide=tablet||window.matchMedia('(min-width:1401px)').matches;
+    const split=plan3DPlacement==='split'&&sideBySide;
+    const inspectorVisible=!shell?.classList.contains('inspector-collapsed');
+    const minimum=tablet?(drag.side==='inspector'?150:120):(drag.side==='inspector'?280:240);
+    const limit=tablet
+      ?shellWidth-58-140-(split?8:0)-(inspectorVisible?8:0)-(drag.side==='inspector'?(split?drag.model:0):(inspectorVisible?drag.inspector:0))
+      :drag.side==='inspector'?shellWidth-100-(split?drag.model+8:0)-320:shellWidth-100-(inspectorVisible?drag.inspector:0)-320-16;
+    const value=Math.round(Math.max(minimum,Math.min(Math.max(minimum,limit),drag.width+(drag.side==='inspector'?-delta:delta))));
+    if(drag.side==='inspector')setInspectorWidth(value);else setModelWidth(value);
+  };
   const finishPaneResize=()=>{paneResizeRef.current=null;};
   useEffect(()=>{try{localStorage.setItem('eft-plan-inspector-width',String(inspectorWidth));localStorage.setItem('eft-plan-3d-width',String(modelWidth));}catch{/* Layout remains usable without local storage. */}},[inspectorWidth,modelWidth]);
   const [inspectorTab,setInspectorTab]=useState('house');
   const [directEstimatePrint,setDirectEstimatePrint]=useState(false);
   const finishEstimatePrint=useCallback(()=>setDirectEstimatePrint(false),[]);
   const [showFullscreenInspector,setShowFullscreenInspector]=useState(()=>window.innerWidth>700);
+  const [tabletShellWidth,setTabletShellWidth]=useState(0);
+  useLayoutEffect(()=>{
+    const shell=plannerShellRef.current;if(!shell)return;
+    const media=window.matchMedia('(min-width:701px) and (pointer:coarse)');
+    const measure=()=>setTabletShellWidth(media.matches?shell.clientWidth:0);
+    const observer=new ResizeObserver(measure);observer.observe(shell);media.addEventListener('change',measure);measure();
+    return()=>{observer.disconnect();media.removeEventListener('change',measure);};
+  },[viewMode,isPlanFullscreen,mobilePlanEditing]);
+  const tabletWidths=tabletShellWidth?tabletPaneWidths(tabletShellWidth,modelWidth,inspectorWidth,plan3DPlacement==='split'&&showPlan3D,showFullscreenInspector):null;
+
   const [bindingSetupOpen, setBindingSetupOpen] = useState(false);
   const [foundationDraft, setFoundationDraft] = useState(() => ({
     ...DEFAULT_FOUNDATION_DRAFT,
@@ -6627,7 +6664,7 @@ export default function PlanScreen({ onNavigate, planCommand, onPlanCommandHandl
 
       </div>
       {isPhone&&mobileToolLabel?<div key={mobileToolLabel.id} className="mobile-plan-tool-label" role="status">{mobileToolLabel.text}</div>:null}
-      <div ref={plannerShellRef} style={{'--plan-inspector-width':`${inspectorWidth}px`,'--plan-model-width':`${modelWidth}px`}} className={`planner-shell${plan3DPlacement==='split'&&showPlan3D&&!isPhone?' three-pane':''}${isPlanFullscreen ? " is-fullscreen" : ""}${!showFullscreenInspector ? " inspector-collapsed" : ""}`}>
+      <div ref={plannerShellRef} style={{'--plan-inspector-width':`${tabletWidths?.inspector||inspectorWidth}px`,'--plan-model-width':`${tabletWidths?.model||modelWidth}px`}} className={`planner-shell${plan3DPlacement==='split'&&showPlan3D&&!isPhone?' three-pane':''}${isPlanFullscreen ? " is-fullscreen" : ""}${!showFullscreenInspector ? " inspector-collapsed" : ""}`}>
         <aside className="planner-tools">
           {TOOLS.filter(([id]) => id === "select").map(([id, label, Icon]) => (
             <div className="planner-tools-fixed" key={id}>

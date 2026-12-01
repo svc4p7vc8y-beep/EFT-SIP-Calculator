@@ -7630,14 +7630,14 @@ select,
 
 /* Touch tablets retain a vertical divider between detached 3D and plan. */
 @media (min-width:701px) and (max-width:1400px) and (pointer:coarse){
- .plan-screen-v2 .planner-shell.three-pane:not(.is-fullscreen),.plan-screen-v2 .planner-shell.three-pane:not(.is-fullscreen):has(.planner-inspector .room-summary),.plan-screen-v2 .planner-shell.three-pane.is-fullscreen:not(.inspector-collapsed){grid-template-columns:58px minmax(180px,min(28vw,var(--plan-model-width))) 8px minmax(160px,1fr) 8px minmax(200px,min(26vw,var(--plan-inspector-width)))!important;grid-template-rows:minmax(0,1fr)!important}
+ .plan-screen-v2 .planner-shell.three-pane:not(.is-fullscreen),.plan-screen-v2 .planner-shell.three-pane:not(.is-fullscreen):has(.planner-inspector .room-summary),.plan-screen-v2 .planner-shell.three-pane.is-fullscreen:not(.inspector-collapsed){grid-template-columns:58px var(--plan-model-width) 8px minmax(140px,1fr) 8px var(--plan-inspector-width)!important;grid-template-rows:minmax(0,1fr)!important}
  .plan-screen-v2 .planner-shell.three-pane .planner-tools{grid-column:1;grid-row:1}
  .plan-screen-v2 .planner-shell.three-pane .plan-3d-pane{grid-column:2;grid-row:1;border-bottom:0}
  .plan-screen-v2 .planner-shell.three-pane .model-resizer{display:block;grid-column:3;grid-row:1}
  .plan-screen-v2 .planner-shell.three-pane .planner-canvas{grid-column:4;grid-row:1}
  .plan-screen-v2 .planner-shell.three-pane .inspector-resizer{grid-column:5;grid-row:1}
  .plan-screen-v2 .planner-shell.three-pane .planner-inspector{grid-column:6;grid-row:1}
- .plan-screen-v2 .planner-shell.three-pane.is-fullscreen.inspector-collapsed{grid-template-columns:58px minmax(180px,28vw) 8px minmax(160px,1fr)!important;grid-template-rows:minmax(0,1fr)!important}
+ .plan-screen-v2 .planner-shell.three-pane.is-fullscreen.inspector-collapsed{grid-template-columns:58px var(--plan-model-width) 8px minmax(140px,1fr)!important;grid-template-rows:minmax(0,1fr)!important}
 }
 .plan-screen-v2 .plan-layer-tabs{touch-action:pan-x;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
 .plan-screen-v2 .plan-layer-tab{flex:none}
@@ -7671,7 +7671,7 @@ select,
  .plan-screen-v2 .planner-shell:not(.is-fullscreen),.plan-screen-v2 .planner-shell:not(.is-fullscreen):has(.planner-inspector .room-summary),.plan-screen-v2 .planner-shell.is-fullscreen:not(.inspector-collapsed),.plan-screen-v2 .planner-shell.three-pane:not(.is-fullscreen),.plan-screen-v2 .planner-shell.three-pane:not(.is-fullscreen):has(.planner-inspector .room-summary),.plan-screen-v2 .planner-shell.three-pane.is-fullscreen:not(.inspector-collapsed){grid-template-columns:58px minmax(140px,1fr) 8px minmax(180px,min(42%,var(--plan-inspector-width)))!important}
 }
 @media (min-width:701px) and (pointer:coarse){
- .plan-screen-v2 .planner-shell.three-pane:not(.is-fullscreen),.plan-screen-v2 .planner-shell.three-pane:not(.is-fullscreen):has(.planner-inspector .room-summary),.plan-screen-v2 .planner-shell.three-pane.is-fullscreen:not(.inspector-collapsed){grid-template-columns:58px minmax(120px,min(26%,var(--plan-model-width))) 8px minmax(140px,1fr) 8px minmax(150px,min(29%,var(--plan-inspector-width)))!important}
+ .plan-screen-v2 .planner-shell.three-pane:not(.is-fullscreen),.plan-screen-v2 .planner-shell.three-pane:not(.is-fullscreen):has(.planner-inspector .room-summary),.plan-screen-v2 .planner-shell.three-pane.is-fullscreen:not(.inspector-collapsed){grid-template-columns:58px var(--plan-model-width) 8px minmax(140px,1fr) 8px var(--plan-inspector-width)!important}
 }
 
 .planner-tools{background:transparent!important;border-color:transparent!important;box-shadow:none!important}.planner-tools button{background:#ffffff99}.planner-tools-scroll{background:transparent}.planner-shell.inspector-collapsed:not(.three-pane){grid-template-columns:76px minmax(0,1fr)}.planner-shell.inspector-collapsed>.planner-inspector,.planner-shell.inspector-collapsed>.inspector-resizer{display:none}.planner-shell.three-pane.inspector-collapsed{grid-template-columns:76px var(--plan-model-width,320px) 8px minmax(0,1fr)}
@@ -7744,3 +7744,11 @@ select,
 .header-plan-actions>div>button svg {width:19px;height:19px;flex:none;}
 
 .plan-screen-v2>.plan-status-bar:not(:has(+ .planner-shell.is-fullscreen)){top:var(--app-chrome-height,135px)}
+
+/* Tablet pane widths follow the available workspace, not fixed viewport caps. */
+@media (min-width:701px) and (pointer:coarse){
+ .plan-screen-v2 .planner-shell.three-pane:not(.inspector-collapsed){grid-template-columns:58px var(--plan-model-width) 8px minmax(140px,1fr) 8px var(--plan-inspector-width)!important}
+ .plan-screen-v2 .planner-shell.three-pane.inspector-collapsed{grid-template-columns:58px var(--plan-model-width) 8px minmax(140px,1fr)!important}
+ .plan-screen-v2 .plan-pane-resizer{z-index:12;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+ .plan-screen-v2 .plan-pane-resizer::before{content:'';position:absolute;inset:0 -9px;touch-action:none}
+}
