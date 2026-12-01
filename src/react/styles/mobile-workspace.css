@@ -135,3 +135,31 @@
 
 /* Phone plan summaries are available in parameters, without footer cards. */
 @media(max-width:700px){.plan-screen-v2>.planner-stats{display:none}}
+
+/* Compact phone prices and floating history buttons, without a canvas backing strip. */
+.mobile-price-name{display:none}
+@media(max-width:700px){
+ .price-screen .price-table-wrap{overflow-x:hidden}
+ .price-screen .price-table-wrap table{width:100%;min-width:0;table-layout:fixed}
+ .price-screen .price-table-wrap tr>:not(:nth-child(3)):not(:nth-child(5)){display:none}
+ .price-screen .price-table-wrap tr>:nth-child(3){width:64%;text-align:left;white-space:normal;overflow-wrap:anywhere}
+ .price-screen .price-table-wrap tr>:nth-child(5){width:36%;text-align:right}
+ .price-screen .price-table-wrap th,.price-screen .price-table-wrap td{padding:10px 6px;min-width:0}
+ .price-screen .price-table-wrap input{width:100%;min-width:0;box-sizing:border-box}
+ .price-screen .price-table-wrap td:nth-child(3):has(input:disabled) input{display:none}
+ .price-screen .price-table-wrap td:nth-child(3):has(input:disabled) .mobile-price-name{display:block;line-height:1.45}
+ .price-screen .price-table-wrap .numeric-input{min-width:0;grid-template-columns:20px minmax(0,1fr) 20px}
+ .price-screen .price-table-wrap .numeric-step-button{min-width:20px;padding:0}
+ .price-screen .price-table-wrap td:nth-child(5) small{white-space:normal}
+ .plan-screen-v2 .canvas-history-controls>.canvas-undo-redo{position:absolute;top:100%;left:50%;transform:translateX(-50%);height:44px;z-index:10;pointer-events:none}
+ .plan-screen-v2 .canvas-history-controls>.canvas-undo-redo button{pointer-events:auto;background:transparent!important;border:0!important;box-shadow:none!important}
+ .plan-screen-v2 .canvas-undo-redo svg{stroke-width:2.8;filter:drop-shadow(0 0 1px #fff) drop-shadow(0 1px 2px #fff)}
+ .plan-screen-v2 .planner-shell .planner-inspector{top:calc(var(--plan-toolbar-height,52px) + 48px)!important}
+ .plan-screen-v2 .planner-tools button.active::after,.plan-screen-v2 .plan-layer-tabs .layer-select.active::after{display:none}
+ .plan-screen-v2 .planner-shell .planner-tools button.active,.plan-screen-v2 .plan-layer-tabs .layer-select.active{outline:2px solid #245c3b!important;outline-offset:-3px;border-radius:10px}
+ .plan-screen-v2 .planner-tools button.active svg,.plan-screen-v2 .plan-layer-tabs .layer-select.active svg{stroke-width:2.8}
+}
+@media(max-width:820px){
+ .app .mobile-bottom-nav button.active::after{display:none}
+ .app .mobile-bottom-nav button.active{outline:2px solid #245c3b;outline-offset:-4px;border-radius:10px}
+}
