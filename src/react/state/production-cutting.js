@@ -1,4 +1,5 @@
 import { normalizeMarkRegistry } from './production-identities.js';
+import {normalizeBeamPackage} from '../calculations/frame-beam-package.js';
 import { normalizeConstructionSources } from './construction-sources.js';
 import { normalizeSourceBaseline } from './source-baseline.js';
 import { normalizeAutoRoofSupports } from './auto-roof-supports.js';
@@ -81,7 +82,7 @@ export function normalizeProductionCutting(value = {}) {
     drawingFontScales: value.drawingFontScales && typeof value.drawingFontScales==='object' && !Array.isArray(value.drawingFontScales) ? Object.fromEntries(Object.entries(value.drawingFontScales).slice(0,2000).filter(([,n])=>typeof n==='number'&&Number.isFinite(n)&&n>=.5&&n<=2)) : {},
     roofPlanLines:{enabled:value.roofPlanLines?.enabled===true,axis:value.roofPlanLines?.axis==='y'?'y':'x',lines:Array.isArray(value.roofPlanLines?.lines)?value.roofPlanLines.lines.slice(0,24).filter(line=>line&&['offset','start','end'].every(key=>Number.isFinite(Number(line[key])))).map((line,i)=>({id:String(line.id||`roof-line-${i+1}`).slice(0,100),offset:Number(line.offset),start:Number(line.start),end:Number(line.end)})):[]},
     roofSupports: Array.isArray(value.roofSupports) ? value.roofSupports.filter(item=>item && typeof item==='object').slice(0,200).map((item,index)=>({
-      ...item,...(item.hasStableSourceId===false||!item.id?{hasStableSourceId:false}:{}),id:String(item.id||`support-${index+1}`),name:String(item.name||'').slice(0,200),
+      ...item,...(item.beamPackage?{beamPackage:normalizeBeamPackage(item.beamPackage,item)}:{}),...(item.hasStableSourceId===false||!item.id?{hasStableSourceId:false}:{}),id:String(item.id||`support-${index+1}`),name:String(item.name||'').slice(0,200),
       type:['purlin','post','beam','rafter','brace','tie','sleeper','sprengel','foundation'].includes(item.type)?item.type:'purlin',
       ...(item.bearingTruss?{bearingTruss:true,trussDepthMm:Math.max(101,Math.min(3000,Number(item.trussDepthMm)||330)),trussWebStepMm:Math.max(100,Math.min(2000,Number(item.trussWebStepMm)||600)),...Object.fromEntries(['trussOverhangStartMm','trussOverhangEndMm','trussRafterOverhangMm'].map(k=>[k,Math.max(0,Math.min(3000,Number(item[k])||0))]))}:{}),
       profile:String(item.profile||'').slice(0,100),nodeRef:String(item.nodeRef||'').slice(0,200),

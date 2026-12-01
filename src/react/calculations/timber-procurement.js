@@ -5,7 +5,7 @@ import {materialProfile,purchaseUnit,purchaseStock} from './purchase-quantities.
 const num=s=>Number(String(s).replace(',','.'));
 const unit=s=>String(s||'').replace(/[.\s]/g,'').replace('³','3');
 const profile=text=>{const m=String(text).match(/(\d+(?:[.,]\d+)?)\s*[×xх*]\s*(\d+(?:[.,]\d+)?)/i);return m?[num(m[1]),num(m[2])]:null;};
-const compound=text=>/термобрус|кле[её]ный\s+пакет|пакет\s+кле|комплект.*(?:пакет|досок)|^пакет\b/i.test(text);
+const compound=text=>/термобрус|кле[её]ный\s+пакет|пакет\s+кле|комплект.*(?:пакет|досок)|^пакет(?:\s|$)/i.test(text);
 const round=n=>Math.round(n*1e9)/1e9;
 export function timberComposition(name,section,recipes={}) {
   const text=String(name||''),p=profile(section||text);
@@ -58,7 +58,7 @@ export function timberProcurement(project,calculation,report,{source='estimate',
       const match=name.match(/шт\s*[×xх*]\s*(\d+(?:[.,]\d+)?)\s*м(?:\s|$|[·,])/i);if(match)length=Number(input.qty)*num(match[1]);
     }
     if(!(length>0)||!item.valid){unresolved.push({name,reason:!item.valid?'Укажите состав досок для изделия':'Нельзя определить длину из единицы сметы',compositionKey:item.key});if(!item.valid)compositions.set(item.key,item);continue;}
-    const r=item.recipe,thickness=Math.min(r.thicknessMm,r.widthMm),width=Math.max(r.thicknessMm,r.widthMm),finish=/строган/i.test(text)||item.packed?'строганая':'по проекту';
+    const r=item.recipe,thickness=Math.min(r.thicknessMm,r.widthMm),width=Math.max(r.thicknessMm,r.widthMm),finish=input.boardFinish||(/строган/i.test(text)||item.packed?'строганая':'по проекту');
     const kind=!item.packed&&(/брус|мауэрлат/i.test(text)&&Math.min(...item.profile)>=90||Math.min(...item.profile)>=100)?'Брус':'Доска';
     const stockLengthM=input.stockLengthM||purchasedBlanks?.lengthM||settings.stockLengthM;
     const quote=boardQuote(project,input,item,thickness,width,finish);

@@ -33,7 +33,7 @@ test('clear room dimensions plus mixed partition thicknesses and exterior walls 
  p.plan.openings=[];assert.equal(JSON.stringify(p),snapshot);
 });
 test('manual ceiling beams are horizontal, editable, retained on the chosen floor and included in fabrication and scene',()=>{
- const p=fixture();const beam=planFrameBeam(p,1,{x:1,y:1},{x:5,y:2},'test-frame-beam');near(beam.z1,beam.z2);assert.equal(beam.packageProfile,p.settings.sip.partitionFrameSection.replace('x','×'));assert.equal(beam.packageCount,2);
+ const p=fixture();const beam=planFrameBeam(p,1,{x:1,y:1},{x:5,y:2},'test-frame-beam');near(beam.z1,beam.z2);assert.equal(beam.packageProfile,'45×145');assert.equal(beam.packageCount,2);
  p.settings.productionCutting.roofSupports=[beam];const saved=migrateProject(JSON.parse(JSON.stringify(p)));assert.equal(saved.settings.productionCutting.roofSupports[0].editorLayer,'frame');
  assert.equal(framePlanSupportGroups([beam],1,roofEditablePlanGroups).length,1);assert.equal(framePlanSupportGroups([beam],2,roofEditablePlanGroups).length,0);
  const moved=transformRoofMembers([beam],[beam.id],{kind:'endpoint',index:1,point:{x:6000,y:2000}})[0];near(moved.x2,6000);near(moved.z1,moved.z2);

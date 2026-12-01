@@ -1,3 +1,3 @@
 // Increment by one for each published calculator build.
-export const LAST_PUBLISHED_VERSION = 424;
-export const APP_VERSION = 425;
+export const LAST_PUBLISHED_VERSION = 425;
+export const APP_VERSION = 426;

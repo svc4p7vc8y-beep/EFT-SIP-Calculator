@@ -1,3 +1,4 @@
+import {beamBoardCatalog} from './beam-board-catalog.js';
 import { planSupportMaterials, supportCatalog, supportBoardCount } from './plan-support-materials.js';
 import { roofSupportMatchesSystem } from '../state/auto-roof-supports.js';
 
@@ -13,15 +14,15 @@ export function productionEstimateLines(project,system=project.settings?.roof?.s
   const length=Math.hypot(coords[3]-coords[0],coords[4]-coords[1],coords[5]-coords[2])/1000;
   if(!(length>0))continue;
   if(item.type==='post'&&(coords[0]!==coords[3]||coords[1]!==coords[4]||coords[5]<=coords[2]))continue;
-  const catalog = item.houseFrameMaterial?item.houseFrameMaterial.catalog:item.planGroupId||item.facadeId||item.frameWallId ? supportCatalog(project, item.packageProfile||item.profile, item.estimateCatalogId)
+  const catalog = item.beamPackage?beamBoardCatalog(project,item):item.houseFrameMaterial?item.houseFrameMaterial.catalog:item.planGroupId||item.facadeId||item.frameWallId ? supportCatalog(project, item.packageProfile||item.profile, item.estimateCatalogId)
     : (project.priceMat || []).find(row => row.id === item.estimateCatalogId);
   if (!item.planGroupId&&!item.facadeId&&!item.frameWallId && (!catalog || !['м³', 'м3', 'м.п.', 'м'].includes(catalog.unit))) continue;
   const unit = catalog?.unit || 'м³';
   const volume=length*section[0]*section[1]/1e6;
   const qty=Math.ceil((['м³','м3'].includes(unit)?volume:item.houseFrameMaterial?volume*1e6/item.houseFrameMaterial.areaMm2:length*supportBoardCount(item))*1e6)/1e6;
-  const detailName=item.beamPackage?`Пакет клеёных досок для балки · ${supportBoardCount(item)}×${item.packageProfile} мм · ${Math.round(length*1000)} мм`:`${item.houseFrameMaterial?item.houseFrameMaterial.name+' · ':''}${item.name||'Проектный элемент'} · ${item.profile} · ${Math.round(length*1000)} мм`;
+  const detailName=item.beamPackage?`Пакет досок для балки · ${supportBoardCount(item)}×${item.packageProfile} мм · ${Math.round(length*1000)} мм`:`${item.houseFrameMaterial?item.houseFrameMaterial.name+' · ':''}${item.name||'Проектный элемент'} · ${item.profile} · ${Math.round(length*1000)} мм`;
   const mergeName=item.houseFrameMaterial?item.houseFrameMaterial.name:catalog?`${catalog.name} · ${item.packagePricing==='package'?item.profile:item.packageProfile||item.profile} мм`:null;
-  lines.push({id:`production-support-${item.id}`,section:'roof',catalogId:catalog?.id,catalogName:catalog?.name,name:detailName,...(item.beamPackage?{sectionProfile:item.profile}:{}),...(mergeName?{estimateMergeName:mergeName,estimateDetailName:detailName}:{}),kind:'material',unit,qty,price:Number(catalog?.price)||0,pricePending:!(Number(catalog?.price)>0),...(item.houseFrameMaterial?{materialVolumeM3:volume,materialVolumeBasisQty:qty}:{}),source:item.houseFrameMaterial?`Материал основного каркаса · ${item.houseFrameMaterial.name}. Фактический объём ${volume.toFixed(6)} м³; ${unit==='м.п.'||unit==='м'?'эквивалентная длина по объёму / сечению '+item.houseFrameMaterial.width+'×'+item.houseFrameMaterial.depth+' мм':'объём изделия'}. Без дополнительного запаса; сечения и пакет заданы проектом.`:'Проектные элементы · чистый объём без запаса'});
+  lines.push({id:`production-support-${item.id}`,section:'roof',catalogId:catalog?.id,catalogName:catalog?.name,name:detailName,...(item.beamPackage?{sectionProfile:item.profile,boardFinish:item.beamPackage.finish==='planed'?'строганая':'по проекту'}:{}),...(mergeName?{estimateMergeName:mergeName,estimateDetailName:detailName}:{}),kind:'material',unit,qty,price:Number(catalog?.price)||0,pricePending:!(Number(catalog?.price)>0),...(item.houseFrameMaterial||item.beamPackage?{materialVolumeM3:volume,materialVolumeBasisQty:qty}:{}),source:item.houseFrameMaterial?`Материал основного каркаса · ${item.houseFrameMaterial.name}. Фактический объём ${volume.toFixed(6)} м³; ${unit==='м.п.'||unit==='м'?'эквивалентная длина по объёму / сечению '+item.houseFrameMaterial.width+'×'+item.houseFrameMaterial.depth+' мм':'объём изделия'}. Без дополнительного запаса; сечения и пакет заданы проектом.`:'Проектные элементы · чистый объём без запаса'});
  }
  for(const item of project.settings?.productionCutting?.manualParts||[]){
   if(!item.estimateEnabled||seen.has(`manual-${item.id}`))continue;
