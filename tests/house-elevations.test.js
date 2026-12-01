@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {FACADE_SIDES,facadePoint,facadeDimensionValue,projectHouseFacade} from '../src/react/calculations/house-elevations.js';
+import {FACADE_SIDES,facadePoint,facadeDimensionValue,projectHouseFacade,facadeDrawingFrame} from '../src/react/calculations/house-elevations.js';
 import {createDefaultProject,migrateProject} from '../src/react/state/project-model.js';
 import {calculateProject} from '../src/react/calculations/estimate-engine.js';
 import {calculateProductionCutting} from '../src/react/calculations/production-cutting.js';
@@ -34,3 +34,5 @@ test('facade dimensions and custom captions survive JSON reopen without changing
  assert.ok(projectHouseFacade(scene,'front').faces.some(face=>face.layer==='windows'));
  for(const [side]of FACADE_SIDES){const facade=projectHouseFacade(scene,side);assert.ok(facade.faces.length);assert.ok(facade.bounds.maxX>facade.bounds.minX);assert.ok(facade.bounds.maxZ>facade.bounds.minZ);}
 });
+
+test('printed and interactive facade frames use identical real overall dimensions and leave room for custom measures',()=>{const drawing={bounds:{minX:-500,maxX:10500,minZ:-1500,maxZ:4200}};const f=facadeDrawingFrame(drawing,[{distanceMm:3000}]);assert.equal(facadeDimensionValue(f.autoDimensions[0]),11000);assert.equal(facadeDimensionValue(f.autoDimensions[1]),5700);assert.ok(f.viewBox[0]<-3500);assert.ok(f.viewBox[2]>17000);});

@@ -1,3 +1,4 @@
+import {FACADE_SIDES} from '../calculations/house-elevations.js';
 // A contract document is an editable snapshot; it never writes construction settings.
 export const ASSIGNMENT_TYPES=[['cabin','Бытовка / модульное строение'],['residential','ИЖС / жилой дом'],['garden','Садовый / дачный дом'],['bath','Баня'],['garage','Гараж / хозпостройка'],['custom','Другой тип строения']];
 const text=v=>typeof v==='string'?v:typeof v==='number'&&Number.isFinite(v)?String(v):'';
@@ -35,7 +36,7 @@ const extra={residential:['Требования к жилому дому',['Се
 export function createTechnicalAssignment(project,type=assignmentType(project)){
  if(!ASSIGNMENT_TYPES.some(([id])=>id===type))type='custom';
  const source=assignmentSources(project),meta=project.meta||{};
- const doc={schemaVersion:1,type,header:{title:'Техническое задание',appendix:'',contract:'',contractDate:'',customer:meta.customer||'',contractor:'',address:meta.address||'',project:join([meta.projectName,meta.projectNum?`№${meta.projectNum}`:'']),revision:'',date:new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Moscow'}),purpose:meta.buildingType||'',useMode:''},showPlan:true,showSignatures:true,showScope:true,note:'',sections:sections.map(([id,title,keys])=>({id,title,enabled:true,rows:keys.map(key=>({id:key,sourceKey:key,...source[key],sourceValue:source[key].value,sourceScope:source[key].scope,manual:false,scopeManual:false,enabled:true,notes:''}))}))};
+ const doc={schemaVersion:1,type,header:{title:'Техническое задание',appendix:'',contract:'',contractDate:'',customer:meta.customer||'',contractor:'',address:meta.address||'',project:join([meta.projectName,meta.projectNum?`№${meta.projectNum}`:'']),revision:'',date:new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Moscow'}),purpose:meta.buildingType||'',useMode:''},showPlan:true,facadeSides:[],showSignatures:true,showScope:true,note:'',sections:sections.map(([id,title,keys])=>({id,title,enabled:true,rows:keys.map(key=>({id:key,sourceKey:key,...source[key],sourceValue:source[key].value,sourceScope:source[key].scope,manual:false,scopeManual:false,enabled:true,notes:''}))}))};
  return applyAssignmentType(doc,type);
 }
 export function applyAssignmentType(raw,type){
@@ -50,7 +51,7 @@ export function applyAssignmentType(raw,type){
 export function normalizeTechnicalAssignment(raw,project){
  if(!raw||typeof raw!=='object'||!Array.isArray(raw.sections))return createTechnicalAssignment(project);
  const base=createTechnicalAssignment(project,raw.type);
- return {...base,...raw,schemaVersion:1,type:base.type,showPlan:raw.showPlan!==false,showSignatures:raw.showSignatures!==false,showScope:raw.showScope!==false,note:text(raw.note),header:Object.fromEntries(Object.keys(base.header).map(k=>[k,text(raw.header?.[k]??base.header[k])])),sections:raw.sections.filter(s=>s&&typeof s==='object'&&typeof s.id==='string').map(s=>({...s,title:text(s.title),enabled:s.enabled!==false,rows:(Array.isArray(s.rows)?s.rows:[]).filter(r=>r&&typeof r.id==='string').map(r=>({...r,label:text(r.label),value:text(r.value),notes:text(r.notes),enabled:r.enabled!==false,scope:['included','excluded','agree'].includes(r.scope)?r.scope:'agree'}))}))};
+ return {...base,...raw,schemaVersion:1,type:base.type,showPlan:raw.showPlan!==false,facadeSides:FACADE_SIDES.map(([id])=>id).filter(id=>Array.isArray(raw.facadeSides)&&raw.facadeSides.includes(id)),showSignatures:raw.showSignatures!==false,showScope:raw.showScope!==false,note:text(raw.note),header:Object.fromEntries(Object.keys(base.header).map(k=>[k,text(raw.header?.[k]??base.header[k])])),sections:raw.sections.filter(s=>s&&typeof s==='object'&&typeof s.id==='string').map(s=>({...s,title:text(s.title),enabled:s.enabled!==false,rows:(Array.isArray(s.rows)?s.rows:[]).filter(r=>r&&typeof r.id==='string').map(r=>({...r,label:text(r.label),value:text(r.value),notes:text(r.notes),enabled:r.enabled!==false,scope:['included','excluded','agree'].includes(r.scope)?r.scope:'agree'}))}))};
 }
 export function refreshAssignmentSources(raw,project){
  const doc=normalizeTechnicalAssignment(raw,project),sources=assignmentSources(project);

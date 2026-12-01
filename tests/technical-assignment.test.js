@@ -42,3 +42,5 @@ test('assignment includes upper-floor openings and warns about terrace geometry 
 });
 
 test('importing an older plan does not erase an existing manually edited assignment',()=>{const p=createDefaultProject();p.technicalAssignment=createTechnicalAssignment(p);p.technicalAssignment.header.contract='К-22';const old=createPlanTransfer(createDefaultProject());delete old.technicalAssignment;assert.equal(applyPlanTransfer(p,old).technicalAssignment.header.contract,'К-22');});
+
+test('chosen facade sheets survive project and plan files; old assignments default to no facade sheets',()=>{const p=createDefaultProject();p.technicalAssignment=createTechnicalAssignment(p);p.technicalAssignment.facadeSides=['right','front','front','unknown'];const doc=migrateProject(p).technicalAssignment;assert.deepEqual(doc.facadeSides,['front','right']);const transfer=projectFromPlanFile(createDefaultProject(),createPlanTransfer({...p,technicalAssignment:doc}));assert.deepEqual(transfer.technicalAssignment.facadeSides,doc.facadeSides);delete p.technicalAssignment.facadeSides;assert.deepEqual(normalizeTechnicalAssignment(p.technicalAssignment,p).facadeSides,[]);});

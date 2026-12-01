@@ -51,3 +51,12 @@ export function facadeDimensionValue(dimension){
  const [a,b]=[dimension.a,dimension.b];
  return dimension.axis==='horizontal'?Math.abs(b[0]-a[0]):dimension.axis==='vertical'?Math.abs(b[1]-a[1]):Math.hypot(b[0]-a[0],b[1]-a[1]);
 }
+
+// Shared frame and dimensions for the workbench and printed contract elevations.
+export function facadeDrawingFrame(drawing,dimensions=[]){
+ const {bounds}=drawing,size=Math.max(bounds.maxX-bounds.minX,bounds.maxZ-bounds.minZ,1000),font=size*.018,pad=size*.2;
+ const margin=Math.max(pad,...dimensions.map(d=>Math.min(10000,Math.abs(Number(d.distanceMm)||0))+font*3));
+ const viewBox=[bounds.minX-margin,-bounds.maxZ-margin,bounds.maxX-bounds.minX+margin*2,bounds.maxZ-bounds.minZ+margin*2.5];
+ const autoDimensions=[{id:'width',automatic:true,axis:'horizontal',a:[bounds.minX,bounds.minZ],b:[bounds.maxX,bounds.minZ],distanceMm:font*3},{id:'height',automatic:true,axis:'vertical',a:[bounds.maxX,bounds.minZ],b:[bounds.maxX,bounds.maxZ],distanceMm:font*3}];
+ return {font,pad,viewBox,autoDimensions};
+}
