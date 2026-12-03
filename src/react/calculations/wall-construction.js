@@ -10,7 +10,7 @@ import {secondLightWallProfile} from './second-light-wall.js';
 export function exteriorWallConstruction(plan, sip={}, roof={}, topFloor=true, enabled=true, fitSecondLight=true) {
   const points=houseContourPoints(plan),bounds=boundsOf(points),thickness=Number(sip.wallThickness)/1000||Number(plan.wallThickness)||.174;
   const structural=enabled&&topFloor&&roof.shape==='flat'&&roof.flatSlopeMode==='structural';
-  const slope=structural?Math.min(20,Math.max(0,Number(roof.flatSlopePercent)||0))/100:0;
+  const slope=structural?Math.min(100,Math.max(0,Number(roof.flatSlopePercent)||0))/100:0;
   const direction=roof.flatSlopeDirection||'back',base=exteriorHeight(plan);
   const drop=slope*(['left','right'].includes(direction)?bounds.w:bounds.h);
   const riseAt=p=>slope*(direction==='left'?p.x-bounds.x:direction==='right'?bounds.x+bounds.w-p.x:direction==='front'?p.y-bounds.y:bounds.y+bounds.h-p.y)-(highFlatWall(roof)?drop:0);

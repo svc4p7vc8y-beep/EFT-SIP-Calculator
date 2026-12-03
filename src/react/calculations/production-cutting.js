@@ -1,3 +1,4 @@
+import {interfloorVoids} from './interfloor-voids.js';
 import {partitionMaterial,partitionMaterialSettings} from '../planner/partition-material.js';
 import {roofPanelThickness} from './roof-panel-settings.js';
 import {expandMemberPackages} from './member-packages.js';
@@ -685,9 +686,14 @@ export function calculateProductionCutting(project, calculation) {
     if ((floorIndex === 0 && services.sipFloor) || (floorIndex > 0 && services.sipSecondFloor)) {
       const stairs=floorIndex>0?floorOpenings(plan):[];
       const validStairs=stairs.filter(h=>['x','y','width','length'].every(k=>Number.isFinite(Number(h[k])))&&Number(h.width)>0&&Number(h.length)>0);
-      const holes=validStairs.map(h=>polygon(stairOpeningPolygon(h).map(([x,y])=>({x,y}))));
-      const blocked = holes.some(h => clipping.difference(h, shape).reduce((sum, poly) => sum + polygonAreaMm(poly), 0) > 1) || stairs.some(h=>!['x','y','width','length'].every(k=>Number.isFinite(Number(h[k])))||!(Number(h.width)>0&&Number(h.length)>0));
-      if (blocked) issue('STAIR_BOUNDS', `${floor} этаж: лестничный проём имеет неполный размер или выходит за контур. Перекрытие заблокировано.`, `Э${floor}-ПОЛ`);
+      const stairHoles=validStairs.map(h=>polygon(stairOpeningPolygon(h).map(([x,y])=>({x,y}))));
+      const voidResult=floorIndex>0?interfloorVoids(plans[floorIndex-1],plan):{geometry:[],incomplete:[]};
+      const voids=voidResult.geometry;
+      const holes=voids.length?[voids.map(poly=>poly.map(ring=>ring.map(([x,y])=>[mm(x),mm(y)])))]:stairHoles;
+      const stairBlocked = stairHoles.some(h => clipping.difference(h, shape).reduce((sum, poly) => sum + polygonAreaMm(poly), 0) > 1) || stairs.some(h=>!['x','y','width','length'].every(k=>Number.isFinite(Number(h[k])))||!(Number(h.width)>0&&Number(h.length)>0));
+      const blocked=stairBlocked||voidResult.incomplete.length>0;
+      for(const name of voidResult.incomplete)issue('INTERFLOOR_OPENING',`${floor} этаж: второй свет «${name}» задан только площадью; задайте его контур в комнате нижнего этажа.`,`Э${floor}-ПОЛ`);
+      if (stairBlocked) issue('STAIR_BOUNDS', `${floor} этаж: лестничный проём имеет неполный размер или выходит за контур. Перекрытие заблокировано.`, `Э${floor}-ПОЛ`);
       const deck=addSurface({ id: `Э${floor}-ПОЛ`, name: `${floor} этаж · ${floorIndex ? 'Межэтажное перекрытие' : 'Пол'}`, floor, horizontal: true, thickness: Number(floorIndex ? sip.secondFloorThickness : sip.floorThickness), family: floorIndex ? sip.secondFloorPanelFamily : sip.floorPanelFamily, layoutWidth: mm(floorIndex ? sip.secondFloorPanelWidth : sip.floorPanelWidth), geometry: subtract(shape, holes), blocked,stairOpenings:validStairs });
       if(settings.floorPartitionAlignment){
         const longAxis=deck.layout.direction==='y'?'x':'y';

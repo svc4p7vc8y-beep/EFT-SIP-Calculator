@@ -1102,11 +1102,11 @@ export default function ParametersScreen({ embedded = false, suppliedCalculation
                 label: "Уклон",
                 suffix: "%",
                 min: 0,
-                max: 20,
+                max: 100,
                 step: 0.5,
               },
               project.settings.roof.shape === 'flat' && project.settings.roof.flatSlopeMode !== 'none' && {path:'settings.roof.flatWallDropM',label:project.settings.roof.flatSlopeMode==='structural'?'Перепад высоты стен':'Перепад высот кровли',value:flatWallDrop(project),suffix:'м',min:0,step:.01},
-              project.settings.roof.shape === 'flat' && project.settings.roof.flatSlopeMode !== 'none' && {path:'settings.roof.flatSlopeAngleDeg',label:'Угол наклона',value:flatSlopeAngle(project),suffix:'°',min:0,max:11.31,step:.1},
+              project.settings.roof.shape === 'flat' && project.settings.roof.flatSlopeMode !== 'none' && {path:'settings.roof.flatSlopeAngleDeg',label:'Угол наклона',value:flatSlopeAngle(project),suffix:'°',min:0,max:45,step:.1},
               project.settings.roof.shape === 'flat' && project.settings.roof.flatSlopeMode === 'structural' && {path:'settings.roof.flatWallHeightReference',type:'select',label:'Заданная высота стены',value:project.settings.roof.flatWallHeightReference||'low',options:[{value:'high',label:'По высокому краю · подрезка целых панелей'},{value:'low',label:'По низкому краю · наращивание сверху'}]},
               project.settings.roof.shape === "flat" && project.settings.roof.type === "cold" && {
                 path: "settings.roof.flatFrameDepthMm",

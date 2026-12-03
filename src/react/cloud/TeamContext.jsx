@@ -1,3 +1,4 @@
+import {projectArea} from '../../shared/project-area.js';
 import { canSyncSession, offlineSession, readCachedRules, cacheRules, readOfflineOwner, rememberOfflineOwner, forgetOfflineOwner } from './offline-session.js';
 import {
   createContext,
@@ -411,7 +412,7 @@ export function TeamProvider({ children }) {
             buildingType: result.project.payload?.meta?.buildingType || '',
             address: result.project.payload?.meta?.address || '',
             floors: result.project.payload?.meta?.floors || '',
-            area: result.project.payload?.meta?.area || '',
+            area: projectArea(result.project.payload) || '',
           },
         }, ...items.filter((item) => item.id !== result.project.id)]);
       }

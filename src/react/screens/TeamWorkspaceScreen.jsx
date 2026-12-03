@@ -1,3 +1,4 @@
+import {projectArea} from '../../shared/project-area.js';
 import {formatSavedAt} from '../utils/saved-at.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -78,7 +79,7 @@ export default function TeamWorkspaceScreen({
     if (!team.user || !id || diagramsRef.current.has(id) || diagramRequests.current.has(id)) return;
     diagramRequests.current.add(id);
     eftApi('project', { query: { id } }).then((result) => {
-      const diagram = { plan: result.project?.payload?.plan || null, upperPlan: result.project?.payload?.upperFloors?.[0] || null, meta: result.project?.payload?.meta || {} };
+      const diagram = { plan: result.project?.payload?.plan || null, upperPlan: result.project?.payload?.upperFloors?.[0] || null, meta: result.project?.payload?.meta || {}, revision:result.project?.revision };
       diagramsRef.current.set(id, diagram);
       setDiagrams((current) => ({ ...current, [id]: diagram }));
     }).catch(() => {
@@ -87,6 +88,7 @@ export default function TeamWorkspaceScreen({
       setDiagrams((current) => ({ ...current, [id]: diagram }));
     }).finally(() => diagramRequests.current.delete(id));
   }, [team.user?.id]);
+  useEffect(()=>{const stale=team.projects.filter(item=>diagramsRef.current.has(item.id)&&diagramsRef.current.get(item.id).revision!==undefined&&diagramsRef.current.get(item.id).revision!==item.revision);if(stale.length){stale.forEach(item=>diagramsRef.current.delete(item.id));setDiagrams(current=>{const next={...current};stale.forEach(item=>delete next[item.id]);return next;});}},[team.projects]);
   const visibleProjects = useMemo(() => {
     const query = projectQuery.trim().toLocaleLowerCase('ru-RU');
     const rows = team.projects.filter((item) => !query || [item.name, item.summary?.number, item.summary?.address, item.summary?.buildingType, item.updated_by].some((value) => String(value || '').toLocaleLowerCase('ru-RU').includes(query)));
@@ -275,7 +277,7 @@ export default function TeamWorkspaceScreen({
             <div className="team-project-list" aria-label="Список проектов">
               {visibleProjects.map((item) => <button key={item.id} className={`team-project-row ${selectedProject?.id === item.id ? 'selected' : ''}`} onClick={() => setSelectedProjectId(item.id)} onDoubleClick={() => onOpenProject(item.id)}>
                 <VisibleProjectScheme projectId={item.id} diagram={diagrams[item.id]} request={requestDiagram} />
-                <span className="team-project-row-main"><strong>{item.name}</strong><small>№ {item.summary?.number || '—'} · {item.summary?.buildingType || 'Дом'} · {item.summary?.area ? `${item.summary.area} м²` : 'Площадь не указана'}</small><small className="team-project-copy-date">Сохранено {formatSavedAt(item.updated_at)}</small></span>
+                <span className="team-project-row-main"><strong>{item.name}</strong><small>№ {item.summary?.number || '—'} · {item.summary?.buildingType || 'Дом'} · {(projectArea(diagrams[item.id])||Number(item.summary?.area)) ? `${projectArea(diagrams[item.id])||Number(item.summary?.area)} м²` : diagrams[item.id]?'Площадь не указана':'Расчёт площади…'}</small><small className="team-project-copy-date">Сохранено {formatSavedAt(item.updated_at)}</small></span>
                 <span className="team-project-row-tail"><b>рев. {item.revision}</b></span>
               </button>)}
               {!visibleProjects.length ? <p className="empty-state">{projectQuery ? 'По запросу проектов нет.' : 'Общих проектов пока нет.'}</p> : null}
@@ -296,7 +298,7 @@ export default function TeamWorkspaceScreen({
                   <div><dt>Почта</dt><dd>{diagrams[selectedProject.id]?.meta?.email || '—'}</dd></div>
                   <div><dt>Здание</dt><dd>{selectedProject.summary?.buildingType || '—'}</dd></div>
                   <div><dt>Этажей</dt><dd>{selectedProject.summary?.floors || '—'}</dd></div>
-                  <div><dt>Площадь</dt><dd>{selectedProject.summary?.area ? `${selectedProject.summary.area} м²` : '—'}</dd></div>
+                  <div><dt>Площадь</dt><dd>{(projectArea(diagrams[selectedProject.id])||Number(selectedProject.summary?.area)) ? `${projectArea(diagrams[selectedProject.id])||Number(selectedProject.summary?.area)} м²` : '—'}</dd></div>
                   <div><dt>Ревизия</dt><dd>{selectedProject.revision}</dd></div>
                   <div><dt>Изменил</dt><dd>{selectedProject.updated_by || '—'}</dd></div>
                 </dl>

@@ -1,3 +1,4 @@
+import {interfloorVoids} from './interfloor-voids.js';
 import {lathOverhangMm,roofCoverExtension} from './roof-lath-overhang.js';
 import {partitionMaterialQuantities,hasPartitionMaterials} from './partition-material-quantities.js';
 import {sipGableTimber} from './sip-gable-timber.js';
@@ -414,6 +415,7 @@ function calculateBuildingMetrics(project) {
   const secondMetrics = floorPlans[1]?.metrics;
   const openingWidth = Math.max(0, Number(secondPlan?.floorOpening?.width) || 0);
   const openingLength = Math.max(0, Number(secondPlan?.floorOpening?.length) || 0);
+  const voids=interfloorVoids(project.plan,secondPlan);
   const secondFloorOpeningArea = Math.min(
     Number(base?.floorArea) || 0,
     Number(secondMetrics?.floorArea) || 0,
@@ -449,9 +451,12 @@ function calculateBuildingMetrics(project) {
     ceilingArea: top.ceilingArea,
     openCeilingArea: top.openCeilingArea,
     secondFloorArea: round(
-      Math.max(0, (Number(secondMetrics?.floorArea) || 0) - secondFloorOpeningArea),
+      Math.max(0, (Number(secondMetrics?.floorArea) || 0) - voids.area),
       2,
     ),
+    secondLightOpeningArea: round(voids.secondLightArea,2),
+    secondFloorVoidArea: round(voids.area,2),
+    secondFloorVoidPerimeter: voids.perimeter,
     secondFloorOpeningArea: round(secondFloorOpeningArea, 2),
     secondFloorOpeningPerimeter: floorOpeningSummary(secondPlan,houseContourPoints(secondPlan||project.plan)).perimeter,
     secondFloorOpeningWidth: openingWidth,
@@ -466,7 +471,7 @@ function calculateBuildingMetrics(project) {
     totalUsableFloorArea: round(
       base.floorArea +
         (Number(secondMetrics?.floorArea) || 0) -
-        secondFloorOpeningArea * (secondMetrics ? 2 : 0),
+        secondFloorOpeningArea * (secondMetrics ? 2 : 0) - voids.secondLightArea,
       2,
     ),
   };
@@ -508,7 +513,7 @@ function sipSection(project, metrics, index, inputs, roofResult) {
     Number(sip.floorPanelWidth) || f.panelWidth,
     f.panelLength,
   );
-  const stairOpeningCutLength = metrics.secondFloorOpeningPerimeter || 0;
+  const stairOpeningCutLength = metrics.secondFloorVoidPerimeter || metrics.secondFloorOpeningPerimeter || 0;
   const ceilingOpeningCutLength = (topPlan.rooms || [])
     .filter((room) => room.include !== false && room.ceilingMode === "open")
     .reduce((sum, room) => sum + roomPerimeter(room), 0);
@@ -1191,7 +1196,7 @@ function roofSection(project, metrics, index, inputs, footprint) {
     : "none";
   const flatSlopePercent = flatSlopeMode === "none"
     ? 0
-    : Math.min(20, Math.max(0, Number(roof.flatSlopePercent) || 0));
+    : Math.min(100, Math.max(0, Number(roof.flatSlopePercent) || 0));
   const hasStructuralFlatGables = flatSlopeMode === "structural" && flatSlopePercent > 0;
   const eaveOverhang = hasSeparateOverhangs(roof) ? (roofOverhangValue(roof,'overhangFirstM','eaveOverhang')+roofOverhangValue(roof,'overhangSecondM','eaveOverhang'))/2 : Math.max(0, Number(roof.eaveOverhang) || 0);
   const gableOverhang = hasSeparateOverhangs(roof) ? (roofOverhangValue(roof,'overhangFrontM','gableOverhang')+roofOverhangValue(roof,'overhangBackM','gableOverhang'))/2 : Math.max(0, Number(roof.gableOverhang) || 0);

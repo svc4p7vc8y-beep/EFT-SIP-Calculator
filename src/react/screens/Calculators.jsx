@@ -477,12 +477,12 @@ function RoofConstructionPanels({
                   value={project.settings.roof.flatSlopePercent ?? 3}
                   suffix="%"
                   min={0}
-                  max={20}
+                  max={100}
                   step={0.5}
                   onChange={(value) => setSetting("roof", "flatSlopePercent", value)}
                 />
                 <NumberField label={project.settings.roof.flatSlopeMode==='structural'?'Перепад высоты стен':'Перепад высот кровли'} value={flatWallDrop(project)} suffix="м" min={0} step={.01} onChange={value=>setSetting('roof','flatWallDropM',value)}/>
-                <NumberField label="Угол наклона" value={flatSlopeAngle(project)} suffix="°" min={0} max={11.31} step={.1} onChange={value=>setSetting('roof','flatSlopeAngleDeg',value)}/>
+                <NumberField label="Угол наклона" value={flatSlopeAngle(project)} suffix="°" min={0} max={45} step={.1} onChange={value=>setSetting('roof','flatSlopeAngleDeg',value)}/>
 
                 {project.settings.roof.flatSlopeMode==='structural'?<SelectField label="Заданная высота стены" value={project.settings.roof.flatWallHeightReference||'low'} onChange={value=>setSetting('roof','flatWallHeightReference',value)} options={[{value:'high',label:'По высокому краю · подрезка панелей'},{value:'low',label:'По низкому краю · наращивание'}]}/>:null}
               </>
