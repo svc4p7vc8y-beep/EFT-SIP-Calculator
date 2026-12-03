@@ -1,3 +1,4 @@
+import {validDimensions} from '../planner/dimensions-3d.js';
 import {normalizeTechnicalAssignment} from './technical-assignment.js';
 import { exteriorHeight, partitionHeight } from '../../calculations/floor-height.js';
 import { normalizeCargoVolumes } from '../calculations/delivery-volume.js';
@@ -1058,6 +1059,7 @@ export function migrateProject(raw) {
     schemaVersion: 4,
     appVersion: REACT_PROJECT_VERSION,
     meta: { ...base.meta, ...meta, floors: requestedFloorCount },
+    dimensions3d: validDimensions(raw.dimensions3d),
     documentation: normalizeDocumentation(raw.documentation),
     plan,
     upperFloors,

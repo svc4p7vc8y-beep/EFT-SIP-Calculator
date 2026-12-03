@@ -1,0 +1,6 @@
+.dimensions-3d-controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px;color:#102956;background:#f4f7ff;border:1px solid #cbd7ed;border-radius:8px}
+.dimensions-3d-controls button{min-height:40px;min-width:40px}
+.dimensions-3d-controls small{flex-basis:100%}
+.dimensions-3d-controls details{max-height:180px;overflow:auto;flex-basis:100%}
+.dimensions-3d-controls details div{display:flex;gap:12px;align-items:center}
+.production-3d-toolbar button[aria-label="Измерить в 3D"][aria-pressed="true"]{outline:2px solid #174ab8;background:#e6edff}

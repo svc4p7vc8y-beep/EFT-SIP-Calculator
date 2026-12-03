@@ -1,3 +1,4 @@
+import {validDimensions} from '../planner/dimensions-3d.js';
 import {copyFileStamp} from '../utils/saved-at.js';
 import { createProjectWithCurrentPrices, migrateProject, ensureProjectFloorCount, normalizePlan, REACT_PROJECT_VERSION } from '../state/project-model.js';
 import {validateImportedProject} from '../state/project-import.js';
@@ -12,6 +13,7 @@ export function projectFromPlanFile(currentProject,raw) {
 
 export function createPlanTransfer(project) {
   return {
+    dimensions3d: structuredClone(validDimensions(project.dimensions3d)),
     format: 'eft-house-plan',
     schemaVersion: 4,
     appVersion: REACT_PROJECT_VERSION,
@@ -35,6 +37,7 @@ export function validatePlanTransfer(raw) {
   const plan = raw.format === 'eft-house-plan' ? raw.plan : raw.format === 'eft-project' || raw.plan ? raw.plan : null;
   if (!plan?.house || !Number(plan.house.w) || !Number(plan.house.h)) throw new Error('В файле не найден корректный план дома');
   return {
+    dimensions3d: validDimensions(raw.dimensions3d),
     plan: normalizePlan(plan),
     floors: Math.max(1, Math.min(2, Number(raw.floors || raw.meta?.floors) || 1)),
     upperFloors: Array.isArray(raw.upperFloors) ? raw.upperFloors.map(normalizePlan) : [],
@@ -53,6 +56,7 @@ export function applyPlanTransfer(project, raw) {
   const incoming = validatePlanTransfer(raw);
   const next = structuredClone(project);
   next.plan = incoming.plan;
+  next.dimensions3d = structuredClone(incoming.dimensions3d);
   for (const key of ['customer', 'address', 'buildingType', 'phone', 'email']) {
     if (incoming.meta[key] !== undefined) next.meta[key] = incoming.meta[key];
   }
