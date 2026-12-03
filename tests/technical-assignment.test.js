@@ -3,6 +3,23 @@ import assert from 'node:assert/strict';
 import {createDefaultProject,migrateProject} from '../src/react/state/project-model.js';
 import {createTechnicalAssignment,applyAssignmentType,refreshAssignmentSources,normalizeTechnicalAssignment,assignmentIssues} from '../src/react/state/technical-assignment.js';
 import {createPlanTransfer,projectFromPlanFile,applyPlanTransfer} from '../src/react/storage/plan-transfer.js';
+import {BUILDING_TYPES} from '../src/react/data/building-types.js';
+
+test('utility building template and selected document pictures survive project roundtrip safely',()=>{
+ const p=createDefaultProject();p.meta.buildingType='Хозяйственная постройка';p.meta.projectName='Бытовка с верандой';
+ assert.ok(BUILDING_TYPES.includes(p.meta.buildingType));
+ const doc=createTechnicalAssignment(p);assert.equal(doc.type,'utility');
+ assert.ok(doc.sections.some(s=>s.id==='type-utility'&&s.enabled));
+ doc.header.title='Согласованная редакция';
+ doc.images=[{id:'plan',data:'data:image/png;base64,YQ==',caption:'План',enabled:false},{id:'3d',data:'data:image/png;base64,Yg==',caption:'Вид',enabled:true}];
+ p.technicalAssignment=doc;
+ const restored=migrateProject(JSON.parse(JSON.stringify(p)));
+ assert.deepEqual(restored.technicalAssignment,doc);
+ assert.deepEqual(refreshAssignmentSources(doc,p).images,doc.images);
+ assert.deepEqual(normalizeTechnicalAssignment({...doc,images:[{id:'bad',data:'javascript:alert(1)'}]},p).images,[]);
+ assert.equal(normalizeTechnicalAssignment({...doc,images:undefined},p).images.length,0);
+ assert.equal(applyAssignmentType(doc,'residential').header.title,doc.header.title);
+});
 
 test('technical assignment is an isolated editable snapshot and building templates preserve manual content',()=>{
  const p=createDefaultProject();p.meta.projectName='Бытовка с верандой';p.meta.buildingType='Жилой дом';
