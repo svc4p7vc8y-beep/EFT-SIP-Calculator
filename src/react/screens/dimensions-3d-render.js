@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {dimensionLength} from '../planner/dimensions-3d.js';
+import {dimensionLength,dimensionDrawing} from '../planner/dimensions-3d.js';
 
 export function snapMeasurementPoint(hit,camera,rect,x,y){
  const positions=hit.object.geometry.getAttribute('position'),normal=hit.face?.normal.clone().applyMatrix3(new THREE.Matrix3().getNormalMatrix(hit.object.matrixWorld)).normalize();let best=16,point=hit.point.clone();
@@ -15,14 +15,14 @@ export function snapMeasurementPoint(hit,camera,rect,x,y){
 }
 export function drawDimensions3D(dimensions,points){
  const group=new THREE.Group();
- const add=(a,b)=>{
-  const vertices=[new THREE.Vector3(...a),new THREE.Vector3(...b)];
-  const line=new THREE.Line(new THREE.BufferGeometry().setFromPoints(vertices),new THREE.LineBasicMaterial({color:'#174ab8',depthTest:false}));line.renderOrder=100;group.add(line);
-  const canvas=document.createElement('canvas');canvas.width=512;canvas.height=96;const ctx=canvas.getContext('2d');ctx.fillStyle='#ffffff';ctx.fillRect(0,0,512,96);ctx.strokeStyle='#174ab8';ctx.lineWidth=5;ctx.strokeRect(3,3,506,90);ctx.fillStyle='#102956';ctx.font='bold 52px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(`${dimensionLength([a,b]).toLocaleString('ru-RU')} мм`,256,48);
-  const label=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(canvas),depthTest:false,sizeAttenuation:false}));label.position.copy(vertices[0]).lerp(vertices[1],.5);const scale=.32;label.scale.set(scale,scale*96/512,1);label.renderOrder=102;group.add(label);
+ const add=(a,b,offset)=>{
+  const drawing=dimensionDrawing(a,b,offset);if(!drawing)return;
+  const line=new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(drawing.segments.flat().map(p=>new THREE.Vector3(...p))),new THREE.LineBasicMaterial({color:'#111111',depthTest:false}));line.renderOrder=100;group.add(line);
+  const canvas=document.createElement('canvas');canvas.width=512;canvas.height=96;const ctx=canvas.getContext('2d');ctx.fillStyle='rgba(255,255,255,.9)';ctx.fillRect(0,0,512,96);ctx.fillStyle='#111111';ctx.font='bold 52px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(`${dimensionLength([a,b]).toLocaleString('ru-RU')} мм`,256,48);
+  const label=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(canvas),depthTest:false,sizeAttenuation:false,transparent:true}));label.position.set(...drawing.label);const scale=.25;label.scale.set(scale,scale*96/512,1);label.renderOrder=102;group.add(label);
  };
- for(const d of dimensions)add(d.a,d.b);
+ for(const d of dimensions)add(d.a,d.b,d.offsetM);
  if(points.length===2)add(...points);
- for(const point of [...dimensions.flatMap(d=>[d.a,d.b]),...points]){const marker=new THREE.Mesh(new THREE.SphereGeometry(.035,10,8),new THREE.MeshBasicMaterial({color:'#174ab8',depthTest:false}));marker.position.set(...point);marker.renderOrder=103;group.add(marker);}
+ for(const point of points){const marker=new THREE.Mesh(new THREE.SphereGeometry(.035,10,8),new THREE.MeshBasicMaterial({color:'#111111',depthTest:false}));marker.position.set(...point);marker.renderOrder=103;group.add(marker);}
  return group;
 }

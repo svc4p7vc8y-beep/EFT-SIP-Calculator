@@ -1,3 +1,4 @@
+import '../styles/plan-estimate-dialog.css';
 import {formatSavedAt} from '../utils/saved-at.js';
 import {tabletPaneWidths} from '../planner/pane-layout.js';
 import Production3DWarnings from './Production3DWarnings.jsx';
@@ -60,6 +61,7 @@ import {
   CircleDot,
   DoorOpen,
   Download,
+  ClipboardList,
   Fence,
   HousePlus,
   Layers3,
@@ -153,6 +155,7 @@ const StructuralPlanLayer=lazy(()=>import('./StructuralPlanLayer.jsx'));
 const StructuralWallEditor=lazy(()=>import('./StructuralWallEditor.jsx'));
 const PlanFullscreen3D=lazy(()=>import('./PlanFullscreen3D.jsx'));
 const EstimatePrintScreen=lazy(()=>import('./EstimateScreen.jsx'));
+const PlanEstimateDialog=lazy(()=>import('../components/PlanEstimateDialog.jsx'));
 const ParametersPanel=lazy(()=>import('./ParametersScreen.jsx'));
 const RoofMemberInspector=lazy(()=>import('./RoofMemberInspector.jsx'));
 const Plan3DElementInspector=lazy(()=>import('./Plan3DElementInspector.jsx'));
@@ -5551,6 +5554,7 @@ export default function PlanScreen({ onNavigate, planCommand, onPlanCommandHandl
     [project.plan, project.settings.piles],
   );
   const projectCalculation = useMemo(() => calculateProject(project,{nodeTypeRules:team.nodeTypeRules}), [project,team.nodeTypeRules]);
+  const [quickEstimateOpen,setQuickEstimateOpen]=useState(false);
   const planAdjustedTotal=useMemo(()=>calculateAdjustedPrice(project,projectCalculation).total,[project,projectCalculation]);
   const roofAxes=roofPlanLines(project,projectCalculation);
   const bearingChoices=useMemo(()=>selectableBearingEdges(plan),[plan]);
@@ -6115,6 +6119,7 @@ export default function PlanScreen({ onNavigate, planCommand, onPlanCommandHandl
   };
   useEffect(() => {
     const keydown = (event) => {
+      if(quickEstimateOpen)return;
       const editing =
         ["INPUT", "TEXTAREA", "SELECT"].includes(
           document.activeElement?.tagName,
@@ -6263,7 +6268,7 @@ export default function PlanScreen({ onNavigate, planCommand, onPlanCommandHandl
     };
     window.addEventListener("keydown", keydown);
     return () => window.removeEventListener("keydown", keydown);
-  }, [selected, commitPlan, commit, projectCalculation, commitFloorOpening, floorOpening, undo, redo, isPlanFullscreen, project.settings.productionCutting.roofEditor, project.settings.productionCutting.roofSupports]);
+  }, [quickEstimateOpen, selected, commitPlan, commit, projectCalculation, commitFloorOpening, floorOpening, undo, redo, isPlanFullscreen, project.settings.productionCutting.roofEditor, project.settings.productionCutting.roofSupports]);
   const toolHint =
     tool === "railing" ? "Проведите ограждение между опорами на террасе, крыльце или ступенях. Поручень цельный; промежуточные стойки добавятся автоматически." : tool === "select"
       ? "Сначала выберите элемент, затем перетаскивайте его или ручки. Пробел — «Выбор», Ctrl+Z — отмена."
@@ -6677,7 +6682,7 @@ export default function PlanScreen({ onNavigate, planCommand, onPlanCommandHandl
             <button type="button" className="remove-floor" title="Удалить 2 этаж" aria-label="Удалить 2 этаж" onClick={removeSecondFloor}><Trash2 /></button>
           </> : null}
         </div>
-        <div className="plan-price-cards" aria-label="Стоимость проекта на плане" aria-live="polite">{[["Материалы",projectCalculation.totals.materials],["Работы",projectCalculation.totals.labor],["Итого",projectCalculation.totals.total],["Изменённая цена",planAdjustedTotal]].map(([label,value])=><div key={label}><span>{label}</span><strong>{formatMoney(value)}</strong></div>)}</div>
+        <div className="plan-price-cards" aria-label="Стоимость проекта на плане" aria-live="polite">{[["Материалы",projectCalculation.totals.materials],["Работы",projectCalculation.totals.labor],["Итого",projectCalculation.totals.total],["Изменённая цена",planAdjustedTotal]].map(([label,value])=><div key={label}><span>{label}</span><strong>{formatMoney(value)}</strong></div>)}{!(isPhone&&isPlanFullscreen)?<button type="button" className="plan-quick-estimate" aria-label="Посмотреть смету поверх плана" title="Посмотреть смету" onClick={()=>setQuickEstimateOpen(true)}><ClipboardList size={20}/></button>:null}</div>
         <button type="button" className="plan-status-fullscreen" aria-label={isPlanFullscreen ? 'Свернуть план' : 'План во весь экран'} aria-pressed={isPlanFullscreen} onClick={() => { if (!isPlanFullscreen && window.innerWidth <= 760) setShowFullscreenInspector(false); setIsPlanFullscreen((value) => !value); }}>{isPlanFullscreen ? <Minimize2 /> : <Maximize2 />}<span>{isPlanFullscreen ? 'Свернуть' : 'Во весь экран'}</span></button>
 
       </div>
@@ -6793,7 +6798,7 @@ export default function PlanScreen({ onNavigate, planCommand, onPlanCommandHandl
               <Redo2 />
             </button>
             </div>
-            <div className="canvas-view-actions">
+            <div className="canvas-view-actions">{isPhone&&isPlanFullscreen?<button type="button" aria-label="Посмотреть смету поверх плана" title="Посмотреть смету" onClick={()=>setQuickEstimateOpen(true)}><ClipboardList size={20}/></button>:null}
             <button title={showFullscreenInspector?'Скрыть параметры':'Показать параметры'} aria-label={showFullscreenInspector?'Скрыть параметры':'Показать параметры'} onClick={()=>setShowFullscreenInspector(v=>!v)}><ListTree/></button>
             <button
               title={isPlanFullscreen ? "Свернуть поле плана" : "Развернуть поле плана на весь экран"}
@@ -7021,6 +7026,7 @@ export default function PlanScreen({ onNavigate, planCommand, onPlanCommandHandl
         />
       </div>
       {frameWall!==null?createPortal(<Suspense fallback={<p>Загружаю каркас…</p>}><StructuralWallEditor key={`${activeFloor}:${frameWall}`} floor={activeFloor} wallId={frameWall} initialTool={frameTool} onClose={()=>setFrameWall(null)}/></Suspense>,document.body):null}
+      {quickEstimateOpen?createPortal(<Suspense fallback={<p role="status">Загружаю смету…</p>}><PlanEstimateDialog project={project} calculation={projectCalculation} onClose={()=>setQuickEstimateOpen(false)}/></Suspense>,document.fullscreenElement||document.body):null}
       {directEstimatePrint ? <Suspense fallback={null}><div className="plan-estimate-print-host"><EstimatePrintScreen directPrint onDirectPrintDone={finishEstimatePrint} /></div></Suspense> : null}
     </div>
   );

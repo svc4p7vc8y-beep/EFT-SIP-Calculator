@@ -1227,6 +1227,7 @@ function roofSection(project, metrics, index, inputs, footprint) {
         pitched = pitchedContourRoof(footprint.points, {
           shape: mainRoofShape, axis: roofAxes.ridgeAxis, eave: eaveOverhang, gable: gableOverhang,
           ridgeHeight: Number(roof.ridgeHeight) || 0, overhangs: roof,
+          guidePoints: footprint.included.length ? houseContourPoints(metrics.floorPlans?.at(-1)?.plan || project.plan) : undefined,
         });
         const area = round(facetedRoofArea({ ...pitched, maxHeight: 1 }, 1), 2);
         const projected = contourProjectedArea(pitched.facets.map(f => f.vertices.map(p => [p.x * 1000, p.y * 1000])));

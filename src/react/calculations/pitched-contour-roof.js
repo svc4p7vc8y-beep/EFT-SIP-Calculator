@@ -92,13 +92,13 @@ function teeFrame(points, shape, eave, gable, footprint = points, edgeOverrides)
     const transform = p => ({ x: transpose ? p.y : p.x, y: sign * (transpose ? p.x : p.y) });
     const local = points.map(transform);
     const levels = [...new Set(local.map(p => p.y))].sort((a, b) => a - b);
-    if (levels.length !== 3) continue;
-    const [front, shoulder, tip] = levels;
+    if (![3,4].includes(levels.length)) continue;
+    const front=levels[0], firstShoulder=levels[1], shoulder=levels.at(-2), tip=levels.at(-1);
     const span = y => local.filter((p, i) => {
       const q = local[(i + 1) % local.length];
       return (p.y < y && q.y > y) || (q.y < y && p.y > y);
     }).map(p => p.x).sort((a, b) => a - b);
-    const trunk = span((front + shoulder) / 2), wing = span((shoulder + tip) / 2);
+    const trunk = span((front + firstShoulder) / 2), wing = span((shoulder + tip) / 2);
     if (trunk.length !== 2 || wing.length !== 2 || wing[0] <= trunk[0] + EPS || wing[1] >= trunk[1] - EPS) continue;
     const hip = shape === 'hip';
     const end = hip ? eave : gable;
@@ -107,11 +107,15 @@ function teeFrame(points, shape, eave, gable, footprint = points, edgeOverrides)
       const q = actual[(i + 1) % actual.length];
       return edgeOverrides?.[i] ?? (p.y === tip && q.y === tip || p.x === q.x && trunk.includes(p.x) ? end : eave);
     }));
-    const center = (front + shoulder) / 2;
-    const rise = (shoulder - front) / 2;
+    // Different shoulder levels are valid. Shared terraces can extend the main
+    // eave, but must not erase the branch ridge located by the wall contour.
+    const mainEnds=actual.filter(p=>Math.abs(p.x-trunk[0])<EPS||Math.abs(p.x-trunk[1])<EPS).map(p=>p.y);
+    const mainFront=Math.min(front,...mainEnds),mainShoulder=Math.max(shoulder,...mainEnds);
+    const center = (mainFront + mainShoulder) / 2;
+    const rise = (mainShoulder - mainFront) / 2;
     const wingCenter = (wing[0] + wing[1]) / 2;
     const wingFactor = 2 * rise / (wing[1] - wing[0]);
-    const trunkPlanes = [[0, 1, -front], [0, -1, shoulder]];
+    const trunkPlanes = [[0, 1, -mainFront], [0, -1, mainShoulder]];
     const wingPlanes = [[1, 0, -wing[0]], [-1, 0, wing[1]]];
     if (hip) {
       const left = rise / Math.min(rise,wingCenter-trunk[0]);
@@ -134,7 +138,7 @@ function teeFrame(points, shape, eave, gable, footprint = points, edgeOverrides)
   return null;
 }
 
-export function pitchedContourRoof(points, { shape, axis, eave, gable, ridgeHeight, overhangs = {} }) {
+export function pitchedContourRoof(points, { shape, axis, eave, gable, ridgeHeight, overhangs = {}, guidePoints }) {
   const clean = clipping.union(ring(points));
   if (clean.length !== 1 || clean[0].length !== 1) throw new Error('Для крыши нужен единый внешний контур.');
   const contour = clean[0][0].slice(0, -1).map(([x, y]) => ({ x, y }));
@@ -143,8 +147,8 @@ export function pitchedContourRoof(points, { shape, axis, eave, gable, ridgeHeig
   const simple = orthogonalGuide(guide);
   const bounds = boundsOf(simple);
   const l = lRoofFrame(guide.length===contour.length && guide.every((p,i)=>p.x===simple[i].x&&p.y===simple[i].y) ? points : simple, shape);
-  let frame;
-  if (l) {
+  let frame=guidePoints?.length?teeFrame(orthogonalGuide(withoutBays(guidePoints)),shape,eave,gable,contour,edgeOverrides):null;
+  if (!frame && l) {
     const missing = [[bounds.x, bounds.y], [bounds.x2, bounds.y], [bounds.x, bounds.y2], [bounds.x2, bounds.y2]]
       .find(([x, y]) => !simple.some(p => p.x === x && p.y === y));
     const extend = points => roofOutline(points, eave, eave, points.map((p, i) => {

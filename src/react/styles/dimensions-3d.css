@@ -4,3 +4,5 @@
 .dimensions-3d-controls details{max-height:180px;overflow:auto;flex-basis:100%}
 .dimensions-3d-controls details div{display:flex;gap:12px;align-items:center}
 .production-3d-toolbar button[aria-label="Измерить в 3D"][aria-pressed="true"]{outline:2px solid #174ab8;background:#e6edff}
+
+.dimensions-3d-controls details div{flex-wrap:wrap}.dimensions-3d-controls input[type="number"]{width:90px;min-height:40px}
