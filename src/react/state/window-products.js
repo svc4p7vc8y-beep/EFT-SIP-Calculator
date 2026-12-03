@@ -200,7 +200,7 @@ export function windowConstructionKey(product){
  return JSON.stringify([product.shape,product.sectionAxis||'vertical',(product.sections||[]).map(s=>[s.openingMode,s.hardwareSystem||null]),product.profile,product.glazing,product.sealColor,product.glazingBead,product.supportProfile]);
 }
 export function resizeWindowProduct(product,patch){
- const next={...product,...patch},changed=['widthMm','baseWidthMm','heightMm','leftHeightMm','rightHeightMm','apexPosition'].some(k=>Object.hasOwn(patch,k)&&patch[k]!==product[k]);
+ const next={...product,...patch},changed=['widthMm','baseWidthMm','heightMm','leftHeightMm','rightHeightMm','apexPosition'].some(k=>Object.hasOwn(patch,k)&&Math.abs(Number(patch[k])-Number(product[k]))>.001);
  if(!changed)return next;
  const oldSpan=Number(product.sectionAxis==='horizontal'?product.heightMm:product.widthMm||product.baseWidthMm),span=Number(next.sectionAxis==='horizontal'?next.heightMm:next.widthMm||next.baseWidthMm);if(!patch.sections&&oldSpan>0&&span>0&&span!==oldSpan)next.sections=product.sections.map(s=>s.widthMm?{...s,widthMm:s.widthMm*span/oldSpan}:s);
  const item=sourceItem(product),number=item?.number;
