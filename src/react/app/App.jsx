@@ -1,3 +1,4 @@
+import {formatSavedAt} from '../utils/saved-at.js';
 import {saveProjectFile} from '../storage/save-project-file.js';
 import {readRecoveryProjects} from '../state/workspace-storage.js';
 import ProjectTabScroller from '../components/ProjectTabScroller.jsx';
@@ -43,7 +44,7 @@ import {
 import { useProject } from "../state/ProjectContext.jsx";
 import { APP_VERSION } from '../data/app-version.js';
 import {edgeMenuSwipe} from '../planner/mobile-viewport.js';
-import { normalizedProjectFilename, suggestedProjectFilename } from '../export/project-file-name.js';
+import { normalizedProjectFilename, datedProjectFilename } from '../export/project-file-name.js';
 import { priceCatalogFingerprint, showLocalPriceChangeNotice } from '../state/price-change-notice.js';
 import { isPriceEditorUnlocked, verifyPricePasscode, setPriceEditorUnlocked } from '../security/price-access.js';
 import { calculateProject } from "../calculations/estimate-engine.js";
@@ -472,7 +473,7 @@ export function App() {
   };
 
   const saveProject = () => {
-    setSaveFileName(suggestedProjectFilename(project.meta));
+    setSaveFileName(datedProjectFilename(project.meta));
     setSaveFileError('');
     setSaveFileOpen(true);
     setMenuOpen(false);
@@ -484,7 +485,7 @@ export function App() {
       const result = await team.saveProject(project, true);
       checkpoint();
       await team.refresh().catch(() => {});
-      setNotice(`Изменения применены в общем проекте · ревизия ${result.revision}`);
+      setNotice(`Изменения применены в общем проекте · ревизия ${result.revision} · ${formatSavedAt(new Date())}`);
     } catch (error) { setNotice(`Не удалось применить изменения: ${error.message}`); }
     finally { setApplyProjectBusy(false); }
   };
@@ -496,7 +497,7 @@ export function App() {
       const result=await downloadProject(project, saveFileName, downloadOnly);
       checkpoint();
       setSaveFileOpen(false);
-      setNotice(result.mode==='file'?`Файл ${result.filename} записан и проверен в выбранной папке.`:`Файл ${result.filename} передан в загрузки браузера. Проверьте список загрузок.`);
+      setNotice(result.mode==='file'?`Файл ${result.filename} записан и проверен в выбранной папке · ${formatSavedAt(new Date())}.`:`Файл ${result.filename} передан в загрузки браузера · ${formatSavedAt(new Date())}. Проверьте список загрузок.`);
     } catch (error) {
       setSaveFileError(error?.name==='AbortError'?'Сохранение отменено. Можно повторить или скачать файл через браузер.':`Не удалось подтвердить запись файла. ${error?.message||''} Нажмите «Скачать через браузер» для резервного способа сохранения.`);
     } finally {
@@ -505,7 +506,7 @@ export function App() {
   };
 
   const shareProject = async () => {
-    const file = createProjectFile(project, suggestedProjectFilename(project.meta));
+    const file = createProjectFile(project, datedProjectFilename(project.meta));
     try {
       if (navigator.share && (!navigator.canShare || navigator.canShare({ files: [file] }))) {
         await navigator.share({ files: [file], title: file.name });
@@ -1059,7 +1060,7 @@ export function App() {
                       </small>
                     </span>
                     <time>
-                      {new Date(backup.savedAt).toLocaleString("ru-RU")}
+                      {`Копия от ${formatSavedAt(backup.savedAt)}`}
                     </time>
                   </button>
                 ))}

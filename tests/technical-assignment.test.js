@@ -1,9 +1,24 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createDefaultProject,migrateProject} from '../src/react/state/project-model.js';
-import {createTechnicalAssignment,applyAssignmentType,refreshAssignmentSources,normalizeTechnicalAssignment,assignmentIssues} from '../src/react/state/technical-assignment.js';
+import {createTechnicalAssignment,applyAssignmentType,refreshAssignmentSources,normalizeTechnicalAssignment,assignmentIssues,assignmentSources} from '../src/react/state/technical-assignment.js';
 import {createPlanTransfer,projectFromPlanFile,applyPlanTransfer} from '../src/react/storage/plan-transfer.js';
 import {BUILDING_TYPES} from '../src/react/data/building-types.js';
+
+test('assignment deck scope follows actual enabled terraces and repairs old derived rows while retaining manual terms',()=>{
+ const p=createDefaultProject();p.services.terrace=true;p.settings.terrace.deckBoard='28x145';
+ p.plan.platforms=[{id:'a',name:'Веранда',kind:'terrace',w:10.15,h:2.08,deckEnabled:false}];
+ let source=assignmentSources(p);assert.equal(source.deck.scope,'excluded');assert.match(source.deck.value,/отключён/);assert.match(source.terraces.value,/Настил: нет/);
+ const doc=createTechnicalAssignment(p),row=doc.sections.find(s=>s.id==='terrace').rows.find(r=>r.id==='deck');
+ Object.assign(row,{value:'28 × 145 мм',scope:'included',sourceValue:'28 × 145 мм',sourceScope:'included'});
+ const fixed=normalizeTechnicalAssignment(doc,p).sections.find(s=>s.id==='terrace').rows.find(r=>r.id==='deck');
+ assert.equal(fixed.scope,'excluded');assert.match(fixed.value,/отключён/);
+ row.manual=true;row.scopeManual=true;assert.equal(normalizeTechnicalAssignment(doc,p).sections.find(s=>s.id==='terrace').rows.find(r=>r.id==='deck').scope,'included');
+ p.plan.platforms.push({id:'b',name:'Крыльцо у входа',kind:'porch',w:2,h:1,deckEnabled:true});
+ source=assignmentSources(p);assert.equal(source.deck.scope,'included');assert.match(source.deck.value,/28 × 145 мм/);assert.match(source.deck.value,/Крыльцо у входа/);assert.doesNotMatch(source.deck.value,/Веранда/);
+ p.settings.terrace.deckBoard='none';assert.equal(assignmentSources(p).deck.scope,'excluded');
+ p.settings.terrace.deckBoard='28x145';p.services.terrace=false;assert.equal(assignmentSources(p).deck.scope,'excluded');
+});
 
 test('utility building template and selected document pictures survive project roundtrip safely',()=>{
  const p=createDefaultProject();p.meta.buildingType='Хозяйственная постройка';p.meta.projectName='Бытовка с верандой';

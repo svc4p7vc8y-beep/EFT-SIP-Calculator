@@ -1099,7 +1099,7 @@ export function migrateProject(raw) {
       },
       terrace: {
         ...base.settings.terrace,
-        deckBoard: raw.settings?.terrace?.deckBoard === '28x145' ? '28x145' : '45x145',
+        deckBoard: ['none','28x145'].includes(raw.settings?.terrace?.deckBoard) ? raw.settings.terrace.deckBoard : '45x145',
       },
       nodeFasteners: {
         ...base.settings.nodeFasteners,

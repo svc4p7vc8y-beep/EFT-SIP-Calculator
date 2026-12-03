@@ -7752,3 +7752,5 @@ select,
  .plan-screen-v2 .plan-pane-resizer{z-index:12;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
  .plan-screen-v2 .plan-pane-resizer::before{content:'';position:absolute;inset:0 -9px;touch-action:none}
 }
+
+.team-project-row-main small.team-project-copy-date{white-space:normal;overflow:visible;overflow-wrap:anywhere}

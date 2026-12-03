@@ -1,3 +1,4 @@
+import {formatSavedAt} from '../utils/saved-at.js';
 import {useEffect,useState} from 'react';
 import {readRecoveryProjects} from '../state/workspace-storage.js';
 import {FolderOpen,RefreshCw,HardDriveDownload} from 'lucide-react';
@@ -34,12 +35,12 @@ export default function LocalBackupScreen(){
   return <div className="screen local-backup-screen"><ScreenHeader title="Резервные копии" description="Проекты и прайс в папке на вашем компьютере"/>
     <section className="panel local-backup-panel"><h2>Автоматические копии на этом устройстве</h2>
       <p>Открытые проекты сохраняются при изменениях, независимо от сервера. Эти копии также доступны в «Истории проектов». Для отдельных файлов на диске подключите папку ниже. При очистке данных браузера локальные копии удаляются.</p>
-      <div className="local-backup-list">{recovery.map(record=><div className="local-backup-row" key={record.backupId||record.savedAt}><div><strong>Проект № {record.meta?.projectNum||'без номера'}</strong><small>{record.automaticRecovery?'Автоматическая копия':'Ручная копия'} · {new Date(record.savedAt).toLocaleString('ru-RU')}</small></div><button className="button secondary" onClick={()=>openRecovery(record)} disabled={!hydrated}>Открыть проект</button></div>)}</div>
+      <div className="local-backup-list">{recovery.map(record=><div className="local-backup-row" key={record.backupId||record.savedAt}><div><strong>Проект № {record.meta?.projectNum||'без номера'}</strong><small>{record.automaticRecovery?'Автоматическая копия':'Ручная копия'} · {formatSavedAt(record.savedAt)}</small></div><button className="button secondary" onClick={()=>openRecovery(record)} disabled={!hydrated}>Открыть проект</button></div>)}</div>
       {!recovery.length?<p>Копии появятся автоматически во время работы с проектом.</p>:null}
     </section>
     <section className={`panel local-backup-panel current-project-backup ${backup.currentSaved?'is-saved':''}`} aria-label="Резерв текущего проекта">
       <h2>Текущий проект: {backup.currentName}</h2>
-      <p role="status">{backup.currentSaved?`Текущая версия сохранена в папку на устройстве. Файл проверен ${new Date(backup.currentCheckedAt).toLocaleTimeString('ru-RU')}.`:!backup.handle?'Для файловой резервной копии выберите папку ниже. Рабочая вкладка сохраняется отдельно в браузере.':backup.permission!=='granted'?'Разрешите запись в папку для сохранения этого проекта.':'Текущая версия ещё не подтверждена в папке. Выполняется автоматическое сохранение; можно сохранить сейчас.'}</p>
+      <p role="status">{backup.currentSaved?`Текущая версия сохранена в папку на устройстве. Последняя копия: ${formatSavedAt(backup.currentRecord?.savedAt)}. Файл проверен ${formatSavedAt(backup.currentCheckedAt)}.`:!backup.handle?'Для файловой резервной копии выберите папку ниже. Рабочая вкладка сохраняется отдельно в браузере.':backup.permission!=='granted'?'Разрешите запись в папку для сохранения этого проекта.':'Текущая версия ещё не подтверждена в папке. Выполняется автоматическое сохранение; можно сохранить сейчас.'}</p>
       {backup.currentRecord?<p className="local-backup-path"><strong>Файл:</strong> {backup.handle.name} / EFT-резерв / Проекты / {backup.currentRecord.filename}</p>:null}
       <button type="button" className="button primary" onClick={backup.saveCurrent} disabled={!hydrated||!backup.handle||backup.permission!=='granted'||backup.busy}><HardDriveDownload/>Сохранить текущий проект на устройство</button>
     </section>
@@ -58,7 +59,7 @@ export default function LocalBackupScreen(){
     </section>
     {error?<p className="notice" role="status">{error}</p>:null}
     <section className="panel local-backup-panel"><h2>Сохранённые версии</h2><p>Проекты можно открыть здесь или через «Открыть план» → файл .eft.json из резервной папки. Проекты и прайсы открываются без сервера. Прайсы сохраняются отдельно и внутри рабочих проектов; для восстановления прайса разблокируйте редактор в разделе «Прайс-лист». Файлы изображений и PDF на сервере в этот резерв не входят.</p>
-      <div className="local-backup-list">{records.slice(0,60).map(record=><div className="local-backup-row" key={`${record.key}:${record.hash}:${record.sourceVersion}`}><div><strong>{record.name}</strong><small>{record.key===backup.currentKey?'Текущий проект · ':''}{kinds[record.kind]} · {new Date(record.savedAt).toLocaleString('ru-RU')}</small></div>{['project','library','server'].includes(record.kind)?<button className="button secondary" onClick={()=>open(record)} disabled={opening||!hydrated||backup.permission!=='granted'}>Открыть проект</button>:record.kind==='price'?<button className="button secondary" onClick={()=>restorePrice(record)} disabled={opening||!hydrated||backup.permission!=='granted'}>Применить прайс к проекту</button>:null}</div>)}</div>
+      <div className="local-backup-list">{records.slice(0,60).map(record=><div className="local-backup-row" key={`${record.key}:${record.hash}:${record.sourceVersion}`}><div><strong>{record.name}</strong><small>{record.key===backup.currentKey?'Текущий проект · ':''}{kinds[record.kind]} · {formatSavedAt(record.savedAt)}</small></div>{['project','library','server'].includes(record.kind)?<button className="button secondary" onClick={()=>open(record)} disabled={opening||!hydrated||backup.permission!=='granted'}>Открыть проект</button>:record.kind==='price'?<button className="button secondary" onClick={()=>restorePrice(record)} disabled={opening||!hydrated||backup.permission!=='granted'}>Применить прайс к проекту</button>:null}</div>)}</div>
       {!records.length?<p>После подключения папки здесь появятся резервные копии.</p>:null}{records.length>60?<p>Показаны последние 60 файлов. Остальные версии находятся в выбранной папке.</p>:null}
     </section>
   </div>;

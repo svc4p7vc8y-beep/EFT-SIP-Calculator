@@ -1,3 +1,4 @@
+import {formatSavedAt} from '../utils/saved-at.js';
 import {tabletPaneWidths} from '../planner/pane-layout.js';
 import Production3DWarnings from './Production3DWarnings.jsx';
 import {repeatedWindowOpening,addRepeatedWindow} from '../state/repeat-window.js';
@@ -5212,7 +5213,7 @@ function PlanLibraryModal({ entries, syncState, onRefresh, onClose, onOpen, onEd
               <article className="plan-library-card" key={entry.id}>
                 <PlanLibraryThumbnail plan={savedPlan} />
                 <div className="plan-library-card-body">
-                  <div className="plan-library-card-title"><div><strong>{entry.name}</strong><small>{entry.preset ? "Готовый шаблон" : entry.savedAt ? new Date(entry.savedAt).toLocaleString("ru-RU", { dateStyle: "short", timeStyle: "short" }) : "Старый эскиз"}</small></div><div className={`plan-library-total${entry.priceMode === "current" ? " current" : ""}`}><span>{entry.priceMode === "current" ? "По текущему прайсу" : "Итого"}</span><strong>{entry.priceSnapshot?.total ? formatMoney(entry.priceSnapshot.total) : "После пересчёта"}</strong></div></div>
+                  <div className="plan-library-card-title"><div><strong>{entry.name}</strong><small>{entry.preset ? "Готовый шаблон" : entry.savedAt ? `Сохранено ${formatSavedAt(entry.savedAt)}` : "Старый эскиз"}</small></div><div className={`plan-library-total${entry.priceMode === "current" ? " current" : ""}`}><span>{entry.priceMode === "current" ? "По текущему прайсу" : "Итого"}</span><strong>{entry.priceSnapshot?.total ? formatMoney(entry.priceSnapshot.total) : "После пересчёта"}</strong></div></div>
                   <div className="plan-library-parameters">
                     <span><small>Габариты</small><b>{formatNumber(savedPlan.house.w, 2)} × {formatNumber(savedPlan.house.h, 2)} м</b></span>
                     <span><small>Площадь</small><b>{formatNumber(area)} м²</b></span>
@@ -5939,7 +5940,7 @@ export default function PlanScreen({ onNavigate, planCommand, onPlanCommandHandl
     setLibraryPlans(stored);
     attachLibrary(activeTabId, entry.id);
     setEditingLibraryId(entry.id);
-    setTransferStatus(existing ? `План «${name}» обновлён в библиотеке` : `План «${name}» сохранён вместе с параметрами и ценой`);
+    setTransferStatus(existing ? `План «${name}» обновлён в библиотеке · ${formatSavedAt(new Date())}` : `План «${name}» сохранён вместе с параметрами и ценой · ${formatSavedAt(new Date())}`);
   };
   useEffect(() => {
     if (!planCommand) return;

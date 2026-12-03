@@ -1,3 +1,4 @@
+import {platformDeckEnabled} from '../calculations/platform-deck-frame.js';
 import {FACADE_SIDES} from '../calculations/house-elevations.js';
 import {normalizeEstimateImages} from './estimate-images.js';
 // A contract document is an editable snapshot; it never writes construction settings.
@@ -23,8 +24,9 @@ export function assignmentSources(project){
  add('roof','Основная кровля',join([label(roof.shape),label(roof.type),roof.shape==='flat'?`Уклон ${roof.flatSlopePercent??''}%`:'',label(roof.covering)]),services.roof);
  add('rafters','Стропильная система',join([roof.rafterSection?`Доска ${roof.rafterSection.replace('x',' × ')} мм`:'',roof.rafterStep?`Шаг ${mm(roof.rafterStep)}`:'']),services.roof);
  add('overhangs','Свесы',join([roof.eaveOverhang!==undefined?`Карнизный ${mm(roof.eaveOverhang)}`:'',roof.gableOverhang!==undefined?`Фронтонный ${mm(roof.gableOverhang)}`:'']),services.roof);
- add('terraces','Террасы и крыльцо',(plan.platforms||[]).filter(p=>p.include!==false).map((p,i)=>join([`${i+1}. ${p.kind==='porch'?'Крыльцо':'Терраса'}`,`${mm(p.w)} × ${mm(p.h)}`,`Настил: ${p.deckEnabled===false?'нет':'да'}`,`Лаги: ${p.joistsEnabled===false?'нет':'да'}`,p.steps!==undefined?`Ступеней: ${p.steps}`:'',p.roof?`Кровля: ${label(p.roof.mode)}`:''])).join('\n')||'В плане не добавлены',services.terrace);
- add('deck','Настил веранды',settings.terrace?.deckBoard?`${settings.terrace.deckBoard.replace('x',' × ')} мм`:'',services.terrace);
+ add('terraces','Террасы и крыльцо',(plan.platforms||[]).filter(p=>p.include!==false).map((p,i)=>join([`${i+1}. ${p.kind==='porch'?'Крыльцо':'Терраса'}`,`${mm(p.w)} × ${mm(p.h)}`,`Настил: ${platformDeckEnabled(p,settings.terrace)?'да':'нет'}`,`Лаги: ${p.joistsEnabled===false?'нет':'да'}`,p.steps!==undefined?`Ступеней: ${p.steps}`:'',p.roof?`Кровля: ${label(p.roof.mode)}`:''])).join('\n')||'В плане не добавлены',services.terrace);
+ const deckPlatforms=(plan.platforms||[]).filter(p=>p.include!==false&&platformDeckEnabled(p,settings.terrace));
+ add('deck','Настил веранды',deckPlatforms.length?join([`${(settings.terrace?.deckBoard||'45x145').replace('x',' × ')} мм`,...deckPlatforms.map(p=>p.name||(p.kind==='porch'?'Крыльцо':'Терраса'))]):'Нет · настил отключён',Boolean(services.terrace&&deckPlatforms.length));
  add('supports','Столбы, балки, фермы, узлы','Сечения, отметки, привязки и опирание — по согласованной схеме',services.roof);
  add('openings','Окна и двери',[plan,...(project.upperFloors||[])].flatMap((floor,fi)=>(floor.openings||[]).map(o=>({...o,floor:fi+1}))).map((o,i)=>`${i+1}. Этаж ${o.floor}, ${o.type==='window'?'окно':'дверь'}: ${mm(o.width)} × ${mm(o.height)}; поставка ${o.includeInEstimate===false?'выключена':services.openings===false?'выключена в составе расчёта':'по спецификации'}`).join('\n')||'В плане не добавлены',services.openings);
  for(const[id,title,service]of [['electric','Электрика','engineeringElectric'],['water','Водоснабжение','engineeringPlumbing'],['sewer','Канализация','engineeringSewerage'],['heating','Отопление','engineeringHeating'],['ventilation','Вентиляция','engineeringVentilation'],['internal','Внутренняя отделка','internalFinish'],['external','Наружная отделка','externalFinish'],['delivery','Доставка и разгрузка','delivery']])add(id,title,'',services[service]);
@@ -52,7 +54,14 @@ export function applyAssignmentType(raw,type){
 export function normalizeTechnicalAssignment(raw,project){
  if(!raw||typeof raw!=='object'||!Array.isArray(raw.sections))return createTechnicalAssignment(project);
  const base=createTechnicalAssignment(project,raw.type);
- return {...base,...raw,schemaVersion:1,type:base.type,images:normalizeEstimateImages(raw.images).map(image=>({...image,enabled:raw.images.find(item=>item?.id===image.id)?.enabled!==false})),showPlan:raw.showPlan!==false,facadeSides:FACADE_SIDES.map(([id])=>id).filter(id=>Array.isArray(raw.facadeSides)&&raw.facadeSides.includes(id)),showSignatures:raw.showSignatures!==false,showScope:raw.showScope!==false,note:text(raw.note),header:Object.fromEntries(Object.keys(base.header).map(k=>[k,text(raw.header?.[k]??base.header[k])])),sections:raw.sections.filter(s=>s&&typeof s==='object'&&typeof s.id==='string').map(s=>({...s,title:text(s.title),enabled:s.enabled!==false,rows:(Array.isArray(s.rows)?s.rows:[]).filter(r=>r&&typeof r.id==='string').map(r=>({...r,label:text(r.label),value:text(r.value),notes:text(r.notes),enabled:r.enabled!==false,scope:['included','excluded','agree'].includes(r.scope)?r.scope:'agree'}))}))};
+ const doc={...base,...raw,schemaVersion:1,type:base.type,images:normalizeEstimateImages(raw.images).map(image=>({...image,enabled:raw.images.find(item=>item?.id===image.id)?.enabled!==false})),showPlan:raw.showPlan!==false,facadeSides:FACADE_SIDES.map(([id])=>id).filter(id=>Array.isArray(raw.facadeSides)&&raw.facadeSides.includes(id)),showSignatures:raw.showSignatures!==false,showScope:raw.showScope!==false,note:text(raw.note),header:Object.fromEntries(Object.keys(base.header).map(k=>[k,text(raw.header?.[k]??base.header[k])])),sections:raw.sections.filter(s=>s&&typeof s==='object'&&typeof s.id==='string').map(s=>({...s,title:text(s.title),enabled:s.enabled!==false,rows:(Array.isArray(s.rows)?s.rows:[]).filter(r=>r&&typeof r.id==='string').map(r=>({...r,label:text(r.label),value:text(r.value),notes:text(r.notes),enabled:r.enabled!==false,scope:['included','excluded','agree'].includes(r.scope)?r.scope:'agree'}))}))};
+ // Repair the old derived deck row without replacing deliberately edited contract terms.
+ const source=assignmentSources(project).deck;
+ for(const section of doc.sections)for(const row of section.rows)if(row.sourceKey==='deck'){
+  if(!row.manual){row.value=source.value;row.sourceValue=source.value;}
+  if(!row.scopeManual){row.scope=source.scope;row.sourceScope=source.scope;}
+ }
+ return doc;
 }
 export function refreshAssignmentSources(raw,project){
  const doc=normalizeTechnicalAssignment(raw,project),sources=assignmentSources(project);

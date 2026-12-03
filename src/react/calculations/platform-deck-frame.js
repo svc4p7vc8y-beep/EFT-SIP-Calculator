@@ -1,5 +1,8 @@
 import { normalizeTerracePlatform } from '../../calculations/terrace-model.js';
 
+// Shared switch for estimate, 3D and the contract document. Per-platform overrides remain saved.
+export const platformDeckEnabled = (platform, settings) => settings?.deckBoard !== 'none' && platform?.deckEnabled !== false;
+
 export const PLATFORM_FRAME_PROFILE = '50×150';
 export const PLATFORM_FRAME_BOARD_WIDTH_MM = 50;
 export const PLATFORM_FRAME_BOARD_DEPTH_MM = 150;

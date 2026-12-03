@@ -5,6 +5,7 @@ import {downloadMissingServerBackups} from '../src/react/cloud/backup-server.js'
 import {createDefaultProject} from '../src/react/state/project-model.js';
 import {validateImportedProject} from '../src/react/state/project-import.js';
 import {workspaceBackupEntries,orderedBackupRecords} from '../src/react/storage/backup-workspace.js';
+import {copyFileStamp} from '../src/react/utils/saved-at.js';
 
 class Directory {
   constructor(name='backup'){this.name=name;this.dirs=new Map();this.files=new Map();this.writes=[];this.fail=false;}
@@ -28,6 +29,7 @@ const entry={key:'local:1',name:'Дом / тест',kind:'project',data:projectB
 test('folder backup deduplicates content and retains previous versions and deleted projects',async()=>{
   const directory=new Directory();
   const first=await appendFolderBackups(directory,[entry]);
+  assert.ok(first.records[0].filename.includes(copyFileStamp(first.records[0].savedAt)));
   assert.equal(first.added,1);validateImportedProject(await readFolderBackup(directory,first.records[0]));
   assert.equal((await appendFolderBackups(directory,[entry])).added,0);
   const updated={...entry,data:{...entry.data,meta:{...project.meta,projectName:'Изменённый'}}};

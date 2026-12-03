@@ -1838,7 +1838,7 @@ export default function Calculators({ type, onNavigate }) {
       {type === "terrace" ? (
         <>
           <Panel title="Материал настила">
-            <SelectField label="Террасная доска" value={project.settings.terrace?.deckBoard||'45x145'} options={[{value:'45x145',label:'45×145 мм · существующий материал'},{value:'28x145',label:'28×145 мм · строганая'}]} onChange={value=>setSetting('terrace','deckBoard',value)}/>
+            <SelectField label="Террасная доска" value={project.settings.terrace?.deckBoard||'45x145'} options={[{value:'none',label:'Нет · без настила'},{value:'45x145',label:'45×145 мм · существующий материал'},{value:'28x145',label:'28×145 мм · строганая'}]} onChange={value=>setSetting('terrace','deckBoard',value)}/>
             {project.settings.terrace?.deckBoard==='28x145'?<p className="inspector-note">Длина закупки = площадь настила ÷ 0,145 м × запас; базовая цена 175 ₽/м.п. Расчёт без зазора между досками. Закупочную длину и цену можно поправить в ведомости.</p>:null}
           </Panel>
           <div className="stats-row">

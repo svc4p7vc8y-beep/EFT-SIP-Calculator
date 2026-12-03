@@ -1,3 +1,4 @@
+import {copyFileStamp} from '../utils/saved-at.js';
 export const BACKUP_DIRECTORY='EFT-резерв';
 const MANIFEST='Каталог.json';
 const directories={project:'Проекты',library:'Библиотека',folder:'Папки',price:'Прайс',server:'Серверные проекты'};
@@ -58,7 +59,8 @@ export async function appendFolderBackups(handle,entries) {
     const existing=catalog.records.find(record=>record.key===entry.key&&record.hash===hash&&record.sourceVersion===sourceVersion);
     if(existing && await hasBackupRecord(root,existing))continue;
     const directory=await root.getDirectoryHandle(directories[entry.kind],{create:true});
-    let filename=`${safeBackupName(entry.name)}-${hash}.${['project','library','server'].includes(entry.kind)?'eft.json':'json'}`;
+    const savedAt=new Date().toISOString();
+    let filename=`${safeBackupName(entry.name)}-${copyFileStamp(savedAt)}-${hash}.${['project','library','server'].includes(entry.kind)?'eft.json':'json'}`;
     // A different revision always gets another file. Old copies are never removed.
     let alreadyWritten=false;
     try{
@@ -67,7 +69,7 @@ export async function appendFolderBackups(handle,entries) {
       else filename=`${crypto.randomUUID()}-${filename}`;
     }catch(error){if(error instanceof SyntaxError)filename=`${crypto.randomUUID()}-${filename}`;else if(!missing(error))throw error;}
     if(!alreadyWritten)await writeJson(directory,filename,entry.data);
-    const record={key:entry.key,name:entry.name,kind:entry.kind,hash,filename,sourceVersion,savedAt:new Date().toISOString()};
+    const record={key:entry.key,name:entry.name,kind:entry.kind,hash,filename,sourceVersion,savedAt};
     const index=catalog.records.findIndex(item=>item.key===record.key&&item.hash===hash&&item.sourceVersion===sourceVersion);
     if(index>=0)catalog.records[index]=record;else catalog.records.push(record);
     // Publish this record only after its data file has closed successfully.

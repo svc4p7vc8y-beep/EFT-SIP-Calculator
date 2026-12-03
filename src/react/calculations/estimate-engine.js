@@ -62,7 +62,7 @@ import { mauerlatProfile, mauerlatWallRuns, mauerlatRunLength } from './roof-wal
 import { isAxisAlignedRectangleContour } from './roof-contour.js';
 import { hangingRiegelEnabled, hangingRiegelRatio, RIEGEL_PROFILE } from './hanging-riegel.js';
 import { layeredFrameLayout, layeredFramePurchases } from './layered-frame.js';
-import { platformDeckFrame, PLATFORM_FRAME_BOARD_WIDTH_MM, PLATFORM_FRAME_BOARD_DEPTH_MM, PLATFORM_FRAME_RESERVE, PLATFORM_DECK_THICKNESS_MM } from './platform-deck-frame.js';
+import { platformDeckEnabled, platformDeckFrame, PLATFORM_FRAME_BOARD_WIDTH_MM, PLATFORM_FRAME_BOARD_DEPTH_MM, PLATFORM_FRAME_RESERVE, PLATFORM_DECK_THICKNESS_MM } from './platform-deck-frame.js';
 import { withSipGableRafters } from './gable-rafter-stations.js';
 import { contourRoofOutline, contourRoofStrip, contourProjectedArea, facetedRoofArea } from './contour-roof-geometry.js';
 import { pitchedContourRoof } from './pitched-contour-roof.js';
@@ -3079,7 +3079,7 @@ function terraceSection(project, index, inputs, roof, foundation) {
     (sum, platform) => sum + platform.w * platform.h,
     0,
   );
-  const deckArea=platforms.filter(p=>p.deckEnabled!==false).reduce((n,p)=>n+p.w*p.h,0),frameArea=platforms.filter(p=>p.joistsEnabled!==false).reduce((n,p)=>n+p.w*p.h,0);
+  const deckArea=platforms.filter(p=>platformDeckEnabled(p,project.settings.terrace)).reduce((n,p)=>n+p.w*p.h,0),frameArea=platforms.filter(p=>p.joistsEnabled!==false).reduce((n,p)=>n+p.w*p.h,0);
   const perimeter = platforms.filter(p=>p.joistsEnabled!==false).reduce(
     (sum, platform) => sum + 2 * (platform.w + platform.h),
     0,

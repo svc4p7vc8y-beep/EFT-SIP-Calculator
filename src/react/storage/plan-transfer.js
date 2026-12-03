@@ -1,3 +1,4 @@
+import {copyFileStamp} from '../utils/saved-at.js';
 import { createProjectWithCurrentPrices, migrateProject, ensureProjectFloorCount, normalizePlan, REACT_PROJECT_VERSION } from '../state/project-model.js';
 import {validateImportedProject} from '../state/project-import.js';
 
@@ -73,7 +74,7 @@ export function applyPlanTransfer(project, raw) {
 
 export function planTransferFile(project) {
   const payload = createPlanTransfer(project);
-  return new File([JSON.stringify(payload, null, 2)], `План_ЭФТ_${project.meta?.projectNum || 'без_номера'}.eft-plan.json`, { type: 'application/json;charset=utf-8' });
+  return new File([JSON.stringify(payload, null, 2)], `План_ЭФТ_${project.meta?.projectNum || 'без_номера'}_${copyFileStamp(payload.savedAt)}.eft-plan.json`, { type: 'application/json;charset=utf-8' });
 }
 
 export function downloadPlanTransfer(project) {

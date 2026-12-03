@@ -1365,7 +1365,7 @@ export default function ParametersScreen({ embedded = false, suppliedCalculation
             title="Террасы и крыльцо"
             description="Ступени, фундамент, обвязка, кровля, свесы, фронтоны и столбы каждой площадки."
           >
-            {fields([{ path: 'settings.terrace.deckBoard', label: 'Доска настила', type: 'select', options: [{value:'45x145',label:'45×145 мм · существующая'}, {value:'28x145',label:'28×145 мм · строганая'}] }])}
+            {fields([{ path: 'settings.terrace.deckBoard', label: 'Доска настила', type: 'select', options: [{value:'none',label:'Нет · без настила'}, {value:'45x145',label:'45×145 мм · существующая'}, {value:'28x145',label:'28×145 мм · строганая'}] }])}
             {project.plan.platforms.length ? (
               <div className="parameter-platform-list">
                 {project.plan.platforms.map((platform, index) => (

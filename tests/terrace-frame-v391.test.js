@@ -7,6 +7,21 @@ import {productionScene} from '../src/react/calculations/production-scene.js';
 import {editPlatformPost,platformPostAnchor} from '../src/react/calculations/platform-roof-support-layout.js';
 function fixture(){const p=createDefaultProject();p.services.terrace=true;p.plan.platforms=[{id:'t',kind:'terrace',x:1,y:p.plan.house.h,w:4,h:6,include:true,foundation:{mode:'none'},binding:{mode:'none'},roof:{mode:'cold',shape:'gable',postSection:'100x100'}}];return p;}
 const report=p=>calculateProductionCutting(p,calculateProject(p));
+
+test('no deck board survives migration and removes deck material, fitting screws and work without removing frame or roof',()=>{
+ const p=fixture(),before=calculateProject(p),plan=JSON.stringify(p.plan),prices=JSON.stringify(p.priceMat);
+ p.settings.terrace.deckBoard='none';const reopened=migrateProject(JSON.parse(JSON.stringify(p)));
+ assert.equal(reopened.settings.terrace.deckBoard,'none');
+ const c=calculateProject(reopened),r=report(reopened),scene=productionScene(r,reopened);
+ assert.ok(!c.lines.some(l=>['terrace:deck','terrace:deck-work','terrace:screws'].includes(l.id)));
+ assert.ok(c.lines.some(l=>l.id==='terrace:frame-work'&&l.qty>0));
+ assert.ok(r.assembly.platforms[0].frameMembers.length>0);assert.ok(r.assembly.platforms[0].posts.length>0);
+ assert.equal(r.assembly.platforms[0].deckEnabled,false);assert.ok(!scene.panels.some(m=>m.id==='platform:t:deck'));
+ assert.equal(JSON.stringify(p.plan),plan);assert.equal(JSON.stringify(p.priceMat),prices);
+ const removed=before.lines.filter(l=>['terrace:deck','terrace:deck-work','terrace:screws'].includes(l.id));
+ assert.ok(before.totals.total>c.totals.total);
+ assert.deepEqual(c.lines.filter(l=>l.section==='terrace'),before.lines.filter(l=>l.section==='terrace'&&!removed.some(r=>r.id===l.id)));
+});
 test('terrace rafters have two bearing edges, matching stock, estimate and base anchors',()=>{
  const p=fixture(),c=calculateProject(p),r=report(p),a=r.assembly.platforms[0];
  assert.equal(a.posts.length,4);assert.equal(new Set(a.posts.map(p=>p.runId)).size,2);

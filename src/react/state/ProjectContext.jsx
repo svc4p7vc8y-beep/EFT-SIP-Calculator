@@ -1,3 +1,4 @@
+import {formatSavedAt} from '../utils/saved-at.js';
 import { mergeGuestWorkspace } from '../cloud/offline-session.js';
 import { readWorkspace, writeWorkspace } from './workspace-storage.js';
 import {
@@ -73,7 +74,7 @@ export function ProjectProvider({ children }) {
     let active=true;
     const snapshot={...serializeProjectWorkspace(workspace,owner),savedAt:Date.now()};
     const persist=()=>writeWorkspace(snapshot,`${PROJECT_TABS_KEY}:${owner}`);
-    persist().then(()=>{if(active)setSaveState({status:'saved',message:`Сохранено ${new Date().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})}`});}).catch(error=>{if(active)setSaveState({status:'error',message:`Не удалось сохранить рабочие проекты: ${error.message}`});});
+    persist().then(()=>{if(active)setSaveState({status:'saved',message:`Сохранено ${formatSavedAt(snapshot.savedAt)}`});}).catch(error=>{if(active)setSaveState({status:'error',message:`Не удалось сохранить рабочие проекты: ${error.message}`});});
     // Legacy single-project recovery is best effort; full workspace is stored above.
     try{localStorage.setItem(REACT_AUTOSAVE_KEY,JSON.stringify({...project,savedAt:new Date().toISOString()}));}catch{}
     const flush=()=>{persist().catch(()=>{});};
@@ -173,7 +174,7 @@ export function ProjectProvider({ children }) {
       );
       if (team.user && team.current)
         team.saveProject(project, true).catch(() => {});
-      setSaveState({ status: "saved", message: "Создана резервная копия" });
+      setSaveState({ status: "saved", message: `Резервная копия от ${formatSavedAt(snapshot.savedAt)}` });
       return snapshot;
     } catch (error) {
       setSaveState({

@@ -1,3 +1,4 @@
+import {formatSavedAt} from '../utils/saved-at.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   FileClock,
@@ -274,8 +275,8 @@ export default function TeamWorkspaceScreen({
             <div className="team-project-list" aria-label="Список проектов">
               {visibleProjects.map((item) => <button key={item.id} className={`team-project-row ${selectedProject?.id === item.id ? 'selected' : ''}`} onClick={() => setSelectedProjectId(item.id)} onDoubleClick={() => onOpenProject(item.id)}>
                 <VisibleProjectScheme projectId={item.id} diagram={diagrams[item.id]} request={requestDiagram} />
-                <span className="team-project-row-main"><strong>{item.name}</strong><small>№ {item.summary?.number || '—'} · {item.summary?.buildingType || 'Дом'} · {item.summary?.area ? `${item.summary.area} м²` : 'Площадь не указана'}</small></span>
-                <span className="team-project-row-tail"><b>рев. {item.revision}</b><small>{new Date(item.updated_at).toLocaleDateString('ru-RU')}</small></span>
+                <span className="team-project-row-main"><strong>{item.name}</strong><small>№ {item.summary?.number || '—'} · {item.summary?.buildingType || 'Дом'} · {item.summary?.area ? `${item.summary.area} м²` : 'Площадь не указана'}</small><small className="team-project-copy-date">Сохранено {formatSavedAt(item.updated_at)}</small></span>
+                <span className="team-project-row-tail"><b>рев. {item.revision}</b></span>
               </button>)}
               {!visibleProjects.length ? <p className="empty-state">{projectQuery ? 'По запросу проектов нет.' : 'Общих проектов пока нет.'}</p> : null}
             </div>
@@ -299,7 +300,7 @@ export default function TeamWorkspaceScreen({
                   <div><dt>Ревизия</dt><dd>{selectedProject.revision}</dd></div>
                   <div><dt>Изменил</dt><dd>{selectedProject.updated_by || '—'}</dd></div>
                 </dl>
-                <small>Изменён {new Date(selectedProject.updated_at).toLocaleString('ru-RU')}</small>
+                <small>Изменён {formatSavedAt(selectedProject.updated_at)}</small>
                 <div className="team-project-detail-actions">
                   <button className="button" onClick={() => onOpenProject(selectedProject.id)}>Открыть во вкладке</button>
                   <button className="button secondary" onClick={() => openHistory(selectedProject)}><FileClock /> История версий</button>
