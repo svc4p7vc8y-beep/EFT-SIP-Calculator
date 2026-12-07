@@ -7,7 +7,7 @@ export default function Escrow() {
       <div className="escrow-card">
         <div className="escrow-copy">
           <span className="section-number">Безопасные расчёты</span>
-          <h2>Строительство через<br />эскроу-счёт.</h2>
+          <h2>Строительство через<br /> эскроу-счёт.</h2>
           <p>
             Деньги заказчика размещаются в банке и перечисляются подрядчику
             после выполнения условий договора. Возможность такой схемы для
