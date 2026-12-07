@@ -1,3 +1,4 @@
+import {referenceWindowInstallation,explicitWindowInstallation} from './window-installation.js';
 import {interfloorVoids} from './interfloor-voids.js';
 import {lathOverhangMm,roofCoverExtension} from './roof-lath-overhang.js';
 import {partitionMaterialQuantities,hasPartitionMaterials} from './partition-material-quantities.js';
@@ -3237,15 +3238,7 @@ function openingSection(project, index) {
           : opening.doorType === "interior"
             ? "Установка межкомнатной двери"
             : thermalBreak ? "Монтаж входной двери с терморазрывом" : "Монтаж двери";
-      lines.push(
-        makeLine(
-          index,
-          "openings",
-          work,
-          opening.type === "window" ? area : 1,
-          { key: `work-${openingIndex}`, kind: "labor", catalogId: workCatalogId, exactQuantity: opening.type === "window", priceMultiplier: 1 },
-        ),
-      );
+      lines.push(opening.type==='window'?referenceWindowInstallation(project,{key:`work-${openingIndex}`,areaM2:area}):makeLine(index,"openings",work,1,{key:`work-${openingIndex}`,kind:"labor",catalogId:workCatalogId,priceMultiplier:1}));
       if (!garage)
         lines.push(
           makeLine(
@@ -3279,7 +3272,9 @@ function openingSection(project, index) {
       source:price.source||price.label,estimateGroup:'Оконные изделия по конфигуратору',...(price.estimated?{priceEstimated:true}:{}),
       ...(price.unitRub==null?{pricePending:true}:{}),
     });
-    // Installation and accessories remain independent opt-in rows with confirmed rates.
+    // A valid explicit installation replaces the reference row, never adds it twice.
+    if(!explicitWindowInstallation(product))lines.push(referenceWindowInstallation(project,{key:`window-installation-${product.id}`,areaM2:area,quantity,mark:product.mark||''}));
+    // Accessories and confirmed manual installation remain project-specific.
     for (const option of product.extraLines||[]) {
       if (!option?.enabled || option.priceRub==null || option.priceRub==='' || !(Number(option.priceRub)>=0) || !option.name || !option.source?.trim()) continue;
       lines.push({id:`openings:window-${product.id}-${option.id}`,section:'openings',name:option.name,unit:option.unit||'шт',qty:Number(option.quantity)||1,price:Number(option.priceRub),kind:option.kind==='labor'?'labor':'material',source:option.source||'Тариф проекта для окон',estimateGroup:'Дополнительная комплектация окон'});

@@ -1,3 +1,4 @@
+import {normalizeWallFinishes,facadeFinishLayout} from './facade-finish-layout.js';
 import { calculatePlanMetrics } from '../../calculations/plan-metrics.js';
 
 export const EXTERIOR_TYPES = [
@@ -6,6 +7,7 @@ export const EXTERIOR_TYPES = [
   { value: 'bitumen', label: 'Битумная фасадная плитка (HAUBERK)' },
 ];
 export const DEFAULT_EXTERIOR = {
+  layoutMode:'global',wallFinishes:{},
   assemblyVersion: 1, cladding: 'siding', shares: { siding: 50, wood: 50, metal: 0, 'metal-st15': 0, brick: 0, bitumen: 0 },
   legacyMetalType: 'metal',
   reserve: 10, insulationEnabled: true, windEnabled: true, counterEnabled: true, crossBattens: 'auto',
@@ -33,6 +35,8 @@ export function normalizeExterior(raw = {}) {
   if (!['metal','metal-st15','brick'].includes(result.plinthMaterial)) result.plinthMaterial = 'metal';
   if (!['metal','metal-st15'].includes(result.legacyMetalType)) result.legacyMetalType = 'metal';
   if (!['soffit','wood','metal','metal-st15'].includes(result.soffitType)) result.soffitType = 'soffit';
+  result.layoutMode=raw.layoutMode==='walls'?'walls':'global';
+  result.wallFinishes=normalizeWallFinishes(raw.wallFinishes);
   return result;
 }
 function corners(plan) {
@@ -73,16 +77,19 @@ export function exteriorGeometry(project, metrics, roof = {}) {
 }
 export function calculateExterior(project, metrics, roof = {}, linked = {}) {
   const s = normalizeExterior(project.settings.external), auto = exteriorGeometry(project, metrics, roof);
-  const area = n(linked.facadeArea ?? s.facadeArea), reserve = 1 + n(s.reserve) / 100;
-  const fractions = Object.fromEntries(EXTERIOR_TYPES.map(t => [t.value, s.cladding === 'combined' ? n(s.shares[t.value]) / 100 : Number(s.cladding === t.value)]));
+  const layout=s.layoutMode==='walls'?facadeFinishLayout(project,metrics.floorPlans?.map(f=>f.plan)):null;
+  const area = layout?layout.area:n(linked.facadeArea ?? s.facadeArea), reserve = 1 + n(s.reserve) / 100;
+  const fractions = Object.fromEntries(EXTERIOR_TYPES.map(t => [t.value, layout?(area?layout.areas[t.value]/area:0):s.cladding === 'combined' ? n(s.shares[t.value]) / 100 : Number(s.cladding === t.value)]));
   const areas = Object.fromEntries(Object.entries(fractions).map(([key, fraction]) => [key, area * fraction]));
   const trim = Object.fromEntries(['outerCornerLength', 'innerCornerLength', 'openingTrimLength', 'sillLength', 'startLength', 'finishLength', 'jointLength'].map(key => [key, n(s.trimAuto && key !== 'jointLength' ? auto[key] : s[key])]));
   const soffitArea = s.soffitEnabled ? n(s.soffitAuto ? auto.soffitArea : s.soffitArea) : 0;
   const soffitTrimLength = soffitArea ? n(s.soffitAuto ? auto.soffitTrimLength : s.soffitTrimLength) : 0;
   const warnings = [];
+  if(layout?.unassignedArea>.001)warnings.push(`Без отделки: ${r(layout.unassignedArea)} м². Назначьте материал стене или участку, чтобы включить эту площадь в смету.`);
+  if(layout?.staleWallIds.length)warnings.push(`Стены удалены или изменён контур: ${layout.staleWallIds.join(', ')}. Проверьте назначения отделки.`);
   if (s.soffitEnabled && s.soffitAuto && !roof.geometry) warnings.push('Для автоматической подшивки включите расчёт кровли или задайте площадь вручную.');
   const sum = Object.values(fractions).reduce((a,b) => a+b,0);
-  if (Math.abs(sum - 1) > 0.0001) warnings.push(`Доли комбинированной отделки составляют ${r(sum * 100)}%, должно быть 100%.`);
+  if (!layout && Math.abs(sum - 1) > 0.0001) warnings.push(`Доли комбинированной отделки составляют ${r(sum * 100)}%, должно быть 100%.`);
   if (!s.counterEnabled && area) warnings.push('Вентиляционная контробрешётка отключена: подтвердите допустимость выбранной фасадной системы.');
   if (s.insulationEnabled && !s.windEnabled && area) warnings.push('Утепление включено без ветровлагозащиты: проверьте проектный узел.');
   if (n(s.woodWorkingWidth) > n(s.woodWidth)) warnings.push('Рабочая ширина имитации не может превышать полную ширину доски.');
@@ -226,5 +233,5 @@ export function calculateExterior(project, metrics, roof = {}, linked = {}) {
     add('LAB-004','plinth-extra-piles-work',extraPiles,group);
     if (!project.services.foundation) warnings.push('Цоколь опирается на существующие сваи; фундамент сейчас выключен в смете.');
   }
-  return { settings: s, auto, area, areas, trim, soffitArea, soffitTrimLength, plinthPerimeter, plinthArea, plinthTubeLength, plinthTubePurchase, extraPiles, lines, warnings };
+  return { settings: s, layout, auto, area, areas, trim, soffitArea, soffitTrimLength, plinthPerimeter, plinthArea, plinthTubeLength, plinthTubePurchase, extraPiles, lines, warnings };
 }

@@ -129,7 +129,8 @@ export default memo(function ProductionHouse3D({report,project,selected=[],onSel
       const mesh=meshes.find(item=>item.userData.id===id);if(!mesh)return;
       mesh.visible=true;mesh.updateWorldMatrix(true,false);
       const box=new THREE.Box3().setFromObject(mesh),center=box.getCenter(new THREE.Vector3()),size=box.getSize(new THREE.Vector3()).length();
-      const offset=camera.position.clone().sub(controls.target).normalize().multiplyScalar(Math.max(1.5,size*1.8));camera.position.copy(center).add(offset);controls.target.copy(center);controls.update();
+      const exterior=['facadeFinish','windBarrier','facadeInsulation','plinthFinish'].includes(mesh.userData.layer)&&mesh.userData.render?.surface?.placement?.normal;
+      const offset=(exterior?direction(exterior):camera.position.clone().sub(controls.target).normalize()).multiplyScalar(Math.max(1.5,size*1.8));camera.position.copy(center).add(offset);controls.target.copy(center);controls.update();
     }};if(controlsRef)controlsRef.current={reset,zoom:factor=>{camera.position.sub(controls.target).multiplyScalar(factor).add(controls.target);controls.update();}};
     if(captureRef)captureRef.current={
       setView:angle=>{const positions={iso:[1,.85,1],front:[0,.55,1],back:[0,.55,-1],left:[-1,.55,0],right:[1,.55,0],top:[0,1,.001]};const direction=positions[angle]||positions.iso;const distance=span*initialZoom/Math.max(.05,Math.min(1,camera.aspect));camera.position.copy(center).add(new THREE.Vector3(...direction).normalize().multiplyScalar(distance*1.7));controls.target.copy(center);controls.update();},

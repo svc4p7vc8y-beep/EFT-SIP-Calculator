@@ -182,7 +182,7 @@ function AutoLink({ label, checked, onChange, hint }) {
 
 export default function ParametersScreen({ embedded = false, suppliedCalculation = null, hideSectionJump = false, activeSection = '', partitionPlanControls = null, roofPlanControls = null, productionPlanControls = null }) {
   const [focusedOpeningId, setFocusedOpeningId] = useState('');
-  const { project, commit, checkpoint } = useProject();
+  const { project, commit, checkpoint,undo,redo,canUndo,canRedo } = useProject();
   const [presetOpen, setPresetOpen] = useState(false);
   const calculation = useMemo(() => suppliedCalculation || calculateProject(project), [project, suppliedCalculation]);
   const rafterControls = roofRafterControlValues(project.settings.roof, calculation.roof);
@@ -1460,7 +1460,9 @@ export default function ParametersScreen({ embedded = false, suppliedCalculation
                 ["doors", "Двери", "шт"],
               ]}
             />
-            {project.settings.external.assemblyVersion !== 0 ? <ExteriorEditor project={project} calculation={calculation} commit={commit}/> : <>
+            {project.settings.external.assemblyVersion !== 0 ? <ExteriorEditor project={project} calculation={calculation} commit={commit} undo={undo} redo={redo} canUndo={canUndo} canRedo={canRedo}/> : <>
+            <p className="exterior-note">Сохранён прежний расчёт наружной отделки. Для назначения материалов стенам и участкам включите полный расчёт: фактическая площадь и комплектация заменят прежние ручные количества. Старые параметры остаются в проекте; действие можно отменить.</p>
+            <button type="button" onClick={()=>commit(next=>{next.settings.external.assemblyVersion=1;next.settings.external.layoutMode='walls';return next;})}>Перейти к отделке по стенам и участкам</button>
             <LinkedGroup
               title="Наружная отделка из плана"
               group="external"

@@ -582,6 +582,7 @@ export function createDefaultProject() {
       externalFinish: false,
     },
     settings: {
+      windowInstallationRateRubM2:3000,
       piles: {
         pileType: "screw",
         screwPileVariant: "108-2500",

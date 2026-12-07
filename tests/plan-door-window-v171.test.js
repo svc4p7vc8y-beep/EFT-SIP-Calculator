@@ -27,7 +27,7 @@ test('panoramic glazing uses supplier area estimate without doubling product or 
   assert.match(product.source,/273803/);
   assert.equal(work.price, normalWork.price);
   assert.equal(fastener.price, normalFastener.price);
-  assert.equal(product.qty * product.price + work.qty * work.price, 78608.1);
+  assert.equal(product.qty * product.price + work.qty * work.price, 80274.75);
   assert.equal(project.priceMat.find((item) => item.id === 'MAT-241').price, catalogProductPrice);
   assert.equal(project.priceLab.find((item) => item.id === 'LAB-140').price, catalogWorkPrice);
 });

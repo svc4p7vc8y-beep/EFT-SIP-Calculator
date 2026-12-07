@@ -1,9 +1,11 @@
+import React,{lazy,Suspense} from 'react';
+const FacadeFinishEditor=lazy(()=>import('./FacadeFinishEditor.jsx'));
 import { EXTERIOR_TYPES, normalizeExterior } from '../calculations/exterior-model.js';
 import { NumberField, SelectField, Stat, Toggle } from './ui.jsx';
 import { formatNumber } from '../utils/format.js';
 
 const TRIMS = [['outerCornerLength','Наружные углы'],['innerCornerLength','Внутренние углы'],['openingTrimLength','Обрамления окон и дверей'],['sillLength','Оконные отливы'],['startLength','Стартовая планка'],['finishLength','Финишная планка'],['jointLength','Соединительные планки']];
-export function ExteriorEditor({ project, calculation, commit }) {
+export function ExteriorEditor({ project, calculation, commit,undo,redo,canUndo,canRedo }) {
   const s = normalizeExterior(project.settings.external), result = calculation.exterior;
   const set = (key, value) => commit(next => {
     next.settings.external[key] = value;
@@ -26,7 +28,9 @@ export function ExteriorEditor({ project, calculation, commit }) {
       <div className="form-grid">{[['facadeArea','Фасад'],['windArea','Ветрозащита'],['insulationArea','Утепление'],['metalArea','Профлист'],['soffitArea','Подшива']].map(([key,label])=><NumberField key={key} label={label} value={calculation.inputs.external[key]} suffix="м²" onChange={value=>commit(next=>{Object.assign(next.settings.external,calculation.inputs.external,{[key]:value});next.settings.links.externalFinishFromPlan=false;return next;})}/>)}</div>
       <SelectField label="Профлист прежнего расчёта" value={s.legacyMetalType} options={[{value:'metal',label:'С-21'},{value:'metal-st15',label:'ST-15'}]} onChange={value=>set('legacyMetalType',value)}/>
     </> : <>
-      <div className="form-grid">
+      <SelectField label="Назначение отделки" value={s.layoutMode} options={[{value:'global',label:'Общая площадь / доли материалов'},{value:'walls',label:'По стенам и участкам фасада'}]} onChange={value=>commit(next=>{next.settings.external.layoutMode=value;return next;})}/>
+      <p className="exterior-note">В режиме участков площадь и доли материалов берутся с размеченных стен. Неназначенные поверхности не включаются в отделку. Прежний расчёт по общей площади сохранён отдельно.</p>
+      {s.layoutMode==='walls'?<Suspense fallback={<p>Загружаю редактор отделки…</p>}><FacadeFinishEditor project={project} result={result} commit={commit} undo={undo} redo={redo} canUndo={canUndo} canRedo={canRedo}/></Suspense>:<><div className="form-grid">
         <SelectField label="Материал фасада" value={s.cladding} options={[...EXTERIOR_TYPES,{value:'combined',label:'Комбинированная отделка'}]} onChange={value=>set('cladding',value)}/>
         <NumberField label="Площадь отделки стен" value={result.area} suffix="м²" onChange={value=>set('facadeArea',value)}/>
         {number('reserve','Запас материалов','%',1)}
@@ -34,6 +38,8 @@ export function ExteriorEditor({ project, calculation, commit }) {
       <Toggle label="Площадь стен из плана (оба этажа, за вычетом проёмов)" checked={calculation.inputs.links.externalFinishFromPlan} onChange={value=>commit(next=>{if(!value)next.settings.external.facadeArea=result.area;next.settings.links.externalFinishFromPlan=value;return next;})}/>
       <p className="exterior-note">Фронтоны и их покрытие остаются в «Кровле». Цоколь считается отдельно ниже и не добавляется к площади фасада.</p>
       {s.cladding === 'combined' ? <div className="form-grid">{EXTERIOR_TYPES.map(type=><NumberField key={type.value} label={type.label} value={s.shares[type.value]} suffix="%" min={0} max={100} step={1} onChange={value=>set('shares',{...s.shares,[type.value]:value})}/>)}</div> : null}
+      </>}
+      {s.layoutMode==='walls'?number('reserve','Запас материалов','%',1):null}
       <div className="exterior-area-summary">{EXTERIOR_TYPES.filter(type=>result.areas[type.value]>0).map(type=><Stat key={type.value} label={type.label} value={`${formatNumber(result.areas[type.value])} м²`}/>)}</div>
       {project.services.externalFinish && result.warnings.length ? <div className="exterior-warnings" role="status">{result.warnings.map(warning=><p key={warning}>{warning}</p>)}</div> : null}
       <section className="exterior-block"><h3>Утепление и основание</h3>

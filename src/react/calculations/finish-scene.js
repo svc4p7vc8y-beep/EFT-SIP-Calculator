@@ -23,13 +23,20 @@ export function finishScene(report,project,placements){
  for(const s of report.surfaces){
   const p=placements.get(s.id);if(!p)continue;
   if(s.exterior&&['walls','gables'].includes(p.layer)&&ext){
-   const surface=s.geometry,half=Number(s.thickness)/2,insulation=ext.settings.insulationEnabled?50:0,vent=ext.settings.counterEnabled?25:0;
-   add(`${s.id}:insulation`,'facadeInsulation',surface,move(p,half+25),50,'mineral',find(l=>l.id==='external:insulation'));
-   add(`${s.id}:wind`,'windBarrier',surface,move(p,half+insulation+2),1,'wind',find(l=>l.id==='external:wind'));
-   const entries=EXTERIOR_TYPES.filter(t=>Number(ext.areas?.[t.value])>0),total=entries.reduce((sum,t)=>sum+ext.areas[t.value],0);
-   const xs=surface.flatMap(poly=>poly[0].map(pt=>pt[0])),lo=Math.min(...xs),hi=Math.max(...xs);let cursor=lo;
-   for(const type of entries){const end=cursor+(hi-lo)*ext.areas[type.value]/total,shape=intersect(surface,rectangle(cursor,-1e6,end,1e6)),key={'metal-st15':'st15',metal:'c21'}[type.value]||type.value;
-    add(`${s.id}:${type.value}`,'facadeFinish',shape,move(p,half+insulation+vent+6),12,key,find(l=>l.id===`external:${type.value}`),entries.length>1?'Распределение по долям условное: зоны материалов в проекте не заданы.':'');cursor=end;}
+   const assigned=ext.layout?.walls.find(w=>w.id===s.id),assignedPieces=assigned?.pieces.filter(piece=>piece.material!=='none')||[];
+   const alongOffset=assigned?assigned.planStart.reduce((sum,v,i)=>sum+(v-s.planStart[i])*p.u[i],0):0,facadePlacement=assigned?{...p,origin:p.origin.map((v,i)=>v+p.u[i]*alongOffset)}:p;
+   const surface=ext.layout?(assignedPieces.length?clipping.union(...assignedPieces.map(piece=>piece.geometry)):[]):s.geometry,half=Number(s.thickness)/2,insulation=ext.settings.insulationEnabled?50:0,vent=ext.settings.counterEnabled?25:0;
+   add(`${s.id}:insulation`,'facadeInsulation',surface,move(facadePlacement,half+25),50,'mineral',find(l=>l.id==='external:insulation'));
+   add(`${s.id}:wind`,'windBarrier',surface,move(facadePlacement,half+insulation+2),1,'wind',find(l=>l.id==='external:wind'));
+   if(ext.layout){
+    for(const piece of assignedPieces){const key={'metal-st15':'st15',metal:'c21'}[piece.material]||piece.material;
+     add(`${s.id}:zone:${piece.id}`,'facadeFinish',piece.geometry,move(facadePlacement,half+insulation+vent+6),12,key,find(l=>l.id===`external:${piece.material}`),`${assigned.name} · ${piece.name} · ${piece.areaM2.toFixed(3)} м²`);}
+   }else{
+    const entries=EXTERIOR_TYPES.filter(t=>Number(ext.areas?.[t.value])>0),total=entries.reduce((sum,t)=>sum+ext.areas[t.value],0);
+    const xs=surface.flatMap(poly=>poly[0].map(pt=>pt[0])),lo=Math.min(...xs),hi=Math.max(...xs);let cursor=lo;
+    for(const type of entries){const end=cursor+(hi-lo)*ext.areas[type.value]/total,shape=intersect(surface,rectangle(cursor,-1e6,end,1e6)),key={'metal-st15':'st15',metal:'c21'}[type.value]||type.value;
+     add(`${s.id}:${type.value}`,'facadeFinish',shape,move(facadePlacement,half+insulation+vent+6),12,key,find(l=>l.id===`external:${type.value}`),entries.length>1?'Распределение по долям условное: зоны материалов в проекте не заданы.':'');cursor=end;}
+   }
   }
  }
  const rooms=report.visualEstimate?.internal?.rooms||[],plans=[project.plan,...(project.upperFloors||[])];

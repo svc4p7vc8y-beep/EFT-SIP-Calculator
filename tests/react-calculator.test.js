@@ -1173,14 +1173,14 @@ test('every window uses its actual area instead of the 1200x1200 catalog item', 
   assert.equal(work.qty, 6);
 });
 
-test('the 1200x1200 baseline remains 14000 for the window and 4000 for installation', () => {
+test('the 1200x1200 window remains 14000 and user-approved installation is 4320', () => {
   const project = createDefaultProject();
   project.plan.openings.push({ id: 'window-base', type: 'window', width: 1.2, height: 1.2, outer: true });
   const result = calculateProject(project);
   const product = result.lines.find((line) => line.id === 'openings:opening-1');
   const work = result.lines.find((line) => line.id === 'openings:work-1');
   assert.equal(Math.round(product.qty * product.price), 14000);
-  assert.equal(Math.round(work.qty * work.price), 4000);
+  assert.equal(Math.round(work.qty * work.price), 4320);
 });
 
 test('panoramic windows, roller shutters, warm gates and thermal-break doors have separate pricing', () => {
