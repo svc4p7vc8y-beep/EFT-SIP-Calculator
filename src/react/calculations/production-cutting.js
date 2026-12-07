@@ -611,7 +611,7 @@ export function calculateProductionCutting(project, calculation) {
       // Facade pockets and timber share fractional millimetres; rounding only the opening creates false SIP slivers.
       const openingMm=opening.facadeId?value=>(Number(value)||0)*1000:mm;
       const sillValue = opening.type === 'gap' ? 0 : settings.openingSills[key] ?? (presentNumber(opening.sillHeight) ? openingMm(opening.sillHeight) : opening.type === 'door' ? 0 : settings.windowSillMm);
-      const row = { key, id: opening.id, type: opening.type, facadeId:opening.facadeId,productShape:opening.productShape,windowProduct:project.windowProducts?.find(p=>p.openingId===opening.id),outline:opening.outline,displayOutline:opening.displayOutline, gap: opening.type === 'gap', name: `${floor} этаж · ${opening.type === 'window' ? 'Окно' : opening.type === 'gap' ? 'Разрыв' : 'Дверь'} ${++openingNumber}`, sill: sillValue, width: openingMm(opening.width), height: openingMm(opening.height), wallId: nearest?.edge.id };
+      const row = { key, id: opening.id, type: opening.type, doorType:opening.doorType,garageDoorType:opening.garageDoorType, facadeId:opening.facadeId,productShape:opening.productShape,windowProduct:project.windowProducts?.find(p=>p.openingId===opening.id),outline:opening.outline,displayOutline:opening.displayOutline, gap: opening.type === 'gap', name: `${floor} этаж · ${opening.type === 'window' ? 'Окно' : opening.type === 'gap' ? 'Разрыв' : 'Дверь'} ${++openingNumber}`, sill: sillValue, width: openingMm(opening.width), height: openingMm(opening.height), wallId: nearest?.edge.id };
       if (!row.gap) openings.push(row);
       if(row.gap){
         const result=gapFragments(opening,eligible);
@@ -1183,6 +1183,8 @@ export function calculateProductionCutting(project, calculation) {
   report.sipJunctionConflicts=sipJunctionConflicts;
   report.markRegistry=markRegistry;
   report.constructionSourceRequests=[...new Map(surfaces.filter(s=>s.sourceIdentityStatus==='needs-registration').map(s=>[`${s.floor}:${s.sourceRole}`,s.floor===1?s.sourceRole:{floor:s.floor,role:s.sourceRole}])).values()];
+  // Read-only visual links use final estimate rows, including project exclusions/prices.
+  report.visualEstimate={lines:calculation.lines,exterior:calculation.exterior,internal:calculation.internal};
   report.roofCover=roofCover;
   report.roofChecks=roofChecks(project,assembly);
   if(settings.roofDesign.enabled)for(const check of report.roofChecks.filter(c=>c.status==='open'||c.status==='fail'))issue(`ROOF_CHECK:${check.code}`,`${check.message}. Где исправить: ${check.path}`);

@@ -1,3 +1,4 @@
+import {finishScene,roofTexture} from './finish-scene.js';
 import {openingSupplyEnabled} from './opening-scope.js';
 import {beamPackagePlies} from './frame-beam-package.js';
 import {windowOpeningOverlays} from './window-opening-3d.js';
@@ -19,7 +20,7 @@ import {sectionWidths} from '../state/window-products.js';
 
 // Millimetres, right-handed model coordinates X/Y = plan, Z = height.
 // This adapter only places existing production geometry; it never creates stock.
-export function productionScene(report,project,{includePlatforms=report.settings.showPlatforms!==false}={}) {
+export function productionScene(report,project,{includePlatforms=report.settings.showPlatforms!==false,includeFinishes=false}={}) {
   const {plans,bases,roofBase:defaultRoofBase}=productionLevels(project,report.assembly.floors.length),roofBase=report.assembly.roofModel?.roofBase??defaultRoofBase;
   const roofContext={roof:{mainRoofShape:report.assembly.roofShape,flatSlopeMode:project.settings.roof.flatSlopeMode,ridgeAxis:report.assembly.axis,flatSlopeDirection:project.settings.roof.flatSlopeDirection}};
   const roofRise=(x,y)=>structuralFlatRoofRise(project,roofContext,report.assembly.bounds,[x,y]);
@@ -69,6 +70,21 @@ export function productionScene(report,project,{includePlatforms=report.settings
         const product=windowProducts.get(opening.id),mullions=[];let cursor=0;if(product)for(const size of sectionWidths(product).slice(0,-1)){cursor+=size;const horizontal=product.sectionAxis==='horizontal',ratio=cursor/Number(horizontal?product.heightMm:product.widthMm);mullions.push(...clipping.intersection(rect(horizontal?x:x+width*ratio-border/2,horizontal?y+height*(1-ratio)-border/2:y,horizontal?x+width:x+width*ratio+border/2,horizontal?y+height*(1-ratio)+border/2:y+height),outer,envelope));}frame.push(...mullions);
         const overlays=windowOpeningOverlays({product,outer,envelope,face,id:`${id}:${surface.id}`});
         return [...overlays,...glass.map((shape,i)=>({id:`${id}:${surface.id}:glass:${i}`,layer:'windows',shape,placement:face,thickness:6,referenceOnly:true,windowGlass:true})),...frame.map((shape,i)=>({id:`${id}:${surface.id}:frame:${i}`,layer:'windows',shape,placement:face,thickness:35,referenceOnly:true,windowFrame:true}))];
+      }
+      if(opening.type==='door'&&opening.doorType==='garage'){
+        const roller=opening.garageDoorType==='roller-shutter',doorId=`door:${opening.id}`,trim=70;
+        const piece=(suffix,shape,thickness,materialKey,color,placement=face)=>({id:`${doorId}:${suffix}`,layer:'doors',shape,placement,thickness,referenceOnly:true,garageDoor:true,materialKey,visualColor:color,visualName:roller?'Роллетные ворота':'Секционные тёплые ворота',estimateCatalog:roller?'MAT-243':'MAT-242'});
+        const result=[piece('curtain',rect(x+trim,y,x+width-trim,y+height),roller?18:40,roller?'roller':'sectional')];
+        for(const [i,range] of [[x,y,x+trim,y+height],[x+width-trim,y,x+width,y+height]].entries())result.push(piece(`rail-${i}`,rect(...range),85,null,'#555e60'));
+        if(roller)result.push(piece('roll-box',rect(x-20,y+height,x+width+20,y+height+220),220,null,'#6d777b'));
+        else {
+          result.push(piece('header',rect(x,y+height,x+width,y+height+70),85,null,'#707879'));
+          const count=Math.max(2,Math.round(height/500));for(let i=1;i<count;i++)result.push(piece(`section-${i}`,rect(x+trim,y+height*i/count-3,x+width-trim,y+height*i/count+3),46,null,'#717978'));
+          const rear={...face,origin:face.origin.map((v,i)=>v-face.normal[i]*70)};
+          // The overhead tracks show the sectional mechanism; they are not extra estimate items.
+          for(const xx of [x+trim,x+width-trim])result.push(piece(`track-${xx}`,rect(xx-18,y+height-40,xx+18,y+height+20),Math.min(height,2200),null,'#838b8d',{...rear,origin:rear.origin.map((v,i)=>v-face.normal[i]*Math.min(height,2200)/2)}));
+        }
+        return result;
       }
       if(opening.type==='door'){
         const doorId=`door:${opening.id}`,trim=Math.min(55,width/10,height/12);
@@ -169,7 +185,7 @@ export function productionScene(report,project,{includePlatforms=report.settings
       {id:`flat-waterproof:${face.id}`,layer:'waterproofing',shape,placement:{origin:offset(deckTop+2),u:face.u,v:face.v,normal:face.normal},thickness:4,referenceOnly:true}];
   }):[];
   const flatSheetCover=assembly.roofShape==='flat'&&flatRoof.flatCoverSystem!=='bitumen'&&flatRoof.includeCovering!==false?flatFaces.map(face=>({
-    id:`flat-sheet-cover:${face.id}`,layer:'sheetCover',shape:[displayContour?flatRoofLocalContour(face,displayContour):face.polygon],
+    id:`flat-sheet-cover:${face.id}`,layer:'sheetCover',materialKey:roofTexture(flatRoof.covering),shape:[displayContour?flatRoofLocalContour(face,displayContour):face.polygon],
     placement:{origin:face.origin.map((value,index)=>value+face.normal[index]*(flatLathTop(face)+2)),u:face.u,v:face.v,normal:face.normal},
     thickness:4,referenceOnly:true,
   })):[];
@@ -245,5 +261,5 @@ export function productionScene(report,project,{includePlatforms=report.settings
     return length>1?{id:`existing:${host.id||'building'}:wall:${i}`,layer:'existingBuilding',referenceOnly:true,shape:[[[0,0],[length,0],[length,hostHeight||40],[0,hostHeight||40]]],placement:{origin:[a.x*1000,a.y*1000,hostBase],u:[dx/length,dy/length,0],v:[0,0,1],normal:[dy/length,-dx/length,0]},thickness:20}:null;
   }).filter(Boolean):[];
   const sceneBeams=beams.filter(visible).flatMap(item=>displayContour&&['rafters','laths','counterLaths'].includes(item.layer)?clipFlatRoofBeam(item,displayContour):[item]);
-  return {panels:[...panels.filter(visible),...windowPanels,...coldRoofSurfaces,...roofSheetPanels,...flatSheetCover,...parapetPanels,...edgePanels,...boards.filter(visible),...platformPanels,...foundation.filter(p=>p.known).map(p=>({...p,timber:true})),...hostPanels],foundation,previews,blockers,beams:[...sceneBeams,...flatLathBeams,...drainBeams,...platforms.flatMap(p=>[...p.posts,...p.ties,...p.frameMembers,...p.stringers,...(p.railing?.members||[])])],bearingPoints,parapetRequirement,platforms,missing,world,roofBase,bases,placements};
+  return {surfaces:report.surfaces,panels:[...panels.filter(visible),...windowPanels,...(includeFinishes?finishScene(report,project,placements):[]),...coldRoofSurfaces,...roofSheetPanels,...flatSheetCover,...parapetPanels,...edgePanels,...boards.filter(visible),...platformPanels,...foundation.filter(p=>p.known).map(p=>({...p,timber:true})),...hostPanels],foundation,previews,blockers,beams:[...sceneBeams,...flatLathBeams,...drainBeams,...platforms.flatMap(p=>[...p.posts,...p.ties,...p.frameMembers,...p.stringers,...(p.railing?.members||[])])],bearingPoints,parapetRequirement,platforms,missing,world,roofBase,bases,placements};
 }

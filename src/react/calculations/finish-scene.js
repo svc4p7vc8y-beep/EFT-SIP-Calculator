@@ -1,0 +1,107 @@
+import {EXTERIOR_TYPES} from './exterior-model.js';
+import {roomPoints} from '../planner/geometry.js';
+import clipping from 'polygon-clipping';
+
+export const FINISH_LAYERS={facadeFinish:'Отделка · фасад',facadeInsulation:'Утеплитель · фасад',windBarrier:'Плёнка · ветрозащита фасада',interiorFinish:'Отделка · внутренние стены',floorFinish:'Отделка · пол',ceilingFinish:'Отделка · потолок',vaporBarrier:'Плёнка · пароизоляция',roofMembrane:'Плёнка · гидроветрозащита кровли',roofCover:'Покрытие скатов',soffit:'Подшивка свесов',plinthFinish:'Отделка · цоколь'};
+export const MATERIAL_LABELS={st15:'ST-15 · широкая панель, узкие рёбра',c21:'Профлист С-21',siding:'Виниловый сайдинг',wood:'Строганая доска / имитация бруса',brick:'Фасадные панели под кирпич',bitumen:'Битумная фасадная плитка',shingle:'Гибкая черепица',metalTile:'Металлочерепица',wind:'Ветрозащитная мембрана',vapor:'Пароизоляция',mineral:'Минеральная вата',tile:'Керамогранит / плитка',laminate:'Ламинат',drywall:'Листовая облицовка',paint:'Окрашенная поверхность',waterproof:'Рулонная гидроизоляция',csp:'ЦСП',sectional:'Секционные тёплые ворота',roller:'Роллетные ворота'};
+export const roofTexture=cover=>({'profile-st15':'st15','metal-tile':'metalTile',soft:'shingle'}[cover]||'c21');
+export function activeMaterialRows(report){return (report.visualEstimate?.lines||[]).filter(l=>l.kind!=='labor'&&Number(l.qty)>0&&l.include!==false&&l.excluded!==true);}
+export function visualScope(item,report){
+ const rows=activeMaterialRows(report),ids=new Set(item.estimateIds||[]),matches=rows.filter(l=>ids.has(l.id));
+ return {status:matches.length?'included':item.visualOnly?'reference':'unlinked',rows:matches};
+}
+const rectangle=(a,b,c,d)=>[[[a,b],[c,b],[c,d],[a,d]]];
+const move=(p,d)=>({...p,origin:p.origin.map((v,i)=>v+p.normal[i]*d)});
+const intersect=(a,b)=>a?.length&&b?.length?clipping.intersection(a,b):[];
+// Presentation only. Surfaces and holes come from the production model; no stock or prices are generated.
+export function finishScene(report,project,placements){
+ const result=[],rows=activeMaterialRows(report),find=predicate=>rows.filter(predicate).map(l=>l.id),ext=report.visualEstimate?.exterior;
+ const add=(id,layer,shape,placement,thickness,materialKey,estimateIds,note='')=>{
+  if(!estimateIds.length)return;
+  for(const [i,part] of shape.entries())if(part[0]?.length>=3)result.push({id:`finish:${id}:${i}`,layer,shape:part,placement,thickness,materialKey,estimateIds,visualName:MATERIAL_LABELS[materialKey],visualNote:note,visualFinish:true,referenceOnly:true});
+ };
+ for(const s of report.surfaces){
+  const p=placements.get(s.id);if(!p)continue;
+  if(s.exterior&&['walls','gables'].includes(p.layer)&&ext){
+   const surface=s.geometry,half=Number(s.thickness)/2,insulation=ext.settings.insulationEnabled?50:0,vent=ext.settings.counterEnabled?25:0;
+   add(`${s.id}:insulation`,'facadeInsulation',surface,move(p,half+25),50,'mineral',find(l=>l.id==='external:insulation'));
+   add(`${s.id}:wind`,'windBarrier',surface,move(p,half+insulation+2),1,'wind',find(l=>l.id==='external:wind'));
+   const entries=EXTERIOR_TYPES.filter(t=>Number(ext.areas?.[t.value])>0),total=entries.reduce((sum,t)=>sum+ext.areas[t.value],0);
+   const xs=surface.flatMap(poly=>poly[0].map(pt=>pt[0])),lo=Math.min(...xs),hi=Math.max(...xs);let cursor=lo;
+   for(const type of entries){const end=cursor+(hi-lo)*ext.areas[type.value]/total,shape=intersect(surface,rectangle(cursor,-1e6,end,1e6)),key={'metal-st15':'st15',metal:'c21'}[type.value]||type.value;
+    add(`${s.id}:${type.value}`,'facadeFinish',shape,move(p,half+insulation+vent+6),12,key,find(l=>l.id===`external:${type.value}`),entries.length>1?'Распределение по долям условное: зоны материалов в проекте не заданы.':'');cursor=end;}
+  }
+ }
+ const rooms=report.visualEstimate?.internal?.rooms||[],plans=[project.plan,...(project.upperFloors||[])];
+ for(const room of rooms){
+  const setting=room.settings,plan=plans[room.floor-1],source=plan?.rooms?.find(r=>r.id===room.id);
+  if(!source||setting.enabled===false||setting.sauna?.enabled)continue;
+  const ring=roomPoints(source).map(pt=>[pt.x*1000,pt.y*1000]);if(ring.some(pt=>!pt.every(Number.isFinite)))continue;
+  const prefix=`internal:${room.floor}-${room.id}-`,links=suffix=>find(l=>l.id===prefix+suffix);
+  for(const s of report.surfaces.filter(s=>s.floor===room.floor)){
+   const p=placements.get(s.id);if(!p)continue;
+   if(['floor','interfloor','ceiling'].includes(p.layer)){
+    const ceiling=p.layer==='ceiling',shape=intersect(s.geometry,[ring]),half=Number(s.thickness)/2,sign=ceiling?-1:1;
+    if(ceiling)add(`${s.id}:${room.id}:vapor`,'vaporBarrier',shape,move(p,sign*(half+3)),1,'vapor',links('ceiling-vapor'));
+    const key=ceiling?(setting.ceilingFinish==='timber'?'wood':'paint'):setting.floorFinish;
+    const suffix=ceiling?(setting.ceilingFinish==='timber'?'ceiling-timber':'stretch'):key;
+    add(`${s.id}:${room.id}:finish`,ceiling?'ceilingFinish':'floorFinish',shape,move(p,sign*(half+8)),8,key,links(suffix));
+   }else if(['walls','partitions'].includes(p.layer)){
+    // Project the room edge to this wall. Clip against the existing net wall including openings.
+    for(let j=0;j<ring.length;j++){
+     const a=ring[j],b=ring[(j+1)%ring.length],dx=b[0]-a[0],dy=b[1]-a[1],length=Math.hypot(dx,dy);
+     if(!length||Math.abs((dx*p.u[1]-dy*p.u[0])/length)>.01)continue;
+     const dist=pt=>(pt[0]-p.origin[0])*p.normal[0]+(pt[1]-p.origin[1])*p.normal[1];
+     if(Math.max(Math.abs(dist(a)),Math.abs(dist(b)))>Number(s.thickness)+180)continue;
+     const x=pt=>(pt[0]-p.origin[0])*p.u[0]+(pt[1]-p.origin[1])*p.u[1],xs=[x(a),x(b)],shape=intersect(s.geometry,rectangle(Math.min(...xs),-1e5,Math.max(...xs),1e5));
+     const centroid=ring.reduce((acc,pt)=>[acc[0]+pt[0]/ring.length,acc[1]+pt[1]/ring.length],[0,0]),sign=dist(centroid)>=0?1:-1,half=Number(s.thickness)/2;
+     add(`${s.id}:${room.id}:${j}:vapor`,'vaporBarrier',shape,move(p,sign*(half+3)),1,'vapor',links('wall-vapor'));
+     const timber=setting.wallsFinish==='timber',key=timber?'wood':setting.wallFinal==='tile'?'tile':setting.wallFinal==='paint'?'paint':'drywall';
+     const suffix=timber?'wall-timber':setting.wallFinal==='tile'?'wall-tile':'drywall';
+     add(`${s.id}:${room.id}:${j}:wall`,'interiorFinish',shape,move(p,sign*(half+10)),12,key,links(suffix));
+    }
+   }
+  }
+ }
+ const roof=project.settings.roof||{},mainFaces=(report.assembly.roofCoverModel||report.assembly.roofModel)?.faces||[];
+ const platforms=project.services.terrace!==false&&report.settings.showPlatforms!==false?report.assembly.platforms||[]:[];
+ const platformFaces=platforms.flatMap(platform=>(platform.faces||[]).map(face=>({...face,estimatePrefix:`roof:platform-${String(platform.id).replace(/[^a-zа-я0-9-]/gi,'-')}-`})));
+ const faces=[...mainFaces.filter(f=>f.group==='main'),...platformFaces];
+ const depth=(items,index)=>Number(String(items?.[0]?.profile||'').split(/[×xх]/)[index])||0;
+ if(report.assembly.roofShape!=='flat')for(const face of faces){
+  if(face.group!=='main'&&!project.services.terrace)continue;
+  const main=!face.estimatePrefix,groupRows=rows.filter(l=>l.section==='roof'&&(main?!/terrace|platform/.test(l.id):l.id.startsWith(face.estimatePrefix))),coverRows=groupRows.filter(l=>/cover$/.test(l.id));
+  const frameTop=face.warm?Number(face.thickness)/2:depth(report.assembly.rafters,1)/2;
+  const p={origin:face.origin,u:face.u,v:face.v,normal:face.normal},top=frameTop+depth(report.assembly.counterLaths,1)+depth(report.assembly.laths,0);
+  add(`${face.id}:membrane`,'roofMembrane',[[face.polygon]],move(p,frameTop+2),1,'wind',groupRows.filter(l=>/membrane$/.test(l.id)).map(l=>l.id));
+  add(`${face.id}:cover`,'roofCover',[[face.polygon]],move(p,top+5),4,roofTexture(roof.covering),coverRows.map(l=>l.id));
+  add(`${face.id}:vapor`,'vaporBarrier',[[face.polygon]],move(p,-frameTop-2),1,'vapor',groupRows.filter(l=>/open-rafter-vapor$/.test(l.id)).map(l=>l.id));
+ }
+ if(ext){
+  const settings=ext.settings,topContour=report.assembly.floors.at(-1)?.contour;
+  if(topContour?.length>=3){
+   const plane={origin:[0,0,0],u:[1,0,0],v:[0,1,0],normal:[0,0,1]};
+   for(const face of mainFaces.filter(f=>f.group==='main')){
+    const projected=face.polygon.map(([x,y])=>face.origin.map((v,i)=>v+face.u[i]*x+face.v[i]*y)).map(p=>p.slice(0,2));
+    const shape=clipping.difference([projected],[topContour]),z=Math.min(...face.polygon.map(([x,y])=>face.origin[2]+face.u[2]*x+face.v[2]*y))-100;
+    const key={wood:'wood',metal:'c21','metal-st15':'st15'}[settings.soffitType]||'siding';
+    add(`${face.id}:soffit`,'soffit',shape,{...plane,origin:[0,0,z]},12,key,find(l=>/^external:soffit(?:-wood)?$/.test(l.id)),'Подшивка показана условно по горизонтальной проекции свесов.');
+   }
+  }
+  for(const wall of report.surfaces.filter(s=>s.exterior&&s.floor===1&&s.planStart)){
+   const p=placements.get(wall.id);if(!p||p.layer!=='walls')continue;
+   const height=Math.max(0,Number(settings.plinthHeight)||0)*1000;
+   add(`${wall.id}:plinth`,'plinthFinish',[rectangle(0,-height,wall.width,-10)],move(p,Number(wall.thickness)/2+25),12,settings.plinthMaterial==='brick'?'brick':settings.plinthMaterial==='metal-st15'?'st15':'c21',find(l=>l.id==='external:plinth-cover'));
+  }
+ }
+ return result;
+}
+
+// The saved estimate uses the filtered original opening index. Keep this link read-only.
+export function openingVisualLinks(project){
+ const count=Math.max(1,Math.min(2,Number(project.meta?.floors)||1)),all=[project.plan,...(project.upperFloors||[]).slice(0,count-1)].flatMap(p=>p.openings||[]),included=all.filter(o=>o.includeInEstimate!==false);
+ return all.map(opening=>{
+  const product=(project.windowProducts||[]).find(p=>p.openingId===opening.id),index=included.indexOf(opening);
+  return {opening,estimateIds:opening.includeInEstimate===false?[]:product?[`openings:window-product-${product.id}`]:index>=0?[`openings:opening-${index}`]:[]};
+ });
+}
