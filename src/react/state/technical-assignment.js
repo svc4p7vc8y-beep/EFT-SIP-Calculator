@@ -1,3 +1,4 @@
+import {openingSupplyEnabled} from '../calculations/opening-scope.js';
 import {platformDeckEnabled} from '../calculations/platform-deck-frame.js';
 import {FACADE_SIDES} from '../calculations/house-elevations.js';
 import {normalizeEstimateImages} from './estimate-images.js';
@@ -28,7 +29,7 @@ export function assignmentSources(project){
  const deckPlatforms=(plan.platforms||[]).filter(p=>p.include!==false&&platformDeckEnabled(p,settings.terrace));
  add('deck','Настил веранды',deckPlatforms.length?join([`${(settings.terrace?.deckBoard||'45x145').replace('x',' × ')} мм`,...deckPlatforms.map(p=>p.name||(p.kind==='porch'?'Крыльцо':'Терраса'))]):'Нет · настил отключён',Boolean(services.terrace&&deckPlatforms.length));
  add('supports','Столбы, балки, фермы, узлы','Сечения, отметки, привязки и опирание — по согласованной схеме',services.roof);
- add('openings','Окна и двери',[plan,...(project.upperFloors||[])].flatMap((floor,fi)=>(floor.openings||[]).map(o=>({...o,floor:fi+1}))).map((o,i)=>`${i+1}. Этаж ${o.floor}, ${o.type==='window'?'окно':'дверь'}: ${mm(o.width)} × ${mm(o.height)}; поставка ${o.includeInEstimate===false?'выключена':services.openings===false?'выключена в составе расчёта':'по спецификации'}`).join('\n')||'В плане не добавлены',services.openings);
+ add('openings','Окна и двери',[plan,...(project.upperFloors||[])].flatMap((floor,fi)=>(floor.openings||[]).map(o=>({...o,floor:fi+1}))).map((o,i)=>`${i+1}. Этаж ${o.floor}, ${o.type==='window'?'окно':'дверь'}: ${mm(o.width)} × ${mm(o.height)}; поставка ${o.includeInEstimate===false?'выключена':!openingSupplyEnabled(services,o.type)?'выключена в составе расчёта':'по спецификации'}`).join('\n')||'В плане не добавлены',openingSupplyEnabled(services,'window')||openingSupplyEnabled(services,'door'));
  for(const[id,title,service]of [['electric','Электрика','engineeringElectric'],['water','Водоснабжение','engineeringPlumbing'],['sewer','Канализация','engineeringSewerage'],['heating','Отопление','engineeringHeating'],['ventilation','Вентиляция','engineeringVentilation'],['internal','Внутренняя отделка','internalFinish'],['external','Наружная отделка','externalFinish'],['delivery','Доставка и разгрузка','delivery']])add(id,title,'',services[service]);
  return result;
 }

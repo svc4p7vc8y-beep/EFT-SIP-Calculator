@@ -1,3 +1,4 @@
+import {openingSupplyEnabled} from './opening-scope.js';
 import {beamPackagePlies} from './frame-beam-package.js';
 import {windowOpeningOverlays} from './window-opening-3d.js';
 import {insetWindowRing} from './window-frame-geometry.js';
@@ -56,7 +57,7 @@ export function productionScene(report,project,{includePlatforms=report.settings
     // Manufacturing blockers do not remove the designed opening from the model.
     if(!wall||!['walls','partitions','gables'].includes(wall.layer))return [];
     const face={...wall,origin:wall.origin.map((value,index)=>value+wall.normal[index]*(Number(surface.thickness)/2+5))};
-    return (surface.openings||[]).filter(opening=>!opening.gap&&(opening.type==='window'||opening.type==='door'&&surface.exterior&&project.services.openings!==false)).flatMap(opening=>{
+    return (surface.openings||[]).filter(opening=>!opening.gap&&openingSupplyEnabled(project.services,opening.type)&&(opening.type==='window'||opening.type==='door'&&surface.exterior)).flatMap(opening=>{
       const x=Number(opening.x),y=Number(opening.sill),width=Number(opening.width),height=Number(opening.height),border=Math.min(60,width/8,height/8);
       if(![x,y,width,height].every(Number.isFinite)||width<=0||height<=0)return [];
       const rect=(left,bottom,right,top)=>[[[left,bottom],[right,bottom],[right,top],[left,top]]];

@@ -39,6 +39,7 @@ import { calculateTerraceRoof } from "../../calculations/terrace-model.js";
 import { calculateFoundation, calculateConcreteBase } from "./foundation-model.js";
 import { calculateFoundationSlab } from './foundation-slab.js';
 import { deriveLinkedInputs } from "./calculation-links.js";
+import { openingSupplyEnabled } from './opening-scope.js';
 import { isInteriorDoor } from './opening-types.js';
 import { calculateExterior } from './exterior-model.js';
 import { calculateInternal } from './internal-model.js';
@@ -3132,7 +3133,7 @@ function terraceSection(project, index, inputs, roof, foundation) {
             : `Рама и лаги 50×150 мм · шаг не более ${Math.max(...layouts.map(layout=>layout.joistSpacingMm),0)} мм · запас 10%` },
       ),
       makeLine(index, "terrace", "Доска ест. влажн. сосна 50х150мм", stringerVolume,
-        { key: "stair-stringers", unit: "м³", digits: 3, name: `Тетивы ступеней 50×150 мм · 2 шт. на лестницу · запас 10%` }),
+        { key: "stair-stringers", unit: "м³", digits: 3, name: `Тетивы ступеней 50×150 мм · ${layouts.reduce((sum,layout)=>sum+layout.stringers.length,0)} шт. всего · ширина >1200 мм: 3 тетивы · запас 10%` }),
       makeLine(
         index,
         "terrace",
@@ -3178,7 +3179,7 @@ function openingSection(project, index) {
     .filter((opening) => opening.includeInEstimate !== false)
     .forEach((opening, openingIndex) => {
       // Keep original indexes for saved overrides of the remaining openings.
-      if (isInteriorDoor(opening)) return;
+      if (isInteriorDoor(opening) || !openingSupplyEnabled(project.services,opening.type)) return;
       if (opening.type === 'window' && configuredOpeningIds.has(opening.id)) return;
       const width = Math.round((opening.width || 0.8) * 1000);
       const height = Math.round((opening.height || 2) * 1000);
@@ -3262,6 +3263,7 @@ function openingSection(project, index) {
     });
   const estimatedLinks = new Set();
   for (const product of products) {
+    if (!openingSupplyEnabled(project.services,'window')) continue;
     if (!includeWindowProductInEstimate(product, actualOpeningIds.size>0)) continue;
     if (product.openingId && !includedWindowIds.has(product.openingId)) continue;
     if (product.openingId && estimatedLinks.has(product.openingId)) continue;
@@ -3397,9 +3399,9 @@ function engineeringSection(project, index, inputs, metrics) {
 }
 
 function finishSections(project, index, inputs, metrics) {
-  const internal = inputs.internal;
+  const internal = project.services.doors !== false ? inputs.internal : {...inputs.internal,doors:0};
   const external = inputs.external;
-  const internalCalculation = calculateInternal(project, metrics, inputs);
+  const internalCalculation = calculateInternal(project, metrics, {...inputs,internal});
   const internalLines = project.services.internalFinish && internalCalculation.mode === 'rooms'
     ? compact(internalCalculation.lines.map(item => makeLine(index, 'internal', item.description, item.qty, {
         key: item.key,

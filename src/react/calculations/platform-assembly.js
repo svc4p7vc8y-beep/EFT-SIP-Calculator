@@ -1,3 +1,4 @@
+import {platformStairPlacement} from '../../calculations/platform-stairs.js';
 import {railingLayout,projectPlatformPosts} from './platform-railings.js';
 import { normalizeTerracePlatform } from '../../calculations/terrace-model.js';
 import { roofAt, roofHeight } from './roof-project.js';
@@ -15,8 +16,9 @@ export function platformAssembly(project, calculation, roofModel) {
     const count=Math.max(0,Math.min(200,Math.round(Number(p.steps)||0))),tread=(Number(p.tread)||.3)*1000,riser=(Number(p.riser)||.18)*1000;
     const deckZ=p.deckHeightMm!==''&&p.deckHeightMm!=null&&Number.isFinite(Number(p.deckHeightMm))?Number(p.deckHeightMm):0;
     const side=p.stairSide||'bottom',vertical=['left','right'].includes(side),width=Math.min((Number(p.stairWidth)||1.2)*1000,vertical?h:w);
+    const offset=platformStairPlacement(p).offset*1000;
     const steps=Array.from({length:count},(_,i)=>{
-      const distance=i*tread,ring=side==='left'?rect(x-distance-tread,y+(h-width)/2,tread,width):side==='right'?rect(x+w+distance,y+(h-width)/2,tread,width):side==='top'?rect(x+(w-width)/2,y-distance-tread,width,tread):rect(x+(w-width)/2,y+h+distance,width,tread);
+      const distance=i*tread,ring=side==='left'?rect(x-distance-tread,y+(h-width)/2+offset,tread,width):side==='right'?rect(x+w+distance,y+(h-width)/2+offset,tread,width):side==='top'?rect(x+(w-width)/2+offset,y-distance-tread,width,tread):rect(x+(w-width)/2+offset,y+h+distance,width,tread);
       return {id:`platform:${p.id}:step:${i+1}`,ring,z:deckZ-(i+1)*riser,thickness:45};
     });
     const faces=(roofModel?.faces||[]).filter(f=>f.group===`terrace:${p.id}`),posts=[],ties=[];

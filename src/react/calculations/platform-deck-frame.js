@@ -1,3 +1,4 @@
+import { platformStairPlacement } from '../../calculations/platform-stairs.js';
 import { normalizeTerracePlatform } from '../../calculations/terrace-model.js';
 
 // Shared switch for estimate, 3D and the contract document. Per-platform overrides remain saved.
@@ -54,8 +55,9 @@ export function platformDeckFrame(raw, deckThicknessMm = PLATFORM_DECK_THICKNESS
   const riser = (Number(platform.riser) || .18) * 1000;
   const stairWidth = Math.min((Number(platform.stairWidth) || 1.2) * 1000, ['left', 'right'].includes(platform.stairSide) ? h : w);
   const side = platform.stairSide || 'bottom';
-  const stringers = count ? [-1, 1].map((sign, index) => {
-    const transverse = sign * (stairWidth - width) / 2;
+  const placement = platformStairPlacement(platform);
+  const stringers = count ? (stairWidth > 1200 ? [-1, 0, 1] : [-1, 1]).map((sign, index) => {
+    const transverse = sign * (stairWidth - width) / 2 + placement.offset * 1000;
     const a = side === 'left' ? [x, y + h / 2 + transverse, topZ]
       : side === 'right' ? [x + w, y + h / 2 + transverse, topZ]
         : side === 'top' ? [x + w / 2 + transverse, y, topZ]

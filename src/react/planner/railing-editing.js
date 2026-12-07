@@ -1,3 +1,4 @@
+import {platformStairPlacement} from '../../calculations/platform-stairs.js';
 const rounded=n=>Math.round(n*1000)/1000;
 export function railingSelection(plan,id){const [platformId,runId]=String(id).split('|'),platform=(plan.platforms||[]).find(p=>p.id===platformId);return {platform,run:platform?.railings?.find(r=>r.id===runId)};}
 export function removeRailing(plan,id){const {platform,run}=railingSelection(plan,id);if(run)platform.railings=platform.railings.filter(r=>r.id!==run.id);return plan;}
@@ -12,6 +13,8 @@ export function addRailing(plan,a,b,preferredId,newId=crypto.randomUUID()){
 export function addStairRailing(plan,platformId,sideIndex){
  const p=plan.platforms.find(p=>p.id===platformId);if(!p||!(p.steps>0))return null;
  const width=Math.min(Number(p.stairWidth)||1.2,['top','bottom'].includes(p.stairSide)?p.w:p.h),depth=p.steps*(Number(p.tread)||.3),side=p.stairSide||'bottom',sign=sideIndex?1:-1;
- const a=side==='left'?{x:p.x,y:p.y+p.h/2+sign*width/2}:side==='right'?{x:p.x+p.w,y:p.y+p.h/2+sign*width/2}:side==='top'?{x:p.x+p.w/2+sign*width/2,y:p.y}:{x:p.x+p.w/2+sign*width/2,y:p.y+p.h};
- return addRailing(plan,a,{x:a.x+(side==='left'?-depth:side==='right'?depth:0),y:a.y+(side==='top'?-depth:side==='bottom'?depth:0)},p.id);
+ const offset=platformStairPlacement(p).offset;
+ const a=side==='left'?{x:p.x,y:p.y+p.h/2+offset+sign*width/2}:side==='right'?{x:p.x+p.w,y:p.y+p.h/2+offset+sign*width/2}:side==='top'?{x:p.x+p.w/2+offset+sign*width/2,y:p.y}:{x:p.x+p.w/2+offset+sign*width/2,y:p.y+p.h};
+ const id=addRailing(plan,a,{x:a.x+(side==='left'?-depth:side==='right'?depth:0),y:a.y+(side==='top'?-depth:side==='bottom'?depth:0)},p.id);
+ if(id){const {run}=railingSelection(plan,id);run.stairAttached=true;}return id;
 }

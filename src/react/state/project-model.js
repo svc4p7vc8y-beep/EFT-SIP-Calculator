@@ -570,6 +570,8 @@ export function createDefaultProject() {
       roof: true,
       terrace: true,
       openings: true,
+      windows: true,
+      doors: true,
       delivery: true,
       engineeringElectric: false,
       engineeringPlumbing: false,
@@ -1078,7 +1080,7 @@ export function migrateProject(raw) {
     nodes: Array.isArray(raw.nodes)
       ? raw.nodes.filter((node) => node && typeof node === "object")
       : [],
-    services: { ...base.services, ...(raw.services || {}) },
+    services: { ...base.services, ...(raw.services || {}), windows: raw.services?.windows ?? (raw.services?.openings !== false), doors: raw.services?.doors ?? (raw.services?.openings !== false) },
     settings: {
       ...base.settings,
       ...(raw.settings || {}),

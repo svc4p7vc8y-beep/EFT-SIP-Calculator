@@ -75,7 +75,8 @@ const serviceGroups = [
     "Комплектация",
     [
       ["terrace", "Терраса и крыльцо"],
-      ["openings", "Окна и двери"],
+      ["windows", "Окна"],
+      ["doors", "Двери и ворота"],
       ["delivery", "Доставка"],
     ],
   ],
@@ -714,8 +715,8 @@ export default function ParametersScreen({ embedded = false, suppliedCalculation
                     <Toggle
                       key={key}
                       label={label}
-                      checked={project.services[key]}
-                      onChange={(value) => write(`services.${key}`, value)}
+                      checked={['windows','doors'].includes(key)?project.services.openings!==false&&project.services[key]!==false:project.services[key]}
+                      onChange={(value) => ['windows','doors'].includes(key)?commit(next=>{const other=key==='windows'?'doors':'windows';next.services[other]=next.services.openings!==false&&next.services[other]!==false;next.services.openings=true;next.services[key]=value;return next;}):write(`services.${key}`, value)}
                     />
                   ))}
                 </section>

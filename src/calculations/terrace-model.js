@@ -47,6 +47,7 @@ export function normalizeTerracePlatform(platform = {}) {
   const roof = platform.roof || {};
   return {
     ...platform,
+    stairOffset: Number.isFinite(Number(platform.stairOffset)) ? Number(platform.stairOffset) : 0,
     deckEnabled:platform.deckEnabled!==false,
     joistsEnabled:platform.joistsEnabled!==false,
     railings:normalizeRailings(platform.railings),

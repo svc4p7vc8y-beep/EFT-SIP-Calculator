@@ -6,7 +6,7 @@ import { calculateProductionCutting } from '../src/react/calculations/production
 import { productionScene } from '../src/react/calculations/production-scene.js';
 import { platformDeckFrame } from '../src/react/calculations/platform-deck-frame.js';
 
-test('terrace and porch receive closed frames, short-span joists at at most 500 mm and two stair stringers', () => {
+test('terrace and porch receive closed frames, short-span joists at at most 500 mm and width-dependent stair stringers', () => {
   const project=createDefaultProject();
   const originalPlan=structuredClone(project.plan),originalPrices=structuredClone(project.priceMat);
   const calculation=calculateProject(project),report=calculateProductionCutting(project,calculation);
@@ -15,7 +15,8 @@ test('terrace and porch receive closed frames, short-span joists at at most 500 
   for(const platform of report.assembly.platforms){
     assert.equal(platform.frameMembers.filter(member=>member.kind==='rim').length,4);
     assert.ok(platform.frameMembers.some(member=>member.kind==='joist'));
-    assert.equal(platform.stringers.length,2);
+    const saved=project.plan.platforms.find(item=>item.id===platform.id);
+    assert.equal(platform.stringers.length,Math.min(saved.stairWidth,['left','right'].includes(saved.stairSide)?saved.h:saved.w)>1.2?3:2);
     assert.ok([...platform.frameMembers,...platform.stringers].every(member=>member.profile==='50×150' && member.structuralStatus==='unverified'));
     assert.ok([...platform.frameMembers,...platform.stringers].every(member=>scene.beams.some(beam=>beam.id===member.id)));
     const original=project.plan.platforms.find(item=>item.id===platform.id);
@@ -24,7 +25,7 @@ test('terrace and porch receive closed frames, short-span joists at at most 500 
     assert.ok(long/bays<=500+.001);
   }
   assert.equal(calculation.lines.find(line=>line.id==='terrace:frame-board')?.qty,.579);
-  assert.equal(calculation.lines.find(line=>line.id==='terrace:stair-stringers')?.qty,.034);
+  assert.equal(calculation.lines.find(line=>line.id==='terrace:stair-stringers')?.qty,.042);
   assert.deepEqual(project.plan,originalPlan);
   assert.deepEqual(project.priceMat,originalPrices);
 });

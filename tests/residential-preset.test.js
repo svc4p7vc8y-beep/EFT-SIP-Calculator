@@ -83,6 +83,8 @@ test('residential preset applies the approved SIP and roof standard while preser
     roof: true,
     terrace: true,
     openings: true,
+    windows: true,
+    doors: true,
     delivery: false,
     engineeringElectric: false,
     engineeringPlumbing: false,

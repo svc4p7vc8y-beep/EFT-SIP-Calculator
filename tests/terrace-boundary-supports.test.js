@@ -38,7 +38,7 @@ test('gable-end terrace beams meet the house at roof elevation instead of fallin
    const roofHit=roofAt({faces:report.assembly.roofModel.faces.filter(face=>face.group===`terrace:${platform.id}`)},post.b[0],post.b[1])[0];
    assert.ok(roofHit);
    const rafterDepth=Number(p.settings.roof.rafterSection.split(/[x×х]/)[1]);
-   assert.ok(Math.abs(post.b[2]-(roofHit.z-rafterDepth/(2*roofHit.face.normal[2])-100))<.1,'post reaches the underside of the roof bearing beam');
+   assert.ok(Math.abs(post.b[2]-(roofHit.z-rafterDepth/(2*roofHit.face.normal[2])-(post.a[1]>platform.y*1000+.1&&post.a[1]<(platform.y+platform.h)*1000-.1?0:100)))<.1,'post passes through the low tie and reaches the underside of the rafters');
   }
   const intermediate=posts.filter(post=>post.a[1]>platform.y*1000+.1&&post.a[1]<(platform.y+platform.h)*1000-.1);
   assert.equal(intermediate.length,2);

@@ -44,6 +44,7 @@ import {limitDiagonalPartition} from '../planner/diagonal-partition.js';
 import {projectFromPlanFile} from '../storage/plan-transfer.js';
 import BearingRoomControls from './BearingRoomControls.jsx';
 import { normalizeTieredRoof } from '../calculations/tiered-roof.js';
+import { platformStairPlacement, movePlatformStairs } from '../../calculations/platform-stairs.js';
 import { stairStepGeometry, stairOpeningPolygon, STAIR_TYPES, normalizeStairType } from '../planner/stair-steps.js';
 import PlanLabelLeader from '../components/PlanLabelLeader.jsx';
 import { floorOpenings as getFloorOpenings, replaceFloorOpening, floorOpeningSummary } from '../planner/floor-openings.js';
@@ -315,6 +316,7 @@ function previewPlan(source, gesture) {
     gesture.type === "platform" ? gesture.id : null,
     { partitionFaces: gesture.type === 'room' },
   );
+  if(gesture.kind==='platformStairs'){const item=plan.platforms.find(p=>p.id===gesture.id);if(item){const s=platformStairPlacement(item), old=s.offset, result=movePlatformStairs(item,{x:s.x+dx,y:s.y+dy},[],0);item.stairOffset=result.offset;for(const run of item.railings||[])if(run.stairAttached)for(const key of ['a','b'])run[key][s.vertical?1:0]+=result.offset-old;}return plan;}
   if(gesture.type==='railing')return moveRailing(plan,gesture.id,dx,dy,gesture.kind==='railingEndpoint'?gesture.index:undefined,end);
   if(gesture.kind==='freePile'){const [x,y]=gesture.id.split(':').map(Number);moveFoundationPile(plan,{x,y},end,gesture.pileSettings);return plan;}
   if(['pileRow','bindingLine'].includes(gesture.type)&&gesture.kind==='move')return moveFoundationRow(plan,gesture.id,dx,dy,gesture.type==='pileRow'?'pileRows':'bindingLines');
@@ -459,8 +461,7 @@ function stairGeometry(platform, p) {
     Number(platform.stairWidth) || 1.2,
     vertical ? platform.h : platform.w,
   );
-  const cx = platform.x + platform.w / 2;
-  const cy = platform.y + platform.h / 2;
+  const {x:cx,y:cy} = platformStairPlacement(platform);
   let points;
   if (platform.stairSide === "top")
     points = [
@@ -524,12 +525,12 @@ function stairGeometry(platform, p) {
   };
 }
 
-function TerraceStairs({ platform, p }) {
+function TerraceStairs({ platform, p, onPointerDown, selected, interactive }) {
   const geometry = stairGeometry(platform, p);
   if (!geometry) return null;
   return (
-    <g className="stairs">
-      <polygon points={geometry.points} />
+    <g className="stairs" aria-label="Лестница террасы" onPointerDown={onPointerDown} style={{cursor:"grab",pointerEvents:interactive?"all":"none",touchAction:"none",userSelect:"none"}}><title>Перетащите лестницу вдоль края террасы. Привязка центра и краёв к опорам.</title>
+      <polygon points={geometry.points} style={selected?{stroke:"#277a42",strokeWidth:4}:undefined} />
       {geometry.dividers.map((line, index) => (
         <line key={index} {...line} />
       ))}
@@ -1543,6 +1544,7 @@ function PlanCanvas({
   const resolvePlanPoint = (event) => {
     const raw = rawPlanPoint(event);
     const current = gestureRef.current;
+    if(current?.kind==='platformStairs'){const platform=plan.platforms.find(p=>p.id===current.id);if(platform){const s=platformStairPlacement(platform),points=railingLayouts.filter(l=>l.platform.id===platform.id).flatMap(l=>[...(l.roofPosts||[]),...l.posts]).map(p=>({x:p.a[0]/1000,y:p.a[1]/1000}));const target={x:s.x+raw.x-current.start.x,y:s.y+raw.y-current.start.y},r=movePlatformStairs(platform,target,points,Math.min(.2,14/layout.scale));const axis=s.vertical?'y':'x',point={...raw,[axis]:current.start[axis]+r.offset-s.offset};return {point,snap:r.snapped?{kind:'point',displayPoint:{...target,[axis]:s[axis]+r.offset-s.offset}}:null};}}
     if(['roof','frame'].includes(activeLayer)&&(current?.type==='roofSupport'||['roofAxis','roofBeam','roofTruss','roofPost','frameBeam'].includes(tool))){
       const config=normalizeRoofEditor(roofEditor),excluded=[...(current?.ids||[current?.id])];
       if(current?.kind==='roofRotate')return {point:raw,snap:null};
@@ -1555,7 +1557,8 @@ function PlanCanvas({
       const walls=[...outer,...bearingEdges.filter(e=>e.bearing)].map(e=>({id:e.key,a:{x:e.a.x*1000,y:e.a.y*1000},b:{x:e.b.x*1000,y:e.b.y*1000}}));
       const axes=[{a:{x:0,y:plan.house.h*500},b:{x:plan.house.w*1000,y:plan.house.h*500}},{a:{x:plan.house.w*500,y:0},b:{x:plan.house.w*500,y:plan.house.h*1000}}];
       const resolved=snapRoofEditorPoint(target,{items:source,walls,axes,excluded,tolerance:Math.min(200,Math.max(10,14/layout.scale*1000)),enabled:config.snap&&!event.altKey,grid:100});
-      const point=moving?{x:raw.x+(resolved.point.x-target.x)/1000,y:raw.y+(resolved.point.y-target.y)/1000}:{x:resolved.point.x/1000,y:resolved.point.y/1000};
+      let point=moving?{x:raw.x+(resolved.point.x-target.x)/1000,y:raw.y+(resolved.point.y-target.y)/1000}:{x:resolved.point.x/1000,y:resolved.point.y/1000};
+      if(current?.kind==='draw'&&current.start&&!event.altKey){const t=Math.min(.2,14/layout.scale),dx=Math.abs(point.x-current.start.x),dy=Math.abs(point.y-current.start.y);if(dx<t&&dy>t)point={...point,x:current.start.x};else if(dy<t&&dx>t)point={...point,y:current.start.y};}
       return {point,snap:resolved.snap?{...resolved.snap,kind:'point',displayPoint:{x:resolved.point.x/1000,y:resolved.point.y/1000}}:null};
     }
     const axes = collectSnapAxes(
@@ -2408,7 +2411,6 @@ function PlanCanvas({
                 >
                   {formatNumber(platform.w * platform.h)} м²
                 </text>
-                <TerraceStairs platform={platform} p={p} />
                 {terraceEnabled && (visibleLayers.plan || visibleLayers.roof) && platform.roof?.shape !== 'continuation' ? <PlatformRoofOverlay platform={platform} house={shownPlan.house} p={p} mainRoof={roof} /> : null}
                 {visibleLayers.binding && platform.binding?.mode !== "none" ? (
                   <rect
@@ -3081,7 +3083,8 @@ function PlanCanvas({
         ? (() => {
             if(['roofAxis','roofBeam','roofTruss','frameBeam'].includes(gesture.type)){
               const a=p(gesture.start.x,gesture.start.y),b=p(gesture.end.x,gesture.end.y);
-              return <g pointerEvents="none"><line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="#335dbe" strokeWidth="5"/><text x={(a.x+b.x)/2} y={(a.y+b.y)/2-15} fontSize="15" stroke="#fff" strokeWidth="4" fill="#173564" paintOrder="stroke">{Math.round(Math.hypot(gesture.end.x-gesture.start.x,gesture.end.y-gesture.start.y)*1000)} мм</text></g>;
+              const aligned=Math.abs(gesture.start.x-gesture.end.x)<.0001||Math.abs(gesture.start.y-gesture.end.y)<.0001;
+              return <g pointerEvents="none"><line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={aligned?"#188345":"#335dbe"} strokeWidth="5"/><text x={(a.x+b.x)/2} y={(a.y+b.y)/2-15} fontSize="15" stroke="#fff" strokeWidth="4" fill="#173564" paintOrder="stroke">{Math.round(Math.hypot(gesture.end.x-gesture.start.x,gesture.end.y-gesture.start.y)*1000)} мм{aligned?" · Ровно 90°":""}</text></g>;
             }
             const a = p(gesture.start.x, gesture.start.y);
             const b = p(gesture.end.x, gesture.end.y);
@@ -3197,6 +3200,7 @@ function PlanCanvas({
       {['piles','binding'].includes(activeLayer)?<FoundationGridLayer plan={shownPlan} p={p}/>:null}
       {visibleLayers.frame&&frameProject?<Suspense fallback={null}><g pointerEvents={activeLayer==='frame'&&tool!=='frameBeam'?undefined:'none'}><StructuralPlanLayer project={frameProject} floor={floorKey} p={p} onOpen={onOpenFrame} selected={frameSelection} onSelect={onSelectFrame} onMessage={onFrameMessage}/></g></Suspense>:null}
       {visibleLayers.frame?<RoofSupportPlanLayer groups={roofSupportGroups.filter(g=>g.members.some(m=>m.editorLayer==='frame'))} selected={selected} gesture={gesture} config={roofEditor} active={activeLayer==='frame'} p={p} objectDown={objectDown} scale={layout.scale}/>:null}
+      {visibleLayers.plan?(shownPlan.platforms||[]).map(platform=>(<TerraceStairs key={platform.id} interactive={activeLayer==='plan'&&tool==='select'} platform={platform} p={p} selected={selected?.id===platform.id&&selected?.part==='stairs'} onPointerDown={event=>{if(activeLayer!=='plan'||tool!=='select')return;selectExisting({type:'platform',id:platform.id,part:'stairs'});begin(event,{kind:'platformStairs',type:'platform',id:platform.id});}} />)):null}
       <g ref={setLabelLayer} className="plan-label-foreground" visibility={shownPlan.showLabels===false?"hidden":undefined}/>
       </g>
       {visibleLayers.plan && openingConflicts.length ? <foreignObject className="desktop-plan-warning" x="12" y={view.height - 148} width="650" height="140">
@@ -3908,6 +3912,7 @@ function Inspector({ plan, selected, commitPlan, issues, setSelected, mainRoof =
               })
             }
           />
+          <NumberField label="Смещение лестницы от центра" value={platformStairPlacement(platform).offset} suffix="м" step={0.05} min={-platformStairPlacement(platform).limit} max={platformStairPlacement(platform).limit} onChange={value=>change(item=>{const s=platformStairPlacement(item),delta=value-s.offset;item.stairOffset=value;for(const run of item.railings||[])if(run.stairAttached)for(const key of ['a','b'])run[key][s.vertical?1:0]+=delta;})}/>
           <NumberField
             label="Проступь"
             value={platform.tread || 0.3}
