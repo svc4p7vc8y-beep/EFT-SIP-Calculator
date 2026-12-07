@@ -110,3 +110,7 @@
 .project-dialog .dialog-included {background:#36433a;color:#d4dfce}
 .project-dialog .dialog-included strong,.project-dialog .btn.outline,.project-dialog .project-price strong {color:#c7dfb6}
 .site-footer :is(p,.footer-note,.footer-bottom), .contact-content .field, #main .section-number {color:#c2d1bd}
+
+.locations-section .contact-links a {color:var(--linen)}
+.locations-section .contact-links a:is(:hover,:focus-visible) {color:var(--sage);text-decoration:underline}
+.locations-section .contact-links svg {color:#244b3b}
