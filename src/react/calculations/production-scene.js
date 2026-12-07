@@ -1,3 +1,4 @@
+import {roofCoverCenterOffset} from './roof-display-clearance.js';
 import {finishScene,roofTexture} from './finish-scene.js';
 import {openingSupplyEnabled} from './opening-scope.js';
 import {beamPackagePlies} from './frame-beam-package.js';
@@ -186,7 +187,7 @@ export function productionScene(report,project,{includePlatforms=report.settings
   }):[];
   const flatSheetCover=assembly.roofShape==='flat'&&flatRoof.flatCoverSystem!=='bitumen'&&flatRoof.includeCovering!==false?flatFaces.map(face=>({
     id:`flat-sheet-cover:${face.id}`,layer:'sheetCover',materialKey:roofTexture(flatRoof.covering),shape:[displayContour?flatRoofLocalContour(face,displayContour):face.polygon],
-    placement:{origin:face.origin.map((value,index)=>value+face.normal[index]*(flatLathTop(face)+2)),u:face.u,v:face.v,normal:face.normal},
+    placement:{origin:face.origin.map((value,index)=>value+face.normal[index]*(roofCoverCenterOffset(face,beams,flatLathTop(face),4))),u:face.u,v:face.v,normal:face.normal},
     thickness:4,referenceOnly:true,
   })):[];
   const parapetBase=defaultRoofBase+(project.services.sipCeiling?Number(project.settings.sip.ceilingThickness):0);
@@ -261,5 +262,5 @@ export function productionScene(report,project,{includePlatforms=report.settings
     return length>1?{id:`existing:${host.id||'building'}:wall:${i}`,layer:'existingBuilding',referenceOnly:true,shape:[[[0,0],[length,0],[length,hostHeight||40],[0,hostHeight||40]]],placement:{origin:[a.x*1000,a.y*1000,hostBase],u:[dx/length,dy/length,0],v:[0,0,1],normal:[dy/length,-dx/length,0]},thickness:20}:null;
   }).filter(Boolean):[];
   const sceneBeams=beams.filter(visible).flatMap(item=>displayContour&&['rafters','laths','counterLaths'].includes(item.layer)?clipFlatRoofBeam(item,displayContour):[item]);
-  return {surfaces:report.surfaces,panels:[...panels.filter(visible),...windowPanels,...(includeFinishes?finishScene(report,project,placements):[]),...coldRoofSurfaces,...roofSheetPanels,...flatSheetCover,...parapetPanels,...edgePanels,...boards.filter(visible),...platformPanels,...foundation.filter(p=>p.known).map(p=>({...p,timber:true})),...hostPanels],foundation,previews,blockers,beams:[...sceneBeams,...flatLathBeams,...drainBeams,...platforms.flatMap(p=>[...p.posts,...p.ties,...p.frameMembers,...p.stringers,...(p.railing?.members||[])])],bearingPoints,parapetRequirement,platforms,missing,world,roofBase,bases,placements};
+  return {surfaces:report.surfaces,panels:[...panels.filter(visible),...windowPanels,...(includeFinishes?finishScene(report,project,placements,{beams:sceneBeams}):[]),...coldRoofSurfaces,...roofSheetPanels,...flatSheetCover,...parapetPanels,...edgePanels,...boards.filter(visible),...platformPanels,...foundation.filter(p=>p.known).map(p=>({...p,timber:true})),...hostPanels],foundation,previews,blockers,beams:[...sceneBeams,...flatLathBeams,...drainBeams,...platforms.flatMap(p=>[...p.posts,...p.ties,...p.frameMembers,...p.stringers,...(p.railing?.members||[])])],bearingPoints,parapetRequirement,platforms,missing,world,roofBase,bases,placements};
 }

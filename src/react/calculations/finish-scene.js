@@ -1,3 +1,4 @@
+import {roofCoverCenterOffset} from './roof-display-clearance.js';
 import {EXTERIOR_TYPES} from './exterior-model.js';
 import {roomPoints} from '../planner/geometry.js';
 import clipping from 'polygon-clipping';
@@ -14,7 +15,7 @@ const rectangle=(a,b,c,d)=>[[[a,b],[c,b],[c,d],[a,d]]];
 const move=(p,d)=>({...p,origin:p.origin.map((v,i)=>v+p.normal[i]*d)});
 const intersect=(a,b)=>a?.length&&b?.length?clipping.intersection(a,b):[];
 // Presentation only. Surfaces and holes come from the production model; no stock or prices are generated.
-export function finishScene(report,project,placements){
+export function finishScene(report,project,placements,{beams=[]}={}){
  const result=[],rows=activeMaterialRows(report),find=predicate=>rows.filter(predicate).map(l=>l.id),ext=report.visualEstimate?.exterior;
  const add=(id,layer,shape,placement,thickness,materialKey,estimateIds,note='')=>{
   if(!estimateIds.length)return;
@@ -81,7 +82,7 @@ export function finishScene(report,project,placements){
   const frameTop=face.warm?Number(face.thickness)/2:depth(report.assembly.rafters,1)/2;
   const p={origin:face.origin,u:face.u,v:face.v,normal:face.normal},top=frameTop+depth(report.assembly.counterLaths,1)+depth(report.assembly.laths,0);
   add(`${face.id}:membrane`,'roofMembrane',[[face.polygon]],move(p,frameTop+2),1,'wind',groupRows.filter(l=>/membrane$/.test(l.id)).map(l=>l.id));
-  add(`${face.id}:cover`,'roofCover',[[face.polygon]],move(p,top+5),4,roofTexture(roof.covering),coverRows.map(l=>l.id));
+  add(`${face.id}:cover`,'roofCover',[[face.polygon]],move(p,roofCoverCenterOffset(face,beams,top,4)),4,roofTexture(roof.covering),coverRows.map(l=>l.id));
   add(`${face.id}:vapor`,'vaporBarrier',[[face.polygon]],move(p,-frameTop-2),1,'vapor',groupRows.filter(l=>/open-rafter-vapor$/.test(l.id)).map(l=>l.id));
  }
  if(ext){
