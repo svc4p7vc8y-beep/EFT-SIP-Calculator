@@ -41,7 +41,7 @@ test('excluded opening is explicitly uncharged; links keep original filtered ind
  const links=openingVisualLinks(p);assert.deepEqual(links[0].estimateIds,[]);assert.deepEqual(links[1].estimateIds,['openings:opening-0']);assert.equal(visualScope({estimateIds:[]},{visualEstimate:{lines:[]}}).status,'unlinked');
 });
 test('CSP panels do not get OSB texture',()=>{
- const surfaces=new Map([['a',{family:'csp-pps'}],['b',{family:'pps'}]]);assert.equal(panelMaterialKey({surfaceId:'a',layer:'walls'},surfaces),'csp');assert.equal(panelMaterialKey({surfaceId:'b',layer:'walls'},surfaces),'osb');
+ const surfaces=new Map([['a',{family:'csp-pps'}],['b',{family:'pps'}]]);assert.equal(panelMaterialKey({surfaceId:'a',layer:'walls'},surfaces),'csp');assert.equal(panelMaterialKey({surfaceId:'b',layer:'walls'},surfaces),'osb');assert.equal(panelMaterialKey({layer:'foundation',timber:true},surfaces),null);assert.equal(panelMaterialKey({layer:'doors',doorLeaf:true,id:'door:d:lock-1'},surfaces),null);
 });
 test('second-light holes are retained in floor and ceiling finishes',()=>{
  const p=fixture();p.plan.rooms[0].ceilingMode='open';const {s,r}=build(p);

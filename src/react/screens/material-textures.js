@@ -40,7 +40,8 @@ export function createMaterialTextures(){
 }
 export function panelMaterialKey(item,surfaces){
  if(item.materialKey)return item.materialKey;
- if(item.timber||item.doorLeaf||item.layer==='platforms')return 'wood';
+ if(item.layer==='foundation')return null;
+ if(item.timber||item.doorLeaf&&item.id?.endsWith(':leaf')||item.layer==='platforms')return 'wood';
  if(item.layer==='flatCsp')return 'csp';
  if(item.layer==='waterproofing')return 'waterproof';
  if(item.layer==='sheetCover')return item.roofTexture||'c21';
