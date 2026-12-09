@@ -22,7 +22,14 @@ export async function prepareDrawingSheets(root){
  for(const sheet of root.querySelectorAll('.mounting-sheet'))fitDrawingSheet(sheet);
 }
 
-export function usefulAssemblyPage(page){return !/^(Марки и узлы|Основание · крупный|Стеновые панели · крупный|Н1 ·|Н3 \/ Н5|Н4 ·|Крыша · сверка|Каталог одинаковых|Закупка перегородок|Сводная деталировка)/.test(page.title);}
+export function usefulAssemblyPage(page){return !/^(Марки и узлы|Основание · крупный|Стеновые панели · крупный|Н1 ·|Н3 \/ Н5|Н4 ·|Крыша · сверка|Крыша · общий|Разрез кровли ·|План стропильной системы ·|Каталог одинаковых|Закупка перегородок|Сводная деталировка)/.test(page.title);}
 
 export function trimDocumentContents(pages){const count=Math.ceil(pages.filter(p=>!p.title.startsWith('Ведомость листов')).length/32);let index=0;return pages.filter(p=>!p.title.startsWith('Ведомость листов')||index++<count);}
 export function compactMarks(marks){const groups=new Map(),other=[];for(const mark of marks){const m=String(mark).match(/^(.*?)(\d+)$/);if(!m){other.push(mark);continue;}if(!groups.has(m[1]))groups.set(m[1],[]);groups.get(m[1]).push(Number(m[2]));}for(const [prefix,list]of groups){const values=[...new Set(list)].sort((a,b)=>a-b);for(let i=0;i<values.length;i++){const first=values[i];let last=first;while(values[i+1]===last+1)last=values[++i];other.push(first===last?prefix+first:prefix+first+'–'+prefix+last);}}return other.join(', ');}
+
+// Keep all roof sheets in one consecutive block; the source page objects survive.
+export function orderAlbumPages(pages){
+ const isRoof=p=>/^(Кровля|SIP-кровля|Крыша|Разрез кровли|План стропильной|Стропила|Обрешётка|Опоры ·|Прогон)/.test(p.title);
+ const roof=pages.filter(isRoof),rest=pages.filter(p=>!isRoof(p));if(!roof.length)return [...pages];
+ const anchor=rest.findIndex(p=>/^(Обвязка и несущие|Каталог одинаковых|Закупка|Сводная)/.test(p.title));rest.splice(anchor<0?rest.length:anchor,0,...roof);return rest;
+}

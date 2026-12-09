@@ -1,0 +1,22 @@
+import test from 'node:test';import assert from 'node:assert/strict';import clipping from 'polygon-clipping';
+import {createDefaultProject,migrateProject} from '../src/react/state/project-model.js';
+import {calculateProject} from '../src/react/calculations/estimate-engine.js';
+import {calculateProductionCutting,polygonAreaMm} from '../src/react/calculations/production-cutting.js';
+import {ceilingOpenings,exteriorCeilingOpening} from '../src/react/calculations/ceiling-openings.js';
+import {orderAlbumPages} from '../src/react/export/sheet-layout.js';
+function fixture(){const p=createDefaultProject();Object.assign(p.plan,{house:{w:13.2,h:8.7,contourDefined:true},wallThickness:.174,rooms:[{id:'light',name:'Второй свет',ceilingMode:'open-rafter',points:[{x:.174,y:.174},{x:4.3,y:.174},{x:4.3,y:4.9},{x:4,y:4.9},{x:4,y:7.5},{x:.174,y:7.5}]}],openings:[],platforms:[]});p.settings.sip.ceilingPanelWidth='1.25';return p;}
+const area=geometry=>geometry.reduce((s,g)=>s+polygonAreaMm(g),0),run=p=>calculateProductionCutting(p,calculateProject(p));
+test('exterior second-light edge makes complete ceiling cutting, retaining rooms, minimum, prices and stock limits',()=>{
+ const p=fixture(),before=JSON.stringify(p),c=calculateProject(p),r=calculateProductionCutting(p,c),s=r.surfaces.find(s=>s.id==='Э1-ПТ'),parts=r.parts.filter(m=>m.surfaceId===s.id);assert.equal(s.blocked,false);assert.equal(parts.length,35);assert.ok(Math.abs(area(s.geometry)/1e6-83.37)<1e-9);assert.equal(c.metrics.ceilingArea,83.37);assert.equal(JSON.stringify(p),before);assert.ok(parts.every(p=>Math.min(p.width,p.height)>=250&&p.width<=1250.001&&p.height<=2500.001));const union=clipping.union(...parts.map(p=>p.shape));assert.ok(area(clipping.difference(s.geometry,union))<1);assert.ok(area(clipping.difference(union,s.geometry))<1);assert.ok(Math.abs(parts.reduce((s,p)=>s+p.area,0)-area(union))<1);assert.equal(p.settings.productionCutting.minPanelWidthMm,250);
+ p.settings.productionCutting.ceilingVoidBoundary='room';const legacy=run(p).surfaces.find(s=>s.id==='Э1-ПТ');assert.equal(legacy.blocked,true);assert.ok(Math.abs(area(legacy.geometry)/1e6-85.392924)<1e-9);
+});
+test('boundary projection works on rotated walls and does not move a detached opening or partition step',()=>{
+ const rotate=([x,y])=>[x*.8-y*.6,x*.6+y*.8],contour=[[0,0],[13.2,0],[13.2,8.7],[0,8.7]].map(rotate),points=[[.174,.174],[4.3,.174],[4.3,4.9],[4,4.9],[4,7.5],[.174,7.5]].map(rotate),expanded=exteriorCeilingOpening(points,contour,.174),expected=[[0,0],[4.3,0],[4.3,4.9],[4,4.9],[4,7.5],[0,7.5]].map(rotate);for(let i=0;i<expanded.length;i++)assert.ok(Math.hypot(...expanded[i].map((v,k)=>v-expected[i][k]))<1e-8);
+ const p=fixture();p.plan.rooms=[{id:'inside',x:1,y:1,w:3,h:2,ceilingMode:'open-rafter'}];assert.equal(ceilingOpenings(p.plan).exteriorStripAreaM2,0);p.plan.rooms[0].openCeilingArea=2;assert.equal(ceilingOpenings(p.plan).issues[0].code,'CEILING_OPENING');assert.equal(run(p).surfaces.find(s=>s.id==='Э1-ПТ').blocked,true);
+});
+test('old explicit ceiling grid and boundary override survive migration and boundary correction',()=>{
+ const p=fixture();p.settings.productionCutting.ceilingVoidBoundary='room';const old=run(p).surfaces.find(s=>s.id==='Э1-ПТ');p.settings.productionCutting.layouts[old.layoutKey]={originX:300,originY:200,direction:'x',step:625};p.settings.productionCutting.ceilingVoidBoundary='outer-wall';const loaded=migrateProject(JSON.parse(JSON.stringify(p))),s=run(loaded).surfaces.find(s=>s.id==='Э1-ПТ');assert.deepEqual(s.layout,{originX:300,originY:200,direction:'x',step:625});assert.equal(loaded.settings.productionCutting.ceilingVoidBoundary,'outer-wall');p.settings.productionCutting.ceilingVoidBoundary='room';assert.equal(migrateProject(p).settings.productionCutting.ceilingVoidBoundary,'room');
+});
+test('roof overview and fabrication sheets form one block with no missing, copied or mutated page objects',()=>{
+ const pages=['Общий вид','Кровля · схема скатов и 3D','Стена Э1-С1','Кровля · СК1 · скат','Перегородка Э1-ПГ1','Обрешётка · скат','Обвязка и несущие элементы'].map((title,id)=>({id,title})),before=JSON.stringify(pages),ordered=orderAlbumPages(pages),roof=ordered.map((p,i)=>/^(Кровля|Обрешётка)/.test(p.title)?i:-1).filter(i=>i>=0);assert.deepEqual(roof,[3,4,5]);assert.equal(new Set(ordered).size,pages.length);assert.ok(pages.every(p=>ordered.includes(p)));assert.equal(JSON.stringify(pages),before);
+});

@@ -55,6 +55,7 @@ export function normalizeProductionCutting(value = {}) {
     splineWidthMm: number('splineWidthMm', 90, 20, 300),
     edgeWidthMm: number('edgeWidthMm', 45, 20, 300),
     staggered: value.staggered !== false,
+    ceilingVoidBoundary: value.ceilingVoidBoundary==='room'?'room':'outer-wall',
     ceilingBearingAlignment: value.ceilingBearingAlignment !== false,
     ceilingMaxSpanMm: value.ceilingMaxSpanMm==null?'':value.ceilingMaxSpanMm,
     counterLathProfile: typeof value.counterLathProfile==='string'?value.counterLathProfile.trim().replace(/[xх]/g,'×'):'',

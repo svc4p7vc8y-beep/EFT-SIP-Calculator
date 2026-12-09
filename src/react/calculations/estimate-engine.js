@@ -1,3 +1,4 @@
+import {ceilingOpenings} from './ceiling-openings.js';
 import {referenceWindowInstallation,explicitWindowInstallation} from './window-installation.js';
 import {interfloorVoids} from './interfloor-voids.js';
 import {lathOverhangMm,roofCoverExtension} from './roof-lath-overhang.js';
@@ -402,7 +403,8 @@ function calculateBuildingMetrics(project) {
     floor: index + 1,
     plan,
     metrics: (()=>{
-      const original=calculatePlanMetrics(plan);
+      const measured=calculatePlanMetrics(plan),voids=ceilingOpenings(plan,{boundary:project.settings.productionCutting.ceilingVoidBoundary});
+      const original={...measured,...(!voids.issues.length&&index===plans.length-1&&hasHorizontalCeiling(plan)?{ceilingArea:round(Math.max(0,measured.floorArea-voids.area),2),ceilingConstructionOpeningArea:round(voids.area,2),ceilingExteriorStripArea:round(voids.exteriorStripAreaM2,2)}:{})};
       const walls=exteriorWallConstruction(plan,project.settings.sip,project.settings.roof,index===plans.length-1,project.services.roof,project.services.sipCeiling);
       const roofSettings=project.settings.roof;
       const gross=plan.house?.contourDefined===false?0:walls.reduce((s,w)=>s+wallProfileArea(w),0);

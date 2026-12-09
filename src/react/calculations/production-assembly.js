@@ -1,3 +1,4 @@
+import {repeatedWarmBattenIds} from './roof-batten-source.js';
 import {applyLathOverhang} from './roof-lath-overhang.js';
 import {fitRectangularBindingRows,bindingPlanRows} from './binding-rows.js';
 import {foundationAxisContour} from './foundation-reference.js';
@@ -299,7 +300,8 @@ export function calculateAssemblyPlan(project,calculation,settings) {
     const faces=assembly.roofModel.faces.filter(face=>face.warm);
     if(faces.length){
       const warm=roofFabrication({...assembly.roofModel,faces,edges:[]},project,calculation,settings,{includeWallPlate:false});
-      assembly.laths.push(...warm.laths);assembly.counterLaths.push(...warm.counterLaths);assembly.members.push(...warm.members);
+      const repeated=repeatedWarmBattenIds(assembly,warm,faces);
+      assembly.laths.push(...warm.laths.filter(m=>!repeated.has(m.id)));assembly.counterLaths.push(...warm.counterLaths.filter(m=>!repeated.has(m.id)));assembly.members.push(...warm.members.filter(m=>!repeated.has(m.id)));
       assembly.issues.push(...warm.issues);
     }
   }

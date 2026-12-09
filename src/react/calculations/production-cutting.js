@@ -1,3 +1,4 @@
+import {ceilingOpenings} from './ceiling-openings.js';
 import {interfloorVoids} from './interfloor-voids.js';
 import {partitionMaterial,partitionMaterialSettings} from '../planner/partition-material.js';
 import {roofPanelThickness} from './roof-panel-settings.js';
@@ -580,7 +581,7 @@ export function calculateProductionCutting(project, calculation) {
     surface.width??=bounds.width;surface.height??=bounds.height;
     surface.layoutKey = `${surface.id}:${cuttingRevision([surface.geometry, surface.planStart, surface.planEnd])}`;
     const direction=surface.id.endsWith('-ПТ')?settings.ceilingDirection:surface.id.endsWith('-ПОЛ')?(surface.floor===1?settings.floorDirection:settings.interfloorDirection):'auto';
-    surface.layout = {...(direction!=='auto'?{direction}:{}),...settings.layouts[surface.layoutKey]};
+    surface.layout = {...(direction!=='auto'?{direction}:{}),...(settings.layouts[surface.layoutKey]||settings.layouts[surface.layoutFallbackKey])};
     for (const key of ['originX', 'originY', 'step']) if (presentNumber(surface.layout[key]) && (Math.abs(Number(surface.layout[key])) > 100000 || (key === 'step' && (Number(surface.layout[key]) < 100 || Number(surface.layout[key]) > 2500)))) throw new Error(`${surface.id}: недопустимая сетка раскладки`);
     if (presentNumber(surface.layout.step)) surface.layoutWidth = Number(surface.layout.step);
     surface.stockWall=settings.wallPanelMode==='full' && !!surface.planStart;
@@ -711,15 +712,14 @@ export function calculateProductionCutting(project, calculation) {
       if(floorIndex>0&&settings.ceilingBearingAlignment){deck.bearingCuts=bearingEdges(plans[floorIndex-1]);deck.supportFloor=floor-1;deck.supportOuterThickness=mm(plans[floorIndex-1].wallThickness);}
     }
     if (floorIndex === plans.length - 1 && services.sipCeiling && hasHorizontalCeiling(plan)) {
-      let blocked = false;
-      const holes = (plan.rooms || []).filter(r => r.include !== false && ['open', 'open-rafter'].includes(r.ceilingMode)).flatMap(r => {
-        const hole = polygon(roomPoints(r)), area = polygonAreaMm(hole) / 1e6;
-        if (r.openCeilingArea != null && Number(r.openCeilingArea) === 0) return [];
-        if (r.openCeilingArea != null && Number(r.openCeilingArea) < area - 0.001) { blocked = true; issue('CEILING_OPENING', `${floor} этаж: у комнаты «${r.name || r.id}» задана только площадь открытого потолка. Укажите его контур в рабочем проекте.`); return []; }
-        if (clipping.difference(hole, shape).length || (r.openCeilingArea != null && Number(r.openCeilingArea) > area + .001)) { blocked = true; issue('CEILING_BOUNDS', `${floor} этаж: открытый потолок комнаты «${r.name || r.id}» выходит за контур или площадь превышает комнату.`); return []; }
-        return [hole];
-      });
-      const ceiling=addSurface({ id: `Э${floor}-ПТ`, name: `${floor} этаж · Потолок`, floor, horizontal: true, thickness: Number(sip.ceilingThickness), family: sip.ceilingPanelFamily, layoutWidth: mm(sip.ceilingPanelWidth), geometry: subtract(shape, holes), blocked });
+      const openings=ceilingOpenings(plan,{boundary:settings.ceilingVoidBoundary});
+      for(const problem of openings.issues)issue(problem.code,`${floor} этаж: «${problem.room}»: ${problem.message}.`,`Э${floor}-ПТ`);
+      const holes=openings.geometry.map(poly=>poly.map(r=>r.map(p=>p.map(mm))));
+      const originalVoids=openings.exteriorStripAreaM2>1e-9?ceilingOpenings(plan,{boundary:'room'}):null;
+      const originalHoles=originalVoids?.geometry.map(poly=>poly.map(r=>r.map(p=>p.map(mm))));
+      const previousGeometry=originalHoles?.length?clipping.difference(shape,originalHoles):null;
+      const layoutFallbackKey=previousGeometry?`Э${floor}-ПТ:${cuttingRevision([previousGeometry,undefined,undefined])}`:undefined;
+      const ceiling=addSurface({ id: `Э${floor}-ПТ`, name: `${floor} этаж · Потолок`, floor, horizontal: true, thickness: Number(sip.ceilingThickness), family: sip.ceilingPanelFamily, layoutWidth: mm(sip.ceilingPanelWidth), geometry: holes.length?clipping.difference(shape,holes):clipping.union(shape), blocked:openings.issues.length>0,layoutFallbackKey,ceilingVoidBoundary:openings.boundary,exteriorStripAreaM2:openings.exteriorStripAreaM2 });
       if(settings.ceilingBearingAlignment){
         ceiling.bearingCuts=bearingEdges(plan);
         if(ceiling.bearingCuts.some(e=>Math.abs(e.a.x-e.b.x)>.001&&Math.abs(e.a.y-e.b.y)>.001))issue('CEILING_SUPPORT','Наклонная несущая перегородка: стыки потолка требуют индивидуальной раскладки.',ceiling.id);

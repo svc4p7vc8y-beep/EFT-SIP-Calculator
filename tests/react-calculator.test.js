@@ -1209,7 +1209,13 @@ test('second light moves room area from SIP ceiling to insulated rafters', () =>
   const roomArea = (room.w || 0) * (room.h || 0);
   const result = calculateProject(project);
   assert.ok(result.metrics.openCeilingArea > 0);
-  assert.equal(result.metrics.ceilingArea, result.metrics.floorArea - result.metrics.openCeilingArea);
+  assert.equal(result.metrics.ceilingArea, Math.round((result.metrics.floorArea - result.metrics.ceilingConstructionOpeningArea) * 100) / 100);
+  assert.ok(result.metrics.ceilingExteriorStripArea > 0);
+  const legacy = structuredClone(project);
+  legacy.settings.productionCutting.ceilingVoidBoundary = 'room';
+  const legacyResult = calculateProject(legacy);
+  assert.equal(legacyResult.metrics.ceilingArea, legacyResult.metrics.floorArea - legacyResult.metrics.openCeilingArea);
+  assert.equal(result.roof.insulatedRafterArea, legacyResult.roof.insulatedRafterArea);
   assert.ok(result.roof.insulatedRafterArea > result.metrics.openCeilingArea);
   assert.ok(result.lines.some((line) => line.id === 'roof:open-rafter-insulation' && line.catalogId));
   assert.ok(result.lines.some((line) => line.id === 'roof:open-rafter-vapor-work' && line.catalogId));

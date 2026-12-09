@@ -58,3 +58,11 @@
 .eft-drawing-sheet .release-surface-grid .surface-document-views{height:auto;}.eft-drawing-sheet .release-surface-grid .technical-drawing{height:115mm!important;max-height:115mm!important;}
 
 @media print{.eft-drawing-sheet .sheet-content-inner *{break-before:auto!important;break-after:auto!important;break-inside:auto!important;}}
+
+.roof-album-overview,.roof-album-section{display:grid;grid-template-columns:1.35fr 1fr;gap:5mm;align-items:start;}
+.eft-drawing-sheet .roof-album-overview .roof-document-drawing{height:168mm!important;max-height:168mm!important;}
+.eft-drawing-sheet .roof-album-overview .release-model-view img{height:92mm;max-height:92mm;}
+.eft-drawing-sheet .roof-album-section .roof-document-drawing,.eft-drawing-sheet .roof-album-section .release-model-view img{height:125mm!important;max-height:125mm!important;}
+.eft-drawing-sheet.paper-A4 .roof-album-overview .roof-document-drawing{height:105mm!important;max-height:105mm!important;}
+.eft-drawing-sheet.paper-A4 .roof-album-overview .release-model-view img{height:57mm;max-height:57mm;}
+.eft-drawing-sheet.paper-A4 .roof-album-section .roof-document-drawing,.eft-drawing-sheet.paper-A4 .roof-album-section .release-model-view img{height:70mm!important;max-height:70mm!important;}
