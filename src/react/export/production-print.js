@@ -1,3 +1,4 @@
+import {prepareDrawingSheets} from './sheet-layout.js';
 const escape=text=>String(text||'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 export function productionPrintDocument({html,title,styles='',paper='A3'}){
  const a4=paper==='A4';
@@ -22,7 +23,7 @@ export function openProductionPrint(element,{title='ЭФТ · чертежи',pa
  let prepared=false;
  const ready=async()=>{
   if(prepared)return;prepared=true;
-  try{await target.document.fonts?.ready;}catch{/* System fonts still permit printing. */}
+  try{await prepareDrawingSheets(target.document.body);}catch{/* System fonts still permit printing. */}
   target.requestAnimationFrame(()=>target.requestAnimationFrame(()=>{
    const button=target.document.getElementById('print-again'),status=target.document.getElementById('print-status');
    button?.addEventListener('click',print);if(status)status.textContent='Листы готовы. На iPad можно также выбрать «Поделиться» → «Напечатать».';

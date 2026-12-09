@@ -69,7 +69,7 @@ export default function DrawingWorkbench({project,calculation,report,pending,err
   const [labelTool,setLabelTool]=useState(false);
   const setTool=tool=>{setPan(tool==='pan');setMeasure(tool==='measure');setLabelTool(tool==='labels');if(tool!=='labels')setEditedLabel(null);setMeasureStart(null);setMeasureCursor(null);if(tool==='labels')setLayers(old=>({...old,labels:true}));};
   useEffect(()=>{const escape=e=>{if(e.key==='Escape'){setTool('select');setEditedLabel(null);}};window.addEventListener('keydown',escape);return()=>window.removeEventListener('keydown',escape);},[]);
-  const pages=useMemo(()=>report?buildMountingPages(report):[],[report]);
+  const pages=useMemo(()=>report?buildMountingPages(report,{project}):[],[report,project]);
   const links=useMemo(()=>report?gableLinks(report,settings.gableLinks):[],[report,settings.gableLinks]);
   const candidates=(report?workbenchSurfaces(report):[]).filter(s=>(drawingCategory(s)===category)&&(s.floor==null||s.floor===floor))||[];
   const surface=candidates.find(s=>s.id===surfaceId)||candidates[0];

@@ -1,0 +1,39 @@
+/* Composition reference: Мичуринец АС2, sheets 4, 8, 18. Project data stays EFT's. */
+.mounting-album .eft-drawing-sheet{position:relative;box-sizing:border-box!important;width:404mm!important;height:278mm!important;min-height:0!important;max-height:278mm;padding:4mm 5mm!important;border:1px solid #777!important;display:flex!important;flex-direction:column!important;background:#fff!important;color:#111!important;gap:0;transform-origin:top left;overflow:hidden;break-inside:avoid!important;break-after:page;page-break-inside:avoid!important;}
+.mounting-album .eft-drawing-sheet.paper-A4{width:281mm!important;height:190mm!important;max-height:190mm;}
+.mounting-album .eft-drawing-sheet>header{display:block!important;flex:none;font:italic 15pt Arial,sans-serif!important;text-align:center;border:0!important;padding:0 0 3mm!important;margin:0!important;line-height:1.15!important;}
+.eft-drawing-sheet .mounting-content{position:relative;flex:1!important;min-height:0!important;overflow:hidden;}
+.sheet-content-inner{position:absolute;top:0;left:0;width:100%;transform-origin:top left;display:flow-root;color:#111;}
+.sheet-content-inner>*{max-width:100%;box-sizing:border-box;}
+.eft-drawing-sheet .album-columns{grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:6mm;align-items:start;}
+.eft-drawing-sheet .album-columns>*{min-width:0;}
+.eft-drawing-sheet .technical-drawing,.eft-drawing-sheet .roof-document-drawing,.eft-drawing-sheet .workbench-drawing{width:100%;height:155mm!important;min-height:0!important;max-height:155mm!important;display:block;}
+.eft-drawing-sheet .album-columns .technical-drawing,.eft-drawing-sheet .album-columns .roof-document-drawing{height:145mm!important;max-height:145mm!important;}
+.eft-drawing-sheet .album-schedule{width:100%;table-layout:fixed;border-collapse:collapse;font:9pt Arial,sans-serif;line-height:1.2;}
+.eft-drawing-sheet table th,.eft-drawing-sheet table td{border:1px solid #999;padding:1.2mm!important;overflow-wrap:anywhere;white-space:normal;color:#111;background:#fff;}
+.eft-drawing-sheet .album-schedule th:first-child{width:8%;}.eft-drawing-sheet .album-schedule th:nth-child(2){width:36%;}
+.eft-drawing-sheet p,.eft-drawing-sheet li{font:9pt/1.4 Arial,sans-serif!important;margin:2mm 0!important;}
+.eft-drawing-sheet .release-model-view{margin:0;}.eft-drawing-sheet .release-model-view svg{display:block;width:100%;height:145mm;min-height:0;max-height:145mm;}.eft-drawing-sheet figcaption{font-size:8pt;}
+.eft-drawing-sheet .construction-node svg{max-height:95mm;}.eft-drawing-sheet .construction-node h3{font-size:10pt;}
+.mounting-album .eft-drawing-sheet>.drawing-sheet-footer{display:flex!important;flex:none!important;align-items:end;gap:5mm;height:45mm;margin:3mm 0 0!important;padding:0!important;border:0!important;text-align:left;font:8pt Arial,sans-serif!important;}
+.drawing-sheet-footer>.sheet-note{flex:1;align-self:end;font:7pt/1.5 Arial,sans-serif;overflow-wrap:anywhere;}
+.drawing-titleblock{width:185mm;height:45mm;flex:none;display:grid;grid-template-columns:65mm 65mm 18mm 18mm 19mm;grid-template-rows:10mm 11mm 12mm 12mm;border:1px solid #777;box-sizing:border-box;}
+.drawing-titleblock>div{border:0;border-right:1px solid #aaa;border-bottom:1px solid #aaa;display:flex;align-items:center;justify-content:center;text-align:center;overflow-wrap:anywhere;padding:1mm;box-sizing:border-box;min-width:0;font:8pt/1.15 Arial,sans-serif;}
+.drawing-titleblock .sheet-signatures{grid-column:1;grid-row:1/5;display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:1fr;gap:0;text-align:left;font-size:7pt;}.sheet-signatures span{border-bottom:1px solid #ccc;padding:1mm;}
+.drawing-titleblock .sheet-project-code{grid-column:2/6;grid-row:1;font-size:14pt;font-style:italic;}.drawing-titleblock .sheet-project-name{grid-column:2/6;grid-row:2;}.drawing-titleblock .sheet-discipline{grid-column:2;grid-row:3;}.drawing-titleblock .sheet-stage{grid-column:3;grid-row:3;display:block;}.drawing-titleblock .sheet-number{grid-column:4;grid-row:3;display:block;}.drawing-titleblock .sheet-count{grid-column:5;grid-row:3;display:block;}.drawing-titleblock .sheet-view-title{grid-column:2/5;grid-row:4;}.drawing-titleblock .sheet-brand{grid-column:5;grid-row:4;font-weight:bold;}
+.drawing-sheet-preview{width:100%;position:relative;overflow:hidden;background:#fff;margin-bottom:12px;}.drawing-preview .drawing-sheet-preview .mounting-sheet{aspect-ratio:auto!important;}
+.eft-drawing-sheet.paper-A4>header{font-size:12pt!important;}.eft-drawing-sheet.paper-A4 .technical-drawing,.eft-drawing-sheet.paper-A4 .roof-document-drawing,.eft-drawing-sheet.paper-A4 .workbench-drawing{height:105mm!important;max-height:105mm!important;}.eft-drawing-sheet.paper-A4 .drawing-sheet-footer{height:38mm;}.eft-drawing-sheet.paper-A4 .drawing-titleblock{height:38mm;grid-template-rows:8mm 9mm 10mm 11mm;}.eft-drawing-sheet.paper-A4 .release-model-view svg{height:95mm;max-height:95mm;}
+@media print{.eft-drawing-sheet{transform:none!important;}.eft-drawing-sheet:last-child{break-after:auto;}.drawing-sheet-preview{height:auto!important;overflow:visible;}.eft-drawing-sheet .sheet-content-inner{print-color-adjust:exact;-webkit-print-color-adjust:exact;}}
+
+.mounting-album .eft-drawing-sheet .album-columns{display:grid!important;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr)!important;}
+.eft-drawing-sheet .album-primary-plan>div:first-child>.roof-document-drawing{height:174mm!important;max-height:174mm!important;}
+.eft-drawing-sheet .album-primary-plan>div:nth-child(2) .release-model-view svg{height:70mm;max-height:70mm;}
+.eft-drawing-sheet .album-primary-plan>div:nth-child(2) .construction-node svg{height:65mm;max-height:65mm;}
+.eft-drawing-sheet.paper-A4 .album-primary-plan>div:first-child>.roof-document-drawing{height:96mm!important;max-height:96mm!important;}
+.eft-drawing-sheet.paper-A4 .album-primary-plan>div:nth-child(2) .release-model-view svg{height:40mm;max-height:40mm;}
+.eft-drawing-sheet.paper-A4 .album-primary-plan>div:nth-child(2) .construction-node svg{height:40mm;max-height:40mm;}
+.drawing-sheet-footer>.sheet-note{border:0!important;padding:0!important;}
+.drawing-sheet-footer>.drawing-titleblock{padding:0!important;}
+.eft-drawing-sheet .album-parts .technical-drawing{height:65mm!important;max-height:65mm!important;}
+.eft-drawing-sheet.paper-A4 .album-parts .technical-drawing{height:42mm!important;max-height:42mm!important;}
+.eft-drawing-sheet .album-parts h3{font-size:9pt;margin:0 0 1mm;}

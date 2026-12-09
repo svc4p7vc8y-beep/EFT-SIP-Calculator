@@ -1,3 +1,4 @@
+import {prepareDrawingSheets} from './sheet-layout.js';
 export function productionPdfHasContent(pixels){
  for(let p=0;p<pixels.length;p+=4)if(pixels[p+3]>0&&(pixels[p]<245||pixels[p+1]<245||pixels[p+2]<245))return true;
  return false;
@@ -17,12 +18,12 @@ export async function downloadProductionPdf(source,{paper='A3',filename='Чер�
    const page=original.cloneNode(true),maps=page.querySelector('.panel-cut-map-page');
    page.style.cssText='width:100%;height:100%;box-sizing:border-box;padding:5mm;display:flex;flex-direction:column;background:#fff;color:#111;';
    const head=page.querySelector(':scope>header'),foot=page.querySelector(':scope>footer'),body=page.querySelector('.mounting-content');
-   if(body)body.style.cssText='flex:1;min-height:0;display:flex;flex-direction:column;';
-   if(head)head.style.cssText='font:17pt Arial,sans-serif;border-bottom:1px solid #111;margin-bottom:4mm;padding-bottom:3mm;flex:none;';
-   if(foot)foot.style.cssText='font:9pt Arial,sans-serif;text-align:center;padding-top:3mm;flex:none;';
+   if(body&&!page.classList.contains('eft-drawing-sheet'))body.style.cssText='flex:1;min-height:0;display:flex;flex-direction:column;';
+   if(head&&!page.classList.contains('eft-drawing-sheet'))head.style.cssText='font:17pt Arial,sans-serif;border-bottom:1px solid #111;margin-bottom:4mm;padding-bottom:3mm;flex:none;';
+   if(foot&&!page.classList.contains('eft-drawing-sheet'))foot.style.cssText='font:9pt Arial,sans-serif;text-align:center;padding-top:3mm;flex:none;';
    if(maps){head?.remove();foot?.remove();page.querySelector('.release-sheet-meta')?.remove();page.style.padding='0';}
    else for(const svg of body?.querySelectorAll(':scope>svg')||[])svg.style.cssText='width:100%;height:0;flex:1;min-height:0;max-height:none;display:block;';
-   holder.replaceChildren(page);await document.fonts?.ready;
+   holder.replaceChildren(page);await prepareDrawingSheets(holder);
    inlineEstimateSvgPaint(page);
    // Capture the page, not its offscreen holder: retaining the holder's negative
    // fixed position in a foreignObject produces a completely white PDF.
