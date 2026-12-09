@@ -12,12 +12,17 @@ export function schedulePages(rows=[],lineBudget=24){
 export function fitDrawingSheet(sheet){
  const viewport=sheet.querySelector('.mounting-content'),content=viewport?.querySelector(':scope>.sheet-content-inner');
  if(!viewport||!content)return 1;
- content.style.transform='none';content.style.width='100%';
+ content.style.transform='none';content.style.zoom='1';content.style.width='100%';
  const height=Math.max(content.scrollHeight,content.getBoundingClientRect().height),width=Math.max(content.scrollWidth,content.offsetWidth),scale=Math.min(1,viewport.clientHeight/Math.max(1,height),viewport.clientWidth/Math.max(1,width));
- content.style.transform=`scale(${scale})`;sheet.dataset.contentScale=String(scale);return scale;
+ content.style.width=`${content.offsetWidth}px`;content.style.zoom=String(scale);sheet.dataset.contentScale=String(scale);return scale;
 }
 export async function prepareDrawingSheets(root){
  await root.ownerDocument.fonts?.ready;
  await Promise.all([...root.querySelectorAll('img')].map(img=>img.decode?.().catch(()=>{})));
  for(const sheet of root.querySelectorAll('.mounting-sheet'))fitDrawingSheet(sheet);
 }
+
+export function usefulAssemblyPage(page){return !/^(Марки и узлы|Основание · крупный|Стеновые панели · крупный|Н1 ·|Н3 \/ Н5|Н4 ·|Крыша · сверка|Каталог одинаковых|Закупка перегородок|Сводная деталировка)/.test(page.title);}
+
+export function trimDocumentContents(pages){const count=Math.ceil(pages.filter(p=>!p.title.startsWith('Ведомость листов')).length/32);let index=0;return pages.filter(p=>!p.title.startsWith('Ведомость листов')||index++<count);}
+export function compactMarks(marks){const groups=new Map(),other=[];for(const mark of marks){const m=String(mark).match(/^(.*?)(\d+)$/);if(!m){other.push(mark);continue;}if(!groups.has(m[1]))groups.set(m[1],[]);groups.get(m[1]).push(Number(m[2]));}for(const [prefix,list]of groups){const values=[...new Set(list)].sort((a,b)=>a-b);for(let i=0;i<values.length;i++){const first=values[i];let last=first;while(values[i+1]===last+1)last=values[++i];other.push(first===last?prefix+first:prefix+first+'–'+prefix+last);}}return other.join(', ');}

@@ -33,7 +33,7 @@ export function buildReleasePages(release) {
   }
   for(const [i,list]of chunks(report.openings).entries())add('АР',`Ведомость проёмов · ${i+1}`,<ReleaseTable columns={['ID / стена','Тип','Ширина, мм','Высота, мм','Низ / верх, мм']} rows={list.map(o=>[o.key||o.id,o.type,o.width,o.height,`${o.sill} / ${Number(o.sill)+Number(o.height)}`])}/>);
   pages.push(...architecturalReleasePages(release));
-  const existing=buildMountingPages({...report,members:report.members.filter(m=>!m.excluded)}).filter(p=>!/^Состав монтажного|Ведомость листов монтажного|Карты раскроя SIP/.test(p.title));
+  const existing=buildMountingPages({...report,members:report.members.filter(m=>!m.excluded)},{project}).filter(p=>!/^Состав монтажного|Ведомость листов монтажного|Карты раскроя SIP/.test(p.title));
   for(const p of existing)add('КД',p.title,p.content,{direction:/план|поле|покрытие|обвязки/i.test(p.title)?'сверху; разрезы отдельно':'со стороны показанной на локаторе / по подписи вида'});
   const sheetRefs=id=>pages.filter(p=>p.group==='КД'&&p.title.includes(report.surfaces.find(s=>s.id===id)?.name||'__none__')).map(p=>p.id).join(', ');
   for(const kind of ['panels','timber'])for(const [i,list]of chunks(registers[kind]).entries())add('ПР',`${kind==='panels'?'Панели':'Деревянные детали'} · ведомость ${i+1}`,<ReleaseTable columns={['Марка','Материал','Габарит / сечение и длина, мм','Кол.','Обработка / узел','Монтажные листы']} rows={list.map(r=>[r.mark,r.material,r.size,`×${r.qty}`,r.processing+(r.nodeRef?` · ${r.nodeRef}`:''),[...new Set(r.ids.map(id=>sheetRefs([...report.parts,...report.members].find(m=>m.id===id)?.surfaceId)))].filter(Boolean).join('; ')||'Сводные листы КД'])}/>);

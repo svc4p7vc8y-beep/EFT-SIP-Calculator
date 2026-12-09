@@ -37,3 +37,24 @@
 .eft-drawing-sheet .album-parts .technical-drawing{height:65mm!important;max-height:65mm!important;}
 .eft-drawing-sheet.paper-A4 .album-parts .technical-drawing{height:42mm!important;max-height:42mm!important;}
 .eft-drawing-sheet .album-parts h3{font-size:9pt;margin:0 0 1mm;}
+
+.production-document-image{display:block;width:100%;height:100%;object-fit:contain;}
+.eft-drawing-sheet .release-model-view img{height:145mm;max-height:145mm;}
+.eft-drawing-sheet.paper-A4 .release-model-view img{height:95mm;max-height:95mm;}
+.eft-drawing-sheet .surface-document-views{display:grid;grid-template-columns:1fr 1fr;gap:4mm;margin-top:3mm;}
+.eft-drawing-sheet .surface-document-views .release-model-view img,.eft-drawing-sheet .surface-document-views .release-model-view svg{height:62mm!important;max-height:62mm!important;}
+.eft-drawing-sheet.paper-A4 .surface-document-views .release-model-view img,.eft-drawing-sheet.paper-A4 .surface-document-views .release-model-view svg{height:42mm!important;max-height:42mm!important;}
+.surface-document-plan{display:flex;gap:3mm;align-items:center;}.surface-document-plan svg{width:40mm;height:28mm!important;min-height:0!important;}.surface-document-plan p{flex:1;}
+.eft-drawing-sheet .surface-sheet-main{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:5mm;align-items:start;}
+.eft-drawing-sheet .surface-sheet-main .technical-drawing{height:118mm!important;max-height:118mm!important;}
+.eft-drawing-sheet.paper-A4 .surface-sheet-main .technical-drawing{height:76mm!important;max-height:76mm!important;}
+.mounting-album .assembly-controls{display:none!important;}
+.release-model-view img{display:block;width:100%;object-fit:contain;max-height:100%;}
+
+.album-cover-data{display:flex;gap:5mm;align-items:center;margin-bottom:3mm;font-size:11pt;}.document-blocked{font-weight:bold;color:#a02919!important;}
+.eft-drawing-sheet .album-primary-plan>div:nth-child(2) .release-model-view img{height:70mm;max-height:70mm;}
+.eft-drawing-sheet.paper-A4 .album-primary-plan>div:nth-child(2) .release-model-view img{height:40mm;max-height:40mm;}
+.eft-drawing-sheet .surface-document-location .surface-document-plan .drawing-locator{height:25mm!important;width:38mm;}
+.eft-drawing-sheet .release-surface-grid .surface-document-views{height:auto;}.eft-drawing-sheet .release-surface-grid .technical-drawing{height:115mm!important;max-height:115mm!important;}
+
+@media print{.eft-drawing-sheet .sheet-content-inner *{break-before:auto!important;break-after:auto!important;break-inside:auto!important;}}

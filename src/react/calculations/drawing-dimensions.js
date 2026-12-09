@@ -65,3 +65,11 @@ export function checkDiagonals(assembly, pileCentres=false) {
   if(candidates.length)longest.push(candidates.sort((a,b)=>b.length-a.length)[0]);
   return longest;
 }
+
+// Some roof members carry XY world coordinates alongside worldA/worldB. Printed
+// facet drawings require the face's local coordinates, not the building axes.
+export function surfaceDrawingMembers(surface,members=[]){
+ const p=surface.roofPlacement;if(!p)return members;
+ const local=point=>{const d=point.map((v,i)=>v-p.origin[i]);return [p.u.reduce((s,v,i)=>s+v*d[i],0),p.v.reduce((s,v,i)=>s+v*d[i],0)];};
+ return members.map(m=>{if(!m.worldA||!m.worldB)return m;const a=local(m.worldA),b=local(m.worldB);return {...m,a,b,axisA:a,axisB:b,outline:undefined};});
+}
