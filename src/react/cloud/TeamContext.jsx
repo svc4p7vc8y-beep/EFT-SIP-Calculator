@@ -1,4 +1,5 @@
 import {projectArea} from '../../shared/project-area.js';
+import {projectSession} from './project-session.js';
 import { canSyncSession, offlineSession, readCachedRules, cacheRules, readOfflineOwner, rememberOfflineOwner, forgetOfflineOwner } from './offline-session.js';
 import {
   createContext,
@@ -436,7 +437,7 @@ export function TeamProvider({ children }) {
     });
     return result.project;
   }, []);
-  const activateProjectSession = useCallback((id, revision = 0, name = '') => {
+  const activateProjectSession = useCallback((id, revision = 0, name = '',tabId='') => {
     if (!id) {
       currentRef.current = null;
       setCurrent(null);
@@ -444,11 +445,7 @@ export function TeamProvider({ children }) {
       setSyncState({ status: 'local', message: 'Локальный проект' });
       return;
     }
-    let target = projectSessions.current.get(id);
-    if (!target) {
-      target = { id, revision, name };
-      projectSessions.current.set(id, target);
-    }
+    const target=projectSession(projectSessions.current,id,revision,name,tabId);
     currentRef.current = target;
     setCurrent({ ...target });
     setProjectSaveConflict(null);
@@ -458,6 +455,13 @@ export function TeamProvider({ children }) {
     const result = await eftApi("versions", { query: { id } });
     return result.versions || [];
   }, []);
+  const resolveProjectConflict=useCallback(async(id,revision,payload)=>{
+    await saveQueue.current.catch(()=>{});
+    // Explicit compare-and-swap only: a newer colleague revision must still reject this write.
+    await eftApi('project',{method:'PUT',csrf:session.csrf,body:{id,revision,payload,checkpoint:true}});
+    const remote=(await eftApi('project',{query:{id}})).project;
+    await refresh();return remote;
+  },[session.csrf,refresh]);
   const getProjectVersion = useCallback(async (projectId, versionId) => {
     return getSavedProjectVersion(eftApi, projectId, versionId);
   }, []);
@@ -469,9 +473,10 @@ export function TeamProvider({ children }) {
     return restored;
   }, [openProject, refresh, session.csrf]);
   const saveProject = useCallback(
-    async (payload, checkpoint = false) => {
+    async (payload, checkpoint = false,expectedTabId) => {
       if (!currentRef.current || !canSyncSession(session,sessionRef.current)) return null;
       const target = currentRef.current;
+      if(expectedTabId!==undefined&&target.tabId!==expectedTabId)throw new Error('Вкладка проекта изменилась. Сохраните изменения из исходной вкладки.');
       const run = async () => {
         if(!canSyncSession(session,sessionRef.current))return null;
         if (currentRef.current === target) setSyncState({
@@ -632,6 +637,7 @@ export function TeamProvider({ children }) {
       openProject,
       activateProjectSession,
       listProjectVersions,
+      resolveProjectConflict,
       getProjectVersion,
       restoreProjectVersion,
       saveProject,
@@ -673,6 +679,7 @@ export function TeamProvider({ children }) {
       openProject,
       activateProjectSession,
       listProjectVersions,
+      resolveProjectConflict,
       getProjectVersion,
       restoreProjectVersion,
       saveProject,

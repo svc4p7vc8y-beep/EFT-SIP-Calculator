@@ -1,3 +1,4 @@
+import {ownsProjectSession} from '../cloud/project-session.js';
 import {formatSavedAt} from '../utils/saved-at.js';
 import { mergeGuestWorkspace } from '../cloud/offline-session.js';
 import { readWorkspace, writeWorkspace } from './workspace-storage.js';
@@ -48,8 +49,8 @@ export function ProjectProvider({ children }) {
   const project = useMemo(() => applySharedPriceCatalog(history.present, (team.user||team.offline) ? team.priceCatalog.payload : null, team.priceCatalog.revision), [history.present, team.user?.id, team.offline, team.priceCatalog.payload, team.priceCatalog.revision]);
 
   useEffect(() => {
-    if (team.current?.id && team.current.revision && activeTab.serverId===team.current.id) dispatch({ type: 'server-revision',tabId:activeTab.id, serverId: team.current.id, revision: team.current.revision, name: team.current.name });
-  }, [team.current?.id, team.current?.revision, team.current?.name,activeTab.id,activeTab.serverId]);
+    if (team.current?.id && team.current.revision && ownsProjectSession(team.current,activeTab)) dispatch({ type: 'server-revision',tabId:activeTab.id, serverId: team.current.id, revision: team.current.revision, name: team.current.name });
+  }, [team.current?.id, team.current?.revision, team.current?.name,team.current?.tabId,activeTab.id,activeTab.serverId]);
 
   useEffect(() => {
     if (!team.ready) return;
@@ -85,13 +86,13 @@ export function ProjectProvider({ children }) {
   },[workspace,project,hydrated,team.workspaceOwner,team.user?.id]);
 
   useEffect(() => {
-    if (!hydrated || !team.user || !team.current || team.current.id !== activeTab.serverId) return undefined;
+    if (!hydrated || !team.user || !team.current || !ownsProjectSession(team.current,activeTab)) return undefined;
     const timer = window.setTimeout(
-      () => team.saveProject(project).catch(() => {}),
+      () => team.saveProject(project,false,activeTab.id).catch(() => {}),
       1500,
     );
     return () => window.clearTimeout(timer);
-  }, [project, hydrated, team.user, team.current?.id, activeTab.serverId]);
+  }, [project, hydrated, team.user, team.current?.id,team.current?.tabId, activeTab.serverId,activeTab.id]);
 
   const commit = useCallback(
     (update) => { if(team.offline&&team.workspaceOwner==='local')guestEdited.current=true; dispatch({ type: "commit", tabId: workspace.activeId, update }); },
@@ -173,7 +174,7 @@ export function ProjectProvider({ children }) {
         JSON.stringify([snapshot, ...existing].slice(0, 10)),
       );
       if (team.user && team.current)
-        team.saveProject(project, true).catch(() => {});
+        team.saveProject(project,true,activeTab.id).catch(() => {});
       setSaveState({ status: "saved", message: `Резервная копия от ${formatSavedAt(snapshot.savedAt)}` });
       return snapshot;
     } catch (error) {

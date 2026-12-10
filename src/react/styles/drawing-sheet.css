@@ -80,3 +80,16 @@
 .eft-drawing-sheet.paper-A4 .album-title-body{margin-top:3mm;gap:4mm;}
 .eft-drawing-sheet.paper-A4 .album-title-body dl{font-size:10pt;gap:2mm;}
 .eft-drawing-sheet.paper-A4 .album-title-body .release-model-view img{height:72mm;max-height:72mm;}
+
+.drawing-sheet-preview{contain:layout paint;overflow-anchor:none;}
+.drawing-sheet-preview>.eft-drawing-sheet{position:absolute!important;left:0;top:0;}
+.workbench-document-preview{scrollbar-gutter:stable;overflow-anchor:none;}
+.workbench-document-list{scrollbar-gutter:stable;}
+.eft-drawing-sheet.is-title-page>header{display:none!important;}
+
+.album-title-body dl>div{display:contents;}
+.album-title-form{margin:12px 0;padding:10px;border:1px solid #d8e1d5;border-radius:6px;}
+.album-title-form summary{font-weight:600;cursor:pointer;}
+.album-title-form label{margin:8px 0;}
+.album-title-form input:not([type=checkbox]),.album-title-form textarea{width:100%;min-width:0;box-sizing:border-box;padding:8px;}
+.album-title-note{white-space:pre-wrap;}

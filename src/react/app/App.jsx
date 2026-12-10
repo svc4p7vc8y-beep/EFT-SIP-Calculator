@@ -1,3 +1,4 @@
+import ProjectConflictActions from '../components/ProjectConflictActions.jsx';
 import {formatSavedAt} from '../utils/saved-at.js';
 import {saveProjectFile} from '../storage/save-project-file.js';
 import {readRecoveryProjects} from '../state/workspace-storage.js';
@@ -273,12 +274,12 @@ export function App() {
 
   useEffect(() => {
     if (!hydrated || !team.ready) return;
-    if (team.user && selectedTab) team.activateProjectSession(selectedTab.serverId, selectedTab.serverRevision, selectedTab.serverName);
+    if (team.user && selectedTab) team.activateProjectSession(selectedTab.serverId, selectedTab.serverRevision, selectedTab.serverName,selectedTab.id);
   }, [hydrated, team.ready, team.user?.id, activeTabId, selectedTab?.serverId, selectedTab?.serverRevision]);
 
   const saveBeforeSwitch = async () => {
     if (!team.user || !team.current || team.current.id !== tabs.find((tab) => tab.id === activeTabId)?.serverId) return;
-    try { await team.saveProject(project); }
+    try { await team.saveProject(project,false,activeTabId); }
     catch (error) { setNotice(`Проект остался во вкладке, но не сохранён на сервере: ${error.message}`); }
   };
 
@@ -287,7 +288,7 @@ export function App() {
     await saveBeforeSwitch();
     const tab = tabs.find((item) => item.id === id);
     if (!tab) return;
-    team.activateProjectSession(tab.serverId, tab.serverRevision, tab.serverName);
+    team.activateProjectSession(tab.serverId, tab.serverRevision, tab.serverName,tab.id);
     activateTab(id);
     setActive('plan');
     setNotice(`Открыта вкладка проекта № ${tab.meta?.projectNum || '—'}`);
@@ -322,7 +323,7 @@ export function App() {
       const next = tabs.filter((item) => item.id !== id)[Math.min(index, tabs.length - 2)];
       if (!closeTab(id, { skipBackup: true })) throw new Error('Не удалось закрыть вкладку проекта.');
       if (id === activeTabId && next) {
-        team.activateProjectSession(next.serverId, next.serverRevision, next.serverName);
+        team.activateProjectSession(next.serverId, next.serverRevision, next.serverName,next.id);
         setActive('plan');
       }
       setClosingTabId(null);
@@ -482,7 +483,7 @@ export function App() {
     if (applyProjectBusy || !selectedTab?.serverId || team.current?.id !== selectedTab.serverId) return;
     setApplyProjectBusy(true);
     try {
-      const result = await team.saveProject(project, true);
+      const result = await team.saveProject(project,true,activeTabId);
       checkpoint();
       await team.refresh().catch(() => {});
       setNotice(`Изменения применены в общем проекте · ревизия ${result.revision} · ${formatSavedAt(new Date())}`);
@@ -819,7 +820,7 @@ export function App() {
         <main className="workspace">
           {standaloneCalculator ? <div className="notice no-print" role="status"><strong>Резервная версия · сохранение на этом устройстве.</strong> Общие проекты и файлы сервера не подключены. Цены — из сборки калькулятора или загруженного проекта. <button className="button secondary" onClick={saveProject}>Скачать .eft.json</button></div> : null}
           {selectedTab?.serverId && team.user?.role !== 'viewer' ? <div className="team-apply-bar no-print"><span>Общий проект · {selectedTab.serverName || project.meta.customer || `№ ${project.meta.projectNum}`}</span><button className="button primary" onClick={applyTeamProjectChanges} disabled={applyProjectBusy || team.current?.id !== selectedTab.serverId}>{applyProjectBusy ? 'Применяю…' : 'Применить изменения'}</button></div> : null}
-          {team.projectSaveConflict && team.current ? <div className="notice no-print" role="alert">{team.projectSaveConflict} <button className="button secondary" onClick={saveProject}>Скачать копию проекта</button><button className="button secondary" onClick={() => { setTeamFocus('projects'); setActive('team'); }}>Открыть общие проекты</button></div> : null}
+          {team.projectSaveConflict && team.current ? <div className="notice no-print" role="alert">{team.projectSaveConflict} <button className="button secondary" onClick={saveProject}>Скачать копию проекта</button><button className="button secondary" onClick={() => { setTeamFocus('projects'); setActive('team'); }}>Открыть общие проекты</button><ProjectConflictActions project={project} tab={selectedTab} team={team} onResolved={async remote=>{attachServer(activeTabId,null,'',0);openTab(migrateProject(validateImportedProject(remote.payload)),remote.id,remote.name,remote.revision,null,{forceNew:true});team.activateProjectSession(null);setNotice(`Конфликт разрешён. Серверная ревизия ${remote.revision}; исходная копия оставлена отдельной локальной вкладкой.`);}}/></div> : null}
           {project.localPriceCatalog?<div className="notice offline-work-notice no-print" role="status"><strong>Прайс текущего проекта: {project.localPriceCatalog.name}.</strong><span>Общий прайс не изменён. Эти цены сохранятся после подключения к серверу.</span>{team.priceCatalog.status==='ready'?<button className="button secondary" onClick={()=>commit(next=>{delete next.localPriceCatalog;return next;})}>Применить общий прайс</button>:null}</div>:null}
           {team.offline?<div className="notice offline-work-notice no-print" role="alert"><strong>Локальный режим · сервер не подключён.</strong><span>{team.error} Изменения сохраняются на этом устройстве; на сервер они пока не отправлены. Используются {project.localPriceCatalog?'цены из локального файла проекта':team.priceCatalog.payload?'последние сохранённые цены':'цены проекта или встроенного прайса'}.</span><button type="button" className="button secondary" onClick={()=>team.reconnect()}>Проверить связь</button><button type="button" className="button secondary" onClick={()=>setReconnectOpen(true)}>Войти на сервер</button><button type="button" className="button secondary" onClick={saveProject}>Скачать .eft.json</button></div>:team.user&&team.priceCatalog.status!=='ready'?<div className="notice offline-work-notice no-print" role="alert"><strong>Актуальность цен пока не подтверждена.</strong><span>{team.priceCatalog.error||'Получаем общий прайс.'} Работа доступна по {team.priceCatalog.payload?'сохранённой копии прайса':'ценам проекта или встроенного прайса'}. Проверьте цены перед отправкой сметы.</span><button type="button" className="button secondary" onClick={()=>team.refreshPriceCatalog().catch(()=>{})}>Обновить прайс</button></div>:null}
           {reconnectOpen&&<div className="team-reconnect-overlay no-print" role="dialog" aria-modal="true" aria-label="Подключение к серверу"><TeamLogin onClose={()=>setReconnectOpen(false)}/></div>}
