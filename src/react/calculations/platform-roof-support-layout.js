@@ -46,7 +46,7 @@ export function platformRoofSupportLayout(project,platform,result,model,spacing=
   const endHeights=[at(a),at(b)],middleHeight=at(mid);
   // The outer gable-end edge crosses both slopes: its tie stays horizontal
   // at eave level. Posts continue through this tie to the roof bearing level.
-  const gableTie=platform.roof.shape==='continuation'&&side===result.side&&project.settings.roof.shape==='gable'&&endHeights.every(z=>z!==null)&&middleHeight!==null&&middleHeight>Math.max(...endHeights)+1;
+  const gableTie=(platform.roof.mode==='shared'||platform.roof.shape==='continuation')&&side===result.side&&endHeights.every(z=>z!==null)&&middleHeight!==null&&middleHeight>Math.max(...endHeights)+1;
   const tieTop=gableTie?Math.min(...endHeights):null;
   if(!gableTie&&slope>.001&&Math.abs(n[0]*(b[0]-a[0])+n[1]*(b[1]-a[1]))/(L*slope)>.02)continue;
   if(slope<=.001&&side!==result.side)continue;

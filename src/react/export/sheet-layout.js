@@ -12,9 +12,18 @@ export function schedulePages(rows=[],lineBudget=24){
 export function fitDrawingSheet(sheet){
  const viewport=sheet.querySelector('.mounting-content'),content=viewport?.querySelector(':scope>.sheet-content-inner');
  if(!viewport||!content)return 1;
- content.style.transform='none';content.style.zoom='1';content.style.width='100%';
- const height=Math.max(content.scrollHeight,content.getBoundingClientRect().height),width=Math.max(content.scrollWidth,content.offsetWidth),scale=Math.min(1,viewport.clientHeight/Math.max(1,height),viewport.clientWidth/Math.max(1,width));
- content.style.width=`${content.offsetWidth}px`;content.style.zoom=String(scale);sheet.dataset.contentScale=String(scale);return scale;
+ // The print portal is initially display:none. Fit only after it has a page box.
+ if(!viewport.clientWidth||!viewport.clientHeight)return 1;
+ // Measure layout dimensions, not transformed screen bounds. Keeping the same
+ // intrinsic width/zoom makes repeated fitting stable inside ResizeObserver.
+ const widthPx=`${viewport.clientWidth}px`;
+ if(content.style.width!==widthPx)content.style.width=widthPx;
+ const height=Math.max(content.scrollHeight,content.offsetHeight),width=Math.max(content.scrollWidth,content.offsetWidth);
+ const scale=Math.min(1,viewport.clientHeight/Math.max(1,height),viewport.clientWidth/Math.max(1,width));
+ const value=String(Math.floor(scale*1000000)/1000000);
+ if(content.style.zoom!==value)content.style.zoom=value;
+ if(sheet.dataset.contentScale!==value)sheet.dataset.contentScale=value;
+ return Number(value);
 }
 export async function prepareDrawingSheets(root){
  await root.ownerDocument.fonts?.ready;

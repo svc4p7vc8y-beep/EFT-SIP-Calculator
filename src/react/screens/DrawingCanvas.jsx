@@ -16,7 +16,7 @@ export function DrawingCanvas({surface,parts=[],members=[],layers,selected=[],on
   const svgRef=useRef(null),[pixelSize,setPixelSize]=useState([800,430]);
   const labelDrag=useRef(null),[activeLabel,setActiveLabel]=useState(null);
   useEffect(()=>{setActiveLabel(null);labelDrag.current=null;},[surface?.id,!!onTextMove]);
-  useEffect(()=>{const update=()=>{const b=svgRef.current?.getBoundingClientRect();setPixelSize([b?.width||800,b?.height||430]);};const observer=new ResizeObserver(update);if(svgRef.current?.parentElement)observer.observe(svgRef.current.parentElement);update();return()=>observer.disconnect();},[]);
+  useEffect(()=>{const update=()=>{const b=svgRef.current?.getBoundingClientRect();const next=[b?.width||800,b?.height||430];setPixelSize(old=>Math.abs(old[0]-next[0])<.1&&Math.abs(old[1]-next[1])<.1?old:next);};const observer=new ResizeObserver(update);if(svgRef.current?.parentElement)observer.observe(svgRef.current.parentElement);update();return()=>observer.disconnect();},[]);
   if(!surface?.geometry?.length)return <p>Выберите конструкцию с геометрией.</p>;
   const box=polygonBounds(surface.geometry.flat()),size=Math.max(box.width,box.height,1000),pad=size*.24;
   const drawingDimensions=surfaceDimensions(surface,parts,members),hasOpenings=!!surface.openings?.length;

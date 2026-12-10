@@ -6,6 +6,28 @@ import {calculateProductionCutting} from '../src/react/calculations/production-c
 import {roofAt} from '../src/react/calculations/roof-project.js';
 import {productionScene} from '../src/react/calculations/production-scene.js';
 
+for(const axis of ['x','y'])test(`shared gable roof keeps outer terrace posts and ties along ${axis}`,()=>{
+ const p=createDefaultProject();p.plan.house.w=8.8;p.plan.house.h=13.3;p.services.terrace=true;
+ Object.assign(p.settings.roof,{shape:'gable',ridgeAxis:axis,type:'cold'});
+ const platform=axis==='y'?{id:'front',x:0,y:13.3,w:8.8,h:2.5}:{id:'front',x:8.8,y:0,w:2.5,h:13.3};
+ p.plan.platforms=[{...platform,include:true,roof:{mode:'shared',shape:'shed'}}];
+ const saved=JSON.stringify(p),c=calculateProject(p),report=calculateProductionCutting(p,c),scene=productionScene(report,p);
+ const result=c.roof.terraceRoofs[0].result,{posts,ties}=result.supportLayout;
+ const span=axis==='y'?8.8:13.3;
+ assert.equal(posts.length,Math.ceil(span/3)+1);
+ assert.equal(ties.filter(t=>t.name==='Стяжка между столбами террасы').length,Math.ceil(span/3));
+ assert.ok(Math.abs(result.tieLength-(span+5))<.001);
+ for(const member of [...posts,...ties]){
+  assert.equal(report.members.filter(m=>m.id===member.id).length,1);
+  assert.deepEqual(scene.beams.find(m=>m.id===member.id)?.b,member.b);
+ }
+ assert.equal(JSON.stringify(p),saved);
+ const chosen=posts[1];p.plan.platforms[0].roofSupportOverrides={[chosen.id]:{topZMm:1800}};
+ assert.equal(calculateProject(p).roof.terraceRoofs[0].result.supportLayout.posts.find(m=>m.id===chosen.id).b[2],1800);
+ p.services.terrace=false;
+ assert.equal(calculateProject(p).roof.terraceRoofs.length,0);
+});
+
 test('gable-end terrace beams meet the house at roof elevation instead of falling to zero',()=>{
  const p=createDefaultProject();p.plan.house.w=11.25;p.plan.house.h=8.5;p.services.terrace=true;
  p.settings.roof.shape='gable';p.settings.roof.ridgeAxis='x';p.settings.roof.type='cold';

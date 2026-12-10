@@ -66,3 +66,17 @@
 .eft-drawing-sheet.paper-A4 .roof-album-overview .roof-document-drawing{height:105mm!important;max-height:105mm!important;}
 .eft-drawing-sheet.paper-A4 .roof-album-overview .release-model-view img{height:57mm;max-height:57mm;}
 .eft-drawing-sheet.paper-A4 .roof-album-section .roof-document-drawing,.eft-drawing-sheet.paper-A4 .roof-album-section .release-model-view img{height:70mm!important;max-height:70mm!important;}
+
+.album-title-page{padding:5mm 8mm;color:#111;}
+.album-title-heading{text-align:center;border-bottom:.3mm solid #444;padding-bottom:4mm;}
+.album-title-heading h1{font-size:25pt;margin:3mm 0;}.album-title-heading h2{font-size:17pt;margin:2mm 0;}
+.album-title-body{display:grid;grid-template-columns:1.6fr 1fr;gap:7mm;align-items:center;margin-top:5mm;}
+.album-title-body dl{display:grid;grid-template-columns:auto 1fr;gap:3mm;font-size:12pt;}
+.album-title-body dt{font-weight:bold;}.album-title-body dd{margin:0;overflow-wrap:anywhere;}
+.eft-drawing-sheet .album-title-body .release-model-view img{height:122mm;max-height:122mm;}
+.eft-drawing-sheet.paper-A4 .album-title-page{padding:2mm 3mm;}
+.eft-drawing-sheet.paper-A4 .album-title-heading h1{font-size:20pt;}
+.eft-drawing-sheet.paper-A4 .album-title-heading h2{font-size:14pt;}
+.eft-drawing-sheet.paper-A4 .album-title-body{margin-top:3mm;gap:4mm;}
+.eft-drawing-sheet.paper-A4 .album-title-body dl{font-size:10pt;gap:2mm;}
+.eft-drawing-sheet.paper-A4 .album-title-body .release-model-view img{height:72mm;max-height:72mm;}
