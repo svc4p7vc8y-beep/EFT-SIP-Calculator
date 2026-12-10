@@ -3,7 +3,7 @@ import {interfloorVoids} from './interfloor-voids.js';
 import {partitionMaterial,partitionMaterialSettings} from '../planner/partition-material.js';
 import {roofPanelThickness} from './roof-panel-settings.js';
 import {expandMemberPackages} from './member-packages.js';
-import {supplementalGables} from './supplemental-gables.js';
+import {supplementalGables,roofWallClosureProfile,hasLocalGablePeak} from './supplemental-gables.js';
 import {sharedGableProfile} from './shared-roof-supports.js';
 import {openingPolygon} from '../../calculations/opening-shape.js';
 import {facadeReservedShape,facadeEnvelope,facadeLayout} from './facade-design.js';
@@ -643,7 +643,9 @@ export function calculateProductionCutting(project, calculation) {
       const wallShape=topProfile?[[[0,0],[width,0],...topProfile.toReversed(),[0,0]]]:[[[0,0],[width,0],[width,heightEnd],[0,heightStart],[0,0]]];
       if(topProfile&&height<baseHeight+addition-1)issue('ATTIC_PARTITION_CUT',`${edge.id}: максимальная заданная высота ${baseHeight+addition} мм; фактический каркас ограничен скатами, максимум ${Math.ceil(height)} мм. Сметная заготовка не уменьшена.`,edge.id);
       const roofAxis=project.settings.roof.ridgeAxis==='x'?0:1;
-      const gableEnd=edge.outer&&floorIndex===plans.length-1&&services.roof&&calculation.roof?.mainRoofShape==='gable'&&Math.abs(roofAxis===0?edge.a.x-edge.b.x:edge.a.y-edge.b.y)<.001&&Number(project.settings.roof.gableCount)>0;
+      const canHaveGable=edge.outer&&floorIndex===plans.length-1&&services.roof&&calculation.roof?.mainRoofShape==='gable'&&Number(project.settings.roof.gableCount)>0;
+      const localGable=canHaveGable&&hasLocalGablePeak(roofWallClosureProfile(project,calculation,assembly,{planStart:[mm((edge.start||edge.a).x),mm((edge.start||edge.a).y)],planEnd:[mm((edge.end||edge.b).x),mm((edge.end||edge.b).y)],height,baseZMm:productionLevels(project,plans.length).bases[floorIndex]||0}));
+      const gableEnd=canHaveGable&&(Math.abs(roofAxis===0?edge.a.x-edge.b.x:edge.a.y-edge.b.y)<.001||localGable);
       walls.push({ id: edge.id, key: wallKey, name: `${edge.outer ? 'Стена' : 'Перегородка'} ${edge.id}`, floor, baseHeight, addition });
       if (height <= 0 || width <= 0 || height > 30000 || width > 100000 || addition < 0) { issue('WALL_SIZE', `${edge.id}: проверьте размеры стены и добавочную высоту.`, edge.id); continue; }
       for (const o of selectedOpenings) {
@@ -855,7 +857,23 @@ export function calculateProductionCutting(project, calculation) {
       } else issue('GABLE', 'Фронтоны сложной или односкатной кровли: требуются отдельные развёртки и проёмы.');
     }
   }
-  for(const extra of supplementalGables(project,calculation,assembly,surfaces))addSurface(extra);
+  for(const extra of supplementalGables(project,calculation,assembly,surfaces)){
+    const wall=surfaces.find(s=>s.id===extra.parentWallId),plan=plans[extra.floor-1],transfers=gableOpeningTransfers.get(wall.id)||[],holes=[];
+    for(const o of transfers){
+      const rawHole=openingPolygon({...o,width:o.width/1000,height:o.height/1000},1000,o.x,Number(o.sill)-wall.height),upperHole=clipping.intersection(rawHole,extra.grossShape);
+      const fullShape=clipping.union(extra.grossShape,wall.grossShape.map(p=>p.map(r=>r.map(([x,y])=>[x,y-wall.height]))));
+      if(clipping.difference(rawHole,fullShape).reduce((sum,p)=>sum+polygonAreaMm(p),0)>1||extra.frameOnly&&!o.facadeId){
+        issue('GABLE_OPENING',`${o.name}: проём выходит за фактический скат фронтона или требует рабочей схемы обрамления каркаса.`,o.key);extra.blocked=true;wall.blocked=true;
+      }
+      if(holes.some(previous=>clipping.intersection(previous,upperHole).reduce((sum,p)=>sum+polygonAreaMm(p),0)>1)){issue('OPENING_OVERLAP',`${o.name}: проёмы пересекаются во фронтоне.`,o.key);extra.blocked=true;wall.blocked=true;}
+      if(upperHole.length)holes.push(upperHole);
+      const row=openings.find(row=>row.key===o.key);if(row)row.gableId=extra.id;
+    }
+    const reserved=facadeReservedShape(plan,wall.id).map(p=>p.map(r=>r.map(([x,y])=>[x,y-wall.height])));
+    if(reserved.length)holes.push(clipping.intersection(reserved,extra.grossShape));
+    extra.geometry=subtract(extra.grossShape,holes);extra.openings=transfers.map(o=>({...o,sill:Number(o.sill)-wall.height}));
+    addSurface(extra);
+  }
   const gableOptions=surfaces.filter(s=>s.id.startsWith('ФР-')).map(s=>({id:s.id,name:s.name,parentWallId:s.parentWallId,excluded:settings.excludedGables.includes(s.id)}));
   for(let i=surfaces.length-1;i>=0;i--)if(settings.excludedGables.includes(surfaces[i].id))surfaces.splice(i,1);
   for(const plan of plans)for(const facade of plan.facades||[]){
