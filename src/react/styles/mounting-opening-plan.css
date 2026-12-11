@@ -1,0 +1,24 @@
+.mounting-opening-plan .print-plan-svg{width:100%;display:block;height:219mm!important;max-height:none!important;min-width:0!important;}
+.mounting-opening-plan.portrait .print-plan-svg{height:350mm!important;}
+.paper-A4 .mounting-opening-plan .print-plan-svg{height:136mm!important;}
+.paper-A4 .mounting-opening-plan.portrait .print-plan-svg{height:238mm!important;}
+.mounting-opening-plan .print-room text,.mounting-opening-plan .print-annotation,.mounting-opening-plan .plan-label-leader{display:none;}
+.mounting-opening-plan .print-house-fill,.mounting-opening-plan .print-room polygon{fill:#fff;}
+.mounting-opening-plan .print-outer-wall,.mounting-opening-plan .print-inner-wall{stroke:#343e37;}
+.mounting-opening-plan .print-opening.window{stroke:#246d88;}
+.mounting-opening-plan .print-opening.door,.mounting-opening-plan .print-door-swing{stroke:#46564b;}
+.mounting-opening-plan .print-platform rect{fill:#f5f7f5;stroke:#a3b1a7;}
+.mounting-opening-plan .mounting-room-label text{fill:#58675d;font-weight:600;stroke:white;stroke-width:4;paint-order:stroke;}
+.mounting-opening-plan .mounting-opening-tag{font-size:22px;font-weight:700;fill:#18516d;stroke:white;stroke-width:6;paint-order:stroke;}
+.mounting-opening-plan .mounting-plan-dimensions .tz-opening-dimension text{fill:#111;}
+.mounting-opening-plan p{font-size:9pt;}
+.mounting-album .eft-drawing-sheet.is-opening-plan>header{font:600 16pt Arial,sans-serif!important;padding-bottom:3mm!important;}
+.mounting-album .eft-drawing-sheet.is-opening-plan>.drawing-sheet-footer{height:10mm;align-items:center;justify-content:space-between;border-top:1px solid #555!important;font-size:8pt!important;}
+.mounting-album .eft-drawing-sheet.orientation-portrait{width:278mm!important;height:404mm!important;max-height:404mm!important;}
+.mounting-album .eft-drawing-sheet.orientation-portrait.paper-A4{width:194mm!important;height:281mm!important;max-height:281mm!important;}
+@media print{
+ @page mountingPortraitA3{size:A3 portrait;margin:8mm;}
+ @page mountingPortraitA4{size:A4 portrait;margin:8mm;}
+ .mounting-album .eft-drawing-sheet.orientation-portrait{page:mountingPortraitA3!important;}
+ .mounting-album .eft-drawing-sheet.orientation-portrait.paper-A4{page:mountingPortraitA4!important;}
+}
