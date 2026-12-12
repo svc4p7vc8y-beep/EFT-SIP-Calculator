@@ -50,33 +50,8 @@ const dimension = symbol(<>
   <circle cx="13" cy="13" r="5.5" fill={ink}/><circle cx="13" cy="13" r="2" fill="white"/>
   <path d="M12 22h17v5H12Z" fill="#fff5cf"/><path d="M16 22v2m4-2v3m4-3v2m5-4v9"/>
 </>);
-export const navIcons = {
-  team:nav(0), mail:nav(1), files:nav(2), plan:pick(0), placement:pick(1), parameters:nav(4),
-  piles:pile, cutting:pick(2), roof:pick(3), terrace, openings:pick(4), internal:pick(5),
-  delivery:nav(7), price:nav(8), request:nav(9), knowledge:nav(10), 'sip-guide':nav(11), estimate:pick(6),
-  sip:symbol(<>
-    <path d="M6 5 13 1h12.5v24L18.5 30H6Z" fill={timber}/>
-    <path d="M6 5h12.5v25H6Z" fill="#edb96d"/>
-    <path d="M18.5 5 25.5 1v24l-7 5Z" fill="#fff3d6"/>
-    <path d="M21 7 24 5v18l-3 2Z" fill="#947044" strokeWidth="1"/>
-    <path d="m8 10 2-1m3 7 2 1m-7 6 2-1" stroke="#a66b32" strokeWidth="1.4"/>
-  </>),
-  nodes:symbol(<g transform="rotate(-43 16 16)">
-    <path d="M8 3h16v3l-5 5v13l-3 6-3-6V11L8 6Z" fill="#b1c5cd"/>
-    <path d="M8 6h16M16 3v3m-5 9 10-3m-10 7 10-3m-10 7 10-3m-8 6 6-2"/>
-  </g>),
-  engineering:symbol(<>
-    <path d="M10 3v8m12-8v8" strokeWidth="3"/>
-    <path d="M5 11h22v3h-2a9 9 0 0 1-18 0H5Z" fill={blue}/>
-    <path d="M16 23v3q0 4 6 3" strokeWidth="3"/>
-  </>),
-  external:symbol(<>
-    <path d="M4 14 13 6l9 8v14H4Z" fill={blue}/><path d="m2 15 11-10 5 4M4 19h18M4 23h18"/>
-    <path d="M9 17h7v11H9Z" fill="white"/>
-    <path d="M24 2q1 7 7 8-6 1-7 8-1-7-7-8 6-1 7-8Z" fill="#ffcf54" stroke="#a46a0b" strokeWidth="1.4"/>
-    <path d="M27 20v6m-3-3h6" stroke="#ae740e"/>
-  </>),
-};
+// Keep the plan layer toolbar independent of the section navigation.
+export const navIcons = { plan:pick(0), roof:pick(3) };
 export const toolIcons = {
   select:pick(7), room:pick(8), attachedContour:pick(9), window:pick(10), door:pick(11),
   stairOpening:pick(12), annotation:pick(13), delete:pick(14), pile, terrace, dimension,

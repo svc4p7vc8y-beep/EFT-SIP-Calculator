@@ -1,4 +1,4 @@
-import { navIcons } from '../components/ProjectIcons.jsx';
+import AppNotices from '../components/AppNotices.jsx';
 import ProjectConflictActions from '../components/ProjectConflictActions.jsx';
 import {formatSavedAt} from '../utils/saved-at.js';
 import {saveProjectFile} from '../storage/save-project-file.js';
@@ -23,7 +23,6 @@ import {
   HardHat,
   History,
   Home,
-  Layers3,
   BookOpenCheck,
   LibraryBig,
   Mail,
@@ -64,7 +63,7 @@ import { reserveLocalProjectNumber } from "../storage/project-number.js";
 import { createPlanLibraryEntry, readPlanLibrary, writePlanLibrary } from "../storage/plan-library.js";
 import { formatMoney } from "../utils/format.js";
 import ProjectSummarySidebar from "../components/ProjectSummarySidebar.jsx";
-import { PlanIcon, FurnitureIcon, ScrewPileIcon, ScrewIcon, SawIcon, RoofIcon, TerraceIcon, WindowIcon, FaucetIcon, FacadeIcon } from '../components/navigation-icons.jsx';
+import { PlanIcon, SipPanelIcon, PanelOrderIcon, FurnitureIcon, ScrewPileIcon, ScrewIcon, SawIcon, RoofIcon, TerraceIcon, WindowIcon, PlugIcon, FacadeIcon } from '../components/navigation-icons.jsx';
 import ProjectSchemePreview from "../components/ProjectSchemePreview.jsx";
 import ScreenErrorBoundary from "../components/ScreenErrorBoundary.jsx";
 import NewProjectDialog from "../components/NewProjectDialog.jsx";
@@ -114,14 +113,14 @@ const NAV_ITEMS = [
   { id: "placement", label: "Мебель и инженерия", icon: FurnitureIcon, group: "project" },
   { id: "parameters", label: "Параметры", icon: Settings2, group: "project" },
   { id: "piles", label: "Сваи / фундамент", icon: ScrewPileIcon, group: "calculate" },
-  { id: "sip", label: "СИП", icon: Layers3, group: "calculate" },
-  { id: "sip-panel-order", label: "Панели на заказ", icon: Layers3, group: "calculate" },
+  { id: "sip", label: "СИП", icon: SipPanelIcon, group: "calculate" },
+  { id: "sip-panel-order", label: "Панели на заказ", icon: PanelOrderIcon, group: "calculate" },
   { id: "nodes", label: "Метизы по узлам", icon: ScrewIcon, group: "calculate" },
   { id: "cutting", label: "Раскрой", icon: SawIcon, group: "calculate" },
   { id: "roof", label: "Кровля", icon: RoofIcon, group: "calculate" },
   { id: "terrace", label: "Терраса", icon: TerraceIcon, group: "calculate" },
   { id: "openings", label: "Окна / двери", icon: WindowIcon, group: "calculate" },
-  { id: "engineering", label: "Инженерия", icon: FaucetIcon, group: "calculate" },
+  { id: "engineering", label: "Инженерия", icon: PlugIcon, group: "calculate" },
   { id: "external", label: "Внешняя отделка", icon: FacadeIcon, group: "calculate" },
   {
     id: "internal",
@@ -147,7 +146,7 @@ const NAV_ITEMS = [
     group: "data",
   },
   { id: "estimate", label: "Смета", icon: Calculator, group: "data" },
-].map(item => ({ ...item, icon: navIcons[item.id] || item.icon })).filter(item => !standaloneCalculator || item.group !== 'team');
+].filter(item => !standaloneCalculator || item.group !== 'team');
 
 function createProjectFile(project, requestedName) {
   const payload = {
@@ -241,6 +240,10 @@ export function App() {
   const [briefPreview, setBriefPreview] = useState(null);
   const [teamFocus, setTeamFocus] = useState("projects");
   const [notice, setNotice] = useState("Готово");
+  const [actionErrors, setActionErrors] = useState([]);
+  const reportError = message => setActionErrors(errors => (
+    errors.includes(message) ? errors : [message, ...errors]
+  ));
   const [dismissedPriceFingerprint, setDismissedPriceFingerprint] = useState(() => localStorage.getItem('eft-dismissed-price-notice') || '');
   const [appUpdateReady, setAppUpdateReady] = useState(false);
   useEffect(() => {
@@ -281,7 +284,7 @@ export function App() {
   const saveBeforeSwitch = async () => {
     if (!team.user || !team.current || team.current.id !== tabs.find((tab) => tab.id === activeTabId)?.serverId) return;
     try { await team.saveProject(project,false,activeTabId); }
-    catch (error) { setNotice(`Проект остался во вкладке, но не сохранён на сервере: ${error.message}`); }
+    catch (error) { reportError(`Проект остался во вкладке, но не сохранён на сервере: ${error.message}`); }
   };
 
   const switchProjectTab = async (id) => {
@@ -346,7 +349,7 @@ export function App() {
         summary: clientBriefSummary(brief),
       });
     } catch (error) {
-      setNotice(`Не удалось открыть заявку: ${error.message}`);
+      reportError(`Не удалось открыть заявку: ${error.message}`);
     } finally {
       localStorage.removeItem(PENDING_CLIENT_BRIEF_KEY);
       params.delete("clientBrief");
@@ -377,7 +380,7 @@ export function App() {
       setActive('plan');
       setNotice(`Проект «${file.name}» открыт в новой вкладке`);
     } catch (error) {
-      setNotice(`Не удалось открыть проект: ${error.message}`);
+      reportError(`Не удалось открыть проект: ${error.message}`);
     } finally {
       event.target.value = "";
     }
@@ -394,7 +397,7 @@ export function App() {
         summary: clientBriefSummary(brief),
       });
     } catch (error) {
-      setNotice(`Не удалось открыть заявку: ${error.message}`);
+      reportError(`Не удалось открыть заявку: ${error.message}`);
     } finally {
       event.target.value = "";
     }
@@ -411,7 +414,7 @@ export function App() {
       if (!team.user) nextProject.meta.projectNum = await reserveLocalProjectNumber(project.meta.projectNum);
       if (nextProject.request) nextProject.request.number = `КП-${nextProject.meta.projectNum}`;
     } catch (error) {
-      setNotice(`Не удалось получить номер проекта: ${error.message}`);
+      reportError(`Не удалось получить номер проекта: ${error.message}`);
       return;
     }
     if (team.user) {
@@ -422,14 +425,14 @@ export function App() {
           openTab(created.payload, created.id, created.name, created.revision);
           rememberOpenedProject(created.payload);
           setActive("parameters");
-          setNotice(
-            created.intakeLinkWarning
-              ? `Проект создан, но связь с анкетой не установлена: ${created.intakeLinkWarning}`
-              : `Заявка ${briefPreview.fileName} импортирована в общий проект`,
-          );
+          if (created.intakeLinkWarning) {
+            reportError(`Проект создан, но связь с анкетой не установлена: ${created.intakeLinkWarning}`);
+          } else {
+            setNotice(`Заявка ${briefPreview.fileName} импортирована в общий проект`);
+          }
         })
         .catch((error) =>
-          setNotice(
+          reportError(
             `Проект не создан: ${error.message}`,
           ),
         );
@@ -464,7 +467,7 @@ export function App() {
         rememberOpenedProject(next);
       }
     } catch (error) {
-      setNotice(`Проект не создан: ${error.message}`);
+      reportError(`Проект не создан: ${error.message}`);
       throw error;
     }
     setActive("plan");
@@ -488,7 +491,7 @@ export function App() {
       checkpoint();
       await team.refresh().catch(() => {});
       setNotice(`Изменения применены в общем проекте · ревизия ${result.revision} · ${formatSavedAt(new Date())}`);
-    } catch (error) { setNotice(`Не удалось применить изменения: ${error.message}`); }
+    } catch (error) { reportError(`Не удалось применить изменения: ${error.message}`); }
     finally { setApplyProjectBusy(false); }
   };
   const confirmSaveProject = async (downloadOnly=false) => {
@@ -518,7 +521,7 @@ export function App() {
         setNotice('Файл проекта сохранён. Его можно отправить из выбранной папки.');
       }
     } catch (error) {
-      if (error?.name !== 'AbortError') setNotice(`Не удалось поделиться файлом: ${error.message}`);
+      if (error?.name !== 'AbortError') reportError(`Не удалось поделиться файлом: ${error.message}`);
     }
   };
 
@@ -532,7 +535,7 @@ export function App() {
       setActive(destination);
       setNotice(`Открыт общий проект «${result.name}»`);
     } catch (error) {
-      setNotice(`Не удалось открыть общий проект: ${error.message}`);
+      reportError(`Не удалось открыть общий проект: ${error.message}`);
     }
   };
 
@@ -562,7 +565,7 @@ export function App() {
         intakeId: item.id,
       });
     } catch (error) {
-      setNotice(`Анкета требует ручной проверки: ${error.message}`);
+      reportError(`Анкета требует ручной проверки: ${error.message}`);
     }
   };
 
@@ -742,6 +745,72 @@ export function App() {
         </ProjectTabScroller>
         <button className="project-tab-add" onClick={newProject} title="Новый проект в отдельной вкладке" aria-label="Новая вкладка проекта"><Plus /><span>Новый проект</span></button>
         {team.user ? <button className="project-tab-admin" onClick={() => { setTeamFocus('projects'); setActive('team'); }}><FolderOpen /><span>{team.user.role === 'admin' ? 'Админка' : 'Общие проекты'}</span></button> : null}
+        <AppNotices onPrices={() => setActive('price')}>
+          {actionErrors.map(message => <div key={message} role="alert" className="notice-item">
+            <span>{message}</span>
+            <button className="button secondary" onClick={() =>
+              setActionErrors(errors => errors.filter(item => item !== message))
+            }>Скрыть сообщение</button>
+          </div>)}
+          {saveState.status === 'error' && <div role="alert" className="notice-item">
+            <strong>Ошибка сохранения</strong><span>{saveState.message}</span>
+            <button className="button secondary" data-close-notices onClick={saveProject}>Скачать .eft.json</button>
+          </div>}
+          {!standaloneCalculator && !team.offline && !selectedTab?.serverId && <div className="notice-item">
+            <strong>Локальный проект</strong>
+            <span>Эта вкладка сохраняется на устройстве. Скачайте файл, чтобы перенести проект.</span>
+            <button className="button secondary" data-close-notices onClick={saveProject}>Скачать .eft.json</button>
+          </div>}
+          {standaloneCalculator ? <div className="notice-item" role="status"><strong>Резервная версия · сохранение на этом устройстве.</strong> Общие проекты и файлы сервера не подключены. Цены — из сборки калькулятора или загруженного проекта. <button className="button secondary" data-close-notices onClick={saveProject}>Скачать .eft.json</button></div> : null}
+          {team.projectSaveConflict && team.current ? <div className="notice-item" role="alert">{team.projectSaveConflict} <button className="button secondary" data-close-notices onClick={saveProject}>Скачать копию проекта</button><button className="button secondary" data-close-notices onClick={() => { setTeamFocus('projects'); setActive('team'); }}>Открыть общие проекты</button><ProjectConflictActions project={project} tab={selectedTab} team={team} onResolved={async remote=>{attachServer(activeTabId,null,'',0);openTab(migrateProject(validateImportedProject(remote.payload)),remote.id,remote.name,remote.revision,null,{forceNew:true});team.activateProjectSession(null);setNotice(`Конфликт разрешён. Серверная ревизия ${remote.revision}; исходная копия оставлена отдельной локальной вкладкой.`);}}/></div> : null}
+          {project.localPriceCatalog?<div className="notice-item" role="status"><strong>Прайс текущего проекта: {project.localPriceCatalog.name}.</strong><span>Общий прайс не изменён. Эти цены сохранятся после подключения к серверу.</span>{team.priceCatalog.status==='ready'?<button className="button secondary" onClick={()=>commit(next=>{delete next.localPriceCatalog;return next;})}>Применить общий прайс</button>:null}</div>:null}
+          {team.offline?<div className="notice-item" role="alert"><strong>Локальный режим · сервер не подключён.</strong><span>{team.error} Изменения пока сохранены только на этом устройстве. Используются {project.localPriceCatalog?'цены из локального файла проекта':team.priceCatalog.payload?'последние сохранённые цены':'цены проекта или встроенного прайса'}.</span><button type="button" className="button secondary" onClick={()=>team.reconnect()}>Проверить связь</button><button type="button" className="button secondary" data-close-notices onClick={()=>setReconnectOpen(true)}>Войти на сервер</button><button type="button" className="button secondary" data-close-notices onClick={saveProject}>Скачать .eft.json</button></div>:team.user&&team.priceCatalog.status!=='ready'?<div className="notice-item" role="alert"><strong>Актуальность цен пока не подтверждена.</strong><span>{team.priceCatalog.error||'Получаем общий прайс.'} Работа доступна по {team.priceCatalog.payload?'сохранённой копии прайса':'ценам проекта или встроенного прайса'}. Проверьте цены перед отправкой сметы.</span><button type="button" className="button secondary" onClick={()=>team.refreshPriceCatalog().catch(()=>{})}>Обновить прайс</button></div>:null}
+
+          {team.user && team.priceCatalog.status === 'ready' && !project.localPriceCatalog && priceChanges.total > 0 ?
+            <div className="notice-item">
+              <strong>Общий прайс</strong>
+              <span>Отличий от базового прайса — {priceChanges.total}.</span>
+            </div> : null}
+          {appUpdateReady ? <div className="notice-item" role="status">Доступна новая версия калькулятора. Сохраните проект, затем обновите страницу. <button className="button secondary" onClick={() => { const url = new URL(window.location.href); url.searchParams.set('refresh', String(Date.now())); window.location.assign(url.href); }}>Обновить версию</button></div> : null}
+          {!team.offline && team.error && team.error !== team.refreshError && team.error !== team.mailError ?
+            <div className="notice-item" role="alert">{team.error}</div> : null}
+          {team.refreshError || team.mailError ? <div className="notice-item" role="alert">
+            {team.refreshError ? `Общие проекты и анкеты могут быть неактуальны: ${team.refreshError}. ` : ""}
+            {team.mailError ? `Статус почты может быть неактуален: ${team.mailError}.` : ""}
+            <button className="button secondary" onClick={() => { team.refresh().catch(() => {}); team.refreshMailStatus().catch(() => {}); }}>Повторить</button>
+          </div> : null}
+          {showLocalPriceChangeNotice(team.user, priceChanges, priceFingerprint, dismissedPriceFingerprint) ? (
+            <div className="notice-item"><button
+              className="price-change-banner no-print" data-close-notices
+              onClick={() => setActive("price")}
+            >
+              <BadgeAlert />
+              <span>
+                <strong>Прайс-лист изменён</strong>
+                <small>
+                  {priceChanges.priceChanged
+                    ? `Цены: ${priceChanges.priceChanged}. `
+                    : ""}
+                  {priceChanges.added
+                    ? `Добавлено: ${priceChanges.added}. `
+                    : ""}
+                  {priceChanges.removed
+                    ? `Удалено: ${priceChanges.removed}.`
+                    : ""}{" "}
+                  Нажмите, чтобы проверить.
+                </small>
+              </span>
+            </button><button className="button secondary no-print" onClick={() => {
+              if (!isPriceEditorUnlocked()) {
+                const code = window.prompt('Введите код доступа к прайс-листу');
+                if (code === null) return;
+                if (!verifyPricePasscode(code)) { window.alert('Неверный код'); return; }
+                setPriceEditorUnlocked(true);
+              }
+              if (window.confirm('Восстановить базовый прайс? Изменённые цены и добавленные позиции будут сброшены. Действие можно отменить.')) commit(next => ({ ...next, ...createDefaultPriceLists() }));
+            }}>Сбросить прайс</button><button className="button secondary no-print" onClick={() => { localStorage.setItem('eft-dismissed-price-notice', priceFingerprint); setDismissedPriceFingerprint(priceFingerprint); }}>Скрыть уведомление</button></div>
+          ) : null}
+        </AppNotices>
       </div>
       <div className={`app-layout${['plan', 'placement', 'estimate', 'local-backup', 'cutting'].includes(active) ? ' plan-app-layout' : ''}${active === 'placement' ? ' placement-app-layout' : ''}${sidebarCollapsed ? ' sidebar-collapsed' : ''}`}>
         <aside inert={mobileNavigation&&!menuOpen} className={`sidebar ${menuOpen ? "open" : ""}`}>
@@ -782,14 +851,6 @@ export function App() {
                 >
                   <Icon />
                   <span>{label}</span>
-                  {id === "price" && priceChanges.total ? (
-                    <span
-                      className="nav-alert-badge"
-                      aria-label={`Изменений прайса: ${priceChanges.total}`}
-                    >
-                      {priceChanges.total}
-                    </span>
-                  ) : null}
                   {id === "mail" && team.unreadMail ? <span className="nav-alert-badge" aria-label={`Непрочитанных писем: ${team.unreadMail}`}>{team.unreadMail}</span> : null}
                 </button>
               </div>
@@ -808,7 +869,7 @@ export function App() {
           <div className={`sidebar-status ${saveState.status}`}>
             <span className="status-dot" />
             {notice}
-            <small>{saveState.message}</small>
+            {saveState.status !== 'error' && <small>{saveState.message}</small>}
           </div>
         </aside>
         {menuOpen ? (
@@ -819,50 +880,8 @@ export function App() {
           />
         ) : null}
         <main className="workspace">
-          {standaloneCalculator ? <div className="notice no-print" role="status"><strong>Резервная версия · сохранение на этом устройстве.</strong> Общие проекты и файлы сервера не подключены. Цены — из сборки калькулятора или загруженного проекта. <button className="button secondary" onClick={saveProject}>Скачать .eft.json</button></div> : null}
           {selectedTab?.serverId && team.user?.role !== 'viewer' ? <div className="team-apply-bar no-print"><span>Общий проект · {selectedTab.serverName || project.meta.customer || `№ ${project.meta.projectNum}`}</span><button className="button primary" onClick={applyTeamProjectChanges} disabled={applyProjectBusy || team.current?.id !== selectedTab.serverId}>{applyProjectBusy ? 'Применяю…' : 'Применить изменения'}</button></div> : null}
-          {team.projectSaveConflict && team.current ? <div className="notice no-print" role="alert">{team.projectSaveConflict} <button className="button secondary" onClick={saveProject}>Скачать копию проекта</button><button className="button secondary" onClick={() => { setTeamFocus('projects'); setActive('team'); }}>Открыть общие проекты</button><ProjectConflictActions project={project} tab={selectedTab} team={team} onResolved={async remote=>{attachServer(activeTabId,null,'',0);openTab(migrateProject(validateImportedProject(remote.payload)),remote.id,remote.name,remote.revision,null,{forceNew:true});team.activateProjectSession(null);setNotice(`Конфликт разрешён. Серверная ревизия ${remote.revision}; исходная копия оставлена отдельной локальной вкладкой.`);}}/></div> : null}
-          {project.localPriceCatalog?<div className="notice offline-work-notice no-print" role="status"><strong>Прайс текущего проекта: {project.localPriceCatalog.name}.</strong><span>Общий прайс не изменён. Эти цены сохранятся после подключения к серверу.</span>{team.priceCatalog.status==='ready'?<button className="button secondary" onClick={()=>commit(next=>{delete next.localPriceCatalog;return next;})}>Применить общий прайс</button>:null}</div>:null}
-          {team.offline?<div className="notice offline-work-notice no-print" role="alert"><strong>Локальный режим · сервер не подключён.</strong><span>{team.error} Изменения сохраняются на этом устройстве; на сервер они пока не отправлены. Используются {project.localPriceCatalog?'цены из локального файла проекта':team.priceCatalog.payload?'последние сохранённые цены':'цены проекта или встроенного прайса'}.</span><button type="button" className="button secondary" onClick={()=>team.reconnect()}>Проверить связь</button><button type="button" className="button secondary" onClick={()=>setReconnectOpen(true)}>Войти на сервер</button><button type="button" className="button secondary" onClick={saveProject}>Скачать .eft.json</button></div>:team.user&&team.priceCatalog.status!=='ready'?<div className="notice offline-work-notice no-print" role="alert"><strong>Актуальность цен пока не подтверждена.</strong><span>{team.priceCatalog.error||'Получаем общий прайс.'} Работа доступна по {team.priceCatalog.payload?'сохранённой копии прайса':'ценам проекта или встроенного прайса'}. Проверьте цены перед отправкой сметы.</span><button type="button" className="button secondary" onClick={()=>team.refreshPriceCatalog().catch(()=>{})}>Обновить прайс</button></div>:null}
           {reconnectOpen&&<div className="team-reconnect-overlay no-print" role="dialog" aria-modal="true" aria-label="Подключение к серверу"><TeamLogin onClose={()=>setReconnectOpen(false)}/></div>}
-
-          {appUpdateReady ? <div className="notice no-print" role="status">Доступна новая версия калькулятора. Сохраните проект, затем обновите страницу. <button className="button secondary" onClick={() => { const url = new URL(window.location.href); url.searchParams.set('refresh', String(Date.now())); window.location.assign(url.href); }}>Обновить версию</button></div> : null}
-          {team.refreshError || team.mailError ? <div className="notice no-print" role="alert">
-            {team.refreshError ? `Общие проекты и анкеты могут быть неактуальны: ${team.refreshError}. ` : ""}
-            {team.mailError ? `Статус почты может быть неактуален: ${team.mailError}.` : ""}
-            <button className="button secondary" onClick={() => { team.refresh().catch(() => {}); team.refreshMailStatus().catch(() => {}); }}>Повторить</button>
-          </div> : null}
-          {showLocalPriceChangeNotice(team.user, priceChanges, priceFingerprint, dismissedPriceFingerprint) ? (
-            <div><button
-              className="price-change-banner no-print"
-              onClick={() => setActive("price")}
-            >
-              <BadgeAlert />
-              <span>
-                <strong>Прайс-лист изменён</strong>
-                <small>
-                  {priceChanges.priceChanged
-                    ? `Цены: ${priceChanges.priceChanged}. `
-                    : ""}
-                  {priceChanges.added
-                    ? `Добавлено: ${priceChanges.added}. `
-                    : ""}
-                  {priceChanges.removed
-                    ? `Удалено: ${priceChanges.removed}.`
-                    : ""}{" "}
-                  Нажмите, чтобы проверить.
-                </small>
-              </span>
-            </button><button className="button secondary no-print" onClick={() => {
-              if (!isPriceEditorUnlocked()) {
-                const code = window.prompt('Введите код доступа к прайс-листу');
-                if (code === null) return;
-                if (!verifyPricePasscode(code)) { window.alert('Неверный код'); return; }
-                setPriceEditorUnlocked(true);
-              }
-              if (window.confirm('Восстановить базовый прайс? Изменённые цены и добавленные позиции будут сброшены. Действие можно отменить.')) commit(next => ({ ...next, ...createDefaultPriceLists() }));
-            }}>Сбросить прайс</button><button className="button secondary no-print" onClick={() => { localStorage.setItem('eft-dismissed-price-notice', priceFingerprint); setDismissedPriceFingerprint(priceFingerprint); }}>Скрыть уведомление</button></div>
-          ) : null}
           <ScreenErrorBoundary key={active} onBack={() => setActive("plan")}>
             <Suspense
               fallback={<div className="screen-loader">Загружаю раздел…</div>}
@@ -898,7 +917,7 @@ export function App() {
       {mobileNavigation&&mobileNavLabel?<div key={mobileNavLabel.id} role="status" className="mobile-nav-label">{mobileNavLabel.text}</div>:null}
       <nav className="mobile-bottom-nav" aria-label="Основные разделы">
         {[
-          ['menu','Разделы',Menu],['plan','План',navIcons.plan],['visualization','3D',Box],['estimate','Смета',navIcons.estimate],
+          ['menu','Разделы',Menu],['plan','План',PlanIcon],['visualization','3D',Box],['estimate','Смета',Calculator],
         ].map(([id,label,Icon])=><button key={id} className={(id==='menu'?menuOpen:active===id)?'active':''} aria-label={label} aria-expanded={id==='menu'?menuOpen:undefined} aria-current={active===id?'page':undefined} onClick={()=>{announceMobileNav(label);if(id==='menu')setMenuOpen(v=>!v);else{setActive(id);setMenuOpen(false);}}}><Icon/><span>{label}</span></button>)}
       </nav>
       {saveFileOpen ? <div className="modal-backdrop project-save-backdrop" onMouseDown={event => { if (event.target === event.currentTarget && !saveFileBusy) setSaveFileOpen(false); }}>

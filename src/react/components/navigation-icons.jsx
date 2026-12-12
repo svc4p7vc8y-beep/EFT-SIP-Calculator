@@ -1,4 +1,5 @@
 import React from 'react';
+import { Truck } from 'lucide-react';
 
 const Icon = ({ children, size = 24, strokeWidth = 2, ...props }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -7,11 +8,52 @@ const Icon = ({ children, size = 24, strokeWidth = 2, ...props }) => (
 
 export const PlanIcon = props => <Icon {...props}><path d="M3 3h18v18H3zM3 11h8V3M11 11v10M11 15h10M16 15v6"/><path d="M7 11v2m4 5h2"/></Icon>;
 export const FurnitureIcon = props => <Icon {...props}><path d="M2 13h11v5H2zM3 13V8h9v5M4 18v2m8-2v2M13 9v4"/><path d="M17 9a3 3 0 1 1 4 2.8V14h-4v-2.2A3 3 0 0 1 17 9ZM17 16h4m-3 2h2"/></Icon>;
-export const ScrewPileIcon = props => <Icon {...props}><path d="M5 3h14M8 5h8M11 5v12m2-12v12M8 10l8 3-8 3M9 18l3 3 3-3"/></Icon>;
-export const ScrewIcon = props => <Icon {...props}><path d="M3 7l4-4 3 3-4 4zM8 8l11 11m-8-8-3 3m6 0-3 3m6 0-3 3"/></Icon>;
-export const SawIcon = props => <Icon {...props}><path d="M3 20a17 17 0 0 1 17-17l-2 3 3 1-2 3 2 2-3 2 1 3-3 1v2H3Z"/><path d="M8 20a12 12 0 0 1 12-12M4 20h16"/></Icon>;
-export const RoofIcon = props => <Icon {...props}><path d="M2 17 12 5l10 12M4 18h16M12 5v4M7 14l5-6 5 6"/></Icon>;
-export const TerraceIcon = props => <Icon {...props}><path d="M2 9h20M4 9v10m16-10v10M2 19h20M5 13h14M7 13v6m5-6v6m5-6v6"/></Icon>;
-export const WindowIcon = props => <Icon {...props}><path d="M3 3h18v18H3zM12 3v18M3 12h18"/></Icon>;
-export const FaucetIcon = props => <Icon {...props}><path d="M3 15h15v-4a4 4 0 0 0-4-4H8M8 7V4m-3 0h6M2 15v3h7v-3m9-2h3v3h-3M18 19c0 1-1 2-1 2s-1-1-1-2a1 1 0 0 1 2 0Z"/></Icon>;
-export const FacadeIcon = props => <Icon {...props}><path d="M3 21V8l9-5 9 5v13H3ZM3 11h18M3 15h18M3 19h18M8 11v4m8 0v4"/></Icon>;
+// Use the same rounded strokes and open silhouettes as the Lucide section icons.
+export const ScrewPileIcon = props => <Icon {...props}>
+  <path d="M7 2h10v3H7zM10.5 5v14l1.5 3 1.5-3V5M6.5 14l11-3m-10 6 9-2.5m-8 5.5 7-2"/>
+</Icon>;
+
+// Long OSB facing, recessed insulation and projecting skin on the cut side.
+const Panel = () => <g strokeWidth="1.85">
+  <path d="M5 3.5 18 7v23L5 26.5Z"/>
+  <path d="m5 3.5 6-2L24 5v22l-6 3M18 7l6-2"/>
+  <path d="M21.5 9.3v15.5l-3 1.5" strokeWidth="1.4"/>
+  <path d="m8 10 2-1.2m3 6 2 1m-7 3 1.5 1.2m2.5 3.3 2-1.1" strokeWidth="1.35"/>
+</g>;
+export const SipPanelIcon = props => <Icon {...props} viewBox="0 0 32 32">
+  <g transform="translate(1.5 0)"><Panel /></g>
+</Icon>;
+export const PanelOrderIcon = props => <Icon {...props} viewBox="0 0 32 32">
+  <g transform="translate(-3 1) scale(.94)"><Panel /></g>
+  <path d="M22 4.5 26 6v21l-4 2M27 5.5 30 7v19l-1.4 1" strokeWidth="1.7"/>
+</Icon>;
+
+export const ScrewIcon = props => <Icon {...props}>
+  <g transform="rotate(-43 12 12)" strokeWidth="1.7">
+    <path d="M6 1.8h12V4l-4.2 4v10.5L12 22l-1.8-3.5V8L6 4ZM6 4h12M12 2v2m-3.5 7 7-2m-7 5.6 7-2m-7 5.6 7-2"/>
+  </g>
+</Icon>;
+export const SawIcon = props => <Icon {...props}>
+  <path d="M2 21h20M4 17a8 8 0 0 1 16 0M12 9l2-4m3.5 6L21 9M6.5 11 6 7m-1.7 8L2 12"/>
+  <circle cx="12" cy="16" r="2.2"/>
+</Icon>;
+export const RoofIcon = props => <Icon {...props}>
+  <path d="M2 15 9.5 6H17l5 9H14.5l-5-9M3 18h18m-14.5-3 3-4 2 4"/>
+</Icon>;
+export const TerraceIcon = props => <Icon {...props}>
+  <path d="m1.5 9 6-6 6 6M3 8v12h18M12 8v12M6.5 12h2v4h-2zM12 9l10 3m-2 0v8m-8-5h8m-4 0v5"/>
+</Icon>;
+export const WindowIcon = props => <Icon {...props}>
+  <path d="M3 21V3h9v18m0-15h9v11h-9M2 21h12M8 12h.1M16 6v11"/>
+</Icon>;
+export const PlugIcon = props => <Icon {...props}>
+  <path d="M8 2v6m8-6v6M4 8h16M5.5 8v3a6.5 6.5 0 0 0 13 0V8M12 17.5V19q0 3 4 3h2"/>
+</Icon>;
+export const FacadeIcon = props => <Icon {...props}>
+  <path d="m2 11 7-7 3 3M4 9v12h13v-6M8 21v-7h4v7M17 2q.8 5.2 5.5 6-4.7.8-5.5 6-.8-5.2-5.5-6Q16.2 7.2 17 2ZM21 16v4m-2-2h4" strokeWidth="1.75"/>
+</Icon>;
+
+export const sectionIcons = {
+  plan:PlanIcon, sip:SipPanelIcon, piles:ScrewPileIcon, roof:RoofIcon,
+  terrace:TerraceIcon, openings:WindowIcon, engineering:PlugIcon, delivery:Truck,
+};

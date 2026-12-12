@@ -17,7 +17,22 @@
   font:500 13px/1.4 system-ui,sans-serif;
   box-shadow:0 3px 12px #1233;
 }
-#root .app .sidebar nav button :is(.project-symbol,svg),
+#root .app .sidebar nav {
+  padding-inline-end:0;
+  overflow-y:auto;
+  scrollbar-width:none;
+  -ms-overflow-style:none;
+}
+#root .app .sidebar nav::-webkit-scrollbar { display:none; width:0 }
+#root .app .sidebar nav button > svg {
+  width:33px!important;
+  height:33px!important;
+  flex:none!important;
+  stroke-width:1.75;
+}
+#root .app .sidebar nav button { min-height:46px; height:auto }
+#root .app .sidebar .intake-indicator svg { width:30px; height:30px }
+
 #root .app .mobile-bottom-nav button :is(.project-symbol,svg) {
   width:30px!important;
   height:30px!important;
@@ -121,4 +136,104 @@
   .app .lucide-rotate-ccw { --command-position:50% 100% }
   .app :is(.lucide-lock-keyhole,.lucide-lock) { --command-position:75% 100% }
   .app .lucide-lock-open { --command-position:100% 100% }
+}
+
+/* A single header control keeps notices out of the drawing area. */
+.app-notices { flex:none; position:relative }
+.app-notices .notice-toggle {
+  position:relative;
+  display:grid;
+  place-items:center;
+  width:42px;
+  height:42px;
+  padding:0;
+  border:1px solid transparent;
+  border-radius:11px;
+  background:transparent;
+}
+#root .app .notice-toggle svg.lucide { stroke:#ce3029!important }
+#root .app[data-theme="dark"] .notice-toggle svg.lucide { stroke:#ff837c!important }
+.app-notices .notice-toggle:is(:hover,[aria-expanded="true"]) {
+  background:color-mix(in srgb,#e94137 9%,var(--panel));
+  border-color:#df645950;
+}
+#root .app .notice-toggle span {
+  position:absolute;
+  right:-1px;
+  top:-1px;
+  display:grid;
+  place-items:center;
+  border-radius:14px;
+  min-width:17px;
+  height:17px;
+  padding-inline:3px;
+  font-size:10px;
+  font-weight:750;
+  color:white!important;
+  background:#c52c24;
+  box-shadow:0 0 0 2px var(--panel);
+}
+.notice-panel:not([hidden]) {
+  position:fixed;
+  top:calc(var(--app-chrome-height,135px) + 5px);
+  right:clamp(7px,1.4vw,20px);
+  width:min(410px,calc(100vw - 16px));
+  max-height:calc(100dvh - var(--app-chrome-height,135px) - 16px);
+  display:flex;
+  flex-direction:column;
+  border:1px solid var(--line);
+  background:var(--panel);
+  border-radius:15px;
+  box-shadow:0 12px 32px #10291d26,0 2px 5px #10291d12;
+  overflow:hidden;
+  font-size:14px;
+  text-align:left;
+  white-space:normal;
+}
+.notice-panel[hidden] { display:none!important }
+.notice-panel header,.notice-panel footer {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  flex:none;
+  padding:10px 14px;
+}
+.notice-panel header { border-bottom:1px solid var(--line);font-size:16px }
+.notice-panel header button {
+  display:grid;
+  place-items:center;
+  width:34px;
+  height:34px;
+  border:0;
+  background:transparent;
+  border-radius:8px;
+}
+.notice-panel header button:hover { background:#899c9124 }
+.notice-panel footer { border-top:1px solid var(--line) }
+.notice-panel footer button { width:100%; justify-content:center }
+.notice-list {
+  overflow:auto;
+  overscroll-behavior:contain;
+  padding:0 16px;
+  line-height:1.45;
+  overflow-wrap:anywhere;
+  min-height:0;
+}
+.notice-item {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  padding:15px 0;
+  font-size:13px;
+  gap:9px;
+}
+.notice-item + .notice-item { border-top:1px solid var(--line) }
+.notice-item > :is(strong,span) { width:100% }
+.notice-item strong { font-size:14px }
+.notice-panel .button { min-height:38px; max-width:100%; white-space:normal; height:auto }
+.notice-panel .price-change-banner { width:100%; margin:0; text-align:left }
+.notice-panel .project-conflict-actions { min-width:0; flex-wrap:wrap }
+@media(max-width:700px) {
+  .app-notices .notice-toggle { width:36px; height:40px }
+  .notice-panel:not([hidden]) { max-height:calc(100dvh - var(--app-chrome-height,118px) - 72px) }
 }
