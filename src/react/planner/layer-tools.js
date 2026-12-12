@@ -6,13 +6,21 @@ export function planObjectLayer(type){
  return 'plan';
 }
 export function canEditPlanObject(active,type){return planObjectLayer(type)===active;}
+// The reference outline belongs to the project, so undo/redo and reopen also
+// restore the correct phase without keeping another mutable tool selection.
+export function planToolPhase(selected, plan) {
+  if (selected !== 'attachedContour') return selected;
+  const empty = !plan.existingBuilding && plan.house.contourDefined === false && !plan.rooms?.length;
+  return empty ? 'existingContour' : selected;
+}
+
 export function planLayerTools(layer){
  const shared=['select','guide','delete'];
  if(layer==='roof')return [...shared,'roofPan','roofAxis','roofTruss','roofTrussAuto','roofBeam','roofPost','roofAuto'];
  if(layer==='frame')return ['select','structuralFrame','framePost','frameBeam','frameWindow','frameDoor','frameTerrace'];
  if(layer==='piles')return [...shared,'pile','pileRow','foundationGrid'];
  if(layer==='binding')return [...shared,'bindingLine','foundationGrid'];
- return ['select','room','extension','polygon','houseContour','existingContour','attachedContour','wall','bearingWall','gap','window','repeatWindow','door','stairOpening','dimension','guide','annotation','terrace','porch','railing','delete'];
+ return ['select','room','polygon','houseContour','attachedContour','wall','bearingWall','gap','window','repeatWindow','door','stairOpening','dimension','guide','annotation','terrace','porch','railing','delete'];
 }
 export function editRoofLine(line,dx,dy,endpoint){
  const along=line.axis==='x'?dx:dy,across=line.axis==='x'?dy:dx;

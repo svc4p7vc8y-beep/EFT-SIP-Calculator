@@ -8,6 +8,8 @@ import "./styles/app.css";
 import "./styles/black-ink.css";
 import "./styles/mobile-workspace.css";
 import "./styles/plan-toolbar-flow.css";
+import "./styles/project-icons.css";
+import { IconTooltip } from "./components/IconTooltip.jsx";
 
 // A tab left open during deployment can request a chunk from the previous build.
 // Reload once to obtain the current HTML and asset names; repeated failures are
@@ -27,6 +29,7 @@ window.addEventListener("vite:preloadError", (event) => {
 
 createRoot(document.getElementById("root")).render(
   <React.StrictMode>
+    <IconTooltip />
     <TeamProvider>
       <ProjectProvider>
         <LocalBackupProvider><App /></LocalBackupProvider>

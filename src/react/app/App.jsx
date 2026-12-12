@@ -1,3 +1,4 @@
+import { navIcons } from '../components/ProjectIcons.jsx';
 import ProjectConflictActions from '../components/ProjectConflictActions.jsx';
 import {formatSavedAt} from '../utils/saved-at.js';
 import {saveProjectFile} from '../storage/save-project-file.js';
@@ -146,7 +147,7 @@ const NAV_ITEMS = [
     group: "data",
   },
   { id: "estimate", label: "Смета", icon: Calculator, group: "data" },
-].filter(item => !standaloneCalculator || item.group !== 'team');
+].map(item => ({ ...item, icon: navIcons[item.id] || item.icon })).filter(item => !standaloneCalculator || item.group !== 'team');
 
 function createProjectFile(project, requestedName) {
   const payload = {
@@ -770,7 +771,7 @@ export function App() {
               >
                 <button
                   className={active === id ? "active" : ""}
-                  title={sidebarCollapsed ? label : undefined}
+                  data-icon-label={label}
                   aria-label={label}
                   onClick={() => {
                     if(id === "plan-library") runPlanCommand("openLibrary");
@@ -897,7 +898,7 @@ export function App() {
       {mobileNavigation&&mobileNavLabel?<div key={mobileNavLabel.id} role="status" className="mobile-nav-label">{mobileNavLabel.text}</div>:null}
       <nav className="mobile-bottom-nav" aria-label="Основные разделы">
         {[
-          ['menu','Разделы',Menu],['plan','План',Home],['visualization','3D',Box],['estimate','Смета',Calculator],
+          ['menu','Разделы',Menu],['plan','План',navIcons.plan],['visualization','3D',Box],['estimate','Смета',navIcons.estimate],
         ].map(([id,label,Icon])=><button key={id} className={(id==='menu'?menuOpen:active===id)?'active':''} aria-label={label} aria-expanded={id==='menu'?menuOpen:undefined} aria-current={active===id?'page':undefined} onClick={()=>{announceMobileNav(label);if(id==='menu')setMenuOpen(v=>!v);else{setActive(id);setMenuOpen(false);}}}><Icon/><span>{label}</span></button>)}
       </nav>
       {saveFileOpen ? <div className="modal-backdrop project-save-backdrop" onMouseDown={event => { if (event.target === event.currentTarget && !saveFileBusy) setSaveFileOpen(false); }}>

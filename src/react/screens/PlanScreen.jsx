@@ -1,3 +1,4 @@
+import { navIcons, toolIcons } from '../components/ProjectIcons.jsx';
 import '../styles/plan-estimate-dialog.css';
 import {formatSavedAt} from '../utils/saved-at.js';
 import {tabletPaneWidths} from '../planner/pane-layout.js';
@@ -18,7 +19,7 @@ import {calculateAdjustedPrice} from '../calculations/price-adjustments.js';
 import {drawPlanRoofPurlin} from '../planner/roof-support-plan.js';
 import {normalizeRoofEditor,roofEditablePlanGroups,snapRoofEditorPoint,roofGestureOperation} from '../planner/roof-support-editor.js';
 import RoofSupportPlanLayer from '../components/RoofSupportPlanLayer.jsx';
-import {canEditPlanObject,planLayerTools,editRoofLine} from '../planner/layer-tools.js';
+import {planToolPhase,canEditPlanObject,planLayerTools,editRoofLine} from '../planner/layer-tools.js';
 import WindowConstruction from '../components/WindowConstruction.jsx';
 import { overhangEdgeOverrides, hasSeparateOverhangs } from '../calculations/roof-overhangs.js';
 import {roofPlanLines,snapRoofLineOffset,saveRoofLines} from '../planner/roof-lines.js';
@@ -232,33 +233,31 @@ const DRAW_TOOLS = new Set([
 ]);
 const TOOLS = [
   ["frameTerrace", "Столбы террасы", BrickWall],
-  ["select", "Выбор", MousePointer2],
-  ["room", "Прямоугольная комната", SquareDashed],
-  ["extension", "Пристройка-комната", HousePlus],
-  ["polygon", "Комната свободной формы", Pentagon],
-  ["houseContour", "Контур дома", Home],
-  ["existingContour", "Существующее здание", Home],
-  ["attachedContour", "Открытый контур пристройки", HousePlus],
-  ["wall", "Перегородка", BrickWall],
+  ["select", "Выбор", toolIcons.select],
+  ["room", "Прямоугольная комната", toolIcons.room],
+  ["polygon", "Комната свободной формы", toolIcons.polygon],
+  ["houseContour", "Контур дома", toolIcons.houseContour],
+  ["attachedContour", "Открытый контур пристройки", toolIcons.attachedContour],
+  ["wall", "Перегородка", toolIcons.wall],
   ["bearingWall", "Доски / несущие", BrickWall],
   ["structuralFrame", "Каркас / развёртка", PanelsTopLeft],
   ["framePost", "Стойка", BrickWall], ["frameBeam", "Горизонтальная балка", Ruler], ["frameWindow", "Окно", PanelsTopLeft], ["frameDoor", "Дверь", DoorOpen],
   ["roofPan", "Переместить вид", MousePointer2], ["roofAxis", "Прогон", Ruler], ["roofTruss", "Ферма-прогон", BrickWall], ["roofTrussAuto", "Ферма автоматически", RotateCw], ["roofBeam", "Балка", Ruler], ["roofPost", "Стойка кровли", BrickWall], ["roofAuto", "Авторасстановка", RotateCw],
-  ["gap", "Разрыв стены", Scissors],
-  ["window", "Окно", PanelsTopLeft], ["repeatWindow", "Повторить окно", Copy],
-  ["door", "Дверь / ворота", DoorOpen],
-  ["stairOpening", "Лестничный проём", Grid3X3],
-  ["dimension", "Размер", Ruler],
-  ["guide", "Временная направляющая", Ruler],
-  ["annotation", "Надпись со стрелкой", MessageSquareText],
-  ["foundationGrid", "Сетка / ряды", Grid3X3],
+  ["gap", "Разрыв стены", toolIcons.gap],
+  ["window", "Окно", toolIcons.window], ["repeatWindow", "Повторить окно", Copy],
+  ["door", "Дверь / ворота", toolIcons.door],
+  ["stairOpening", "Лестничный проём", toolIcons.stairOpening],
+  ["dimension", "Размер", toolIcons.dimension],
+  ["guide", "Временная направляющая", toolIcons.guide],
+  ["annotation", "Надпись со стрелкой", toolIcons.annotation],
+  ["foundationGrid", "Сетка / ряды", toolIcons.foundationGrid],
   ["railing", "Ограждение", Fence],
-  ["pile", "Отдельная свая", CircleDot],
-  ["pileRow", "Ряд свай", ListTree],
-  ["bindingLine", "Обвязка", Layers3],
-  ["terrace", "Терраса", Fence],
-  ["porch", "Крыльцо", HousePlus],
-  ["delete", "Удалить", Trash2],
+  ["pile", "Отдельная свая", toolIcons.pile],
+  ["pileRow", "Ряд свай", toolIcons.pileRow],
+  ["bindingLine", "Обвязка", toolIcons.bindingLine],
+  ["terrace", "Терраса", toolIcons.terrace],
+  ["porch", "Крыльцо", toolIcons.porch],
+  ["delete", "Удалить", toolIcons.delete],
 ];
 
 function layoutFor(plan, view = VIEW) {
@@ -4462,82 +4461,27 @@ function Inspector({ plan, selected, commitPlan, issues, setSelected, mainRoof =
   return <RoomList plan={plan} issues={issues} onSelect={setSelected} />;
 }
 
-function PileIcon(props) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      {...props}
-    >
-      <path d="M7 4h10v3H7z" />
-      <path d="M10 7v10l2 3 2-3V7" />
-      <path d="M10.2 16.8h3.6" />
-    </svg>
-  );
-}
-function PileRowIcon(props) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.65"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      {...props}
-    >
-      <path d="M3 5h18v3H3z" />
-      <path d="M7 8v8l1 3 1-3V8" />
-      <path d="M11 8v8l1 3 1-3V8" />
-      <path d="M16 8v8l1 3 1-3V8" />
-    </svg>
-  );
-}
-function RoofMarkIcon(props) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.9"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      {...props}
-    >
-      <path d="M3 15 10 8l3 3" />
-      <path d="M7 17 12 11l7 6" />
-      <path d="M15 8h3v4" />
-    </svg>
-  );
-}
-
 const MOBILE_TOOLS = [
-  ["room", "Комната", SquareDashed],
-  ["extension", "Пристройка", HousePlus],
-  ["polygon", "Свободная", Pentagon],
-  ["houseContour", "Контур дома", Home],
-  ["existingContour", "Существующее здание", Home],
-  ["attachedContour", "Пристройка контуром", HousePlus],
-  ["wall", "Перегородка", BrickWall],
+  ["room", "Комната", toolIcons.room],
+  ["polygon", "Свободная", toolIcons.polygon],
+  ["houseContour", "Контур дома", toolIcons.houseContour],
+  ["attachedContour", "Открытый контур пристройки", toolIcons.attachedContour],
+  ["wall", "Перегородка", toolIcons.wall],
   ["bearingWall", "Доски / несущие", BrickWall],
   ["structuralFrame", "Каркас", PanelsTopLeft],
-  ["gap", "Разрыв", Scissors],
-  ["window", "Окно", PanelsTopLeft], ["repeatWindow", "Повторить окно", Copy],
-  ["door", "Дверь", DoorOpen],
-  ["stairOpening", "Проём лестницы", Grid3X3],
-  ["dimension", "Размер", Ruler],
-  ["guide", "Направляющая", Ruler],
-  ["annotation", "Надпись", MessageSquareText],
-  ["pile", "Свая", PileIcon],
-  ["pileRow", "Ряд свай", PileRowIcon],
-  ["bindingLine", "Обвязка", Layers3],
-  ["terrace", "Терраса", Fence],
-  ["porch", "Крыльцо", HousePlus],
-  ["delete", "Удалить", Trash2],
+  ["gap", "Разрыв", toolIcons.gap],
+  ["window", "Окно", toolIcons.window], ["repeatWindow", "Повторить окно", Copy],
+  ["door", "Дверь", toolIcons.door],
+  ["stairOpening", "Проём лестницы", toolIcons.stairOpening],
+  ["dimension", "Размер", toolIcons.dimension],
+  ["guide", "Направляющая", toolIcons.guide],
+  ["annotation", "Надпись", toolIcons.annotation],
+  ["pile", "Свая", toolIcons.pile],
+  ["pileRow", "Ряд свай", toolIcons.pileRow],
+  ["bindingLine", "Обвязка", toolIcons.bindingLine],
+  ["terrace", "Терраса", toolIcons.terrace],
+  ["porch", "Крыльцо", toolIcons.porch],
+  ["delete", "Удалить", toolIcons.delete],
 ];
 
 const roundDisplay = (value) => Math.round((Number(value) || 0) * 100) / 100;
@@ -5321,7 +5265,8 @@ export default function PlanScreen({ onNavigate, planCommand, onPlanCommandHandl
   useEffect(()=>{const query=window.matchMedia('(max-width:700px)'),change=()=>setIsPhone(query.matches);query.addEventListener('change',change);return()=>query.removeEventListener('change',change);},[]);
   const team = useTeam();
   const { project, activeTabId, openTab, attachLibrary, commit, undo:undoProject, redo:redoProject, canUndo, canRedo } = useProject();
-  const [tool, setTool] = useState("select");
+  const [activeTool, setTool] = useState("select");
+  const tool = planToolPhase(activeTool, project.plan);
   const [mobileToolLabel,setMobileToolLabel]=useState(''),mobileToolLabelTimer=useRef(null);
   useEffect(()=>()=>clearTimeout(mobileToolLabelTimer.current),[]);
   const announceMobileTool=event=>{
@@ -5708,6 +5653,15 @@ export default function PlanScreen({ onNavigate, planCommand, onPlanCommandHandl
       }catch(e){setTransferStatus(e.message);}
     });
   };
+  useEffect(() => {
+    if (activeTool !== 'attachedContour') return;
+    setPolygonDraft([]);
+    setTransferStatus(tool === 'existingContour'
+      ? 'Шаг 1 из 2. Обведите существующее здание и замкните контур.'
+      : plan.existingBuilding
+        ? 'Шаг 2 из 2. Обведите пристройку от стены здания до этой же или соседней стены и нажмите «Присоединить».'
+        : 'Начните и закончите пристройку на наружной стене. Затем нажмите «Присоединить».');
+  }, [activeTool, tool, Boolean(plan.existingBuilding)]);
   const selectTool = (id) => {
     setSceneSelection(null);
     if(id==='foundationGrid'){if(activeFloor!==1){setTransferStatus('Основание редактируется на первом этаже.');return;}setFoundationGridOpen(true);setTool('select');return;}
@@ -5724,10 +5678,11 @@ export default function PlanScreen({ onNavigate, planCommand, onPlanCommandHandl
       }).catch(e=>setTransferStatus(e.message));return;
     }
     if(id==='roofAuto'){commit(next=>{next.settings.productionCutting.roofPlanLines={enabled:false,lines:[]};return next;});setTool('select');return;}
-    if (id === 'extension' && plan.existingBuilding) {
-      setTransferStatus('Для нового дома у существующего угла используйте открытый контур. «Пристройка-комната» добавит площадь повторно.');
+    if (id === 'attachedContour' && activeFloor !== 1) {
+      setTransferStatus('Пристройку добавляйте на первом этаже.');
       return;
     }
+    if (activeTool === 'attachedContour' && id !== activeTool) setTransferStatus('');
     if (id === "stairOpening" && floorCount < 2) {
       setStairSetupRequired(true);
       setTransferStatus("Лестничный проём относится к перекрытию второго этажа. Сначала добавьте этаж.");
@@ -5748,7 +5703,7 @@ export default function PlanScreen({ onNavigate, planCommand, onPlanCommandHandl
     }
     setTool(id);
     if (id === "stairOpening") scrollToPlanCanvas();
-    if (!["polygon", "houseContour", "existingContour", "attachedContour"].includes(id)) setPolygonDraft([]);
+    if (activeTool !== id) setPolygonDraft([]);
     if (["pile", "pileRow"].includes(id)) {
       setActiveLayer("piles");
       if (plan.showPiles === false)
@@ -5822,8 +5777,7 @@ export default function PlanScreen({ onNavigate, planCommand, onPlanCommandHandl
       const result=referenceBuildingContour(polygonDraft);
       if(result.error){setTransferStatus(result.error);return;}
       commitPlan(next=>{next.existingBuilding=result.building;next.attachment=null;});
-      setPolygonDraft([]);setTool('attachedContour');
-      setTransferStatus('Существующее здание сохранено как справочный контур. Нарисуйте открытый контур нового дома от одной стены до этой же или соседней.');
+      setPolygonDraft([]);
       return;
     }
     if(tool==='attachedContour'){
@@ -6492,10 +6446,9 @@ export default function PlanScreen({ onNavigate, planCommand, onPlanCommandHandl
             type="button"
             className={tool === "select" ? "active" : ""}
             aria-pressed={tool === "select"}
-            onClick={() => selectTool("select")}
+            aria-label="Выбор" data-tool="select" onClick={() => selectTool("select")}
           >
-            <MousePointer2 />
-            <span>Выбор</span>
+            <toolIcons.select />
           </button>
         </div>
         <div className="mobile-tools-scroll">
@@ -6503,12 +6456,11 @@ export default function PlanScreen({ onNavigate, planCommand, onPlanCommandHandl
             <button
               key={id}
               type="button"
-              className={tool === id ? "active" : ""}
-              aria-pressed={tool === id}
-              onClick={() => selectTool(id)}
+              className={activeTool === id ? "active" : ""}
+              aria-pressed={activeTool === id}
+              aria-label={label} data-tool={id} onClick={() => selectTool(id)}
             >
               <Icon />
-              <span>{label}</span>
             </button>
           ))}
         </div>
@@ -6669,7 +6621,7 @@ export default function PlanScreen({ onNavigate, planCommand, onPlanCommandHandl
             <button type="button" className="button primary" onClick={() => addSecondFloor(true)}>
               Добавить второй этаж и начать проём
             </button>
-          ) : !transferStatus.startsWith("Чистый план") && !transferStatus.startsWith("Чистый проект") ? (
+          ) : activeTool !== 'attachedContour' && !transferStatus.startsWith("Чистый план") && !transferStatus.startsWith("Чистый проект") ? (
             <small>
               Файл .eft-plan.json передаёт план и настройки. Полный .eft.json
               также сохраняет прайс и ручные правки сметы.
@@ -6697,14 +6649,13 @@ export default function PlanScreen({ onNavigate, planCommand, onPlanCommandHandl
           {TOOLS.filter(([id]) => id === "select").map(([id, label, Icon]) => (
             <div className="planner-tools-fixed" key={id}>
               <button
-                className={tool === id ? "active" : ""}
-                aria-pressed={tool === id}
-                title={label}
+                className={activeTool === id ? "active" : ""}
+                aria-pressed={activeTool === id}
+                data-tool={id}
                 aria-label={label}
                 onClick={() => selectTool(id)}
               >
                 <Icon />
-                <span>{label}</span>
               </button>
             </div>
           ))}
@@ -6713,14 +6664,13 @@ export default function PlanScreen({ onNavigate, planCommand, onPlanCommandHandl
               ([id, label, Icon]) => (
                 <button
                   key={id}
-                  className={tool === id ? "active" : ""}
-                  aria-pressed={tool === id}
-                  title={label}
+                  className={activeTool === id ? "active" : ""}
+                  aria-pressed={activeTool === id}
+                  data-tool={id}
                   aria-label={label}
                   onClick={() => selectTool(id)}
                 >
                   <Icon />
-                  <span>{label}</span>
                 </button>
               ),
             )}
@@ -6729,13 +6679,12 @@ export default function PlanScreen({ onNavigate, planCommand, onPlanCommandHandl
               <div className="polygon-actions">
                 <button
                   className="active"
-                  onClick={finishPolygon}
+                  aria-label={tool==='attachedContour'?'Присоединить':'Замкнуть'} onClick={finishPolygon}
                   disabled={polygonDraft.length < (tool==='attachedContour'?(plan.existingBuilding?3:4):3)}
                 >
-                  <Save />
-                  <span>{tool==='attachedContour'?'Присоединить':'Замкнуть'}</span>
+                  <Check />
                 </button>
-                <button onClick={() => setPolygonDraft([])}>
+                <button aria-label="Сброс" onClick={() => setPolygonDraft([])}>
                   <X />
                   <span>Сброс</span>
                 </button>
@@ -6745,14 +6694,13 @@ export default function PlanScreen({ onNavigate, planCommand, onPlanCommandHandl
           {TOOLS.filter(([id]) => id === "delete"&&planLayerTools(activeLayer).includes(id)).map(([id, label, Icon]) => (
             <div className="planner-tools-fixed planner-tools-delete" key={id}>
               <button
-                className={tool === id ? "active" : ""}
-                aria-pressed={tool === id}
-                title={label}
+                className={activeTool === id ? "active" : ""}
+                aria-pressed={activeTool === id}
+                data-tool={id}
                 aria-label={label}
                 onClick={() => selectTool(id)}
               >
                 <Icon />
-                <span>{label}</span>
               </button>
             </div>
           ))}
@@ -6762,10 +6710,10 @@ export default function PlanScreen({ onNavigate, planCommand, onPlanCommandHandl
           <div className="plan-canvas-toolbars" ref={planToolbarsRef}>
           <div className="plan-layer-tabs" role="group" aria-label="Слои проекта">
             {[
-              ["piles", "Сваи", CircleDot],
-              ["binding", "Обвязка", Layers3],
-              ["plan", "План", Home],
-              ["roof", "Крыша", RoofMarkIcon],
+              ["piles", "Сваи", toolIcons.pile],
+              ["binding", "Обвязка", toolIcons.bindingLine],
+              ["plan", "План", navIcons.plan],
+              ["roof", "Крыша", navIcons.roof],
               ["frame", "Силовой каркас", BrickWall],
             ].map(([id, label, Icon]) => (
               <div
@@ -6779,7 +6727,6 @@ export default function PlanScreen({ onNavigate, planCommand, onPlanCommandHandl
                   onClick={() => selectLayer(id)}
                 >
                   <Icon />
-                  <span>{label}</span>
                 </button>
                 <button
                   type="button"
@@ -6792,14 +6739,14 @@ export default function PlanScreen({ onNavigate, planCommand, onPlanCommandHandl
                 </button>
               </div>
             ))}
-            {[["showDimensions","Размеры",Ruler],["showLabels","Подписи",MessageSquareText]].map(([field,label,Icon])=><div className="plan-layer-tab" key={field}><button type="button" className="layer-select" aria-label={`Переключить ${label}`} onClick={()=>commitPlan(next=>{next[field]=next[field]===false;})}><Icon/><span>{label}</span></button><button type="button" className="layer-visibility" aria-label={`${plan[field]!==false?'Скрыть':'Показать'} ${label}`} aria-pressed={plan[field]!==false} onClick={()=>commitPlan(next=>{next[field]=next[field]===false;})}>{plan[field]!==false?<Eye/>:<EyeOff/>}</button></div>)}
+            {[["showDimensions","Размеры",toolIcons.dimension],["showLabels","Подписи",MessageSquareText]].map(([field,label,Icon])=><div className="plan-layer-tab" key={field}><button type="button" className="layer-select" aria-label={`Переключить ${label}`} onClick={()=>commitPlan(next=>{next[field]=next[field]===false;})}><Icon/></button><button type="button" className="layer-visibility" aria-label={`${plan[field]!==false?'Скрыть':'Показать'} ${label}`} aria-pressed={plan[field]!==false} onClick={()=>commitPlan(next=>{next[field]=next[field]===false;})}>{plan[field]!==false?<Eye/>:<EyeOff/>}</button></div>)}
           </div>
           <div className="canvas-history-controls" role="toolbar" aria-label="Масштаб и действия плана">
             <div className="canvas-undo-redo" role="group" aria-label="Отмена и повтор">
-            <button title="Отменить" onClick={undo} disabled={!canUndo}>
+            <button aria-label="Отменить" onClick={undo} disabled={!canUndo}>
               <Undo2 />
             </button>
-            <button title="Повторить" onClick={redo} disabled={!canRedo}>
+            <button aria-label="Повторить" onClick={redo} disabled={!canRedo}>
               <Redo2 />
             </button>
             </div>
@@ -6859,12 +6806,12 @@ export default function PlanScreen({ onNavigate, planCommand, onPlanCommandHandl
             wheelZoomEnabled={isPlanFullscreen}
             middlePanEnabled={isPlanFullscreen}
           />
-          {["polygon", "houseContour", "existingContour", "attachedContour"].includes(tool) && polygonDraft.length > 0 ? (
+          {["polygon", "houseContour", "existingContour", "attachedContour"].includes(tool) ? (
             <div className="plan-contour-actions" role="group" aria-label="Действия с контуром">
-              <button type="button" className="button primary" disabled={polygonDraft.length < (tool === 'attachedContour' ? (plan.existingBuilding ? 3 : 4) : 3)} onClick={finishPolygon}>
-                <Save />{tool === 'attachedContour' ? 'Присоединить' : 'Замкнуть контур'}
+              <button type="button" className="button primary" aria-label={tool === 'attachedContour' ? 'Присоединить' : 'Замкнуть контур'} disabled={polygonDraft.length < (tool === 'attachedContour' ? (plan.existingBuilding ? 3 : 4) : 3)} onClick={finishPolygon}>
+                <Check />
               </button>
-              <button type="button" className="button secondary" onClick={() => setPolygonDraft([])}><X />Сбросить</button>
+              <button type="button" className="button secondary" aria-label="Сбросить контур" onClick={() => setPolygonDraft([])}><X /></button>
               {polygonDraft.length < (tool === 'attachedContour' ? (plan.existingBuilding ? 3 : 4) : 3) ? <span>Осталось точек: {(tool === 'attachedContour' ? (plan.existingBuilding ? 3 : 4) : 3) - polygonDraft.length}</span> : null}
             </div>
           ) : null}

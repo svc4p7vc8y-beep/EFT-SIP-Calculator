@@ -1,3 +1,4 @@
+import { navIcons, toolIcons } from '../components/ProjectIcons.jsx';
 import {LATH_OVERHANG_FIELDS} from '../calculations/roof-lath-overhang.js';
 import PlatformBuildControls from './PlatformBuildControls.jsx';
 import {roofPanelThickness} from '../calculations/roof-panel-settings.js';
@@ -101,16 +102,16 @@ const serviceGroups = [
 
 const sectionAppearance = {
   project: { icon: Building2, color: 'indigo' },
-  house: { icon: LayoutGrid, color: 'green' },
+  house: { icon: navIcons.plan, color: 'green' },
   scope: { icon: ListChecks, color: 'slate' },
-  foundation: { icon: Layers3, color: 'amber' },
-  sip: { icon: PanelsTopLeft, color: 'teal' },
-  partitions: { icon: LayoutGrid, color: 'green' },
-  roof: { icon: Home, color: 'terracotta' },
-  extensions: { icon: HousePlus, color: 'violet' },
-  openings: { icon: DoorOpen, color: 'sky' },
-  engineering: { icon: Wrench, color: 'blue' },
-  delivery: { icon: Truck, color: 'olive' },
+  foundation: { icon: navIcons.piles, color: 'amber' },
+  sip: { icon: navIcons.sip, color: 'teal' },
+  partitions: { icon: toolIcons.wall, color: 'green' },
+  roof: { icon: navIcons.roof, color: 'terracotta' },
+  extensions: { icon: navIcons.terrace, color: 'violet' },
+  openings: { icon: navIcons.openings, color: 'sky' },
+  engineering: { icon: navIcons.engineering, color: 'blue' },
+  delivery: { icon: navIcons.delivery, color: 'olive' },
   production: { icon: PanelsTopLeft, color: 'teal' },
 };
 

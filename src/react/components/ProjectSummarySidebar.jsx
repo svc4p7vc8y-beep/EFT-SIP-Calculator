@@ -1,3 +1,4 @@
+import { navIcons } from '../components/ProjectIcons.jsx';
 import { useState } from "react";
 import {
   AlertTriangle,
@@ -168,7 +169,7 @@ export default function ProjectSummarySidebar({
 
       <SummarySection
         title="Дом и помещения"
-        icon={Home}
+        icon={navIcons.plan}
         target="plan"
         onNavigate={onNavigate}
         open={openSections.has('home')}
@@ -215,7 +216,7 @@ export default function ProjectSummarySidebar({
 
       <SummarySection
         title="Стены и SIP"
-        icon={Layers3}
+        icon={navIcons.sip}
         target="sip"
         onNavigate={onNavigate}
         open={openSections.has('sip')}
@@ -313,7 +314,7 @@ export default function ProjectSummarySidebar({
 
       <SummarySection
         title={project.settings.piles?.pileType === 'concreteBlock' ? 'Бетонные блоки и обвязка' : 'Сваи и обвязка'}
-        icon={HardHat}
+        icon={navIcons.piles}
         target="piles"
         onNavigate={onNavigate}
         open={openSections.has('piles')}
@@ -350,7 +351,7 @@ export default function ProjectSummarySidebar({
 
       <SummarySection
         title="Кровля"
-        icon={Ruler}
+        icon={navIcons.roof}
         target="roof"
         onNavigate={onNavigate}
         open={openSections.has('roof')}
@@ -450,7 +451,7 @@ export default function ProjectSummarySidebar({
 
       <SummarySection
         title="Террасы и крыльцо"
-        icon={Trees}
+        icon={navIcons.terrace}
         target="terrace"
         onNavigate={onNavigate}
         open={openSections.has('terrace')}
@@ -482,7 +483,7 @@ export default function ProjectSummarySidebar({
 
       <SummarySection
         title="Окна, двери, ворота"
-        icon={PanelTop}
+        icon={navIcons.openings}
         target="openings"
         onNavigate={onNavigate}
         open={openSections.has('openings')}
