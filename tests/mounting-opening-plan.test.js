@@ -1,7 +1,7 @@
 import {productionPrintDocument} from '../src/react/export/production-print.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mountingOpeningChains,mountingChainPages,mountingPlanBounds,mountingRoomLabels,mountingPlanStairs} from '../src/react/calculations/mounting-opening-plan.js';
+import {mountingOpeningChains,mountingOpeningProblems,mountingChainPages,mountingPlanBounds,mountingRoomLabels,mountingPlanStairs} from '../src/react/calculations/mounting-opening-plan.js';
 
 test('mounting chains keep shared opening edges once, exact gaps and independent floors',()=>{
  const wall={id:'top',floor:1,exterior:true,a:[0,0],b:[10000,0],length:10000,normal:[0,-1]};
@@ -25,8 +25,26 @@ test('corridor label avoids enclosed smaller rooms and respects explicit label p
 });
 
 test('stair symbols follow saved width, side, offset and disabled steps',()=>{
- const plan={platforms:[{id:'a',x:0,y:10,w:8,h:2,steps:3,stepDepth:.3,stairWidth:1.2,stairOffset:1,stairSide:'bottom'},{id:'off',steps:0}]},before=structuredClone(plan);
- const [stairs]=mountingPlanStairs(plan);assert.equal(mountingPlanStairs(plan).length,1);assert.equal(stairs.x,4.4);assert.equal(stairs.y,12);assert.ok(Math.abs(stairs.h-.9)<1e-8);assert.deepEqual(plan,before);
+ const plan={platforms:[{id:'a',x:0,y:10,w:8,h:2,steps:3,tread:.28,stairWidth:1.2,stairOffset:1,stairSide:'bottom'},{id:'off',steps:0}]},before=structuredClone(plan);
+ const [stairs]=mountingPlanStairs(plan);assert.equal(mountingPlanStairs(plan).length,1);assert.equal(stairs.x,4.4);assert.equal(stairs.y,12);assert.ok(Math.abs(stairs.h-.84)<1e-8);assert.deepEqual(plan,before);
 });
 
 test('independent print window defines both portrait paper sizes for mixed albums',()=>{const html=productionPrintDocument({html:'<section>Plan</section>',paper:'A4'});assert.ok(html.includes('@page mountingPortraitA3{size:297mm 420mm'));assert.ok(html.includes('@page mountingPortraitA4{size:210mm 297mm'));});
+
+test('mounting suppresses misleading chains for overlapping or out-of-wall openings',()=>{
+ const wall={id:'w',floor:1,exterior:true,a:[0,0],b:[4000,0],length:4000,normal:[0,-1]};
+ const openings=[{key:'outside',wallId:'w',start:-200,end:600},{key:'a',wallId:'w',start:1000,end:2000},{key:'b',wallId:'w',start:1800,end:2800},{key:'valid',wallId:'w',start:3000,end:4000}];
+ const data={walls:[wall],openings};
+ assert.deepEqual([...mountingOpeningProblems(data,1).keys()],['outside','a','b']);
+ assert.deepEqual(mountingOpeningChains(data,1)[0].values,[]);
+ assert.deepEqual(mountingOpeningChains({...data,openings:[openings[3]]},1)[0].values,[3000,1000]);
+});
+test('stacked and sloped openings do not trigger a false overlap on plan',()=>{
+ const wall={id:'w',floor:1,exterior:true,a:[0,0],b:[4000,0],length:4000,normal:[0,-1]};
+ const lower={key:'lower',wallId:'w',start:1000,end:2200,outline:[[1000,0,0],[2200,0,0],[2200,0,2000],[1000,0,2000]]};
+ const upper={key:'upper',wallId:'w',start:1200,end:2200,outline:[[1200,0,2050],[2200,0,2050],[1200,0,3000]]};
+ const data={walls:[wall],openings:[lower,upper]};
+ assert.equal(mountingOpeningProblems(data,1).size,0);
+ assert.equal(mountingOpeningChains(data,1)[0].staggered,true);
+ assert.equal(mountingOpeningProblems({...data,openings:[lower,{...upper,outline:upper.outline.map(([x,y,z])=>[x,y,z-100])}]},1).size,2);
+});

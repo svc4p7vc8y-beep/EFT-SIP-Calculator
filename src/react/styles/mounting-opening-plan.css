@@ -22,3 +22,18 @@
  .mounting-album .eft-drawing-sheet.orientation-portrait{page:mountingPortraitA3!important;}
  .mounting-album .eft-drawing-sheet.orientation-portrait.paper-A4{page:mountingPortraitA4!important;}
 }
+.mounting-opening-plan .mounting-wall-reference text{font-size:16px;font-weight:700;fill:#3c5547;stroke:white;stroke-width:4;paint-order:stroke;}
+.mounting-opening-plan .mounting-opening-tag.has-problem{fill:#a12d18;}
+.eft-drawing-sheet .mounting-opening-table{width:100%;table-layout:fixed;border-collapse:collapse;font:10pt Arial,sans-serif;}
+.eft-drawing-sheet .mounting-opening-table th:first-child{width:12%;}
+.eft-drawing-sheet .mounting-opening-table th:nth-child(3){width:24%;}
+.eft-drawing-sheet .mounting-opening-table th{background:#edf2ed;}
+.eft-drawing-sheet .mounting-opening-table td,.eft-drawing-sheet .mounting-opening-table th{text-align:center;}
+.opening-plan-expand{margin-bottom:8px;}
+.opening-plan-dialog{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:#f5f7f4;color:#17251c;}
+.opening-plan-dialog[open]{display:flex;flex-direction:column;}
+.opening-plan-dialog-tools{display:flex;justify-content:center;flex-wrap:wrap;gap:6px;padding:max(8px,env(safe-area-inset-top)) 8px 8px;background:white;}
+.opening-plan-dialog-tools button{min-height:44px;min-width:44px;}
+.opening-plan-dialog-scroll{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:8px;}
+.opening-plan-dialog-scroll .drawing-preview{padding:0;overflow:visible;}
+@media print{.opening-plan-dialog,.opening-plan-expand{display:none!important;}}

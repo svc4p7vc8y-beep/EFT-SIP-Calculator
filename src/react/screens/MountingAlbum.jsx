@@ -10,7 +10,7 @@ import AssemblyCanvas from './AssemblyCanvas.jsx';
 import MountingOpeningPlan from '../components/MountingOpeningPlan.jsx';
 import {OpeningTable} from '../components/OpeningDimensions.jsx';
 import {projectOpeningDimensions} from '../calculations/opening-dimensions.js';
-import {mountingOpeningChains,mountingChainPages,mountingPlanBounds} from '../calculations/mounting-opening-plan.js';
+import {mountingOpeningChains,mountingOpeningProblems,mountingChainPages,mountingPlanBounds} from '../calculations/mounting-opening-plan.js';
 import { BindingSection, RoofPerspective, RoofSection, StructuralPlan, SupportElevation, RoofFrameElevation } from './RoofDrawings.jsx';
 import { combinedWall, gableLinks, drawingCategory } from '../calculations/drawing-workbench.js';
 import { partitionProcurement } from '../calculations/partition-procurement.js';
@@ -77,8 +77,10 @@ export function buildMountingPages(report,{project,include3D=true}={}) {
     const bounds=mountingPlanBounds(plan,floor.floor===1),orientation=bounds.h>bounds.w?'portrait':'landscape';
     const chainPages=mountingChainPages(mountingOpeningChains(openingData,floor.floor));
     chainPages.forEach((chains,i)=>add(`Монтажный план · этаж ${floor.floor}${chainPages.length>1?` · привязки ${i+1}`:''}`,<MountingOpeningPlan {...{project,plan,orientation,chains}} floor={floor.floor} data={openingData}/>,{orientation,layout:'opening-plan'}));
-    const rows=openingData.openings.filter(o=>o.floor===floor.floor);
-    chunks(rows,12).forEach((list,i)=>add(`Ведомость проёмов · этаж ${floor.floor}${i?` · ${i+1}`:''}`,<><OpeningTable rows={list}/><p>Размеры в мм. От А / до Б — от торцов указанной стены; высота и низ проёма — от пола этажа. Марки совпадают с монтажным планом. Поставка по смете не изменяет геометрию проёма.</p></>));
+    const problems=mountingOpeningProblems(openingData,floor.floor);
+    const rows=openingData.openings.filter(o=>o.floor===floor.floor).map(o=>({...o,problem:problems.get(o.key)}));
+    rows.filter(o=>o.problem&&!o.outside).forEach(o=>openingData.issues.push(`Этаж ${floor.floor}, ${o.label}: ${o.problem.toLowerCase()}.`));
+    chunks(rows,12).forEach((list,i)=>add(`Ведомость проёмов · этаж ${floor.floor}${i?` · ${i+1}`:''}`,<><OpeningTable rows={list} mounting/><p>Размеры в мм. От А / до Б — от торцов указанной стены; высота и низ проёма — от пола этажа. Марки совпадают с монтажным планом. Поставка по смете не изменяет геометрию проёма.</p></>));
   }
   chunks(openingData?.issues||[],12).forEach((list,i)=>add(`Монтажный план · проверка привязок · ${i+1}`,<ul>{list.map((message,j)=><li key={j}>{message}</li>)}</ul>));
   const basePlan=report.assembly.floors[0];
