@@ -1,0 +1,106 @@
+.eft-drawing {
+  display: block;
+  width: 100%;
+  background: #242f29;
+  border-radius: 12px;
+  color: #f3efe6;
+  font-family: Manrope, Arial, sans-serif;
+}
+.eft-drawing svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+:is(.st, .eft-drawing) .room-wall {
+  fill: #4c5e51;
+  stroke: #d4ddc7;
+  stroke-width: 8;
+  stroke-linejoin: round;
+}
+:is(.st, .eft-drawing) .room-private {
+  fill: #3a5045;
+}
+:is(.st, .eft-drawing) .room-water {
+  fill: #344e51;
+}
+:is(.st, .eft-drawing) .room-route {
+  fill: #465149;
+}
+:is(.st, .eft-drawing) .fixture {
+  fill: #647368;
+  stroke: #d1dac8;
+  stroke-width: 2.4;
+}
+:is(.st, .eft-drawing) .fixture-water {
+  fill: #537072;
+}
+:is(.st, .eft-drawing) :is(.fixture-line, .swing) {
+  fill: none;
+  stroke: #d0dbc5;
+  stroke-width: 2;
+  pointer-events: none;
+}
+:is(.st, .eft-drawing) .window-gap {
+  stroke: #83cbd0;
+  stroke-width: 10;
+}
+:is(.st, .eft-drawing) .door-gap {
+  stroke: #46564a;
+  stroke-width: 11;
+}
+:is(.st, .eft-drawing) .st-platform rect {
+  fill: #5e513c;
+  stroke: #c3a87d;
+  stroke-width: 3;
+}
+:is(.st, .eft-drawing) .st-board-line {
+  stroke: #95815c;
+  stroke-width: 1.6;
+}
+:is(.st, .eft-drawing) :is(.st-label, .st-area, .st-deck-label, .st-reading) {
+  fill: #fffdf3;
+  font-weight: 700;
+  paint-order: stroke;
+  stroke: #26352cee;
+  stroke-width: 5;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+:is(.st, .eft-drawing) .st-area {
+  font-weight: 500;
+}
+:is(.st, .eft-drawing) .st-deck-label {
+  fill: #ffe4b9;
+}
+.st .st-chosen {
+  fill: #627c48;
+  stroke: #d5e6b7;
+}
+.st .st-reading {
+  fill: #ffd8a2;
+  stroke-width: 7;
+}
+.st .st-platform,
+.st .furniture-item,
+.st .st-measure {
+  cursor: grab;
+}
+.st-hide .furniture-item {
+  display: none;
+}
+.st .room-wall {
+  cursor: pointer;
+}
+:is(.st, .eft-drawing) .wall-drawing .room-wall {
+  stroke: none;
+}
+.wall-drawing :is(.shell-line, .partition-line) {
+  stroke: #d4ddc7;
+  stroke-width: 6;
+  stroke-linecap: square;
+  pointer-events: none;
+}
+.wall-drawing .shell-line {
+  stroke-width: 9;
+}

@@ -355,6 +355,7 @@ export default function TeamWorkspaceScreen({
                       {summary?.address ? <span>{summary.address}</span> : null}
                       {summary?.area ? <span>{summary.area}</span> : null}
                       {summary?.scope ? <span>{summary.scope}</span> : null}
+                      {summary && item.payload?.siteLayout && <span>План клиента · {item.payload.project?.title} · {item.payload.notes}</span>}
                       {!summary && item.payload?.comment ? <span>{item.payload.comment}</span> : null}
                     </div>
                     {item.attachments?.length ? <div className="intake-attachments">

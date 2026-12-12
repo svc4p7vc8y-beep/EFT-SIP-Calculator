@@ -406,10 +406,13 @@ export function App() {
   const applyClientBrief = async () => {
     if (!briefPreview) return;
     await saveBeforeSwitch();
-    const nextProject = createProjectFromClientBrief(
-      project,
-      briefPreview.brief,
-    );
+    let nextProject;
+    try {
+      nextProject = createProjectFromClientBrief(project,briefPreview.brief);
+    } catch (error) {
+      reportError(`Не удалось импортировать заявку: ${error.message}`);
+      return;
+    }
     try {
       if (!team.user) nextProject.meta.projectNum = await reserveLocalProjectNumber(project.meta.projectNum);
       if (nextProject.request) nextProject.request.number = `КП-${nextProject.meta.projectNum}`;

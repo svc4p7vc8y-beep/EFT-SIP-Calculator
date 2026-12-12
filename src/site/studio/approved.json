@@ -1,0 +1,7362 @@
+{
+ "lotos": {
+  "title": "Лотос",
+  "w": 12.15,
+  "d": 8.75,
+  "area": 106.3125,
+  "rooms": [
+   {
+    "id": 1,
+    "type": "master",
+    "x": 0,
+    "y": 0,
+    "w": 5,
+    "h": 4.1,
+    "fixtures": [
+     {
+      "kind": "bed",
+      "x": 0.11,
+      "y": 1.97,
+      "w": 1.55,
+      "h": 2.02,
+      "turn": false
+     },
+     {
+      "kind": "cabinet",
+      "x": 0.11,
+      "y": 0.11,
+      "w": 1.4,
+      "h": 0.56,
+      "turn": false
+     }
+    ]
+   },
+   {
+    "id": 2,
+    "type": "living",
+    "x": 5,
+    "y": 0,
+    "w": 7.15,
+    "h": 4.1,
+    "fixtures": [
+     {
+      "kind": "kitchen",
+      "x": 7.25,
+      "y": 0.11,
+      "w": 2.65,
+      "h": 0.62,
+      "turn": false
+     },
+     {
+      "kind": "sofa",
+      "x": 11.12,
+      "y": 1.79,
+      "w": 0.92,
+      "h": 2.2,
+      "turn": true
+     },
+     {
+      "kind": "table",
+      "x": 10.72,
+      "y": 0.8875,
+      "w": 1.32,
+      "h": 0.77,
+      "turn": false
+     },
+     {
+      "kind": "tv",
+      "x": 5.11,
+      "y": 2.0825,
+      "w": 0.34,
+      "h": 1.25,
+      "turn": true
+     }
+    ]
+   },
+   {
+    "id": 3,
+    "type": "bed",
+    "x": 0,
+    "y": 4.1,
+    "w": 3.7,
+    "h": 4.65,
+    "fixtures": [
+     {
+      "kind": "bed",
+      "x": 0.11,
+      "y": 6.62,
+      "w": 1.55,
+      "h": 2.02,
+      "turn": false
+     },
+     {
+      "kind": "cabinet",
+      "x": 0.11,
+      "y": 4.21,
+      "w": 1.4,
+      "h": 0.56,
+      "turn": false
+     }
+    ]
+   },
+   {
+    "id": 4,
+    "type": "hall",
+    "x": 3.7,
+    "y": 4.1,
+    "w": 3.2,
+    "h": 1.1,
+    "fixtures": []
+   },
+   {
+    "id": 5,
+    "type": "child",
+    "x": 3.7,
+    "y": 5.2,
+    "w": 3.2,
+    "h": 3.55,
+    "fixtures": [
+     {
+      "kind": "bed",
+      "x": 3.81,
+      "y": 6.62,
+      "w": 0.95,
+      "h": 2.02,
+      "turn": false
+     },
+     {
+      "kind": "cabinet",
+      "x": 3.81,
+      "y": 5.31,
+      "w": 1.05,
+      "h": 0.56,
+      "turn": false
+     },
+     {
+      "kind": "desk",
+      "x": 3.81,
+      "y": 6.0125,
+      "w": 1,
+      "h": 0.52,
+      "turn": false
+     }
+    ]
+   },
+   {
+    "id": 6,
+    "type": "entry",
+    "x": 6.9,
+    "y": 4.1,
+    "w": 2.6,
+    "h": 4.65,
+    "fixtures": [
+     {
+      "kind": "cabinet",
+      "x": 8.34,
+      "y": 4.21,
+      "w": 1.05,
+      "h": 0.43,
+      "turn": false
+     }
+    ]
+   },
+   {
+    "id": 7,
+    "type": "bath",
+    "x": 9.5,
+    "y": 4.1,
+    "w": 2.65,
+    "h": 2.6,
+    "fixtures": [
+     {
+      "kind": "shower",
+      "x": 11.16,
+      "y": 4.21,
+      "w": 0.88,
+      "h": 0.88,
+      "turn": false
+     },
+     {
+      "kind": "wc",
+      "x": 11.37,
+      "y": 5.19,
+      "w": 0.67,
+      "h": 0.42,
+      "turn": true
+     },
+     {
+      "kind": "sink",
+      "x": 11.58,
+      "y": 6.09,
+      "w": 0.46,
+      "h": 0.5,
+      "turn": true
+     }
+    ]
+   },
+   {
+    "id": 8,
+    "type": "utility",
+    "x": 9.5,
+    "y": 6.7,
+    "w": 2.65,
+    "h": 2.05,
+    "fixtures": [
+     {
+      "kind": "utility",
+      "x": 10.465,
+      "y": 6.81,
+      "w": 0.72,
+      "h": 0.62,
+      "turn": false
+     },
+     {
+      "kind": "cabinet",
+      "x": 11.6,
+      "y": 6.81,
+      "w": 0.44,
+      "h": 0.9,
+      "turn": true
+     }
+    ]
+   }
+  ],
+  "entrySide": "bottom",
+  "source": "Дома ЭФТ",
+  "number": 26,
+  "height": 2.5,
+  "doors": [
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 8.75,
+     "side": "bottom"
+    },
+    "start": 7.274,
+    "w": 0.9,
+    "entrance": true,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 5,
+     "side": "right"
+    },
+    "start": 0.7128,
+    "w": 0.86,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 6.9,
+     "side": "right"
+    },
+    "start": 5.7918,
+    "w": 0.86,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 4.1,
+     "side": "bottom"
+    },
+    "start": 9.8938,
+    "w": 0.86,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 9.5,
+     "side": "right"
+    },
+    "start": 6.9618,
+    "w": 0.86,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 3.7,
+     "side": "right"
+    },
+    "start": 4.1528,
+    "w": 0.86,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 0,
+     "side": "bottom"
+    },
+    "start": 10.48,
+    "w": 0.9,
+    "patio": true,
+    "entrance": true,
+    "reverse": true
+   }
+  ],
+  "windows": [
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 0,
+     "side": "top"
+    },
+    "start": 1.97,
+    "w": 1.2,
+    "height": 1200
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 0,
+     "side": "left"
+    },
+    "start": 5.888,
+    "w": 1.2,
+    "height": 1200
+   },
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 8.75,
+     "side": "bottom"
+    },
+    "start": 4.734,
+    "w": 1.2,
+    "height": 1200
+   },
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 0,
+     "side": "top"
+    },
+    "start": 5.9,
+    "w": 1.2,
+    "height": 1200
+   },
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 0,
+     "side": "top"
+    },
+    "start": 7.88,
+    "w": 1.2,
+    "height": 1200
+   },
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 8.75,
+     "side": "bottom"
+    },
+    "start": 1.25,
+    "w": 1.2,
+    "height": 1200
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 12.15,
+     "side": "right"
+    },
+    "start": 1.52,
+    "w": 1.2,
+    "height": 1200
+   }
+  ],
+  "connected": 8,
+  "decks": [
+   {
+    "kind": "terrace",
+    "x": 5.45,
+    "y": -2.1,
+    "w": 6.25,
+    "h": 2.1,
+    "side": "top"
+   },
+   {
+    "kind": "porch",
+    "x": 6.9,
+    "y": 8.75,
+    "w": 2.1,
+    "h": 1.35,
+    "side": "bottom"
+   }
+  ],
+  "measures": [],
+  "cuts": [
+   {
+    "vertical": false,
+    "fixed": 4.1,
+    "a": 5,
+    "b": 8.18
+   },
+   {
+    "vertical": true,
+    "fixed": 6.9,
+    "a": 4.1,
+    "b": 5.2
+   }
+  ],
+  "id": "lotos",
+  "entry": 6,
+  "summary": [
+   "Мастер-спальня",
+   "Кухня-гостиная",
+   "Спальня",
+   "Холл",
+   "Детская",
+   "Тамбур",
+   "Санузел",
+   "Техкомната"
+  ]
+ },
+ "oniks": {
+  "title": "Оникс",
+  "w": 7,
+  "d": 8,
+  "area": 56,
+  "rooms": [
+   {
+    "id": 1,
+    "type": "living",
+    "x": 0,
+    "y": 0,
+    "w": 3.5,
+    "h": 5,
+    "fixtures": [
+     {
+      "kind": "kitchen",
+      "x": 1.24,
+      "y": 0.11,
+      "w": 2.15,
+      "h": 0.62,
+      "turn": false
+     },
+     {
+      "kind": "sofa",
+      "x": 1.88,
+      "y": 2.69,
+      "w": 0.92,
+      "h": 2.2,
+      "turn": true
+     },
+     {
+      "kind": "table",
+      "x": 2.62,
+      "y": 1.075,
+      "w": 0.77,
+      "h": 0.92,
+      "turn": true
+     }
+    ]
+   },
+   {
+    "id": 2,
+    "type": "child",
+    "x": 0,
+    "y": 5,
+    "w": 3.5,
+    "h": 3,
+    "fixtures": [
+     {
+      "kind": "bed",
+      "x": 2.44,
+      "y": 5.87,
+      "w": 0.95,
+      "h": 2.02,
+      "turn": false
+     },
+     {
+      "kind": "cabinet",
+      "x": 2.34,
+      "y": 5.11,
+      "w": 1.05,
+      "h": 0.56,
+      "turn": false
+     },
+     {
+      "kind": "desk",
+      "x": 0.11,
+      "y": 6,
+      "w": 0.52,
+      "h": 1,
+      "turn": true
+     }
+    ]
+   },
+   {
+    "id": 3,
+    "type": "bath",
+    "x": 3.5,
+    "y": 0,
+    "w": 1.74,
+    "h": 2.4,
+    "fixtures": [
+     {
+      "kind": "shower",
+      "x": 3.61,
+      "y": 0.11,
+      "w": 0.88,
+      "h": 0.88,
+      "turn": false
+     },
+     {
+      "kind": "wc",
+      "x": 4.71,
+      "y": 0.11,
+      "w": 0.42,
+      "h": 0.67,
+      "turn": false
+     },
+     {
+      "kind": "sink",
+      "x": 4.67,
+      "y": 0.95,
+      "w": 0.46,
+      "h": 0.5,
+      "turn": true
+     }
+    ]
+   },
+   {
+    "id": 4,
+    "type": "utility",
+    "x": 5.24,
+    "y": 0,
+    "w": 1.76,
+    "h": 2.4,
+    "fixtures": [
+     {
+      "kind": "utility",
+      "x": 5.35,
+      "y": 0.11,
+      "w": 0.72,
+      "h": 0.62,
+      "turn": false
+     },
+     {
+      "kind": "cabinet",
+      "x": 6.45,
+      "y": 0.11,
+      "w": 0.44,
+      "h": 0.9,
+      "turn": true
+     }
+    ]
+   },
+   {
+    "id": 5,
+    "type": "entry",
+    "x": 5.24,
+    "y": 2.4,
+    "w": 1.76,
+    "h": 2.35,
+    "fixtures": []
+   },
+   {
+    "id": 6,
+    "type": "bed",
+    "x": 3.5,
+    "y": 4.75,
+    "w": 3.5,
+    "h": 3.25,
+    "fixtures": [
+     {
+      "kind": "bed",
+      "x": 3.61,
+      "y": 5.87,
+      "w": 1.55,
+      "h": 2.02,
+      "turn": false
+     },
+     {
+      "kind": "cabinet",
+      "x": 5.49,
+      "y": 4.86,
+      "w": 1.4,
+      "h": 0.56,
+      "turn": false
+     }
+    ]
+   },
+   {
+    "id": 7,
+    "type": "hall",
+    "x": 3.5,
+    "y": 2.4,
+    "w": 1.74,
+    "h": 2.35,
+    "fixtures": []
+   }
+  ],
+  "entrySide": "right",
+  "source": "Дома ЭФТ",
+  "number": 27,
+  "height": 2.5,
+  "doors": [
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 7,
+     "side": "left"
+    },
+    "start": 2.719,
+    "w": 0.9,
+    "entrance": true,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 5,
+     "side": "top"
+    },
+    "start": 0.5808,
+    "w": 0.86,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 4.75,
+     "side": "top"
+    },
+    "start": 4.0808,
+    "w": 0.86,
+    "reverse": true
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 5.24,
+     "side": "left"
+    },
+    "start": 3.63,
+    "w": 0.84,
+    "reverse": true
+   },
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 2.4,
+     "side": "top"
+    },
+    "start": 3.77,
+    "w": 0.84,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 2.4,
+     "side": "top"
+    },
+    "start": 5.5,
+    "w": 0.84,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 0,
+     "side": "right"
+    },
+    "start": 0.29,
+    "w": 0.9,
+    "patio": true,
+    "entrance": true,
+    "reverse": false
+   }
+  ],
+  "windows": [
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 8,
+     "side": "bottom"
+    },
+    "start": 1.19,
+    "w": 1.2,
+    "height": 1200
+   },
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 8,
+     "side": "bottom"
+    },
+    "start": 4.69,
+    "w": 1.2,
+    "height": 1200
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 0,
+     "side": "left"
+    },
+    "start": 3.35,
+    "w": 1.2,
+    "height": 1200
+   },
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 0,
+     "side": "top"
+    },
+    "start": 1.2,
+    "w": 1.2,
+    "height": 1200
+   }
+  ],
+  "connected": 7,
+  "decks": [
+   {
+    "kind": "terrace",
+    "x": -2.1,
+    "y": 0,
+    "w": 2.1,
+    "h": 5,
+    "side": "left"
+   },
+   {
+    "kind": "porch",
+    "x": 7,
+    "y": 2.4,
+    "w": 1.35,
+    "h": 2.1,
+    "side": "right"
+   }
+  ],
+  "measures": [],
+  "cuts": [
+   {
+    "vertical": true,
+    "fixed": 3.5,
+    "a": 2.4,
+    "b": 4.75
+   }
+  ],
+  "outward": true,
+  "id": "oniks",
+  "entry": 5,
+  "summary": [
+   "Кухня-гостиная",
+   "Детская",
+   "Санузел",
+   "Техкомната",
+   "Тамбур",
+   "Спальня",
+   "Холл"
+  ]
+ },
+ "ladoga": {
+  "title": "Ладога",
+  "w": 10,
+  "d": 7,
+  "area": 70,
+  "rooms": [
+   {
+    "id": 1,
+    "type": "living",
+    "x": 0,
+    "y": 0,
+    "w": 3.5,
+    "h": 7,
+    "fixtures": [
+     {
+      "kind": "kitchen",
+      "x": 0.11,
+      "y": 0.11,
+      "w": 2.65,
+      "h": 0.62,
+      "turn": false
+     },
+     {
+      "kind": "sofa",
+      "x": 0.11,
+      "y": 5.97,
+      "w": 2.2,
+      "h": 0.92,
+      "turn": false
+     },
+     {
+      "kind": "table",
+      "x": 2.62,
+      "y": 5.57,
+      "w": 0.77,
+      "h": 1.32,
+      "turn": true
+     }
+    ]
+   },
+   {
+    "id": 2,
+    "type": "bath",
+    "x": 3.5,
+    "y": 0,
+    "w": 3,
+    "h": 2.2,
+    "fixtures": [
+     {
+      "kind": "shower",
+      "x": 3.61,
+      "y": 0.11,
+      "w": 0.88,
+      "h": 0.88,
+      "turn": false
+     },
+     {
+      "kind": "wc",
+      "x": 4.79,
+      "y": 0.11,
+      "w": 0.42,
+      "h": 0.67,
+      "turn": false
+     },
+     {
+      "kind": "sink",
+      "x": 5.89,
+      "y": 0.11,
+      "w": 0.5,
+      "h": 0.46,
+      "turn": false
+     }
+    ]
+   },
+   {
+    "id": 3,
+    "type": "entry",
+    "x": 3.5,
+    "y": 4.53,
+    "w": 3,
+    "h": 2.47,
+    "fixtures": [
+     {
+      "kind": "cabinet",
+      "x": 3.61,
+      "y": 4.64,
+      "w": 0.43,
+      "h": 1.05,
+      "turn": true
+     }
+    ]
+   },
+   {
+    "id": 4,
+    "type": "child",
+    "x": 6.5,
+    "y": 0,
+    "w": 3.5,
+    "h": 3.4,
+    "fixtures": [
+     {
+      "kind": "bed",
+      "x": 7.775,
+      "y": 1.27,
+      "w": 0.95,
+      "h": 2.02,
+      "turn": false
+     },
+     {
+      "kind": "cabinet",
+      "x": 6.61,
+      "y": 0.11,
+      "w": 1.05,
+      "h": 0.56,
+      "turn": false
+     },
+     {
+      "kind": "desk",
+      "x": 6.61,
+      "y": 1.44,
+      "w": 1,
+      "h": 0.52,
+      "turn": false
+     }
+    ]
+   },
+   {
+    "id": 5,
+    "type": "bed",
+    "x": 6.5,
+    "y": 3.4,
+    "w": 3.5,
+    "h": 3.6,
+    "fixtures": [
+     {
+      "kind": "bed",
+      "x": 7.475,
+      "y": 4.87,
+      "w": 1.55,
+      "h": 2.02,
+      "turn": false
+     },
+     {
+      "kind": "cabinet",
+      "x": 7.55,
+      "y": 3.51,
+      "w": 1.4,
+      "h": 0.56,
+      "turn": false
+     }
+    ]
+   },
+   {
+    "id": 6,
+    "type": "hall",
+    "x": 3.5,
+    "y": 2.2,
+    "w": 3,
+    "h": 2.33,
+    "fixtures": []
+   }
+  ],
+  "entrySide": "bottom",
+  "source": "Дома ЭФТ",
+  "number": 28,
+  "height": 2.5,
+  "doors": [
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 7,
+     "side": "bottom"
+    },
+    "start": 4.55,
+    "w": 0.9,
+    "entrance": true,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 2.2,
+     "side": "top"
+    },
+    "start": 3.9708,
+    "w": 0.86,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 6.5,
+     "side": "left"
+    },
+    "start": 2.2748,
+    "w": 0.86,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 6.5,
+     "side": "left"
+    },
+    "start": 3.565,
+    "w": 0.8,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 4.53,
+     "side": "top"
+    },
+    "start": 4.57,
+    "w": 0.86,
+    "reverse": true
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 0,
+     "side": "left"
+    },
+    "start": 3.02,
+    "w": 0.96,
+    "patio": true,
+    "entrance": true,
+    "reverse": false
+   }
+  ],
+  "windows": [
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 0,
+     "side": "top"
+    },
+    "start": 7.69,
+    "w": 1.2,
+    "height": 1200
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 10,
+     "side": "right"
+    },
+    "start": 4.642,
+    "w": 1.2,
+    "height": 1200
+   },
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 7,
+     "side": "bottom"
+    },
+    "start": 1.15,
+    "w": 1.2,
+    "height": 1200
+   },
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 7,
+     "side": "bottom"
+    },
+    "start": 7.65,
+    "w": 1.2,
+    "height": 1200
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 0,
+     "side": "left"
+    },
+    "start": 0.825,
+    "w": 1.2,
+    "height": 1200
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 0,
+     "side": "left"
+    },
+    "start": 4.975,
+    "w": 1.2,
+    "height": 1200
+   }
+  ],
+  "connected": 6,
+  "decks": [
+   {
+    "kind": "terrace",
+    "x": -2.1,
+    "y": 0.375,
+    "w": 2.1,
+    "h": 6.25,
+    "side": "left"
+   },
+   {
+    "kind": "porch",
+    "x": 3.95,
+    "y": 7,
+    "w": 2.1,
+    "h": 1.35,
+    "side": "bottom"
+   }
+  ],
+  "measures": [],
+  "cuts": [
+   {
+    "vertical": true,
+    "fixed": 3.5,
+    "a": 2.2,
+    "b": 4.53
+   }
+  ],
+  "id": "ladoga",
+  "entry": 3,
+  "summary": [
+   "Кухня-гостиная",
+   "Санузел",
+   "Тамбур",
+   "Детская",
+   "Спальня",
+   "Холл"
+  ]
+ },
+ "briz": {
+  "title": "Бриз",
+  "w": 14,
+  "d": 11,
+  "area": 154,
+  "rooms": [
+   {
+    "id": 1,
+    "type": "living",
+    "x": 0,
+    "y": 0,
+    "w": 4.3,
+    "h": 9,
+    "fixtures": [
+     {
+      "kind": "kitchen",
+      "x": 0.11,
+      "y": 0.11,
+      "w": 2.65,
+      "h": 0.62,
+      "turn": false
+     },
+     {
+      "kind": "sofa",
+      "x": 0.11,
+      "y": 7.97,
+      "w": 2.2,
+      "h": 0.92,
+      "turn": false
+     },
+     {
+      "kind": "table",
+      "x": 3.42,
+      "y": 7.57,
+      "w": 0.77,
+      "h": 1.32,
+      "turn": true
+     },
+     {
+      "kind": "tv",
+      "x": 0.11,
+      "y": 1.9925,
+      "w": 0.34,
+      "h": 1.25,
+      "turn": true
+     }
+    ]
+   },
+   {
+    "id": 2,
+    "type": "utility",
+    "x": 0,
+    "y": 9,
+    "w": 4.3,
+    "h": 2,
+    "fixtures": [
+     {
+      "kind": "utility",
+      "x": 0.11,
+      "y": 9.11,
+      "w": 0.72,
+      "h": 0.62,
+      "turn": false
+     },
+     {
+      "kind": "cabinet",
+      "x": 1.7,
+      "y": 9.11,
+      "w": 0.9,
+      "h": 0.44,
+      "turn": false
+     }
+    ]
+   },
+   {
+    "id": 3,
+    "type": "hall",
+    "x": 4.3,
+    "y": 0,
+    "w": 2.6,
+    "h": 6.9,
+    "fixtures": []
+   },
+   {
+    "id": 4,
+    "type": "entry",
+    "x": 4.3,
+    "y": 6.9,
+    "w": 2.6,
+    "h": 4.1,
+    "fixtures": [
+     {
+      "kind": "cabinet",
+      "x": 5.74,
+      "y": 7.01,
+      "w": 1.05,
+      "h": 0.43,
+      "turn": false
+     }
+    ]
+   },
+   {
+    "id": 5,
+    "type": "bath",
+    "x": 6.9,
+    "y": 0,
+    "w": 2.9,
+    "h": 2.2,
+    "fixtures": [
+     {
+      "kind": "shower",
+      "x": 7.91,
+      "y": 0.11,
+      "w": 0.88,
+      "h": 0.88,
+      "turn": false
+     },
+     {
+      "kind": "wc",
+      "x": 9.27,
+      "y": 0.11,
+      "w": 0.42,
+      "h": 0.67,
+      "turn": false
+     },
+     {
+      "kind": "sink",
+      "x": 9.23,
+      "y": 0.85,
+      "w": 0.46,
+      "h": 0.5,
+      "turn": true
+     }
+    ]
+   },
+   {
+    "id": 6,
+    "type": "wc",
+    "x": 6.9,
+    "y": 2.2,
+    "w": 2.9,
+    "h": 2.1,
+    "fixtures": [
+     {
+      "kind": "wc",
+      "x": 7.01,
+      "y": 2.31,
+      "w": 0.42,
+      "h": 0.67,
+      "turn": false
+     },
+     {
+      "kind": "sink",
+      "x": 8.1,
+      "y": 2.31,
+      "w": 0.5,
+      "h": 0.46,
+      "turn": false
+     }
+    ]
+   },
+   {
+    "id": 7,
+    "type": "master",
+    "x": 9.8,
+    "y": 0,
+    "w": 4.2,
+    "h": 4.3,
+    "fixtures": [
+     {
+      "kind": "bed",
+      "x": 11.125,
+      "y": 2.17,
+      "w": 1.55,
+      "h": 2.02,
+      "turn": false
+     },
+     {
+      "kind": "cabinet",
+      "x": 9.91,
+      "y": 0.11,
+      "w": 1.4,
+      "h": 0.56,
+      "turn": false
+     }
+    ]
+   },
+   {
+    "id": 8,
+    "type": "hall",
+    "x": 6.9,
+    "y": 4.3,
+    "w": 4.8,
+    "h": 2.6,
+    "fixtures": []
+   },
+   {
+    "id": 9,
+    "type": "wardrobe",
+    "x": 11.7,
+    "y": 4.3,
+    "w": 2.3,
+    "h": 2.6,
+    "fixtures": [
+     {
+      "kind": "cabinet",
+      "x": 12.84,
+      "y": 4.41,
+      "w": 1.05,
+      "h": 0.43,
+      "turn": false
+     }
+    ]
+   },
+   {
+    "id": 10,
+    "type": "bed",
+    "x": 6.9,
+    "y": 6.9,
+    "w": 3.55,
+    "h": 4.1,
+    "fixtures": [
+     {
+      "kind": "bed",
+      "x": 7.01,
+      "y": 8.87,
+      "w": 1.55,
+      "h": 2.02,
+      "turn": false
+     },
+     {
+      "kind": "cabinet",
+      "x": 7.975,
+      "y": 7.01,
+      "w": 1.4,
+      "h": 0.56,
+      "turn": false
+     }
+    ]
+   },
+   {
+    "id": 11,
+    "type": "child",
+    "x": 10.45,
+    "y": 6.9,
+    "w": 3.55,
+    "h": 4.1,
+    "fixtures": [
+     {
+      "kind": "bed",
+      "x": 10.56,
+      "y": 8.87,
+      "w": 0.95,
+      "h": 2.02,
+      "turn": false
+     },
+     {
+      "kind": "cabinet",
+      "x": 11.7,
+      "y": 7.01,
+      "w": 1.05,
+      "h": 0.56,
+      "turn": false
+     },
+     {
+      "kind": "desk",
+      "x": 10.56,
+      "y": 7.85,
+      "w": 1,
+      "h": 0.52,
+      "turn": false
+     }
+    ]
+   }
+  ],
+  "entrySide": "bottom",
+  "source": "Дома ЭФТ",
+  "number": 29,
+  "height": 2.5,
+  "doors": [
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 11,
+     "side": "top"
+    },
+    "start": 4.674,
+    "w": 0.9,
+    "entrance": true,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 6.9,
+     "side": "top"
+    },
+    "start": 4.6828,
+    "w": 0.86,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 6.9,
+     "side": "left"
+    },
+    "start": 7.6128,
+    "w": 0.86,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 4.3,
+     "side": "top"
+    },
+    "start": 7.3488,
+    "w": 0.86,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 11.7,
+     "side": "left"
+    },
+    "start": 4.6828,
+    "w": 0.86,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 6.9,
+     "side": "right"
+    },
+    "start": 0.2948,
+    "w": 0.86,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 4.3,
+     "side": "bottom"
+    },
+    "start": 10.0288,
+    "w": 0.86,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 6.9,
+     "side": "top"
+    },
+    "start": 10.5358,
+    "w": 0.86,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 4.3,
+     "side": "left"
+    },
+    "start": 9.62,
+    "w": 0.86,
+    "reverse": true
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 0,
+     "side": "right"
+    },
+    "start": 4.05,
+    "w": 0.9,
+    "patio": true,
+    "entrance": true,
+    "reverse": false
+   }
+  ],
+  "windows": [
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 14,
+     "side": "right"
+    },
+    "start": 1.606,
+    "w": 1.2,
+    "height": 1200
+   },
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 11,
+     "side": "bottom"
+    },
+    "start": 8.116,
+    "w": 1.2,
+    "height": 1200
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 14,
+     "side": "right"
+    },
+    "start": 8.402,
+    "w": 1.2,
+    "height": 1200
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 0,
+     "side": "left"
+    },
+    "start": 1.825,
+    "w": 1.2,
+    "height": 1200
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 0,
+     "side": "left"
+    },
+    "start": 5.975,
+    "w": 1.2,
+    "height": 1200
+   }
+  ],
+  "connected": 11,
+  "decks": [
+   {
+    "kind": "terrace",
+    "x": -2.1,
+    "y": 1.375,
+    "w": 2.1,
+    "h": 6.25,
+    "side": "left"
+   },
+   {
+    "kind": "porch",
+    "x": 4.3,
+    "y": 11,
+    "w": 2.1,
+    "h": 1.35,
+    "side": "bottom"
+   }
+  ],
+  "measures": [],
+  "cuts": [
+   {
+    "vertical": true,
+    "fixed": 4.3,
+    "a": 0,
+    "b": 6.9
+   },
+   {
+    "vertical": true,
+    "fixed": 6.9,
+    "a": 4.3,
+    "b": 6.9
+   }
+  ],
+  "outward": true,
+  "id": "briz",
+  "entry": 4,
+  "summary": [
+   "Кухня-гостиная",
+   "Техкомната",
+   "Холл",
+   "Тамбур",
+   "Санузел",
+   "Гостевой санузел",
+   "Мастер-спальня",
+   "Холл",
+   "Гардеробная",
+   "Спальня",
+   "Детская"
+  ]
+ },
+ "cabin-studio": {
+  "title": "Лесная студия",
+  "w": 5,
+  "d": 6,
+  "area": 30,
+  "rooms": [
+   {
+    "id": 1,
+    "type": "living",
+    "x": 0,
+    "y": 0,
+    "w": 3,
+    "h": 6,
+    "fixtures": [
+     {
+      "kind": "kitchen",
+      "x": 0.11,
+      "y": 0.11,
+      "w": 0.62,
+      "h": 2.15,
+      "turn": true
+     },
+     {
+      "kind": "sofa",
+      "x": 1.04,
+      "y": 0.11,
+      "w": 0.92,
+      "h": 2.2,
+      "turn": true
+     },
+     {
+      "kind": "table",
+      "x": 2.12,
+      "y": 4.97,
+      "w": 0.77,
+      "h": 0.92,
+      "turn": true
+     }
+    ]
+   },
+   {
+    "id": 2,
+    "type": "bath",
+    "x": 3,
+    "y": 0,
+    "w": 2,
+    "h": 2.4,
+    "fixtures": [
+     {
+      "kind": "shower",
+      "x": 4.01,
+      "y": 0.11,
+      "w": 0.88,
+      "h": 0.88,
+      "turn": false
+     },
+     {
+      "kind": "wc",
+      "x": 4.22,
+      "y": 1.87,
+      "w": 0.67,
+      "h": 0.42,
+      "turn": true
+     },
+     {
+      "kind": "sink",
+      "x": 3.11,
+      "y": 1.83,
+      "w": 0.5,
+      "h": 0.46,
+      "turn": false
+     }
+    ]
+   },
+   {
+    "id": 3,
+    "type": "guest",
+    "x": 3,
+    "y": 2.4,
+    "w": 2,
+    "h": 3.6,
+    "fixtures": [
+     {
+      "kind": "bed",
+      "x": 3.94,
+      "y": 3.87,
+      "w": 0.95,
+      "h": 2.02,
+      "turn": false
+     },
+     {
+      "kind": "cabinet",
+      "x": 4.33,
+      "y": 2.51,
+      "w": 0.56,
+      "h": 1.05,
+      "turn": true
+     }
+    ],
+    "name": "Комната"
+   }
+  ],
+  "entrySide": "bottom",
+  "source": "Дома ЭФТ",
+  "number": 31,
+  "height": 2.5,
+  "doors": [
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 6,
+     "side": "bottom"
+    },
+    "start": 0.462,
+    "w": 0.9,
+    "entrance": true,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 3,
+     "side": "left"
+    },
+    "start": 3.0028,
+    "w": 0.86,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 3,
+     "side": "right"
+    },
+    "start": 0.3388,
+    "w": 0.86,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 0,
+     "side": "right"
+    },
+    "start": 4.78,
+    "w": 0.9,
+    "patio": true,
+    "entrance": true,
+    "reverse": true
+   }
+  ],
+  "windows": [
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 5,
+     "side": "right"
+    },
+    "start": 3.642,
+    "w": 1.2,
+    "height": 1200
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 0,
+     "side": "left"
+    },
+    "start": 0.45,
+    "w": 1.2,
+    "height": 1200
+   }
+  ],
+  "connected": 3,
+  "decks": [
+   {
+    "kind": "terrace",
+    "x": -2.1,
+    "y": 0,
+    "w": 2.1,
+    "h": 6,
+    "side": "left"
+   },
+   {
+    "kind": "porch",
+    "x": 0,
+    "y": 6,
+    "w": 2.1,
+    "h": 1.35,
+    "side": "bottom"
+   }
+  ],
+  "measures": [],
+  "cuts": [],
+  "id": "cabin-studio",
+  "entry": 1,
+  "summary": [
+   "Кухня-гостиная",
+   "Санузел",
+   "Комната"
+  ]
+ },
+ "cabin-comfort": {
+  "title": "Лесной комфорт",
+  "w": 5,
+  "d": 7.5,
+  "area": 37.5,
+  "rooms": [
+   {
+    "id": 1,
+    "type": "bed",
+    "x": 0,
+    "y": 0,
+    "w": 2.9,
+    "h": 3,
+    "fixtures": [
+     {
+      "kind": "bed",
+      "x": 0.11,
+      "y": 0.11,
+      "w": 2.02,
+      "h": 1.55,
+      "turn": true
+     },
+     {
+      "kind": "cabinet",
+      "x": 2.23,
+      "y": 0.11,
+      "w": 0.56,
+      "h": 1.4,
+      "turn": true
+     }
+    ]
+   },
+   {
+    "id": 2,
+    "type": "bath",
+    "x": 2.9,
+    "y": 0,
+    "w": 2.1,
+    "h": 3,
+    "fixtures": [
+     {
+      "kind": "shower",
+      "x": 3.01,
+      "y": 0.11,
+      "w": 0.88,
+      "h": 0.88,
+      "turn": false
+     },
+     {
+      "kind": "wc",
+      "x": 4.47,
+      "y": 0.11,
+      "w": 0.42,
+      "h": 0.67,
+      "turn": false
+     },
+     {
+      "kind": "sink",
+      "x": 4.43,
+      "y": 1.25,
+      "w": 0.46,
+      "h": 0.5,
+      "turn": true
+     }
+    ]
+   },
+   {
+    "id": 3,
+    "type": "living",
+    "x": 0,
+    "y": 3,
+    "w": 5,
+    "h": 4.5,
+    "fixtures": [
+     {
+      "kind": "kitchen",
+      "x": 2.19,
+      "y": 3.11,
+      "w": 0.62,
+      "h": 2.65,
+      "turn": true
+     },
+     {
+      "kind": "sofa",
+      "x": 3.005,
+      "y": 5.19,
+      "w": 0.92,
+      "h": 2.2,
+      "turn": true
+     },
+     {
+      "kind": "table",
+      "x": 4.12,
+      "y": 3.11,
+      "w": 0.77,
+      "h": 1.32,
+      "turn": true
+     }
+    ]
+   }
+  ],
+  "entrySide": "bottom",
+  "source": "Дома ЭФТ",
+  "number": 32,
+  "height": 2.5,
+  "doors": [
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 7.5,
+     "side": "bottom"
+    },
+    "start": 0.902,
+    "w": 0.9,
+    "entrance": true,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 3,
+     "side": "bottom"
+    },
+    "start": 0.4488,
+    "w": 0.86,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 3,
+     "side": "top"
+    },
+    "start": 3.1728,
+    "w": 0.86,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 5,
+     "side": "left"
+    },
+    "start": 6.28,
+    "w": 0.9,
+    "patio": true,
+    "entrance": true,
+    "reverse": true
+   }
+  ],
+  "windows": [
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 0,
+     "side": "left"
+    },
+    "start": 0.93,
+    "w": 1.2,
+    "height": 1200
+   },
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 7.5,
+     "side": "bottom"
+    },
+    "start": 2.712,
+    "w": 1.2,
+    "height": 1200
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 5,
+     "side": "right"
+    },
+    "start": 3.45,
+    "w": 1.2,
+    "height": 1200
+   }
+  ],
+  "connected": 3,
+  "decks": [
+   {
+    "kind": "terrace",
+    "x": 5,
+    "y": 3,
+    "w": 2.1,
+    "h": 4.5,
+    "side": "right"
+   },
+   {
+    "kind": "porch",
+    "x": 0.302,
+    "y": 7.5,
+    "w": 2.1,
+    "h": 1.35,
+    "side": "bottom"
+   }
+  ],
+  "measures": [],
+  "cuts": [],
+  "id": "cabin-comfort",
+  "entry": 3,
+  "summary": [
+   "Спальня",
+   "Санузел",
+   "Кухня-гостиная"
+  ]
+ },
+ "kedr": {
+  "title": "Кедр",
+  "w": 10,
+  "d": 7,
+  "area": 70,
+  "rooms": [
+   {
+    "id": 1,
+    "type": "living",
+    "x": 0,
+    "y": 0,
+    "w": 4.25,
+    "h": 7,
+    "fixtures": [
+     {
+      "kind": "kitchen",
+      "x": 0.11,
+      "y": 0.11,
+      "w": 2.65,
+      "h": 0.62,
+      "turn": false
+     },
+     {
+      "kind": "sofa",
+      "x": 0.11,
+      "y": 5.97,
+      "w": 2.2,
+      "h": 0.92,
+      "turn": false
+     },
+     {
+      "kind": "table",
+      "x": 3.37,
+      "y": 0.11,
+      "w": 0.77,
+      "h": 1.32,
+      "turn": true
+     },
+     {
+      "kind": "tv",
+      "x": 0.11,
+      "y": 1.4925,
+      "w": 0.34,
+      "h": 1.25,
+      "turn": true
+     }
+    ]
+   },
+   {
+    "id": 3,
+    "type": "bath",
+    "x": 4.25,
+    "y": 0,
+    "w": 1.42,
+    "h": 2.15,
+    "fixtures": [
+     {
+      "kind": "shower",
+      "x": 4.34,
+      "y": 0.09,
+      "w": 0.76,
+      "h": 0.76
+     },
+     {
+      "kind": "wc",
+      "x": 5.17,
+      "y": 0.1,
+      "w": 0.42,
+      "h": 0.64
+     },
+     {
+      "kind": "sink",
+      "x": 5.28,
+      "y": 0.94,
+      "w": 0.31,
+      "h": 0.42
+     }
+    ]
+   },
+   {
+    "id": 4,
+    "type": "utility",
+    "x": 5.67,
+    "y": 0,
+    "w": 1.23,
+    "h": 2.15,
+    "fixtures": [
+     {
+      "kind": "utility",
+      "x": 5.78,
+      "y": 0.11,
+      "w": 0.72,
+      "h": 0.62,
+      "turn": false
+     }
+    ]
+   },
+   {
+    "id": 5,
+    "type": "hall",
+    "x": 4.25,
+    "y": 2.15,
+    "w": 2.65,
+    "h": 2,
+    "fixtures": []
+   },
+   {
+    "id": 6,
+    "type": "entry",
+    "x": 4.25,
+    "y": 4.15,
+    "w": 2.65,
+    "h": 2.85,
+    "fixtures": [
+     {
+      "kind": "cabinet",
+      "x": 6.36,
+      "y": 5.84,
+      "w": 0.43,
+      "h": 1.05,
+      "turn": true
+     }
+    ]
+   },
+   {
+    "id": 7,
+    "type": "bed",
+    "x": 6.9,
+    "y": 0,
+    "w": 3.1,
+    "h": 3.5,
+    "fixtures": [
+     {
+      "kind": "bed",
+      "x": 8.34,
+      "y": 1.37,
+      "w": 1.55,
+      "h": 2.02,
+      "turn": false
+     },
+     {
+      "kind": "cabinet",
+      "x": 7.01,
+      "y": 0.11,
+      "w": 1.4,
+      "h": 0.56,
+      "turn": false
+     }
+    ]
+   },
+   {
+    "id": 8,
+    "type": "child",
+    "x": 6.9,
+    "y": 3.5,
+    "w": 3.1,
+    "h": 3.5,
+    "fixtures": [
+     {
+      "kind": "bed",
+      "x": 7.975,
+      "y": 4.87,
+      "w": 0.95,
+      "h": 2.02,
+      "turn": false
+     },
+     {
+      "kind": "cabinet",
+      "x": 7.01,
+      "y": 3.61,
+      "w": 1.05,
+      "h": 0.56,
+      "turn": false
+     },
+     {
+      "kind": "desk",
+      "x": 7.01,
+      "y": 5.89,
+      "w": 0.52,
+      "h": 1,
+      "turn": true
+     }
+    ]
+   }
+  ],
+  "entrySide": "bottom",
+  "source": "Дома ЭФТ",
+  "number": 33,
+  "height": 2.5,
+  "doors": [
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 7,
+     "side": "bottom"
+    },
+    "start": 4.635,
+    "w": 0.9,
+    "entrance": true,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 6.9,
+     "side": "left"
+    },
+    "start": 4.5878,
+    "w": 0.86,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 2.15,
+     "side": "top"
+    },
+    "start": 4.3732,
+    "w": 0.86,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 6.9,
+     "side": "left"
+    },
+    "start": 2.2578,
+    "w": 0.86,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 2.15,
+     "side": "top"
+    },
+    "start": 5.7514,
+    "w": 0.86,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 0,
+     "side": "right"
+    },
+    "start": 3.29,
+    "w": 0.9,
+    "patio": true,
+    "entrance": true,
+    "reverse": true
+   }
+  ],
+  "windows": [
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 7,
+     "side": "bottom"
+    },
+    "start": 1.568,
+    "w": 1.2,
+    "height": 1200
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 10,
+     "side": "right"
+    },
+    "start": 1.19,
+    "w": 1.2,
+    "height": 1200
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 10,
+     "side": "right"
+    },
+    "start": 4.69,
+    "w": 1.2,
+    "height": 1200
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 0,
+     "side": "left"
+    },
+    "start": 5.35,
+    "w": 1.2,
+    "height": 1200
+   }
+  ],
+  "connected": 7,
+  "decks": [
+   {
+    "kind": "terrace",
+    "x": -2.1,
+    "y": 3,
+    "w": 2.1,
+    "h": 4,
+    "side": "left"
+   },
+   {
+    "kind": "porch",
+    "x": 4.25,
+    "y": 7,
+    "w": 2.1,
+    "h": 1.35,
+    "side": "bottom"
+   }
+  ],
+  "measures": [],
+  "cuts": [
+   {
+    "vertical": true,
+    "fixed": 4.25,
+    "a": 2.15,
+    "b": 4.15
+   },
+   {
+    "vertical": false,
+    "fixed": 4.15,
+    "a": 4.25,
+    "b": 6.9
+   }
+  ],
+  "id": "kedr",
+  "entry": 6,
+  "summary": [
+   "Кухня-гостиная",
+   "Санузел",
+   "Техкомната",
+   "Холл",
+   "Тамбур",
+   "Спальня",
+   "Детская"
+  ]
+ },
+ "kedr-plus": {
+  "title": "Кедр Плюс",
+  "w": 8.75,
+  "d": 12.5,
+  "area": 109.375,
+  "rooms": [
+   {
+    "id": 1,
+    "type": "bed",
+    "x": 0,
+    "y": 0,
+    "w": 4.3,
+    "h": 3.6,
+    "fixtures": [
+     {
+      "kind": "bed",
+      "x": 0.11,
+      "y": 1.47,
+      "w": 1.55,
+      "h": 2.02,
+      "turn": false
+     },
+     {
+      "kind": "cabinet",
+      "x": 0.11,
+      "y": 0.11,
+      "w": 1.4,
+      "h": 0.56,
+      "turn": false
+     }
+    ]
+   },
+   {
+    "id": 2,
+    "type": "child",
+    "x": 4.3,
+    "y": 0,
+    "w": 4.45,
+    "h": 3.6,
+    "fixtures": [
+     {
+      "kind": "bed",
+      "x": 6.05,
+      "y": 1.47,
+      "w": 0.95,
+      "h": 2.02,
+      "turn": false
+     },
+     {
+      "kind": "cabinet",
+      "x": 4.41,
+      "y": 0.11,
+      "w": 1.05,
+      "h": 0.56,
+      "turn": false
+     },
+     {
+      "kind": "desk",
+      "x": 4.41,
+      "y": 1.3,
+      "w": 0.52,
+      "h": 1,
+      "turn": true
+     }
+    ]
+   },
+   {
+    "id": 3,
+    "type": "guest",
+    "x": 0,
+    "y": 3.6,
+    "w": 3.25,
+    "h": 5.8,
+    "fixtures": [
+     {
+      "kind": "bed",
+      "x": 0.11,
+      "y": 7.27,
+      "w": 0.95,
+      "h": 2.02,
+      "turn": false
+     },
+     {
+      "kind": "cabinet",
+      "x": 0.11,
+      "y": 3.71,
+      "w": 1.05,
+      "h": 0.56,
+      "turn": false
+     }
+    ]
+   },
+   {
+    "id": 4,
+    "type": "hall",
+    "x": 3.25,
+    "y": 3.6,
+    "w": 2.5,
+    "h": 5.8,
+    "fixtures": []
+   },
+   {
+    "id": 5,
+    "type": "bath",
+    "x": 5.75,
+    "y": 3.6,
+    "w": 3,
+    "h": 3.35,
+    "fixtures": [
+     {
+      "kind": "shower",
+      "x": 6.81,
+      "y": 3.71,
+      "w": 0.88,
+      "h": 0.88,
+      "turn": false
+     },
+     {
+      "kind": "wc",
+      "x": 8.22,
+      "y": 3.71,
+      "w": 0.42,
+      "h": 0.67,
+      "turn": false
+     },
+     {
+      "kind": "sink",
+      "x": 8.18,
+      "y": 5.025,
+      "w": 0.46,
+      "h": 0.5,
+      "turn": true
+     }
+    ]
+   },
+   {
+    "id": 6,
+    "type": "store",
+    "x": 5.75,
+    "y": 6.95,
+    "w": 3,
+    "h": 2.45,
+    "fixtures": [
+     {
+      "kind": "cabinet",
+      "x": 5.86,
+      "y": 7.06,
+      "w": 1.05,
+      "h": 0.43,
+      "turn": false
+     }
+    ]
+   },
+   {
+    "id": 7,
+    "type": "living",
+    "x": 0,
+    "y": 9.4,
+    "w": 8.75,
+    "h": 3.1,
+    "fixtures": [
+     {
+      "kind": "kitchen",
+      "x": 0.11,
+      "y": 9.51,
+      "w": 2.65,
+      "h": 0.62,
+      "turn": false
+     },
+     {
+      "kind": "sofa",
+      "x": 3.275,
+      "y": 11.47,
+      "w": 2.2,
+      "h": 0.92,
+      "turn": false
+     },
+     {
+      "kind": "table",
+      "x": 7.87,
+      "y": 11.07,
+      "w": 0.77,
+      "h": 1.32,
+      "turn": true
+     },
+     {
+      "kind": "tv",
+      "x": 0.11,
+      "y": 10.325,
+      "w": 0.34,
+      "h": 1.25,
+      "turn": true
+     }
+    ]
+   }
+  ],
+  "entrySide": "bottom",
+  "source": "Дома ЭФТ",
+  "number": 34,
+  "height": 2.5,
+  "doors": [
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 12.5,
+     "side": "bottom"
+    },
+    "start": 1.727,
+    "w": 0.9,
+    "entrance": true,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 3.25,
+     "side": "right"
+    },
+    "start": 4.6868,
+    "w": 0.86,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 5.75,
+     "side": "right"
+    },
+    "start": 4.1478,
+    "w": 0.86,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 9.4,
+     "side": "top"
+    },
+    "start": 6.2208,
+    "w": 0.86,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 3.6,
+     "side": "bottom"
+    },
+    "start": 3.2918,
+    "w": 0.86,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 5.75,
+     "side": "right"
+    },
+    "start": 7.9,
+    "w": 0.84,
+    "reverse": true
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 8.75,
+     "side": "left"
+    },
+    "start": 9.69,
+    "w": 0.9,
+    "patio": true,
+    "entrance": true,
+    "reverse": false
+   }
+  ],
+  "windows": [
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 0,
+     "side": "top"
+    },
+    "start": 1.606,
+    "w": 1.2,
+    "height": 1200
+   },
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 0,
+     "side": "top"
+    },
+    "start": 5.984,
+    "w": 1.2,
+    "height": 1200
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 0,
+     "side": "left"
+    },
+    "start": 5.986,
+    "w": 1.2,
+    "height": 1200
+   },
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 12.5,
+     "side": "bottom"
+    },
+    "start": 3.908,
+    "w": 1.2,
+    "height": 1200
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 8.75,
+     "side": "right"
+    },
+    "start": 10.85,
+    "w": 1.2,
+    "height": 1200
+   }
+  ],
+  "connected": 7,
+  "decks": [
+   {
+    "kind": "terrace",
+    "x": 8.75,
+    "y": 9.4,
+    "w": 2.1,
+    "h": 3.1,
+    "side": "right"
+   },
+   {
+    "kind": "porch",
+    "x": 1.127,
+    "y": 12.5,
+    "w": 2.1,
+    "h": 1.35,
+    "side": "bottom"
+   }
+  ],
+  "measures": [],
+  "cuts": [
+   {
+    "vertical": false,
+    "fixed": 9.4,
+    "a": 3.25,
+    "b": 5.75
+   }
+  ],
+  "id": "kedr-plus",
+  "entry": 7,
+  "summary": [
+   "Спальня",
+   "Детская",
+   "Гостевая",
+   "Холл",
+   "Санузел",
+   "Кладовая",
+   "Кухня-гостиная"
+  ]
+ },
+ "quiet-78": {
+  "title": "Тихий 78",
+  "w": 10,
+  "d": 7.8,
+  "area": 78,
+  "rooms": [
+   {
+    "id": 1,
+    "type": "living",
+    "x": 0,
+    "y": 0,
+    "w": 4.38,
+    "h": 7.8,
+    "fixtures": [
+     {
+      "kind": "kitchen",
+      "x": 0.11,
+      "y": 0.11,
+      "w": 2.65,
+      "h": 0.62,
+      "turn": false
+     },
+     {
+      "kind": "sofa",
+      "x": 0.11,
+      "y": 6.77,
+      "w": 2.2,
+      "h": 0.92,
+      "turn": false
+     },
+     {
+      "kind": "table",
+      "x": 3.5,
+      "y": 0.11,
+      "w": 0.77,
+      "h": 1.32,
+      "turn": true
+     },
+     {
+      "kind": "tv",
+      "x": 0.11,
+      "y": 3.275,
+      "w": 0.34,
+      "h": 1.25,
+      "turn": true
+     }
+    ]
+   },
+   {
+    "id": 2,
+    "type": "hall",
+    "x": 4.38,
+    "y": 0,
+    "w": 1.33,
+    "h": 7.8,
+    "fixtures": []
+   },
+   {
+    "id": 3,
+    "type": "bed",
+    "x": 5.71,
+    "y": 0,
+    "w": 4.29,
+    "h": 3,
+    "fixtures": [
+     {
+      "kind": "bed",
+      "x": 7.08,
+      "y": 0.87,
+      "w": 1.55,
+      "h": 2.02,
+      "turn": false
+     },
+     {
+      "kind": "cabinet",
+      "x": 7.155,
+      "y": 0.11,
+      "w": 1.4,
+      "h": 0.56,
+      "turn": false
+     }
+    ]
+   },
+   {
+    "id": 4,
+    "type": "bath",
+    "x": 5.71,
+    "y": 3,
+    "w": 2.79,
+    "h": 1.8,
+    "fixtures": [
+     {
+      "kind": "shower",
+      "x": 6.665,
+      "y": 3.11,
+      "w": 0.88,
+      "h": 0.88,
+      "turn": false
+     },
+     {
+      "kind": "wc",
+      "x": 5.82,
+      "y": 4.27,
+      "w": 0.67,
+      "h": 0.42,
+      "turn": true
+     },
+     {
+      "kind": "sink",
+      "x": 6.855,
+      "y": 4.23,
+      "w": 0.5,
+      "h": 0.46,
+      "turn": false
+     }
+    ]
+   },
+   {
+    "id": 5,
+    "type": "child",
+    "x": 5.71,
+    "y": 4.8,
+    "w": 4.29,
+    "h": 3,
+    "fixtures": [
+     {
+      "kind": "bed",
+      "x": 7.38,
+      "y": 5.67,
+      "w": 0.95,
+      "h": 2.02,
+      "turn": false
+     },
+     {
+      "kind": "cabinet",
+      "x": 7.33,
+      "y": 4.91,
+      "w": 1.05,
+      "h": 0.56,
+      "turn": false
+     },
+     {
+      "kind": "desk",
+      "x": 5.82,
+      "y": 6.69,
+      "w": 0.52,
+      "h": 1,
+      "turn": true
+     }
+    ]
+   },
+   {
+    "id": 6,
+    "type": "utility",
+    "x": 8.5,
+    "y": 3,
+    "w": 1.5,
+    "h": 1.8,
+    "fixtures": [
+     {
+      "kind": "utility",
+      "x": 9.34,
+      "y": 3.11,
+      "w": 0.55,
+      "h": 0.62,
+      "turn": true
+     }
+    ],
+    "name": "Котельная"
+   }
+  ],
+  "entrySide": "bottom",
+  "source": "Дома ЭФТ",
+  "number": 35,
+  "height": 2.5,
+  "doors": [
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 7.8,
+     "side": "bottom"
+    },
+    "start": 4.4746,
+    "w": 0.9,
+    "entrance": true,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 5.71,
+     "side": "left"
+    },
+    "start": 0.4708,
+    "w": 0.86,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 5.71,
+     "side": "left"
+    },
+    "start": 5.2708,
+    "w": 0.86,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 5.71,
+     "side": "right"
+    },
+    "start": 3.2068,
+    "w": 0.86,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 8.5,
+     "side": "right"
+    },
+    "start": 3.51,
+    "w": 0.8,
+    "reverse": true
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 0,
+     "side": "right"
+    },
+    "start": 1.065,
+    "w": 0.9,
+    "patio": true,
+    "entrance": true,
+    "reverse": false
+   }
+  ],
+  "windows": [
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 0,
+     "side": "top"
+    },
+    "start": 7.3108,
+    "w": 1.2,
+    "height": 1200
+   },
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 7.8,
+     "side": "bottom"
+    },
+    "start": 7.3108,
+    "w": 1.2,
+    "height": 1200
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 0,
+     "side": "left"
+    },
+    "start": 5.375,
+    "w": 1.2,
+    "height": 1200
+   }
+  ],
+  "connected": 6,
+  "decks": [
+   {
+    "kind": "terrace",
+    "x": -2.1,
+    "y": 0.775,
+    "w": 2.1,
+    "h": 6.25,
+    "side": "left"
+   },
+   {
+    "kind": "porch",
+    "x": 4.38,
+    "y": 7.8,
+    "w": 1.33,
+    "h": 1.35,
+    "side": "bottom"
+   }
+  ],
+  "measures": [],
+  "cuts": [
+   {
+    "vertical": true,
+    "fixed": 4.38,
+    "a": 1.48,
+    "b": 6.08
+   }
+  ],
+  "id": "quiet-78",
+  "entry": 2,
+  "summary": [
+   "Кухня-гостиная",
+   "Холл",
+   "Спальня",
+   "Санузел",
+   "Детская",
+   "Котельная"
+  ]
+ },
+ "horizon-100": {
+  "title": "Горизонт 100",
+  "w": 12.5,
+  "d": 8,
+  "area": 100,
+  "rooms": [
+   {
+    "id": 1,
+    "type": "master",
+    "x": 0,
+    "y": 0,
+    "w": 4.2,
+    "h": 3.4,
+    "fixtures": [
+     {
+      "kind": "bed",
+      "x": 2.54,
+      "y": 1.27,
+      "w": 1.55,
+      "h": 2.02,
+      "turn": false
+     },
+     {
+      "kind": "cabinet",
+      "x": 0.11,
+      "y": 0.11,
+      "w": 1.4,
+      "h": 0.56,
+      "turn": false
+     }
+    ]
+   },
+   {
+    "id": 2,
+    "type": "bed",
+    "x": 4.2,
+    "y": 0,
+    "w": 4.1,
+    "h": 3.4,
+    "fixtures": [
+     {
+      "kind": "bed",
+      "x": 6.64,
+      "y": 1.27,
+      "w": 1.55,
+      "h": 2.02,
+      "turn": false
+     },
+     {
+      "kind": "cabinet",
+      "x": 4.31,
+      "y": 0.11,
+      "w": 1.4,
+      "h": 0.56,
+      "turn": false
+     }
+    ]
+   },
+   {
+    "id": 3,
+    "type": "child",
+    "x": 8.3,
+    "y": 0,
+    "w": 4.2,
+    "h": 3.4,
+    "fixtures": [
+     {
+      "kind": "bed",
+      "x": 11.44,
+      "y": 1.27,
+      "w": 0.95,
+      "h": 2.02,
+      "turn": false
+     },
+     {
+      "kind": "cabinet",
+      "x": 8.41,
+      "y": 0.11,
+      "w": 1.05,
+      "h": 0.56,
+      "turn": false
+     },
+     {
+      "kind": "desk",
+      "x": 8.41,
+      "y": 1.2,
+      "w": 0.52,
+      "h": 1,
+      "turn": true
+     }
+    ]
+   },
+   {
+    "id": 4,
+    "type": "hall",
+    "x": 8.3,
+    "y": 3.4,
+    "w": 4.2,
+    "h": 1.2,
+    "fixtures": []
+   },
+   {
+    "id": 5,
+    "type": "living",
+    "x": 0,
+    "y": 3.4,
+    "w": 8.3,
+    "h": 4.6,
+    "fixtures": [
+     {
+      "kind": "kitchen",
+      "x": 3.84,
+      "y": 3.51,
+      "w": 0.62,
+      "h": 2.65,
+      "turn": true
+     },
+     {
+      "kind": "sofa",
+      "x": 0.11,
+      "y": 6.97,
+      "w": 2.2,
+      "h": 0.92,
+      "turn": false
+     },
+     {
+      "kind": "table",
+      "x": 7.42,
+      "y": 3.51,
+      "w": 0.77,
+      "h": 1.32,
+      "turn": true
+     },
+     {
+      "kind": "tv",
+      "x": 0.11,
+      "y": 3.51,
+      "w": 0.34,
+      "h": 1.25,
+      "turn": true
+     }
+    ]
+   },
+   {
+    "id": 6,
+    "type": "bath",
+    "x": 8.3,
+    "y": 4.6,
+    "w": 2.1,
+    "h": 3.4,
+    "fixtures": [
+     {
+      "kind": "shower",
+      "x": 9.41,
+      "y": 4.71,
+      "w": 0.88,
+      "h": 0.88,
+      "turn": false
+     },
+     {
+      "kind": "wc",
+      "x": 9.62,
+      "y": 6.09,
+      "w": 0.67,
+      "h": 0.42,
+      "turn": true
+     },
+     {
+      "kind": "sink",
+      "x": 9.83,
+      "y": 7.39,
+      "w": 0.46,
+      "h": 0.5,
+      "turn": true
+     }
+    ]
+   },
+   {
+    "id": 7,
+    "type": "laundry",
+    "x": 10.4,
+    "y": 4.6,
+    "w": 2.1,
+    "h": 3.4,
+    "fixtures": [
+     {
+      "kind": "washer",
+      "x": 11.77,
+      "y": 4.71,
+      "w": 0.62,
+      "h": 0.63,
+      "turn": false
+     },
+     {
+      "kind": "cabinet",
+      "x": 11.89,
+      "y": 5.8,
+      "w": 0.5,
+      "h": 1,
+      "turn": true
+     }
+    ]
+   }
+  ],
+  "entrySide": "right",
+  "source": "Дома ЭФТ",
+  "number": 36,
+  "height": 2.5,
+  "doors": [
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 12.5,
+     "side": "right"
+    },
+    "start": 3.466,
+    "w": 0.9,
+    "entrance": true,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 3.4,
+     "side": "bottom"
+    },
+    "start": 0.7348,
+    "w": 0.86,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 3.4,
+     "side": "bottom"
+    },
+    "start": 9.0348,
+    "w": 0.86,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 3.4,
+     "side": "bottom"
+    },
+    "start": 4.9128,
+    "w": 0.86,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 8.3,
+     "side": "right"
+    },
+    "start": 5.1588,
+    "w": 0.86,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 4.6,
+     "side": "bottom"
+    },
+    "start": 10.6728,
+    "w": 0.86,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 8,
+     "side": "top"
+    },
+    "start": 3.7,
+    "w": 0.9,
+    "patio": true,
+    "entrance": true,
+    "reverse": false
+   }
+  ],
+  "windows": [
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 0,
+     "side": "top"
+    },
+    "start": 1.554,
+    "w": 1.2,
+    "height": 1200
+   },
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 0,
+     "side": "top"
+    },
+    "start": 5.702,
+    "w": 1.2,
+    "height": 1200
+   },
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 0,
+     "side": "top"
+    },
+    "start": 9.854,
+    "w": 1.2,
+    "height": 1200
+   },
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 8,
+     "side": "bottom"
+    },
+    "start": 1.475,
+    "w": 1.2,
+    "height": 1200
+   },
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 8,
+     "side": "bottom"
+    },
+    "start": 5.625,
+    "w": 1.2,
+    "height": 1200
+   }
+  ],
+  "connected": 7,
+  "decks": [
+   {
+    "kind": "terrace",
+    "x": 1.025,
+    "y": 8,
+    "w": 6.25,
+    "h": 2.1,
+    "side": "bottom"
+   },
+   {
+    "kind": "porch",
+    "x": 12.5,
+    "y": 3.4,
+    "w": 1.35,
+    "h": 1.2,
+    "side": "right"
+   }
+  ],
+  "measures": [],
+  "cuts": [],
+  "id": "horizon-100",
+  "entry": 4,
+  "summary": [
+   "Мастер-спальня",
+   "Спальня",
+   "Детская",
+   "Холл",
+   "Кухня-гостиная",
+   "Санузел",
+   "Постирочная"
+  ]
+ },
+ "uyut-80": {
+  "title": "Уют 80",
+  "w": 10,
+  "d": 8,
+  "area": 80,
+  "rooms": [
+   {
+    "id": 1,
+    "type": "bed",
+    "x": 0,
+    "y": 0,
+    "w": 3.5,
+    "h": 3.1,
+    "fixtures": [
+     {
+      "kind": "bed",
+      "x": 1.84,
+      "y": 0.97,
+      "w": 1.55,
+      "h": 2.02,
+      "turn": false
+     },
+     {
+      "kind": "cabinet",
+      "x": 0.11,
+      "y": 0.11,
+      "w": 1.4,
+      "h": 0.56,
+      "turn": false
+     }
+    ]
+   },
+   {
+    "id": 2,
+    "type": "bath",
+    "x": 3.5,
+    "y": 0,
+    "w": 2.9,
+    "h": 3.1,
+    "fixtures": [
+     {
+      "kind": "shower",
+      "x": 3.61,
+      "y": 0.11,
+      "w": 0.88,
+      "h": 0.88,
+      "turn": false
+     },
+     {
+      "kind": "wc",
+      "x": 4.74,
+      "y": 0.11,
+      "w": 0.42,
+      "h": 0.67,
+      "turn": false
+     },
+     {
+      "kind": "sink",
+      "x": 5.79,
+      "y": 0.11,
+      "w": 0.5,
+      "h": 0.46,
+      "turn": false
+     }
+    ]
+   },
+   {
+    "id": 3,
+    "type": "child",
+    "x": 6.4,
+    "y": 0,
+    "w": 3.6,
+    "h": 3.1,
+    "fixtures": [
+     {
+      "kind": "bed",
+      "x": 8.94,
+      "y": 0.97,
+      "w": 0.95,
+      "h": 2.02,
+      "turn": false
+     },
+     {
+      "kind": "cabinet",
+      "x": 6.51,
+      "y": 0.11,
+      "w": 1.05,
+      "h": 0.56,
+      "turn": false
+     },
+     {
+      "kind": "desk",
+      "x": 6.51,
+      "y": 1.05,
+      "w": 0.52,
+      "h": 1,
+      "turn": true
+     }
+    ]
+   },
+   {
+    "id": 4,
+    "type": "hall",
+    "x": 6.1,
+    "y": 3.1,
+    "w": 1.85,
+    "h": 1.2,
+    "fixtures": []
+   },
+   {
+    "id": 5,
+    "type": "living",
+    "x": 0,
+    "y": 3.1,
+    "w": 6.1,
+    "h": 4.9,
+    "fixtures": [
+     {
+      "kind": "kitchen",
+      "x": 2.74,
+      "y": 3.21,
+      "w": 0.62,
+      "h": 2.65,
+      "turn": true
+     },
+     {
+      "kind": "sofa",
+      "x": 0.11,
+      "y": 6.97,
+      "w": 2.2,
+      "h": 0.92,
+      "turn": false
+     },
+     {
+      "kind": "table",
+      "x": 5.22,
+      "y": 6.57,
+      "w": 0.77,
+      "h": 1.32,
+      "turn": true
+     },
+     {
+      "kind": "tv",
+      "x": 0.11,
+      "y": 3.21,
+      "w": 0.34,
+      "h": 1.25,
+      "turn": true
+     }
+    ]
+   },
+   {
+    "id": 6,
+    "type": "entry",
+    "x": 6.1,
+    "y": 5.76,
+    "w": 1.85,
+    "h": 2.24,
+    "fixtures": []
+   },
+   {
+    "id": 7,
+    "type": "utility",
+    "x": 7.95,
+    "y": 3.1,
+    "w": 2.05,
+    "h": 3.2,
+    "fixtures": [
+     {
+      "kind": "utility",
+      "x": 8.06,
+      "y": 3.21,
+      "w": 0.72,
+      "h": 0.62,
+      "turn": false
+     },
+     {
+      "kind": "cabinet",
+      "x": 8.99,
+      "y": 3.21,
+      "w": 0.9,
+      "h": 0.44,
+      "turn": false
+     }
+    ]
+   },
+   {
+    "id": 8,
+    "type": "store",
+    "x": 7.95,
+    "y": 6.3,
+    "w": 2.05,
+    "h": 1.7,
+    "fixtures": [
+     {
+      "kind": "cabinet",
+      "x": 8.84,
+      "y": 6.41,
+      "w": 1.05,
+      "h": 0.43,
+      "turn": false
+     }
+    ]
+   },
+   {
+    "id": 9,
+    "type": "hall",
+    "x": 6.1,
+    "y": 4.3,
+    "w": 1.85,
+    "h": 1.46,
+    "fixtures": []
+   }
+  ],
+  "entrySide": "bottom",
+  "source": "Дома ЭФТ",
+  "number": 37,
+  "height": 2.5,
+  "doors": [
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 8,
+     "side": "top"
+    },
+    "start": 6.309,
+    "w": 0.9,
+    "entrance": true,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 3.1,
+     "side": "bottom"
+    },
+    "start": 7.0028,
+    "w": 0.86,
+    "reverse": true
+   },
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 3.1,
+     "side": "bottom"
+    },
+    "start": 0.5808,
+    "w": 0.86,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 3.1,
+     "side": "top"
+    },
+    "start": 3.9488,
+    "w": 0.86,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 7.95,
+     "side": "right"
+    },
+    "start": 6.4848,
+    "w": 0.86,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 7.95,
+     "side": "right"
+    },
+    "start": 4.42,
+    "w": 0.82,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 5.76,
+     "side": "top"
+    },
+    "start": 6.25,
+    "w": 0.8,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 0,
+     "side": "right"
+    },
+    "start": 4.59,
+    "w": 0.9,
+    "patio": true,
+    "entrance": true,
+    "reverse": false
+   }
+  ],
+  "windows": [
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 0,
+     "side": "top"
+    },
+    "start": 1.19,
+    "w": 1.2,
+    "height": 1200
+   },
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 0,
+     "side": "top"
+    },
+    "start": 7.642,
+    "w": 1.2,
+    "height": 1200
+   },
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 8,
+     "side": "bottom"
+    },
+    "start": 2.53,
+    "w": 1.2,
+    "height": 1200
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 0,
+     "side": "left"
+    },
+    "start": 6.35,
+    "w": 1.2,
+    "height": 1200
+   }
+  ],
+  "connected": 9,
+  "decks": [
+   {
+    "kind": "terrace",
+    "x": -2.1,
+    "y": 4.3,
+    "w": 2.1,
+    "h": 3.7,
+    "side": "left"
+   },
+   {
+    "kind": "porch",
+    "x": 6.1,
+    "y": 8,
+    "w": 1.85,
+    "h": 1.35,
+    "side": "bottom"
+   }
+  ],
+  "measures": [],
+  "cuts": [
+   {
+    "vertical": true,
+    "fixed": 6.1,
+    "a": 3.1,
+    "b": 4.91
+   },
+   {
+    "vertical": false,
+    "fixed": 4.3,
+    "a": 6.1,
+    "b": 7.95
+   }
+  ],
+  "outward": true,
+  "id": "uyut-80",
+  "entry": 6,
+  "summary": [
+   "Спальня",
+   "Санузел",
+   "Детская",
+   "Холл",
+   "Кухня-гостиная",
+   "Тамбур",
+   "Техкомната",
+   "Кладовая",
+   "Холл"
+  ]
+ },
+ "ritm-100": {
+  "title": "Ритм 100",
+  "w": 10,
+  "d": 10,
+  "area": 100,
+  "rooms": [
+   {
+    "id": 1,
+    "type": "master",
+    "x": 0,
+    "y": 0,
+    "w": 3.25,
+    "h": 3.55,
+    "fixtures": [
+     {
+      "kind": "bed",
+      "x": 0.11,
+      "y": 0.11,
+      "w": 1.55,
+      "h": 2.02,
+      "turn": false
+     },
+     {
+      "kind": "cabinet",
+      "x": 2.58,
+      "y": 2.04,
+      "w": 0.56,
+      "h": 1.4,
+      "turn": true
+     }
+    ]
+   },
+   {
+    "id": 2,
+    "type": "bath",
+    "x": 3.25,
+    "y": 0,
+    "w": 2.05,
+    "h": 3.55,
+    "fixtures": [
+     {
+      "kind": "shower",
+      "x": 4.31,
+      "y": 0.11,
+      "w": 0.88,
+      "h": 0.88,
+      "turn": false
+     },
+     {
+      "kind": "wc",
+      "x": 4.52,
+      "y": 1.565,
+      "w": 0.67,
+      "h": 0.42,
+      "turn": true
+     },
+     {
+      "kind": "sink",
+      "x": 4.73,
+      "y": 2.94,
+      "w": 0.46,
+      "h": 0.5,
+      "turn": true
+     }
+    ]
+   },
+   {
+    "id": 3,
+    "type": "bed",
+    "x": 5.3,
+    "y": 0,
+    "w": 2.35,
+    "h": 3.55,
+    "fixtures": [
+     {
+      "kind": "bed",
+      "x": 5.41,
+      "y": 0.11,
+      "w": 1.55,
+      "h": 2.02,
+      "turn": false
+     }
+    ]
+   },
+   {
+    "id": 4,
+    "type": "child",
+    "x": 7.65,
+    "y": 0,
+    "w": 2.35,
+    "h": 3.55,
+    "fixtures": [
+     {
+      "kind": "bed",
+      "x": 8.94,
+      "y": 1.42,
+      "w": 0.95,
+      "h": 2.02,
+      "turn": false
+     },
+     {
+      "kind": "cabinet",
+      "x": 7.76,
+      "y": 0.11,
+      "w": 1.05,
+      "h": 0.56,
+      "turn": false
+     }
+    ]
+   },
+   {
+    "id": 5,
+    "type": "hall",
+    "x": 5.7,
+    "y": 3.55,
+    "w": 4.3,
+    "h": 1.3,
+    "fixtures": []
+   },
+   {
+    "id": 6,
+    "type": "living",
+    "x": 0,
+    "y": 3.55,
+    "w": 5.7,
+    "h": 6.45,
+    "fixtures": [
+     {
+      "kind": "kitchen",
+      "x": 1.525,
+      "y": 3.66,
+      "w": 2.65,
+      "h": 0.62,
+      "turn": false
+     },
+     {
+      "kind": "sofa",
+      "x": 0.11,
+      "y": 8.97,
+      "w": 2.2,
+      "h": 0.92,
+      "turn": false
+     },
+     {
+      "kind": "table",
+      "x": 4.82,
+      "y": 3.66,
+      "w": 0.77,
+      "h": 1.32,
+      "turn": true
+     },
+     {
+      "kind": "tv",
+      "x": 0.11,
+      "y": 3.66,
+      "w": 0.34,
+      "h": 1.25,
+      "turn": true
+     }
+    ]
+   },
+   {
+    "id": 7,
+    "type": "store",
+    "x": 5.7,
+    "y": 4.85,
+    "w": 2.15,
+    "h": 1.4,
+    "fixtures": [
+     {
+      "kind": "cabinet",
+      "x": 5.81,
+      "y": 4.96,
+      "w": 0.43,
+      "h": 1.05,
+      "turn": true
+     }
+    ]
+   },
+   {
+    "id": 8,
+    "type": "entry",
+    "x": 5.7,
+    "y": 6.25,
+    "w": 2.15,
+    "h": 3.75,
+    "fixtures": [
+     {
+      "kind": "cabinet",
+      "x": 7.31,
+      "y": 8.84,
+      "w": 0.43,
+      "h": 1.05,
+      "turn": true
+     }
+    ]
+   },
+   {
+    "id": 9,
+    "type": "wc",
+    "x": 7.85,
+    "y": 4.85,
+    "w": 2.15,
+    "h": 1.9,
+    "fixtures": [
+     {
+      "kind": "wc",
+      "x": 9.47,
+      "y": 4.96,
+      "w": 0.42,
+      "h": 0.67,
+      "turn": false
+     },
+     {
+      "kind": "sink",
+      "x": 9.43,
+      "y": 6.14,
+      "w": 0.46,
+      "h": 0.5,
+      "turn": true
+     }
+    ]
+   },
+   {
+    "id": 10,
+    "type": "utility",
+    "x": 7.85,
+    "y": 6.75,
+    "w": 2.15,
+    "h": 3.25,
+    "fixtures": [
+     {
+      "kind": "utility",
+      "x": 9.17,
+      "y": 6.86,
+      "w": 0.72,
+      "h": 0.62,
+      "turn": false
+     },
+     {
+      "kind": "cabinet",
+      "x": 9.45,
+      "y": 7.925,
+      "w": 0.44,
+      "h": 0.9,
+      "turn": true
+     }
+    ]
+   }
+  ],
+  "entrySide": "bottom",
+  "source": "Дома ЭФТ",
+  "number": 38,
+  "height": 2.5,
+  "doors": [
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 10,
+     "side": "bottom"
+    },
+    "start": 5.975,
+    "w": 0.9,
+    "entrance": true,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 5.7,
+     "side": "right"
+    },
+    "start": 6.8858,
+    "w": 0.86,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 3.55,
+     "side": "bottom"
+    },
+    "start": 0.5258,
+    "w": 0.86,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 7.85,
+     "side": "right"
+    },
+    "start": 7.2758,
+    "w": 0.86,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 3.55,
+     "side": "bottom"
+    },
+    "start": 5.81,
+    "w": 0.86,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 3.55,
+     "side": "bottom"
+    },
+    "start": 7.9778,
+    "w": 0.86,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 4.85,
+     "side": "bottom"
+    },
+    "start": 8.1338,
+    "w": 0.86,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 3.25,
+     "side": "right"
+    },
+    "start": 0.57,
+    "w": 0.86,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 6.25,
+     "side": "top"
+    },
+    "start": 6.42,
+    "w": 0.86,
+    "reverse": true
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 0,
+     "side": "right"
+    },
+    "start": 6.975,
+    "w": 0.9,
+    "patio": true,
+    "entrance": true,
+    "reverse": true
+   }
+  ],
+  "windows": [
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 0,
+     "side": "left"
+    },
+    "start": 1.216,
+    "w": 1.2,
+    "height": 1200
+   },
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 0,
+     "side": "top"
+    },
+    "start": 5.892,
+    "w": 1.2,
+    "height": 1200
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 10,
+     "side": "right"
+    },
+    "start": 1.216,
+    "w": 1.2,
+    "height": 1200
+   },
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 10,
+     "side": "bottom"
+    },
+    "start": 2.322,
+    "w": 1.2,
+    "height": 1200
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 0,
+     "side": "left"
+    },
+    "start": 5.3,
+    "w": 1.2,
+    "height": 1200
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 0,
+     "side": "left"
+    },
+    "start": 8.35,
+    "w": 1.2,
+    "height": 1200
+   }
+  ],
+  "connected": 10,
+  "decks": [
+   {
+    "kind": "terrace",
+    "x": -2.1,
+    "y": 4.85,
+    "w": 2.1,
+    "h": 5.15,
+    "side": "left"
+   },
+   {
+    "kind": "porch",
+    "x": 5.7,
+    "y": 10,
+    "w": 2.1,
+    "h": 1.35,
+    "side": "bottom"
+   }
+  ],
+  "measures": [],
+  "cuts": [],
+  "id": "ritm-100",
+  "entry": 8,
+  "summary": [
+   "Мастер-спальня",
+   "Санузел",
+   "Спальня",
+   "Детская",
+   "Холл",
+   "Кухня-гостиная",
+   "Кладовая",
+   "Тамбур",
+   "Гостевой санузел",
+   "Техкомната"
+  ]
+ },
+ "prostor-125": {
+  "title": "Простор 125",
+  "w": 12.5,
+  "d": 10,
+  "area": 125,
+  "rooms": [
+   {
+    "id": 1,
+    "type": "master",
+    "x": 0,
+    "y": 0,
+    "w": 3.6,
+    "h": 3.8,
+    "fixtures": [
+     {
+      "kind": "bed",
+      "x": 1.94,
+      "y": 1.67,
+      "w": 1.55,
+      "h": 2.02,
+      "turn": false
+     },
+     {
+      "kind": "cabinet",
+      "x": 0.11,
+      "y": 0.11,
+      "w": 1.4,
+      "h": 0.56,
+      "turn": false
+     }
+    ]
+   },
+   {
+    "id": 2,
+    "type": "bath",
+    "x": 3.6,
+    "y": 0,
+    "w": 2.3,
+    "h": 3.8,
+    "fixtures": [
+     {
+      "kind": "shower",
+      "x": 3.71,
+      "y": 0.11,
+      "w": 0.88,
+      "h": 0.88,
+      "turn": false
+     },
+     {
+      "kind": "wc",
+      "x": 5.37,
+      "y": 0.11,
+      "w": 0.42,
+      "h": 0.67,
+      "turn": false
+     },
+     {
+      "kind": "sink",
+      "x": 5.33,
+      "y": 1.65,
+      "w": 0.46,
+      "h": 0.5,
+      "turn": true
+     }
+    ]
+   },
+   {
+    "id": 3,
+    "type": "bed",
+    "x": 5.9,
+    "y": 0,
+    "w": 3.4,
+    "h": 3.8,
+    "fixtures": [
+     {
+      "kind": "bed",
+      "x": 7.64,
+      "y": 1.67,
+      "w": 1.55,
+      "h": 2.02,
+      "turn": false
+     },
+     {
+      "kind": "cabinet",
+      "x": 6.01,
+      "y": 0.11,
+      "w": 1.4,
+      "h": 0.56,
+      "turn": false
+     }
+    ]
+   },
+   {
+    "id": 4,
+    "type": "child",
+    "x": 9.3,
+    "y": 0,
+    "w": 3.2,
+    "h": 3.8,
+    "fixtures": [
+     {
+      "kind": "bed",
+      "x": 11.44,
+      "y": 1.67,
+      "w": 0.95,
+      "h": 2.02,
+      "turn": false
+     },
+     {
+      "kind": "cabinet",
+      "x": 9.41,
+      "y": 0.11,
+      "w": 1.05,
+      "h": 0.56,
+      "turn": false
+     },
+     {
+      "kind": "desk",
+      "x": 9.41,
+      "y": 1.4,
+      "w": 0.52,
+      "h": 1,
+      "turn": true
+     }
+    ]
+   },
+   {
+    "id": 5,
+    "type": "hall",
+    "x": 6.2,
+    "y": 3.8,
+    "w": 6.3,
+    "h": 1.3,
+    "fixtures": []
+   },
+   {
+    "id": 6,
+    "type": "living",
+    "x": 0,
+    "y": 3.8,
+    "w": 6.2,
+    "h": 6.2,
+    "fixtures": [
+     {
+      "kind": "kitchen",
+      "x": 2.79,
+      "y": 3.91,
+      "w": 0.62,
+      "h": 2.65,
+      "turn": true
+     },
+     {
+      "kind": "sofa",
+      "x": 0.11,
+      "y": 8.97,
+      "w": 2.2,
+      "h": 0.92,
+      "turn": false
+     },
+     {
+      "kind": "table",
+      "x": 5.32,
+      "y": 3.91,
+      "w": 0.77,
+      "h": 1.32,
+      "turn": true
+     },
+     {
+      "kind": "tv",
+      "x": 0.11,
+      "y": 3.91,
+      "w": 0.34,
+      "h": 1.25,
+      "turn": true
+     }
+    ]
+   },
+   {
+    "id": 7,
+    "type": "store",
+    "x": 6.2,
+    "y": 5.1,
+    "w": 2.1,
+    "h": 1.6,
+    "fixtures": [
+     {
+      "kind": "cabinet",
+      "x": 7.76,
+      "y": 5.21,
+      "w": 0.43,
+      "h": 1.05,
+      "turn": true
+     }
+    ]
+   },
+   {
+    "id": 8,
+    "type": "entry",
+    "x": 6.2,
+    "y": 6.7,
+    "w": 2.1,
+    "h": 3.3,
+    "fixtures": [
+     {
+      "kind": "cabinet",
+      "x": 7.76,
+      "y": 8.84,
+      "w": 0.43,
+      "h": 1.05,
+      "turn": true
+     }
+    ]
+   },
+   {
+    "id": 9,
+    "type": "wc",
+    "x": 8.3,
+    "y": 5.1,
+    "w": 1.7,
+    "h": 2,
+    "fixtures": [
+     {
+      "kind": "wc",
+      "x": 9.47,
+      "y": 5.21,
+      "w": 0.42,
+      "h": 0.67,
+      "turn": false
+     },
+     {
+      "kind": "sink",
+      "x": 9.43,
+      "y": 6.49,
+      "w": 0.46,
+      "h": 0.5,
+      "turn": true
+     }
+    ]
+   },
+   {
+    "id": 10,
+    "type": "utility",
+    "x": 8.3,
+    "y": 7.1,
+    "w": 1.7,
+    "h": 2.9,
+    "fixtures": [
+     {
+      "kind": "utility",
+      "x": 9.27,
+      "y": 7.21,
+      "w": 0.62,
+      "h": 0.72,
+      "turn": true
+     },
+     {
+      "kind": "cabinet",
+      "x": 9.45,
+      "y": 8.1,
+      "w": 0.44,
+      "h": 0.9,
+      "turn": true
+     }
+    ]
+   },
+   {
+    "id": 11,
+    "type": "office",
+    "x": 10,
+    "y": 5.1,
+    "w": 2.5,
+    "h": 4.9,
+    "fixtures": [
+     {
+      "kind": "desk",
+      "x": 11.81,
+      "y": 5.21,
+      "w": 0.58,
+      "h": 1.25,
+      "turn": true
+     },
+     {
+      "kind": "cabinet",
+      "x": 11.97,
+      "y": 7.1,
+      "w": 0.42,
+      "h": 0.9,
+      "turn": true
+     }
+    ]
+   }
+  ],
+  "entrySide": "bottom",
+  "source": "Дома ЭФТ",
+  "number": 39,
+  "height": 2.5,
+  "doors": [
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 10,
+     "side": "bottom"
+    },
+    "start": 6.464,
+    "w": 0.9,
+    "entrance": true,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 6.2,
+     "side": "right"
+    },
+    "start": 7.2368,
+    "w": 0.86,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 3.8,
+     "side": "bottom"
+    },
+    "start": 0.6028,
+    "w": 0.86,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 3.8,
+     "side": "bottom"
+    },
+    "start": 6.4588,
+    "w": 0.86,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 3.8,
+     "side": "bottom"
+    },
+    "start": 9.8148,
+    "w": 0.86,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 8.3,
+     "side": "right"
+    },
+    "start": 7.5488,
+    "w": 0.86,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 5.1,
+     "side": "top"
+    },
+    "start": 10.3608,
+    "w": 0.86,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 3.8,
+     "side": "top"
+    },
+    "start": 3.9168,
+    "w": 0.86,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 5.1,
+     "side": "bottom"
+    },
+    "start": 8.4848,
+    "w": 0.86,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 6.7,
+     "side": "top"
+    },
+    "start": 6.44,
+    "w": 0.84,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 0,
+     "side": "right"
+    },
+    "start": 7.1,
+    "w": 0.9,
+    "patio": true,
+    "entrance": true,
+    "reverse": true
+   }
+  ],
+  "windows": [
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 0,
+     "side": "left"
+    },
+    "start": 1.346,
+    "w": 1.2,
+    "height": 1200
+   },
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 0,
+     "side": "top"
+    },
+    "start": 7.038,
+    "w": 1.2,
+    "height": 1200
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 12.5,
+     "side": "right"
+    },
+    "start": 1.346,
+    "w": 1.2,
+    "height": 1200
+   },
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 10,
+     "side": "bottom"
+    },
+    "start": 2.582,
+    "w": 1.2,
+    "height": 1200
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 12.5,
+     "side": "right"
+    },
+    "start": 7.018,
+    "w": 1.2,
+    "height": 1200
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 0,
+     "side": "left"
+    },
+    "start": 5.55,
+    "w": 1.2,
+    "height": 1200
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 0,
+     "side": "left"
+    },
+    "start": 8.35,
+    "w": 1.2,
+    "height": 1200
+   }
+  ],
+  "connected": 11,
+  "decks": [
+   {
+    "kind": "terrace",
+    "x": -2.1,
+    "y": 5.1,
+    "w": 2.1,
+    "h": 4.9,
+    "side": "left"
+   },
+   {
+    "kind": "porch",
+    "x": 6.2,
+    "y": 10,
+    "w": 2.1,
+    "h": 1.35,
+    "side": "bottom"
+   }
+  ],
+  "measures": [],
+  "cuts": [],
+  "id": "prostor-125",
+  "entry": 8,
+  "summary": [
+   "Мастер-спальня",
+   "Санузел",
+   "Спальня",
+   "Детская",
+   "Холл",
+   "Кухня-гостиная",
+   "Кладовая",
+   "Тамбур",
+   "Гостевой санузел",
+   "Техкомната",
+   "Кабинет"
+  ]
+ },
+ "forest": {
+  "title": "Лесной",
+  "w": 12,
+  "d": 7,
+  "area": 84,
+  "rooms": [
+   {
+    "id": 1,
+    "type": "living",
+    "x": 0,
+    "y": 0,
+    "w": 4.8,
+    "h": 7,
+    "fixtures": [
+     {
+      "kind": "kitchen",
+      "x": 0.11,
+      "y": 0.11,
+      "w": 2.65,
+      "h": 0.62,
+      "turn": false
+     },
+     {
+      "kind": "sofa",
+      "x": 0.11,
+      "y": 5.97,
+      "w": 2.2,
+      "h": 0.92,
+      "turn": false
+     },
+     {
+      "kind": "table",
+      "x": 3.92,
+      "y": 0.11,
+      "w": 0.77,
+      "h": 1.32,
+      "turn": true
+     },
+     {
+      "kind": "tv",
+      "x": 0.11,
+      "y": 1.4925,
+      "w": 0.34,
+      "h": 1.25,
+      "turn": true
+     }
+    ]
+   },
+   {
+    "id": 2,
+    "type": "bath",
+    "x": 4.8,
+    "y": 0,
+    "w": 2,
+    "h": 2.6,
+    "fixtures": [
+     {
+      "kind": "shower",
+      "x": 5.81,
+      "y": 0.11,
+      "w": 0.88,
+      "h": 0.88,
+      "turn": false
+     },
+     {
+      "kind": "wc",
+      "x": 6.02,
+      "y": 1.09,
+      "w": 0.67,
+      "h": 0.42,
+      "turn": true
+     },
+     {
+      "kind": "sink",
+      "x": 6.23,
+      "y": 1.99,
+      "w": 0.46,
+      "h": 0.5,
+      "turn": true
+     }
+    ]
+   },
+   {
+    "id": 3,
+    "type": "utility",
+    "x": 6.8,
+    "y": 0,
+    "w": 1.5,
+    "h": 2.6,
+    "fixtures": [
+     {
+      "kind": "utility",
+      "x": 6.91,
+      "y": 0.11,
+      "w": 0.72,
+      "h": 0.62,
+      "turn": false
+     },
+     {
+      "kind": "cabinet",
+      "x": 7.75,
+      "y": 0.11,
+      "w": 0.44,
+      "h": 0.9,
+      "turn": true
+     }
+    ]
+   },
+   {
+    "id": 4,
+    "type": "hall",
+    "x": 4.8,
+    "y": 2.6,
+    "w": 3.5,
+    "h": 3.06,
+    "fixtures": []
+   },
+   {
+    "id": 6,
+    "type": "bed",
+    "x": 8.3,
+    "y": 0,
+    "w": 3.7,
+    "h": 3.6,
+    "fixtures": [
+     {
+      "kind": "bed",
+      "x": 9.375,
+      "y": 1.47,
+      "w": 1.55,
+      "h": 2.02,
+      "turn": false
+     },
+     {
+      "kind": "cabinet",
+      "x": 8.41,
+      "y": 0.11,
+      "w": 1.4,
+      "h": 0.56,
+      "turn": false
+     }
+    ]
+   },
+   {
+    "id": 7,
+    "type": "office",
+    "x": 8.3,
+    "y": 3.6,
+    "w": 3.7,
+    "h": 3.4,
+    "fixtures": [
+     {
+      "kind": "desk",
+      "x": 9.525,
+      "y": 3.71,
+      "w": 1.25,
+      "h": 0.58,
+      "turn": false
+     },
+     {
+      "kind": "cabinet",
+      "x": 10.99,
+      "y": 3.71,
+      "w": 0.9,
+      "h": 0.42,
+      "turn": false
+     }
+    ]
+   },
+   {
+    "id": 8,
+    "type": "entry",
+    "x": 4.8,
+    "y": 5.66,
+    "w": 1.78,
+    "h": 1.34,
+    "fixtures": []
+   },
+   {
+    "id": 9,
+    "type": "wardrobe",
+    "x": 6.58,
+    "y": 5.66,
+    "w": 1.72,
+    "h": 1.34,
+    "fixtures": [
+     {
+      "kind": "cabinet",
+      "x": 7.76,
+      "y": 5.77,
+      "w": 0.43,
+      "h": 1.05,
+      "turn": true
+     }
+    ]
+   }
+  ],
+  "entrySide": "bottom",
+  "source": "Дома ЭФТ",
+  "number": 40,
+  "height": 2.5,
+  "doors": [
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 7,
+     "side": "bottom"
+    },
+    "start": 5.372,
+    "w": 0.9,
+    "entrance": true,
+    "reverse": true
+   },
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 2.6,
+     "side": "top"
+    },
+    "start": 6.9408,
+    "w": 0.86,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 8.3,
+     "side": "left"
+    },
+    "start": 2.6308,
+    "w": 0.86,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 8.3,
+     "side": "left"
+    },
+    "start": 3.69,
+    "w": 0.83,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 2.6,
+     "side": "top"
+    },
+    "start": 4.96,
+    "w": 0.84,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 5.66,
+     "side": "top"
+    },
+    "start": 6.85,
+    "w": 0.76,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 0,
+     "side": "right"
+    },
+    "start": 3.05,
+    "w": 0.9,
+    "patio": true,
+    "entrance": true,
+    "reverse": false
+   }
+  ],
+  "windows": [
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 0,
+     "side": "top"
+    },
+    "start": 9.594,
+    "w": 1.2,
+    "height": 1200
+   },
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 7,
+     "side": "bottom"
+    },
+    "start": 9.594,
+    "w": 1.2,
+    "height": 1200
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 0,
+     "side": "left"
+    },
+    "start": 0.825,
+    "w": 1.2,
+    "height": 1200
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 0,
+     "side": "left"
+    },
+    "start": 4.975,
+    "w": 1.2,
+    "height": 1200
+   }
+  ],
+  "connected": 8,
+  "decks": [
+   {
+    "kind": "terrace",
+    "x": -2.1,
+    "y": 0.375,
+    "w": 2.1,
+    "h": 6.25,
+    "side": "left"
+   },
+   {
+    "kind": "porch",
+    "x": 4.8,
+    "y": 7,
+    "w": 2.1,
+    "h": 1.35,
+    "side": "bottom"
+   }
+  ],
+  "measures": [],
+  "cuts": [
+   {
+    "vertical": true,
+    "fixed": 4.8,
+    "a": 2.6,
+    "b": 4.91
+   },
+   {
+    "vertical": false,
+    "fixed": 5.66,
+    "a": 4.8,
+    "b": 6.58
+   }
+  ],
+  "id": "forest",
+  "entry": 8,
+  "summary": [
+   "Кухня-гостиная",
+   "Санузел",
+   "Техкомната",
+   "Холл",
+   "Спальня",
+   "Кабинет",
+   "Тамбур",
+   "Гардеробная"
+  ]
+ },
+ "family": {
+  "title": "Семейный",
+  "w": 11,
+  "d": 10,
+  "area": 110,
+  "rooms": [
+   {
+    "id": 1,
+    "type": "master",
+    "x": 0,
+    "y": 0,
+    "w": 3.35,
+    "h": 3.45,
+    "fixtures": [
+     {
+      "kind": "bed",
+      "x": 0.11,
+      "y": 0.11,
+      "w": 1.55,
+      "h": 2.02,
+      "turn": false
+     },
+     {
+      "kind": "cabinet",
+      "x": 2.68,
+      "y": 1.94,
+      "w": 0.56,
+      "h": 1.4,
+      "turn": true
+     }
+    ]
+   },
+   {
+    "id": 2,
+    "type": "bath",
+    "x": 3.35,
+    "y": 0,
+    "w": 2.3,
+    "h": 3.45,
+    "fixtures": [
+     {
+      "kind": "shower",
+      "x": 4.66,
+      "y": 0.11,
+      "w": 0.88,
+      "h": 0.88,
+      "turn": false
+     },
+     {
+      "kind": "wc",
+      "x": 3.46,
+      "y": 0.11,
+      "w": 0.67,
+      "h": 0.42,
+      "turn": true
+     },
+     {
+      "kind": "sink",
+      "x": 5.08,
+      "y": 1.475,
+      "w": 0.46,
+      "h": 0.5,
+      "turn": true
+     }
+    ],
+    "name": "С/у спальни"
+   },
+   {
+    "id": 3,
+    "type": "wc",
+    "x": 5.65,
+    "y": 0,
+    "w": 1.65,
+    "h": 3.45,
+    "fixtures": [
+     {
+      "kind": "wc",
+      "x": 5.76,
+      "y": 0.11,
+      "w": 0.42,
+      "h": 0.67,
+      "turn": false
+     },
+     {
+      "kind": "sink",
+      "x": 6.225,
+      "y": 0.11,
+      "w": 0.5,
+      "h": 0.46,
+      "turn": false
+     }
+    ]
+   },
+   {
+    "id": 4,
+    "type": "child",
+    "x": 7.3,
+    "y": 0,
+    "w": 3.7,
+    "h": 3.45,
+    "fixtures": [
+     {
+      "kind": "bed",
+      "x": 9.94,
+      "y": 1.32,
+      "w": 0.95,
+      "h": 2.02,
+      "turn": false
+     },
+     {
+      "kind": "cabinet",
+      "x": 7.41,
+      "y": 0.11,
+      "w": 1.05,
+      "h": 0.56,
+      "turn": false
+     },
+     {
+      "kind": "desk",
+      "x": 7.41,
+      "y": 1.225,
+      "w": 0.52,
+      "h": 1,
+      "turn": true
+     }
+    ]
+   },
+   {
+    "id": 5,
+    "type": "hall",
+    "x": 0,
+    "y": 3.45,
+    "w": 11,
+    "h": 1.25,
+    "fixtures": []
+   },
+   {
+    "id": 6,
+    "type": "living",
+    "x": 0,
+    "y": 4.7,
+    "w": 4.55,
+    "h": 5.3,
+    "fixtures": [
+     {
+      "kind": "kitchen",
+      "x": 1.79,
+      "y": 9.27,
+      "w": 2.65,
+      "h": 0.62,
+      "turn": false
+     },
+     {
+      "kind": "sofa",
+      "x": 2.24,
+      "y": 7.93,
+      "w": 2.2,
+      "h": 0.92,
+      "turn": false
+     },
+     {
+      "kind": "table",
+      "x": 0.11,
+      "y": 9.12,
+      "w": 1.32,
+      "h": 0.77,
+      "turn": false
+     }
+    ]
+   },
+   {
+    "id": 7,
+    "type": "entry",
+    "x": 4.55,
+    "y": 7.4,
+    "w": 2,
+    "h": 2.6,
+    "fixtures": [
+     {
+      "kind": "cabinet",
+      "x": 6.01,
+      "y": 8.84,
+      "w": 0.43,
+      "h": 1.05,
+      "turn": true
+     }
+    ]
+   },
+   {
+    "id": 8,
+    "type": "utility",
+    "x": 6.55,
+    "y": 4.7,
+    "w": 1.5,
+    "h": 2.7,
+    "fixtures": [
+     {
+      "kind": "utility",
+      "x": 7.32,
+      "y": 6.57,
+      "w": 0.62,
+      "h": 0.72,
+      "turn": true
+     },
+     {
+      "kind": "cabinet",
+      "x": 7.5,
+      "y": 4.81,
+      "w": 0.44,
+      "h": 0.9,
+      "turn": true
+     }
+    ],
+    "name": "Котельная"
+   },
+   {
+    "id": 9,
+    "type": "store",
+    "x": 6.55,
+    "y": 7.4,
+    "w": 1.5,
+    "h": 2.6,
+    "fixtures": [
+     {
+      "kind": "cabinet",
+      "x": 7.51,
+      "y": 7.51,
+      "w": 0.43,
+      "h": 1.05,
+      "turn": true
+     }
+    ]
+   },
+   {
+    "id": 10,
+    "type": "child",
+    "x": 8.05,
+    "y": 4.7,
+    "w": 2.95,
+    "h": 5.3,
+    "fixtures": [
+     {
+      "kind": "bed",
+      "x": 8.16,
+      "y": 7.87,
+      "w": 0.95,
+      "h": 2.02,
+      "turn": false
+     },
+     {
+      "kind": "cabinet",
+      "x": 9.84,
+      "y": 4.81,
+      "w": 1.05,
+      "h": 0.56,
+      "turn": false
+     },
+     {
+      "kind": "desk",
+      "x": 8.16,
+      "y": 5.83,
+      "w": 0.52,
+      "h": 1,
+      "turn": true
+     }
+    ]
+   },
+   {
+    "id": 11,
+    "type": "hall",
+    "x": 4.55,
+    "y": 4.7,
+    "w": 2,
+    "h": 2.7,
+    "fixtures": []
+   }
+  ],
+  "entrySide": "bottom",
+  "source": "Дома ЭФТ",
+  "number": 41,
+  "height": 2.5,
+  "doors": [
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 10,
+     "side": "bottom"
+    },
+    "start": 4.792,
+    "w": 0.9,
+    "entrance": true,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 3.45,
+     "side": "bottom"
+    },
+    "start": 7.9248,
+    "w": 0.86,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 3.45,
+     "side": "bottom"
+    },
+    "start": 0.5478,
+    "w": 0.86,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 4.7,
+     "side": "top"
+    },
+    "start": 8.5098,
+    "w": 0.86,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 6.55,
+     "side": "right"
+    },
+    "start": 5.1048,
+    "w": 0.86,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 6.55,
+     "side": "right"
+    },
+    "start": 7.7828,
+    "w": 0.86,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 3.45,
+     "side": "top"
+    },
+    "start": 5.8238,
+    "w": 0.86,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 7.4,
+     "side": "top"
+    },
+    "start": 4.71,
+    "w": 0.86,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 3.35,
+     "side": "right"
+    },
+    "start": 0.61,
+    "w": 0.84,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 0,
+     "side": "right"
+    },
+    "start": 6.9,
+    "w": 0.9,
+    "patio": true,
+    "entrance": true,
+    "reverse": false
+   }
+  ],
+  "windows": [
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 0,
+     "side": "left"
+    },
+    "start": 1.164,
+    "w": 1.2,
+    "height": 1200
+   },
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 0,
+     "side": "top"
+    },
+    "start": 8.594,
+    "w": 1.2,
+    "height": 1200
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 11,
+     "side": "right"
+    },
+    "start": 6.826,
+    "w": 1.2,
+    "height": 1200
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 0,
+     "side": "left"
+    },
+    "start": 5.15,
+    "w": 1.2,
+    "height": 1200
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 0,
+     "side": "left"
+    },
+    "start": 8.35,
+    "w": 1.2,
+    "height": 1200
+   }
+  ],
+  "connected": 11,
+  "decks": [
+   {
+    "kind": "terrace",
+    "x": -2.1,
+    "y": 4.7,
+    "w": 2.1,
+    "h": 5.3,
+    "side": "left"
+   },
+   {
+    "kind": "porch",
+    "x": 4.55,
+    "y": 10,
+    "w": 2,
+    "h": 1.35,
+    "side": "bottom"
+   }
+  ],
+  "measures": [],
+  "cuts": [
+   {
+    "vertical": false,
+    "fixed": 4.7,
+    "a": 0,
+    "b": 4.55
+   },
+   {
+    "vertical": true,
+    "fixed": 4.55,
+    "a": 4.7,
+    "b": 7.4
+   },
+   {
+    "vertical": false,
+    "fixed": 4.7,
+    "a": 4.55,
+    "b": 6.55
+   }
+  ],
+  "id": "family",
+  "entry": 7,
+  "summary": [
+   "Мастер-спальня",
+   "С/у спальни",
+   "Гостевой санузел",
+   "Детская",
+   "Холл",
+   "Кухня-гостиная",
+   "Тамбур",
+   "Котельная",
+   "Кладовая",
+   "Детская",
+   "Холл"
+  ]
+ },
+ "pine": {
+  "title": "Сосновый",
+  "w": 12,
+  "d": 8,
+  "area": 96,
+  "rooms": [
+   {
+    "id": 1,
+    "type": "living",
+    "x": 0,
+    "y": 0,
+    "w": 5,
+    "h": 8,
+    "fixtures": [
+     {
+      "kind": "kitchen",
+      "x": 0.11,
+      "y": 0.11,
+      "w": 2.65,
+      "h": 0.62,
+      "turn": false
+     },
+     {
+      "kind": "sofa",
+      "x": 0.11,
+      "y": 6.97,
+      "w": 2.2,
+      "h": 0.92,
+      "turn": false
+     },
+     {
+      "kind": "table",
+      "x": 4.12,
+      "y": 6.57,
+      "w": 0.77,
+      "h": 1.32,
+      "turn": true
+     },
+     {
+      "kind": "tv",
+      "x": 0.11,
+      "y": 1.7425,
+      "w": 0.34,
+      "h": 1.25,
+      "turn": true
+     }
+    ]
+   },
+   {
+    "id": 2,
+    "type": "laundry",
+    "x": 5,
+    "y": 0,
+    "w": 1.65,
+    "h": 2.35,
+    "fixtures": [
+     {
+      "kind": "washer",
+      "x": 5.92,
+      "y": 0.11,
+      "w": 0.62,
+      "h": 0.63,
+      "turn": false
+     },
+     {
+      "kind": "cabinet",
+      "x": 6.04,
+      "y": 1.24,
+      "w": 0.5,
+      "h": 1,
+      "turn": true
+     }
+    ],
+    "name": "Постирочная"
+   },
+   {
+    "id": 3,
+    "type": "entry",
+    "x": 6.65,
+    "y": 0,
+    "w": 2.65,
+    "h": 2.35,
+    "fixtures": [
+     {
+      "kind": "cabinet",
+      "x": 8.14,
+      "y": 0.11,
+      "w": 1.05,
+      "h": 0.43,
+      "turn": false
+     }
+    ]
+   },
+   {
+    "id": 4,
+    "type": "bath",
+    "x": 9.3,
+    "y": 0,
+    "w": 2.7,
+    "h": 2.35,
+    "fixtures": [
+     {
+      "kind": "shower",
+      "x": 9.41,
+      "y": 0.11,
+      "w": 0.88,
+      "h": 0.88,
+      "turn": false
+     },
+     {
+      "kind": "wc",
+      "x": 10.44,
+      "y": 0.11,
+      "w": 0.42,
+      "h": 0.67,
+      "turn": false
+     },
+     {
+      "kind": "sink",
+      "x": 11.39,
+      "y": 0.11,
+      "w": 0.5,
+      "h": 0.46,
+      "turn": false
+     }
+    ]
+   },
+   {
+    "id": 5,
+    "type": "hall",
+    "x": 5,
+    "y": 2.35,
+    "w": 7,
+    "h": 1.25,
+    "fixtures": []
+   },
+   {
+    "id": 6,
+    "type": "guest",
+    "x": 5,
+    "y": 3.6,
+    "w": 3.45,
+    "h": 4.4,
+    "fixtures": [
+     {
+      "kind": "bed",
+      "x": 5.11,
+      "y": 5.87,
+      "w": 0.95,
+      "h": 2.02,
+      "turn": false
+     },
+     {
+      "kind": "cabinet",
+      "x": 5.11,
+      "y": 3.71,
+      "w": 1.05,
+      "h": 0.56,
+      "turn": false
+     }
+    ]
+   },
+   {
+    "id": 7,
+    "type": "bed",
+    "x": 8.45,
+    "y": 3.6,
+    "w": 3.55,
+    "h": 4.4,
+    "fixtures": [
+     {
+      "kind": "bed",
+      "x": 8.56,
+      "y": 5.87,
+      "w": 1.55,
+      "h": 2.02,
+      "turn": false
+     },
+     {
+      "kind": "cabinet",
+      "x": 10.49,
+      "y": 3.71,
+      "w": 1.4,
+      "h": 0.56,
+      "turn": false
+     }
+    ]
+   }
+  ],
+  "entrySide": "top",
+  "source": "Дома ЭФТ",
+  "number": 42,
+  "height": 2.5,
+  "doors": [
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 0,
+     "side": "top"
+    },
+    "start": 7.035,
+    "w": 0.9,
+    "entrance": true,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 2.35,
+     "side": "bottom"
+    },
+    "start": 7.0438,
+    "w": 0.86,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 5,
+     "side": "right"
+    },
+    "start": 2.4358,
+    "w": 0.86,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 5,
+     "side": "left"
+    },
+    "start": 4.3788,
+    "w": 0.86,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 3.6,
+     "side": "top"
+    },
+    "start": 9.0418,
+    "w": 0.86,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 2.35,
+     "side": "top"
+    },
+    "start": 9.7048,
+    "w": 0.86,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 5,
+     "side": "right"
+    },
+    "start": 0.3278,
+    "w": 0.86,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 0,
+     "side": "right"
+    },
+    "start": 3.55,
+    "w": 0.9,
+    "patio": true,
+    "entrance": true,
+    "reverse": false
+   }
+  ],
+  "windows": [
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 8,
+     "side": "bottom"
+    },
+    "start": 6.164,
+    "w": 1.2,
+    "height": 1200
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 12,
+     "side": "right"
+    },
+    "start": 5.258,
+    "w": 1.2,
+    "height": 1200
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 0,
+     "side": "left"
+    },
+    "start": 1.325,
+    "w": 1.2,
+    "height": 1200
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 0,
+     "side": "left"
+    },
+    "start": 5.475,
+    "w": 1.2,
+    "height": 1200
+   }
+  ],
+  "connected": 7,
+  "decks": [
+   {
+    "kind": "terrace",
+    "x": -2.1,
+    "y": 0.875,
+    "w": 2.1,
+    "h": 6.25,
+    "side": "left"
+   },
+   {
+    "kind": "porch",
+    "x": 6.65,
+    "y": -1.35,
+    "w": 2.1,
+    "h": 1.35,
+    "side": "top"
+   }
+  ],
+  "measures": [],
+  "cuts": [],
+  "id": "pine",
+  "entry": 3,
+  "summary": [
+   "Кухня-гостиная",
+   "Постирочная",
+   "Тамбур",
+   "Санузел",
+   "Холл",
+   "Гостевая",
+   "Спальня"
+  ]
+ },
+ "courtyard": {
+  "title": "Внутренний двор",
+  "w": 12,
+  "d": 11,
+  "area": 100.32,
+  "rooms": [
+   {
+    "id": 1,
+    "type": "living",
+    "x": 0,
+    "y": 0,
+    "w": 3.8,
+    "h": 11,
+    "fixtures": [
+     {
+      "kind": "kitchen",
+      "x": 0.11,
+      "y": 0.11,
+      "w": 2.65,
+      "h": 0.62,
+      "turn": false
+     },
+     {
+      "kind": "sofa",
+      "x": 0.11,
+      "y": 9.97,
+      "w": 2.2,
+      "h": 0.92,
+      "turn": false
+     },
+     {
+      "kind": "table",
+      "x": 2.92,
+      "y": 4.84,
+      "w": 0.77,
+      "h": 1.32,
+      "turn": true
+     },
+     {
+      "kind": "tv",
+      "x": 0.11,
+      "y": 2.4925,
+      "w": 0.34,
+      "h": 1.25,
+      "turn": true
+     }
+    ]
+   },
+   {
+    "id": 2,
+    "type": "bath",
+    "x": 3.8,
+    "y": 0,
+    "w": 1.6,
+    "h": 2.4,
+    "fixtures": [
+     {
+      "kind": "shower",
+      "x": 4.41,
+      "y": 1.41,
+      "w": 0.88,
+      "h": 0.88,
+      "turn": true
+     },
+     {
+      "kind": "wc",
+      "x": 4.87,
+      "y": 0.11,
+      "w": 0.42,
+      "h": 0.67,
+      "turn": false
+     },
+     {
+      "kind": "sink",
+      "x": 3.91,
+      "y": 1.79,
+      "w": 0.46,
+      "h": 0.5,
+      "turn": true
+     }
+    ]
+   },
+   {
+    "id": 3,
+    "type": "entry",
+    "x": 5.4,
+    "y": 0,
+    "w": 1.4,
+    "h": 2.4,
+    "fixtures": []
+   },
+   {
+    "id": 4,
+    "type": "utility",
+    "x": 6.8,
+    "y": 0,
+    "w": 1.4,
+    "h": 2.4,
+    "fixtures": [
+     {
+      "kind": "utility",
+      "x": 7.47,
+      "y": 1.57,
+      "w": 0.62,
+      "h": 0.72,
+      "turn": true
+     },
+     {
+      "kind": "cabinet",
+      "x": 6.91,
+      "y": 1.39,
+      "w": 0.44,
+      "h": 0.9,
+      "turn": true
+     }
+    ],
+    "name": "Котельная"
+   },
+   {
+    "id": 5,
+    "type": "hall",
+    "x": 3.8,
+    "y": 2.4,
+    "w": 4.4,
+    "h": 1.4,
+    "fixtures": []
+   },
+   {
+    "id": 6,
+    "type": "hall",
+    "x": 8.2,
+    "y": 0,
+    "w": 1.15,
+    "h": 5.6,
+    "fixtures": []
+   },
+   {
+    "id": 7,
+    "type": "child",
+    "x": 9.35,
+    "y": 0,
+    "w": 2.65,
+    "h": 5.6,
+    "fixtures": [
+     {
+      "kind": "bed",
+      "x": 9.46,
+      "y": 3.47,
+      "w": 0.95,
+      "h": 2.02,
+      "turn": false
+     },
+     {
+      "kind": "cabinet",
+      "x": 9.46,
+      "y": 0.11,
+      "w": 1.05,
+      "h": 0.56,
+      "turn": false
+     },
+     {
+      "kind": "desk",
+      "x": 9.46,
+      "y": 2.3,
+      "w": 0.52,
+      "h": 1,
+      "turn": true
+     }
+    ]
+   },
+   {
+    "id": 8,
+    "type": "bed",
+    "x": 8.2,
+    "y": 5.6,
+    "w": 3.8,
+    "h": 5.4,
+    "fixtures": [
+     {
+      "kind": "bed",
+      "x": 8.31,
+      "y": 8.87,
+      "w": 1.55,
+      "h": 2.02,
+      "turn": false
+     },
+     {
+      "kind": "cabinet",
+      "x": 9.4,
+      "y": 5.71,
+      "w": 1.4,
+      "h": 0.56,
+      "turn": false
+     }
+    ]
+   }
+  ],
+  "entrySide": "top",
+  "source": "Дома ЭФТ",
+  "court": [
+   3.8,
+   8.2,
+   3.8
+  ],
+  "number": 43,
+  "height": 2.5,
+  "doors": [
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 0,
+     "side": "bottom"
+    },
+    "start": 5.51,
+    "w": 0.9,
+    "entrance": true,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 2.4,
+     "side": "bottom"
+    },
+    "start": 5.5188,
+    "w": 0.86,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 8.2,
+     "side": "right"
+    },
+    "start": 2.5188,
+    "w": 0.86,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 3.8,
+     "side": "right"
+    },
+    "start": 2.5188,
+    "w": 0.86,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 9.35,
+     "side": "left"
+    },
+    "start": 1.0428,
+    "w": 0.86,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 3.8,
+     "side": "right"
+    },
+    "start": 0.3388,
+    "w": 0.86,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 6.8,
+     "side": "right"
+    },
+    "start": 0.3388,
+    "w": 0.86,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 5.6,
+     "side": "top"
+    },
+    "start": 8.2638,
+    "w": 0.86,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 0,
+     "side": "right"
+    },
+    "start": 5.05,
+    "w": 0.9,
+    "patio": true,
+    "entrance": true,
+    "reverse": false
+   }
+  ],
+  "windows": [
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 12,
+     "side": "right"
+    },
+    "start": 2.282,
+    "w": 1.2,
+    "height": 1200
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 12,
+     "side": "right"
+    },
+    "start": 7.778,
+    "w": 1.2,
+    "height": 1200
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 0,
+     "side": "left"
+    },
+    "start": 2.825,
+    "w": 1.2,
+    "height": 1200
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 0,
+     "side": "left"
+    },
+    "start": 6.975,
+    "w": 1.2,
+    "height": 1200
+   }
+  ],
+  "connected": 8,
+  "decks": [
+   {
+    "kind": "terrace",
+    "x": -2.1,
+    "y": 2.375,
+    "w": 2.1,
+    "h": 6.25,
+    "side": "left"
+   },
+   {
+    "kind": "porch",
+    "x": 5.4,
+    "y": -1.35,
+    "w": 1.4,
+    "h": 1.35,
+    "side": "top"
+   }
+  ],
+  "measures": [],
+  "cuts": [],
+  "outward": true,
+  "id": "courtyard",
+  "entry": 3,
+  "summary": [
+   "Кухня-гостиная",
+   "Санузел",
+   "Тамбур",
+   "Котельная",
+   "Холл",
+   "Холл",
+   "Детская",
+   "Спальня"
+  ]
+ },
+ "rodnik": {
+  "title": "Баня «Родник»",
+  "w": 6,
+  "d": 3,
+  "area": 18,
+  "rooms": [
+   {
+    "id": 1,
+    "type": "lounge",
+    "x": 0,
+    "y": 0,
+    "w": 2,
+    "h": 3,
+    "fixtures": [
+     {
+      "kind": "table",
+      "x": 0.11,
+      "y": 2.29,
+      "w": 0.9,
+      "h": 0.6,
+      "turn": false
+     }
+    ]
+   },
+   {
+    "id": 2,
+    "type": "shower",
+    "x": 2,
+    "y": 0,
+    "w": 1,
+    "h": 1.45,
+    "fixtures": [
+     {
+      "kind": "shower",
+      "levelEntry": true,
+      "x": 2.11,
+      "y": 0.12,
+      "w": 0.78,
+      "h": 0.78
+     }
+    ]
+   },
+   {
+    "id": 3,
+    "type": "wc",
+    "x": 3,
+    "y": 0,
+    "w": 1,
+    "h": 1.45,
+    "fixtures": [
+     {
+      "kind": "wc",
+      "x": 3.11,
+      "y": 0.11,
+      "w": 0.67,
+      "h": 0.42,
+      "turn": true
+     }
+    ]
+   },
+   {
+    "id": 4,
+    "type": "entry",
+    "x": 2,
+    "y": 1.45,
+    "w": 2,
+    "h": 1.55,
+    "fixtures": []
+   },
+   {
+    "id": 5,
+    "type": "sauna",
+    "x": 4,
+    "y": 0,
+    "w": 2,
+    "h": 3,
+    "fixtures": [
+     {
+      "kind": "cabinet",
+      "x": 4.11,
+      "y": 0.11,
+      "w": 1.55,
+      "h": 0.62,
+      "turn": false
+     },
+     {
+      "kind": "utility",
+      "x": 5.37,
+      "y": 1.24,
+      "w": 0.52,
+      "h": 0.52,
+      "turn": true
+     }
+    ]
+   }
+  ],
+  "entrySide": "bottom",
+  "source": "Бани",
+  "number": 44,
+  "height": 2.5,
+  "doors": [
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 3,
+     "side": "top"
+    },
+    "start": 2.242,
+    "w": 0.9,
+    "entrance": true,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 2,
+     "side": "right"
+    },
+    "start": 1.6018,
+    "w": 0.86,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 4,
+     "side": "left"
+    },
+    "start": 1.6018,
+    "w": 0.86,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 2,
+     "side": "right"
+    },
+    "start": 0.1298,
+    "w": 0.86,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 1.45,
+     "side": "top"
+    },
+    "start": 3.0308,
+    "w": 0.86,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 0,
+     "side": "right"
+    },
+    "start": 0.29,
+    "w": 0.9,
+    "patio": true,
+    "entrance": true,
+    "reverse": false
+   }
+  ],
+  "windows": [
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 0,
+     "side": "top"
+    },
+    "start": 0.4,
+    "w": 1.2,
+    "height": 1200
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 0,
+     "side": "left"
+    },
+    "start": 1.35,
+    "w": 1.2,
+    "height": 1200
+   }
+  ],
+  "connected": 5,
+  "decks": [
+   {
+    "kind": "terrace",
+    "x": -2.1,
+    "y": 0,
+    "w": 2.1,
+    "h": 3,
+    "side": "left"
+   },
+   {
+    "kind": "porch",
+    "x": 2,
+    "y": 3,
+    "w": 2,
+    "h": 1.35,
+    "side": "bottom"
+   }
+  ],
+  "measures": [],
+  "id": "rodnik",
+  "entry": 4,
+  "cuts": [],
+  "outward": true,
+  "summary": [
+   "Комната отдыха",
+   "Душевая",
+   "Гостевой санузел",
+   "Тамбур",
+   "Парная"
+  ]
+ },
+ "bathhouse": {
+  "title": "Баня «Тихий вечер»",
+  "w": 4,
+  "d": 7,
+  "area": 28,
+  "rooms": [
+   {
+    "id": 1,
+    "type": "sauna",
+    "x": 0,
+    "y": 0,
+    "w": 2.2,
+    "h": 2.5,
+    "fixtures": [
+     {
+      "kind": "utility",
+      "x": 0.11,
+      "y": 0.11,
+      "w": 0.52,
+      "h": 0.52,
+      "turn": false
+     }
+    ]
+   },
+   {
+    "id": 2,
+    "type": "shower",
+    "x": 2.2,
+    "y": 0,
+    "w": 1.8,
+    "h": 2.5,
+    "fixtures": [
+     {
+      "kind": "shower",
+      "x": 3.11,
+      "y": 0.11,
+      "w": 0.78,
+      "h": 0.78,
+      "turn": false
+     }
+    ]
+   },
+   {
+    "id": 3,
+    "type": "entry",
+    "x": 0,
+    "y": 2.5,
+    "w": 2.45,
+    "h": 1.5,
+    "fixtures": [
+     {
+      "kind": "cabinet",
+      "x": 1.29,
+      "y": 2.61,
+      "w": 1.05,
+      "h": 0.43,
+      "turn": false
+     }
+    ]
+   },
+   {
+    "id": 4,
+    "type": "wc",
+    "x": 2.45,
+    "y": 2.5,
+    "w": 1.55,
+    "h": 1.5,
+    "fixtures": [
+     {
+      "kind": "wc",
+      "x": 2.56,
+      "y": 2.61,
+      "w": 0.67,
+      "h": 0.42,
+      "turn": true
+     },
+     {
+      "kind": "sink",
+      "x": 3.39,
+      "y": 2.61,
+      "w": 0.5,
+      "h": 0.46,
+      "turn": false
+     }
+    ]
+   },
+   {
+    "id": 5,
+    "type": "lounge",
+    "x": 0,
+    "y": 4,
+    "w": 4,
+    "h": 3,
+    "fixtures": [
+     {
+      "kind": "sofa",
+      "x": 1.6,
+      "y": 4.11,
+      "w": 0.8,
+      "h": 1.7,
+      "turn": true
+     },
+     {
+      "kind": "table",
+      "x": 3.29,
+      "y": 5.99,
+      "w": 0.6,
+      "h": 0.9,
+      "turn": true
+     }
+    ]
+   }
+  ],
+  "entrySide": "bottom",
+  "source": "Бани",
+  "number": 45,
+  "height": 2.5,
+  "doors": [
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 7,
+     "side": "bottom"
+    },
+    "start": 0.682,
+    "w": 0.9,
+    "entrance": true,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 4,
+     "side": "top"
+    },
+    "start": 0.3498,
+    "w": 0.86,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 2.5,
+     "side": "bottom"
+    },
+    "start": 0.2948,
+    "w": 0.86,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 4,
+     "side": "top"
+    },
+    "start": 2.6018,
+    "w": 0.86,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 2.2,
+     "side": "right"
+    },
+    "start": 0.3608,
+    "w": 0.86,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 4,
+     "side": "left"
+    },
+    "start": 4.29,
+    "w": 0.9,
+    "patio": true,
+    "entrance": true,
+    "reverse": false
+   }
+  ],
+  "windows": [
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 4,
+     "side": "right"
+    },
+    "start": 5.35,
+    "w": 1.2,
+    "height": 1200
+   }
+  ],
+  "connected": 5,
+  "decks": [
+   {
+    "kind": "terrace",
+    "x": 4,
+    "y": 4,
+    "w": 2.1,
+    "h": 3,
+    "side": "right"
+   },
+   {
+    "kind": "porch",
+    "x": 0.082,
+    "y": 7,
+    "w": 2.1,
+    "h": 1.35,
+    "side": "bottom"
+   }
+  ],
+  "measures": [],
+  "id": "bathhouse",
+  "entry": 5,
+  "cuts": [],
+  "summary": [
+   "Парная",
+   "Душевая",
+   "Тамбур",
+   "Гостевой санузел",
+   "Комната отдыха"
+  ]
+ },
+ "sauna-terrace": {
+  "title": "Баня «Берег»",
+  "w": 8,
+  "d": 6,
+  "area": 48,
+  "rooms": [
+   {
+    "id": 1,
+    "type": "sauna",
+    "x": 0,
+    "y": 0,
+    "w": 3.2,
+    "h": 2.65,
+    "fixtures": [
+     {
+      "kind": "cabinet",
+      "x": 0.11,
+      "y": 0.11,
+      "w": 1.55,
+      "h": 0.62,
+      "turn": false
+     },
+     {
+      "kind": "utility",
+      "x": 2.57,
+      "y": 0.11,
+      "w": 0.52,
+      "h": 0.52,
+      "turn": false
+     }
+    ]
+   },
+   {
+    "id": 2,
+    "type": "shower",
+    "x": 3.2,
+    "y": 0,
+    "w": 2.6,
+    "h": 2.65,
+    "fixtures": [
+     {
+      "kind": "shower",
+      "x": 3.31,
+      "y": 0.11,
+      "w": 0.78,
+      "h": 0.78,
+      "turn": false
+     }
+    ]
+   },
+   {
+    "id": 3,
+    "type": "wc",
+    "x": 5.8,
+    "y": 0,
+    "w": 2.2,
+    "h": 2.65,
+    "fixtures": [
+     {
+      "kind": "wc",
+      "x": 5.91,
+      "y": 0.11,
+      "w": 0.42,
+      "h": 0.67,
+      "turn": false
+     },
+     {
+      "kind": "sink",
+      "x": 6.65,
+      "y": 0.11,
+      "w": 0.5,
+      "h": 0.46,
+      "turn": false
+     }
+    ]
+   },
+   {
+    "id": 4,
+    "type": "lounge",
+    "x": 0,
+    "y": 2.65,
+    "w": 8,
+    "h": 3.35,
+    "fixtures": [
+     {
+      "kind": "sofa",
+      "x": 1.63,
+      "y": 2.76,
+      "w": 1.7,
+      "h": 0.8,
+      "turn": false
+     },
+     {
+      "kind": "table",
+      "x": 7.29,
+      "y": 4.99,
+      "w": 0.6,
+      "h": 0.9,
+      "turn": true
+     }
+    ]
+   }
+  ],
+  "entrySide": "bottom",
+  "source": "Бани",
+  "number": 46,
+  "height": 2.5,
+  "doors": [
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 6,
+     "side": "bottom"
+    },
+    "start": 1.562,
+    "w": 0.9,
+    "entrance": true,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 2.65,
+     "side": "bottom"
+    },
+    "start": 0.5148,
+    "w": 0.86,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 2.65,
+     "side": "top"
+    },
+    "start": 3.5828,
+    "w": 0.86,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 2.65,
+     "side": "top"
+    },
+    "start": 6.0948,
+    "w": 0.86,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 8,
+     "side": "left"
+    },
+    "start": 2.94,
+    "w": 0.9,
+    "patio": true,
+    "entrance": true,
+    "reverse": false
+   }
+  ],
+  "windows": [
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 8,
+     "side": "right"
+    },
+    "start": 4.35,
+    "w": 1.2,
+    "height": 1200
+   }
+  ],
+  "connected": 4,
+  "decks": [
+   {
+    "kind": "terrace",
+    "x": 8,
+    "y": 2.65,
+    "w": 2.1,
+    "h": 3.35,
+    "side": "right"
+   },
+   {
+    "kind": "porch",
+    "x": 0.962,
+    "y": 6,
+    "w": 2.1,
+    "h": 1.35,
+    "side": "bottom"
+   }
+  ],
+  "measures": [],
+  "id": "sauna-terrace",
+  "entry": 4,
+  "cuts": [],
+  "summary": [
+   "Парная",
+   "Душевая",
+   "Гостевой санузел",
+   "Комната отдыха"
+  ]
+ },
+ "sauna-sosna-24": {
+  "title": "Баня «Сосна 24»",
+  "w": 6,
+  "d": 4,
+  "area": 24,
+  "rooms": [
+   {
+    "id": 1,
+    "type": "lounge",
+    "x": 0,
+    "y": 0,
+    "w": 3.4,
+    "h": 4,
+    "fixtures": [
+     {
+      "kind": "sofa",
+      "x": 1.3,
+      "y": 0.11,
+      "w": 0.8,
+      "h": 1.7,
+      "turn": true
+     },
+     {
+      "kind": "table",
+      "x": 2.39,
+      "y": 3.29,
+      "w": 0.9,
+      "h": 0.6,
+      "turn": false
+     }
+    ]
+   },
+   {
+    "id": 2,
+    "type": "sauna",
+    "x": 3.4,
+    "y": 0,
+    "w": 2.6,
+    "h": 2.1,
+    "fixtures": [
+     {
+      "kind": "cabinet",
+      "x": 4.34,
+      "y": 0.11,
+      "w": 1.55,
+      "h": 0.62,
+      "turn": false
+     },
+     {
+      "kind": "utility",
+      "x": 5.37,
+      "y": 0.79,
+      "w": 0.52,
+      "h": 0.52,
+      "turn": true
+     }
+    ]
+   },
+   {
+    "id": 3,
+    "type": "shower",
+    "x": 3.4,
+    "y": 2.1,
+    "w": 2.6,
+    "h": 1.9,
+    "fixtures": [
+     {
+      "kind": "shower",
+      "x": 4.31,
+      "y": 2.21,
+      "w": 0.78,
+      "h": 0.78,
+      "turn": false
+     }
+    ]
+   }
+  ],
+  "entrySide": "bottom",
+  "source": "Бани",
+  "number": 47,
+  "height": 2.5,
+  "doors": [
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 4,
+     "side": "bottom"
+    },
+    "start": 0.55,
+    "w": 0.9,
+    "entrance": true,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 3.4,
+     "side": "right"
+    },
+    "start": 0.2728,
+    "w": 0.86,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 3.4,
+     "side": "right"
+    },
+    "start": 2.3288,
+    "w": 0.86,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 0,
+     "side": "right"
+    },
+    "start": 0.29,
+    "w": 0.9,
+    "patio": true,
+    "entrance": true,
+    "reverse": false
+   }
+  ],
+  "windows": [
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 0,
+     "side": "left"
+    },
+    "start": 2.35,
+    "w": 1.2,
+    "height": 1200
+   }
+  ],
+  "connected": 3,
+  "decks": [
+   {
+    "kind": "terrace",
+    "x": -2.1,
+    "y": 0,
+    "w": 2.1,
+    "h": 4,
+    "side": "left"
+   },
+   {
+    "kind": "porch",
+    "x": 0,
+    "y": 4,
+    "w": 2.1,
+    "h": 1.35,
+    "side": "bottom"
+   }
+  ],
+  "measures": [],
+  "id": "sauna-sosna-24",
+  "entry": 1,
+  "cuts": [],
+  "summary": [
+   "Комната отдыха",
+   "Парная",
+   "Душевая"
+  ]
+ },
+ "sauna-taiga-24": {
+  "title": "Баня «Тайга 24»",
+  "w": 6,
+  "d": 4,
+  "area": 24,
+  "rooms": [
+   {
+    "id": 1,
+    "type": "lounge",
+    "x": 0,
+    "y": 0,
+    "w": 3,
+    "h": 4,
+    "fixtures": [
+     {
+      "kind": "sofa",
+      "x": 1.19,
+      "y": 3.09,
+      "w": 1.7,
+      "h": 0.8,
+      "turn": false
+     },
+     {
+      "kind": "table",
+      "x": 0.11,
+      "y": 3.29,
+      "w": 0.9,
+      "h": 0.6,
+      "turn": false
+     }
+    ]
+   },
+   {
+    "id": 2,
+    "type": "shower",
+    "x": 3,
+    "y": 0,
+    "w": 1.6,
+    "h": 1.85,
+    "fixtures": [
+     {
+      "kind": "shower",
+      "x": 3.75,
+      "y": 1.08,
+      "w": 0.72,
+      "h": 0.7
+     }
+    ]
+   },
+   {
+    "id": 3,
+    "type": "wc",
+    "x": 4.6,
+    "y": 0,
+    "w": 1.4,
+    "h": 1.85,
+    "fixtures": [
+     {
+      "kind": "wc",
+      "x": 5.22,
+      "y": 1.32,
+      "w": 0.67,
+      "h": 0.42,
+      "turn": true
+     },
+     {
+      "kind": "sink",
+      "x": 4.71,
+      "y": 1.24,
+      "w": 0.46,
+      "h": 0.5,
+      "turn": true
+     }
+    ]
+   },
+   {
+    "id": 4,
+    "type": "sauna",
+    "x": 3,
+    "y": 1.85,
+    "w": 3,
+    "h": 2.15,
+    "fixtures": [
+     {
+      "kind": "cabinet",
+      "x": 4.34,
+      "y": 1.96,
+      "w": 1.55,
+      "h": 0.62,
+      "turn": false
+     },
+     {
+      "kind": "utility",
+      "x": 5.37,
+      "y": 2.665,
+      "w": 0.52,
+      "h": 0.52,
+      "turn": true
+     }
+    ]
+   }
+  ],
+  "entrySide": "left",
+  "source": "Бани",
+  "number": 48,
+  "height": 2.5,
+  "doors": [
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 0,
+     "side": "left"
+    },
+    "start": 0.682,
+    "w": 0.9,
+    "entrance": true,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 3,
+     "side": "right"
+    },
+    "start": 2.1338,
+    "w": 0.86,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 3,
+     "side": "right"
+    },
+    "start": 0.075,
+    "w": 0.86,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": true,
+     "fixed": 4.6,
+     "side": "right"
+    },
+    "start": 0.075,
+    "w": 0.86,
+    "reverse": false
+   },
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 0,
+     "side": "bottom"
+    },
+    "start": 0.29,
+    "w": 0.9,
+    "patio": true,
+    "entrance": true,
+    "reverse": false
+   }
+  ],
+  "windows": [
+   {
+    "edge": {
+     "vertical": false,
+     "fixed": 0,
+     "side": "top"
+    },
+    "start": 1.35,
+    "w": 1.2,
+    "height": 1200
+   }
+  ],
+  "connected": 4,
+  "decks": [
+   {
+    "kind": "terrace",
+    "x": 0,
+    "y": -2.1,
+    "w": 3,
+    "h": 2.1,
+    "side": "top"
+   },
+   {
+    "kind": "porch",
+    "x": -1.35,
+    "y": 0.082,
+    "w": 1.35,
+    "h": 2.1,
+    "side": "left"
+   }
+  ],
+  "measures": [],
+  "id": "sauna-taiga-24",
+  "entry": 1,
+  "cuts": [],
+  "summary": [
+   "Комната отдыха",
+   "Душевая",
+   "Гостевой санузел",
+   "Парная"
+  ]
+ }
+}

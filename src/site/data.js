@@ -1,3 +1,4 @@
+import { catalogProject } from './catalog-plans.js';
 import { residentialProjects } from './residential.js';
 import { referenceProjects } from './referenceProjects.js';
 import { cabinProjects } from './cabinProjects.js';
@@ -11,7 +12,7 @@ export const projectCategories = [
     description: 'Продуманные пространства для постоянной жизни — от компактного дома до семейной резиденции.',
     projects: [
       ...quotedResidentialProjects,
-      ...featuredProjects,
+      ...featuredProjects.filter(h=>h.id!=='dom-14x11'),
       ...cabinProjects,
       ...referenceProjects,
       ...residentialProjects,
@@ -47,6 +48,7 @@ export const projectCategories = [
   },
 ];
 
+for (const category of projectCategories) category.projects=category.projects.map(catalogProject);
 export const houses = projectCategories.flatMap((category) =>
   category.projects.map((project) => ({ ...project, category: category.title, categoryId: category.id }))
 );

@@ -1,0 +1,200 @@
+#house-estimate {
+  scroll-margin-top: 0;
+  padding-block: clamp(38px, 5vw, 76px);
+  background: var(--graphite, #202622);
+  color: #f3efe6;
+}
+#house-estimate h2 {
+  font:
+    400 clamp(30px, 3.3vw, 58px)/1.08 Georgia,
+    serif;
+  letter-spacing: -0.045em;
+  margin: 0 0 clamp(20px, 2vw, 32px);
+}
+#house-estimate .st {
+  --line: #4f6053;
+  color-scheme: dark;
+}
+.house-card-shell .house-image.plan-preview {
+  background: #242f29;
+  padding: 54px 18px 16px;
+}
+.house-card-shell .plan-preview .eft-drawing {
+  height: 100%;
+  border-radius: 0;
+}
+.house-card-shell .card-views,
+.project-dialog .dialog-visual > .segmented {
+  background: #1a261ff2;
+  box-shadow: none;
+  border: 1px solid #647361;
+}
+.house-card-shell .card-views button,
+.project-dialog .dialog-visual > .segmented button {
+  color: #e1e9de;
+  background: transparent;
+}
+.house-card-shell .card-views button[aria-pressed='true'],
+.project-dialog .dialog-visual > .segmented button[aria-pressed='true'] {
+  background: #b6cd98;
+  color: #19251b;
+}
+.project-dialog :is(.dialog-plan, .reference-plan, .reference-plan-scroll, .dialog-visual, .floor-plan) {
+  background: #242f29;
+  color: #f3efe6;
+}
+.project-dialog .reference-plan-scroll .eft-drawing {
+  height: 100%;
+  min-height: 270px;
+}
+.project-dialog .reference-plan-scroll.is-zoomed .eft-drawing {
+  width: 180%;
+  height: 180%;
+}
+.project-dialog
+  :is(
+    .reference-plan-heading strong,
+    .reference-plan-tools a,
+    .reference-room-list li,
+    .reference-plan figcaption,
+    .reference-plan-heading span,
+    .reference-plan-heading small,
+    .dialog-info .muted,
+    .dialog-info p,
+    .spec-row span,
+    .sample-note,
+    .project-highlights,
+    .field
+  ) {
+  color: #d0dccd;
+}
+.project-dialog :is(.reference-plan-tools button, .reference-room-list li, .field select, .icon-btn) {
+  background: #354339;
+  color: #eef1e6;
+  border-color: #56695a;
+}
+.project-dialog .btn.outline:hover {
+  background: #405143;
+}
+.project-dialog .floor-plan svg rect[fill] {
+  fill: #516257;
+  stroke: #d4ddc7;
+}
+.project-dialog .floor-plan svg .plan-zones rect {
+  fill: transparent;
+}
+.project-dialog .floor-plan svg text {
+  fill: #f3efe6;
+}
+@media (max-width: 600px) {
+  #house-estimate h2 {
+    font-size: clamp(20px, 6.7vw, 32px);
+  }
+  .project-dialog .reference-plan-scroll .eft-drawing {
+    height: auto;
+  }
+  .project-dialog .reference-plan-scroll .eft-drawing svg {
+    height: auto;
+    max-height: 390px;
+  }
+  .project-dialog .reference-plan-scroll.is-zoomed .eft-drawing svg {
+    max-height: none;
+  }
+}
+.estimate-placeholder {
+  min-height: clamp(210px, 21vw, 370px);
+  color: #d0dccd;
+}
+.house-card-shell .house-open {
+  background: #1a261fed;
+  color: #eef1e6;
+}
+.project-dialog .dialog-top .wordmark small,
+.project-dialog .dialog-info .project-price span,
+.project-dialog .dialog-info .sample-note {
+  color: #c4cfc2;
+}
+.project-dialog .reference-plan .reference-plan-scroll:not(.is-zoomed) .eft-drawing {
+  height: clamp(250px, 49dvh, 590px);
+  min-height: 0;
+}
+@media (max-width: 600px) {
+  .project-dialog .reference-plan .reference-plan-scroll:not(.is-zoomed) .eft-drawing {
+    height: clamp(240px, 78vw, 380px);
+  }
+}
+#house-estimate .st-scope .send-layout {
+  color: #d3eeb2;
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  background: none;
+  cursor: pointer;
+  padding: 8px 0;
+  margin-right: 16px;
+  border: none;
+}
+#house-estimate .send-layout:disabled {
+  opacity: 0.55;
+}
+.contact-section .layout-consent {
+  display: grid;
+  gap: 10px;
+  color: #f4f6ee;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.contact-section .layout-consent small {
+  color: #cee5b6;
+  font-weight: 700;
+}
+.contact-section .layout-consent label {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  cursor: pointer;
+}
+.contact-section .layout-consent input[type='checkbox'] {
+  appearance: auto;
+  accent-color: #b8d89b;
+  flex: none;
+  width: 19px;
+  height: 19px;
+  min-height: 0;
+  padding: 0;
+  margin: 1px 0;
+}
+.project-dialog .aux-view {
+  display: grid;
+  gap: 16px;
+  margin: 0;
+  padding: 40px 16px 16px;
+  background: #242f29;
+  color: #eef4ea;
+}
+.project-dialog .aux-view img,
+.house-card-shell .house-image.plan-preview > img {
+  object-fit: contain;
+  width: 100%;
+  height: 100%;
+  max-height: 55vh;
+}
+.contact-section .sample-note button.text-link {
+  background: transparent;
+  border: 0;
+  text-decoration: underline;
+  color: #d7ecbc;
+  cursor: pointer;
+  padding: 5px 0;
+}
+@media (max-width: 600px) {
+  #house-estimate .send-layout {
+    display: block;
+    white-space: nowrap;
+  }
+  #house-estimate .st-source {
+    white-space: nowrap;
+    font-size: 11px;
+  }
+}

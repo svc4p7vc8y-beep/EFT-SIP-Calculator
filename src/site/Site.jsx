@@ -1,3 +1,4 @@
+import {views,interior} from './project-views.js';
 import { lazy, Suspense, useEffect, useState } from "react";
 import {
   ArrowDown,
@@ -18,6 +19,10 @@ import { recordPublicVisit, submitPublicIntake } from "../shared/team-api.js";
 import { formatRussianPhone, isValidRussianPhone } from "../shared/phone.js";
 import { trackLeadSubmission } from "./analytics.js";
 
+import "./studio/launcher.css";
+
+const CatalogPlan = lazy(() => import("./studio/CatalogPlan.jsx"));
+const Studio = lazy(() => import("./studio/Studio.jsx"));
 const ProjectDialog = lazy(() => import("./ProjectDialog.jsx"));
 const nav = [
   ["projects", "Проекты"],
@@ -42,7 +47,7 @@ function projectCountLabel(count) {
 }
 
 function ProjectCard({ project, onOpen, index = 0 }) {
-  const [showPlan, setShowPlan] = useState(false);
+  const [view, setView] = useState(0);
   const hasQuote = Number.isFinite(project.kitPrice) && Number.isFinite(project.assembledPrice);
   const hasPrice = typeof project.price === 'number' && Number.isFinite(project.price) && project.price > 0;
   const priceLabel = hasQuote
@@ -50,9 +55,9 @@ function ProjectCard({ project, onOpen, index = 0 }) {
     : hasPrice ? `${projectPriceFormat.format(project.price)} ₽` : 'Узнать цену';
   return (
     <div className="house-card-shell">
-    {project.planImage && <div className="card-views" role="group" aria-label={`Вид проекта ${project.name}`}>
-      {['Фасад', 'Планировка'].map((label, i) => <button key={label} aria-pressed={showPlan === Boolean(i)}
-        onClick={() => setShowPlan(Boolean(i))}>{label}</button>)}
+    {(project.planImage || project.scheme) && <div className="card-views" role="group" aria-label={`Вид проекта ${project.name}`}>
+      {views.map((label, i) => <button key={label} aria-pressed={view === i}
+        onClick={() => setView(i)}>{label}</button>)}
     </div>}
     <button
       className="house-card motion-card"
@@ -60,16 +65,13 @@ function ProjectCard({ project, onOpen, index = 0 }) {
       aria-label={`Открыть проект ${project.name}. ${priceLabel}`}
       onPointerEnter={() => import("./ProjectDialog.jsx")}
       onFocus={() => import("./ProjectDialog.jsx")}
-      onClick={() => onOpen(project)}
+      onClick={() => onOpen({...project, initialView:view})}
     >
-      <div style={{ viewTransitionName: `photo-${project.id}` }} className={showPlan ? "house-image plan-preview" : "house-image"}>
-        <img
-          loading="lazy"
-          src={asset(showPlan ? project.planImage : project.image)}
-          alt={`${showPlan ? "Планировка" : "Фасад"} проекта ${project.name}`}
-        />
+      <div style={{ viewTransitionName: `photo-${project.id}` }} className={view === 2 ? "house-image plan-preview" : view === 1 ? "house-image interior-preview" : "house-image"}>
+        {view === 2 ? project.scheme ? <img src={asset(project.scheme)} alt={"Зонирование · "+project.name}/> : <Suspense fallback={null}><CatalogPlan house={project} compact /></Suspense> :
+          <img loading="lazy" src={asset(view === 1 ? interior(project) : project.image)} alt={`${views[view]} · ${project.name}`} />}
         <span className="view-label">
-          Фасад и планировка
+          {project.scheme?"Пример зонирования":"Фасад и планировка"}
           <ArrowUpRight size={18} />
         </span>
         <span className="house-open">
@@ -214,8 +216,9 @@ function ProjectCollection({ category, expanded, onOpen, onToggle }) {
   );
 }
 
-function Contact({ cart, selection, setSelection }) {
+function Contact({ cart, selection, setSelection, estimateSummary, setEstimateSummary }) {
   const [submission, setSubmission] = useState({ status: "idle", message: "" });
+  const house = houses.find(h=>h.planImage&&(selection===h.name||selection.startsWith(h.name+' · ')));
   async function submit(event) {
     event.preventDefault();
     const form = event.currentTarget;
@@ -228,16 +231,20 @@ function Contact({ cart, selection, setSelection }) {
       phone: formatRussianPhone(values.get("phone")),
       project: selection,
       products: cart,
-      comment: values.get("comment").trim(),
+      comment: [estimateSummary?.summary, values.get("comment").trim()].filter(Boolean).join("\n\n"),
     };
     setSubmission({ status: "sending", message: "Отправляем заявку…" });
     try {
-      const result = await submitPublicIntake(request);
+      const payload=house||estimateSummary
+        ? (await import('./studio/inquiry.js')).layoutInquiry(request,house,estimateSummary?.plan,values.get('consent')==='on')
+        : request;
+      const result = await submitPublicIntake(payload);
       trackLeadSubmission();
       setSubmission(result.mailAccepted
         ? { status: "sent", message: `Заявка ${result.number} отправлена менеджеру; уведомление направлено на рабочую почту.` }
         : { status: "warning", message: `Заявка ${result.number} сохранена, но уведомление на почту не отправлено. Менеджер увидит её в калькуляторе.` });
       form.reset();
+      setEstimateSummary("");
       setSelection("");
     } catch (error) {
       setSubmission({ status: "error", message: `Не удалось отправить: ${error.message}` });
@@ -279,7 +286,7 @@ function Contact({ cart, selection, setSelection }) {
             Интересующий проект
             <select
               value={selection}
-              onChange={(event) => setSelection(event.target.value)}
+              onChange={(event) => {setEstimateSummary("");setSelection(event.target.value)}}
             >
               <option value="">Помогите выбрать</option>
               {selection &&
@@ -335,12 +342,17 @@ function Contact({ cart, selection, setSelection }) {
               placeholder="Участок, планировка, комплектация…"
             />
           </label>
+          {estimateSummary && <p className="sample-note">{estimateSummary.summary} <button type="button" className="text-link" onClick={() => {setEstimateSummary("");setSelection("")}}>Убрать расчёт</button></p>}
           {cart.length > 0 && (
             <p className="request-count">
               В заявке: {cart.reduce((total, item) => total + item.quantity, 0)}{" "}
               шт. · {cart.length} поз.
             </p>
           )}
+          {(house||estimateSummary)&&<div className="layout-consent">
+            <small>{estimateSummary?'Прикреплён ваш вариант планировки':'Прикреплён базовый план'} · {estimateSummary?.plan.title || house?.name}</small>
+            <label><input type="checkbox" name="consent" required />Согласен на обработку имени и телефона для связи по заявке и передачу планировки специалисту ЭФТ.</label>
+          </div>}
           <button className="btn primary" type="submit" disabled={submission.status === "sending"}>
             {submission.status === "sending" ? "Отправляем…" : "Отправить заявку"}
             <ArrowUpRight size={18} />
@@ -368,6 +380,34 @@ export default function Site() {
   const [expandedCategory, setExpandedCategory] = useState(null);
   const [cart, setCart] = useState([]);
   const [selection, setSelection] = useState("");
+  const [estimateSummary, setEstimateSummary] = useState("");
+  const [studioRequest, setStudioRequest] = useState(null);
+  const [studioLoaded, setStudioLoaded] = useState(false);
+  const studioPlaceholder = <div className="estimate-placeholder" role="status">Загружаем планировки…</div>;
+  useEffect(() => {
+    if (!window.IntersectionObserver) {
+      setStudioLoaded(true);
+      return;
+    }
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) {
+        setStudioLoaded(true);
+        observer.disconnect();
+      }
+    }, { rootMargin: "500px" });
+    observer.observe(document.getElementById("house-estimate"));
+    return () => observer.disconnect();
+  }, []);
+  function openStudio(project = null) {
+    setActiveProject(null);
+    setStudioRequest({ project });
+  }
+  useEffect(()=>{
+    const fromLink=()=>{if(location.hash==='#house-estimate')openStudio(new URLSearchParams(location.search).get('plan'));};
+    fromLink();
+    window.addEventListener('hashchange',fromLink);
+    return ()=>window.removeEventListener('hashchange',fromLink);
+  },[]);
   useEffect(() => {
     const projectId = new URLSearchParams(window.location.search).get('project');
     const project = houses.find((item) => item.id === projectId);
@@ -382,7 +422,8 @@ export default function Site() {
       .catch(() => {});
     return () => controller.abort();
   }, []);
-  function discuss(project) {
+  function discuss(project,estimate="") {
+    setEstimateSummary(estimate);
     setSelection(project);
     setActiveProject(null);
     requestAnimationFrame(() =>
@@ -526,6 +567,12 @@ export default function Site() {
       <main id="main">
         <HeroIntro />
         <Escrow />
+        <section id="house-estimate" className="section project-collection projects-section">
+          <h2>Расчёт стоимости СИП-дома</h2>
+          {studioLoaded || studioRequest ? <Suspense fallback={studioPlaceholder}>
+            <Studio request={studioRequest} onDiscuss={(summary,plan)=>discuss(plan.title,{summary,plan})}/>
+          </Suspense> : studioPlaceholder}
+        </section>
         {projectCategories.map((category) => (
           <ProjectCollection
             key={category.id}
@@ -605,6 +652,8 @@ export default function Site() {
           cart={cart}
           selection={selection}
           setSelection={setSelection}
+          estimateSummary={estimateSummary}
+          setEstimateSummary={setEstimateSummary}
         />
         <Locations />
       </main>
@@ -652,6 +701,7 @@ export default function Site() {
         >
           <ProjectDialog
             house={activeProject}
+            onEstimate={openStudio}
             onClose={() => setActiveProject(null)}
             onDiscuss={discuss}
           />

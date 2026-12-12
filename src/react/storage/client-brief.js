@@ -1,3 +1,4 @@
+import {importSiteLayout} from '../../shared/site-layout.js';
 import { synchronizeWallThickness } from '../state/wall-thickness.js';
 import {
   createEmptyPlan,
@@ -93,7 +94,7 @@ export function createProjectFromClientBrief(currentProject, raw) {
   const project = brief.project || {};
   const width = numberOrNull(project.length);
   const height = numberOrNull(project.width);
-  if (width && height) resizeProjectHouse(next, width, height);
+  if (!brief.siteLayout && width && height) resizeProjectHouse(next, width, height);
   const wallHeight = numberOrNull(project.wallHeight);
   if (wallHeight) next.plan.wallHeight = wallHeight;
 
@@ -202,6 +203,7 @@ export function createProjectFromClientBrief(currentProject, raw) {
     next.settings.delivery.distance = numberOrNull(brief.delivery.distance);
   }
 
+  if(brief.siteLayout) importSiteLayout(next,brief);
   next.clientBrief = {
     ...clone(brief),
     importedAt: new Date().toISOString(),
