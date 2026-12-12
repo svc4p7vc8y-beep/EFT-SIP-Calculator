@@ -5310,7 +5310,7 @@ export default function PlanScreen({ onNavigate, planCommand, onPlanCommandHandl
   );
   const [viewportPan, setViewportPan] = useState({ x: 0, y: 0 });
   const [viewportRotation,setViewportRotation]=useState(0);
-  const [isPlanFullscreen, setIsPlanFullscreen] = useState(false);
+  const [isPlanFullscreen, setIsPlanFullscreen] = useState(viewMode === "plan");
   const [sceneSelection,setSceneSelection]=useState(null);
   useEffect(()=>{setSceneSelection(null);},[activeTabId,activeLayer]);
   const handle3DSelection=selection=>{if(selection.refresh){setSceneSelection(previous=>previous?.id===selection.id?selection:previous);return;}setSceneSelection(selection);setInspectorTab('element');setShowFullscreenInspector(true);};
