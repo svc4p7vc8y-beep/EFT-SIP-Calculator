@@ -8,7 +8,7 @@ export default function Carousel({ children, label, current }) {
     const el = ref.current;
     el.scrollBy({
       left: direction * Math.max(el.clientWidth * 0.8, el.firstElementChild?.offsetWidth || 0),
-      behavior: 'smooth',
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
     });
   }
   useLayoutEffect(() => {

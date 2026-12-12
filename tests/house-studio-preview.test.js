@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {base,catalog,prepare,quoteInput,resizeRoom,limits} from '../previews/house-studio/model.js';
+import {base,catalog,prepare,quoteInput,resizeRoom,limits} from '../src/site/studio/model.js';
 import {calculateHouseEstimate} from '../src/site/house-estimate.js';
 
 test('all 25 furnished preview layouts price every displayed opening with the existing engine',()=>{
