@@ -1,0 +1,72 @@
+.eft-unit,.eft-qty,.eft-line-toggle,.data-table .eft-price-cell {display:none}
+@media print, (min-width:701px) {
+  .price-screen .data-table tr>.eft-price-cell {display:none!important}
+}
+@media screen and (max-width:700px) {
+  body :is(.table-wrap,.price-table-wrap):has(>.estimate-preview-table,>.editable-estimate-table,>.shared-price-table,>.editable-table) {
+    min-width:0;max-width:100%;
+  }
+  body :is(.estimate-preview-table,.editable-estimate-table,.price-table-wrap>.data-table):not(.estimate-pdf-export *) {
+    display:block;min-width:0!important;max-width:100%;width:100%;font-size:12px;
+  }
+  body :is(.estimate-preview-table,.editable-estimate-table,.price-table-wrap>.data-table):not(.estimate-pdf-export *) :is(thead,tbody,tfoot) {display:block;width:100%}
+  body :is(.estimate-preview-table,.editable-estimate-table,.price-table-wrap>.data-table):not(.estimate-pdf-export *) tr {
+    display:grid;grid-template-columns:minmax(0,1fr) minmax(48px,17%) minmax(78px,28%);align-items:stretch;
+  }
+  body :is(.estimate-preview-table,.editable-estimate-table,.price-table-wrap>.data-table):not(.estimate-pdf-export *) tr>:is(th,td) {
+    font-size:clamp(11px,3.1vw,14px);line-height:1.35;letter-spacing:0;text-transform:none;
+    width:auto!important;min-width:0!important;max-width:none!important;white-space:normal!important;
+    padding:8px 4px!important;text-align:right;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;
+    display:flex;align-items:center;justify-content:flex-end;
+  }
+  body :is(.estimate-preview-table,.editable-estimate-table):not(.estimate-pdf-export *) tr>:first-child,
+  body .price-screen .price-table-wrap tr>.eft-price-cell:nth-last-child(3) {text-align:left!important;display:block!important;align-content:center}
+  body :is(.estimate-preview-table,.editable-estimate-table):not(.estimate-pdf-export *) :is(thead,tbody) tr>:is(:nth-child(2),:nth-child(3),:nth-child(5),:nth-child(7)),
+  body .price-screen .price-table-wrap tr>:not(.eft-price-cell),
+  body .editable-estimate-table :is(.column-resizer,.resizable-header-handle),
+  body .editable-estimate-table tbody tr:not([data-editing=true]) td:first-child>:not(.eft-line-toggle),
+  body .editable-estimate-table tbody tr:not([data-editing=true]) td:nth-child(4)>:not(.eft-qty),
+  body .editable-estimate-table tbody tr[data-editing=true] .eft-qty,
+  body .editable-estimate-table tfoot .no-print {display:none!important}
+  body :is(.estimate-preview-table,.editable-estimate-table):not(.estimate-pdf-export *) tfoot td:first-child {grid-column:span 2}
+  .editable-estimate-table tr.estimate-group-row th {grid-column:1/-1}
+  body .price-screen .price-table-wrap tr>.eft-price-cell {display:flex!important}
+  body .price-screen .price-table-wrap tr>.eft-price-cell:nth-last-child(3){display:block!important}
+  body .price-screen .price-table-wrap tr>.eft-price-cell:nth-last-child(-n+2) {text-align:right;justify-content:flex-end}
+  .price-screen .price-table-wrap tbody .eft-price-cell .eft-rate {font-size:11px}
+  body .price-screen .price-table-wrap tr:has(.eft-line-toggle[aria-expanded=true])>td:nth-child(3) .mobile-price-name {display:none}
+  body .price-screen .price-table-wrap tr:has(.eft-line-toggle[aria-expanded=true])>td:nth-child(3):has(input:disabled) {display:none!important}
+  .eft-unit,.eft-qty {display:inline;white-space:nowrap!important;overflow-wrap:normal}
+  .eft-unit {color:var(--muted,#516357)}
+  .estimate-pdf-export .eft-unit {display:none}
+  .eft-line-toggle {display:block;text-align:left;padding:0;background:none;border:none;color:inherit;font:inherit;cursor:pointer;white-space:normal;width:100%;overflow-wrap:anywhere}
+  .eft-line-toggle .eft-rate {display:inline-block;white-space:nowrap;font-weight:500;margin-left:4px;color:var(--muted);font-size:11px;margin-top:3px}
+  .eft-line-toggle::after {content:'⌄';color:var(--green);margin-left:4px}
+  .eft-line-toggle[aria-expanded=true]::after {content:'⌃'}
+  body :is(.price-screen .price-table-wrap tr:has(.eft-line-toggle[aria-expanded=true]),.editable-estimate-table tbody tr[data-editing=true]) {
+    background:var(--surface);
+  }
+  body .price-screen .price-table-wrap tr:has(.eft-line-toggle[aria-expanded=true])>td:not(.eft-price-cell),
+  body table.editable-estimate-table tbody tr[data-editing=true]>td:not(:first-child,:nth-child(4),:nth-child(6)) {
+    grid-column:1/-1;order:2;display:flex!important;align-items:center;gap:8px;text-align:left;
+  }
+  body .editable-estimate-table tr[data-editing=true] td:nth-child(4) {grid-column:1/-1;order:2}
+  body .editable-estimate-table tr[data-editing=true] td:nth-child(6) {grid-column:2/-1}
+  body .price-table-wrap tbody tr>td:nth-child(1)::before {content:'Код'}
+  body .price-table-wrap tbody tr>td:nth-child(2)::before {content:'Категория'}
+  body .price-table-wrap tbody tr>td:nth-child(3)::before {content:'Название'}
+  body .editable-estimate-table tbody tr>td:nth-child(2)::before {content:'Вид'}
+  body .price-table-wrap tbody tr>td:nth-child(4)::before,body .editable-estimate-table tbody tr>td:nth-child(3)::before {content:'Единица'}
+  body .editable-estimate-table tbody tr[data-editing=true]>td:nth-child(4)::before {content:'Количество'}
+  body :is(.price-table-wrap,.editable-estimate-table) tbody tr>td:nth-child(5)::before {content:'Цена'}
+  body :is(.price-table-wrap,.editable-estimate-table) td::before {
+    margin-right:auto;font-weight:600;white-space:nowrap;flex:0 0 84px;text-align:left;
+  }
+  body .editable-estimate-table tbody tr[data-editing=true] td:first-child {grid-column:1/-1}
+  body .editable-estimate-table tbody tr[data-editing=true] td:nth-child(6) {grid-column:1/-1;order:3;font-weight:700}
+  body .editable-estimate-table tbody tr[data-editing=true] td:nth-child(6):before {content:"Сумма"}
+  body .app:has(.estimate-screen,.price-screen) .mobile-bottom-nav {
+    background:var(--panel,#fff)!important;border-top:1px solid var(--line)!important;
+  }
+  body :is(.price-table-wrap,.editable-estimate-table) td :is(input,select,.numeric-input) {font-size:16px;max-width:100%;min-width:0;width:100%}
+}

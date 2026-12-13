@@ -11,19 +11,37 @@ try {
   page.on('pageerror', error => errors.push(error.message));
   await page.goto(process.env.EFT_QA_URL || 'http://127.0.0.1:5187/react.html');
   await page.getByText('Параметры дома', { exact: true }).waitFor();
-  await page.getByText('Доски / несущие', { exact: true }).click();
-  await expect(page.locator('#parameter-partitions')).toHaveAttribute('open', '');
+  const browserPanel = page.locator('.parameter-browser');
+  const search = browserPanel.getByRole('searchbox');
+  await search.fill('толщина');
+  await page.getByRole('button', { name: 'Доски / несущие', exact: true }).click();
+  await expect(search).toHaveValue('');
+  await expect(page.locator('#parameter-partitions')).toBeVisible();
   await expect(page.getByRole('group', { name: 'Доски и несущие стены' })).toBeVisible();
   await expect(page.locator('.planner-canvas > .bearing-selection-controls')).toHaveCount(0);
   await expect(page.getByText('Расчётные нормы, связи и наценки', { exact: true })).toHaveCount(0);
   await expect(page.getByText('Раздел параметров', { exact: true })).toHaveCount(0);
 
   const roof = page.locator('#parameter-roof');
-  await roof.locator('summary').click();
+  await browserPanel.getByRole('button', { name: 'Все разделы', exact: true }).click();
+  await expect(browserPanel.locator('.parameter-tile')).toHaveCount(12);
+  await browserPanel.getByText('Дом и помещения', { exact: true }).click();
+  const wall = browserPanel.getByRole('radiogroup', { name: 'Наружная стена' });
+  const initial = await wall.locator('input:checked').inputValue();
+  await wall.locator('input:checked').press('ArrowRight');
+  await expect(wall.locator('input:checked')).not.toHaveValue(initial);
+  await page.locator('.canvas-undo-redo button').first().click();
+  await expect(wall.locator('input:checked')).toHaveValue(initial);
+  await search.fill('шаг стропил');
+  await browserPanel.getByRole('button', { name: /Шаг стропил/ }).click();
+  await expect(roof.locator('[data-parameter="Шаг стропил"]')).toBeVisible();
+  await roof.getByText('Прогоны и опорные фермы', { exact: true }).click();
   await expect(roof.getByText('Добавить прогон / ферму на план', { exact: true })).toBeVisible();
   const production = page.locator('#parameter-production');
-  await production.locator('summary').click();
-  await expect(production.getByText('План и раскладка', { exact: true })).toBeVisible();
+  await browserPanel.getByRole('button', { name: 'Все разделы', exact: true }).click();
+  await browserPanel.getByText('Производство и раскрой', { exact: true }).click();
+  await production.locator('summary').filter({ hasText: 'План и раскладка' }).click();
+  await expect(production.locator('.plan-layout-controls')).toBeVisible();
   await page.screenshot({ path: 'tmp/plan-inspector-1600.png', fullPage: false });
 
   for (const viewport of [{ width: 1024, height: 900 }, { width: 430, height: 850 }]) {

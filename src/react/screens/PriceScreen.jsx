@@ -1,3 +1,4 @@
+import {useProjectQuantities, PriceSummary, PriceColumns} from '../components/PriceSummary.jsx';
 import { useDeferredValue, useMemo, useRef, useState } from 'react';
 import { Download, KeyRound, LockKeyhole, LockOpen, Plus, RotateCcw, Search, ShieldCheck, Trash2, Upload } from 'lucide-react';
 import { NumericInput, Panel, PasswordInput, ScreenHeader, Stat } from '../components/ui.jsx';
@@ -18,12 +19,12 @@ function downloadCatalog(project) {
   setTimeout(() => URL.revokeObjectURL(link.href), 0);
 }
 
-export default function PriceScreen() {
+export default function PriceScreen({calculation}) {
   const team = useTeam();
-  return team.user ? <SharedPriceEditor /> : <LocalPriceScreen />;
+  return team.user ? <SharedPriceEditor calculation={calculation}/> : <LocalPriceScreen calculation={calculation}/>;
 }
 
-function LocalPriceScreen() {
+function LocalPriceScreen({calculation}) {
   const { project, commit: commitProject, checkpoint } = useProject();
   const commit = update => commitProject(next => update({...next,priceMat:structuredClone(project.priceMat),priceLab:structuredClone(project.priceLab),localPriceCatalog:next.localPriceCatalog||{name:'Локальный прайс проекта',restoredAt:new Date().toISOString()}}));
   const team = useTeam();
@@ -31,6 +32,7 @@ function LocalPriceScreen() {
   const adminBackup = useRef(false);
   const ensureBackup = () => { if (admin && !adminBackup.current) { checkpoint(); adminBackup.current = true; } };
   const [kind, setKind] = useState('material');
+  const quantities=useProjectQuantities(calculation,kind);
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('all');
   const [unlocked, setUnlocked] = useState(() => admin || (team.user?.role !== 'viewer' && isPriceEditorUnlocked()));
@@ -123,7 +125,7 @@ function LocalPriceScreen() {
     <div className="stats-row"><Stat label="Материалы" value={`${project.priceMat.length} позиций`} /><Stat label="Работы" value={`${project.priceLab.length} позиций`} /><Stat label="Показано" value={`${visible.length} позиций`} /><Stat label="Доступ" value={unlocked ? 'Разблокирован' : 'Только просмотр'} tone={unlocked ? 'accent' : ''} /><Stat label="Статус" value={notice} /></div>
     <Panel title="Как самостоятельно изменить цену" description="Изменения относятся к открытому проекту, а не к общей базе всех проектов."><div className="price-save-guide"><article><strong>1. Найдите позицию</strong><span>Откройте «Материалы» или «Работы» и введите название в поиск.</span></article><article><strong>2. Измените цену</strong><span>Администратор может сразу изменить число в колонке «Цена»; другим сотрудникам нужен доступ редактора. Итоги пересчитаются автоматически.</span></article><article><strong>3. Проверьте сохранение</strong><span>Текущий проект сохраняется в браузере, общий проект — также на сервере. Перед массовой правкой скачайте прайс как резервную копию.</span></article><article><strong>4. Другие проекты</strong><span>Их старые цены не меняются автоматически. Новый проект наследует текущий прайс, а для существующего можно загрузить скачанный JSON-прайс.</span></article></div></Panel>
     <Panel title="Редактор цен" description="Изменение цены сразу пересчитывает верхние итоги и смету"><div className="price-toolbar"><div className="segmented"><button className={kind === 'material' ? 'active' : ''} onClick={() => { setKind('material'); setCategory('all'); }}>Материалы</button><button className={kind === 'labor' ? 'active' : ''} onClick={() => { setKind('labor'); setCategory('all'); }}>Работы</button></div><label className="search-box"><Search /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Найти позицию…" /></label><select value={category} onChange={(event) => setCategory(event.target.value)}><option value="all">Все категории</option>{categories.map((item) => <option key={item}>{item}</option>)}</select><button className="button primary" disabled={!unlocked} title={!unlocked ? 'Сначала разблокируйте редактор' : ''} onClick={add}><Plus />Добавить</button></div>
-      <div className="table-wrap price-table-wrap"><table className="data-table editable-table"><thead><tr><th>Код</th><th>Категория</th><th>Наименование</th><th>Ед.</th><th>Цена</th><th /></tr></thead><tbody>{visible.map((item) => <tr key={item.id}><td><input disabled={!unlocked} value={item.id} onChange={(event) => update(item.id, 'id', event.target.value)} /></td><td><input disabled={!unlocked} value={item.cat} onChange={(event) => update(item.id, 'cat', event.target.value)} /></td><td><span className="mobile-price-name">{item.name}</span><input disabled={!unlocked} value={item.name} onChange={(event) => update(item.id, 'name', event.target.value)} /></td><td><input disabled={!unlocked} value={item.unit} onChange={(event) => update(item.id, 'unit', event.target.value)} /></td><td><NumericInput className="price-input" min={0} step={1} disabled={!unlocked} value={item.price} ariaLabel={`Цена: ${item.name}`} onChange={(value) => update(item.id, 'price', value)} /><small title={item.priceNote}>{formatMoney(item.price)}{item.priceEstimated ? ' · ориентировочно' : ''}</small></td><td><button className="icon-button danger" disabled={!unlocked} onClick={() => remove(item.id)} aria-label={`Удалить ${item.name}`}><Trash2 /></button></td></tr>)}</tbody></table></div>
+      <div className="table-wrap price-table-wrap"><table className="data-table editable-table"><thead><tr><th>Код</th><th>Категория</th><th>Наименование</th><th>Ед.</th><th>Цена</th><th /><PriceColumns/></tr></thead><tbody>{visible.map((item) => <tr key={item.id}><td><input disabled={!unlocked} value={item.id} onChange={(event) => update(item.id, 'id', event.target.value)} /></td><td><input disabled={!unlocked} value={item.cat} onChange={(event) => update(item.id, 'cat', event.target.value)} /></td><td><span className="mobile-price-name">{item.name}</span><input disabled={!unlocked} value={item.name} onChange={(event) => update(item.id, 'name', event.target.value)} /></td><td><input disabled={!unlocked} value={item.unit} onChange={(event) => update(item.id, 'unit', event.target.value)} /></td><td><NumericInput className="price-input" min={0} step={1} disabled={!unlocked} value={item.price} ariaLabel={`Цена: ${item.name}`} onChange={(value) => update(item.id, 'price', value)} /><small title={item.priceNote}>{formatMoney(item.price)}{item.priceEstimated ? ' · ориентировочно' : ''}</small></td><td><button className="icon-button danger" disabled={!unlocked} onClick={() => remove(item.id)} aria-label={`Удалить ${item.name}`}><Trash2 /></button></td><PriceSummary row={item} quantities={quantities}/></tr>)}</tbody></table></div>
     </Panel>
   </div>;
 }

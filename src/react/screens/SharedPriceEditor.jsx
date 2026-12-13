@@ -1,3 +1,4 @@
+import {useProjectQuantities, PriceSummary, PriceColumns} from '../components/PriceSummary.jsx';
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { Download, History, LockKeyhole, LockOpen, Plus, RefreshCw, Search, Upload } from 'lucide-react';
 import { Panel, PasswordInput, ScreenHeader } from '../components/ui.jsx';
@@ -8,7 +9,7 @@ import { formatMoney, uid } from '../utils/format.js';
 import { liningCatalogVariants } from '../data/shared-price-variants.js';
 import '../styles/shared-price.css';
 
-function PriceRow({ row, catalogKey, canEdit, saving, save, showHistory }) {
+function PriceRow({ quantities, row, catalogKey, canEdit, saving, save, showHistory }) {
   const [draft, setDraft] = useState(String(row.price));
   const [resetDraft, setResetDraft] = useState(0);
   const original = useRef(row);
@@ -22,13 +23,14 @@ function PriceRow({ row, catalogKey, canEdit, saving, save, showHistory }) {
     try { await save([{ key: catalogKey, id: row.id, before: original.current, after: { ...original.current, price } }]); }
     catch { setResetDraft(value => value + 1); }
   };
-  return <tr><td><code>{row.id}</code></td><td>{row.cat}</td><td>{row.name}</td><td>{row.unit}</td><td><input className="shared-price-input" type="text" inputMode="decimal" aria-label={`Цена: ${row.name}`} disabled={!canEdit || saving} value={draft} onFocus={() => { focused.current = true; original.current = row; }} onChange={event => { if (/^\d*(?:[.,]\d{0,2})?$/.test(event.target.value)) setDraft(event.target.value); }} onBlur={submit} onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur(); }} /></td>{canEdit ? <td><button className="icon-button" aria-label={`История: ${row.name}`} title="История этой позиции" onClick={() => showHistory(row.id)}><History /></button></td> : null}</tr>;
+  return <tr><td><code>{row.id}</code></td><td>{row.cat}</td><td>{row.name}</td><td>{row.unit}</td><td><input className="shared-price-input" type="text" inputMode="decimal" aria-label={`Цена: ${row.name}`} disabled={!canEdit || saving} value={draft} onFocus={() => { focused.current = true; original.current = row; }} onChange={event => { if (/^\d*(?:[.,]\d{0,2})?$/.test(event.target.value)) setDraft(event.target.value); }} onBlur={submit} onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur(); }} /></td>{canEdit ? <td><button className="icon-button" aria-label={`История: ${row.name}`} title="История этой позиции" onClick={() => showHistory(row.id)}><History /></button></td> : null}<PriceSummary row={row} quantities={quantities}/></tr>;
 }
 
-export default function SharedPriceEditor() {
+export default function SharedPriceEditor({calculation}) {
   const team = useTeam();
   const { priceCatalog: catalog, savePriceCatalog, refreshPriceCatalog, setPriceAccess, loadPriceHistory } = team;
   const [kind, setKind] = useState('priceMat');
+  const quantities=useProjectQuantities(calculation,kind==='priceMat'?'material':'labor');
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('all');
   const [notice, setNotice] = useState('');
@@ -111,7 +113,7 @@ export default function SharedPriceEditor() {
     <Panel title="Цены материалов и работ" description="Цена изменяется на сервере. Количества и наценки остаются настройками проекта.">
       <div className="price-toolbar"><div className="segmented"><button className={kind === 'priceMat' ? 'active' : ''} onClick={() => { setKind('priceMat'); setCategory('all'); setNewRow(null); }}>Материалы</button><button className={kind === 'priceLab' ? 'active' : ''} onClick={() => { setKind('priceLab'); setCategory('all'); setNewRow(null); }}>Работы</button></div><label className="search-box"><Search /><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Найти позицию…" /></label><select aria-label="Категория прайса" value={category} onChange={event => setCategory(event.target.value)}><option value="all">Все категории</option>{categories.map(cat => <option key={cat}>{cat}</option>)}</select>{catalog.canEdit ? <button className="button primary" disabled={catalog.saving} onClick={() => setNewRow({ id: uid(kind === 'priceMat' ? 'MAT' : 'LAB').toUpperCase(), name: '', cat: category === 'all' ? 'Дополнительные позиции' : category, unit: 'шт', price: '' })}><Plus />Добавить</button> : null}</div>
       {newRow ? <form className="shared-price-new" onSubmit={add}>{['name','cat','unit','price'].map((field,index) => <label key={field}>{['Название','Категория','Единица','Цена'][index]}<input required value={newRow[field]} onChange={event => setNewRow({ ...newRow, [field]: event.target.value })} inputMode={field === 'price' ? 'decimal' : undefined} /></label>)}<button className="button primary" disabled={catalog.saving}>Сохранить позицию</button><button type="button" className="button secondary" onClick={() => setNewRow(null)}>Отмена</button></form> : null}
-      <div className="table-wrap price-table-wrap"><table className="data-table shared-price-table"><thead><tr><th>Код</th><th>Категория</th><th>Наименование</th><th>Ед.</th><th>Цена, ₽</th>{catalog.canEdit ? <th>История</th> : null}</tr></thead><tbody>{visible.map(row => <PriceRow key={row.id} row={row} catalogKey={kind} canEdit={catalog.canEdit} saving={catalog.saving} save={save} showHistory={showHistory} />)}</tbody></table></div>
+      <div className="table-wrap price-table-wrap"><table className="data-table shared-price-table"><thead><tr><th>Код</th><th>Категория</th><th>Наименование</th><th>Ед.</th><th>Цена, ₽</th>{catalog.canEdit ? <th>История</th> : null}<PriceColumns/></tr></thead><tbody>{visible.map(row => <PriceRow quantities={quantities} key={row.id} row={row} catalogKey={kind} canEdit={catalog.canEdit} saving={catalog.saving} save={save} showHistory={showHistory} />)}</tbody></table></div>
     </Panel>
     {catalog.canEdit ? <Panel title="История изменений цен" description="Предыдущие и новые значения, автор, время и версия общего прайса"><details ref={historyRef}><summary>Показать историю{historyFilter ? ` · ${historyFilter}` : ''}</summary>{historyFilter ? <button className="button secondary" onClick={() => setHistoryFilter('')}>Все позиции</button> : null}{historyError ? <p role="alert">{historyError}</p> : null}<div className="table-wrap"><table className="data-table shared-price-history"><thead><tr><th>Когда / версия</th><th>Кто</th><th>Позиция</th><th>Было</th><th>Стало</th></tr></thead><tbody>{history.entries.map(entry => <tr key={entry.id}><td>{new Date(String(entry.changed_at).replace(' ', 'T') + 'Z').toLocaleString('ru-RU', { timeZone: 'Europe/Moscow' }) + ' МСК'}<small>v{entry.revision}</small></td><td>{entry.author}<small>{entry.username}</small></td><td>{entry.after.name}<small>{entry.catalog_id}{entry.before && entry.before.name !== entry.after.name ? ` · прежнее название: ${entry.before.name}` : ''}</small></td><td>{entry.before ? formatMoney(entry.before.price) : 'Новая позиция'}</td><td>{formatMoney(entry.after.price)}</td></tr>)}</tbody></table></div>{!history.entries.length && !historyBusy ? <p>Изменений цен пока нет.</p> : null}{historyBusy ? <p>Загружаем историю…</p> : null}{history.nextCursor ? <button className="button secondary" disabled={historyBusy} onClick={moreHistory}>Показать ещё</button> : null}</details></Panel> : null}
   </div>;

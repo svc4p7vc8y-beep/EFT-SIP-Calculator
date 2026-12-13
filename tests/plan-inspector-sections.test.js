@@ -13,7 +13,9 @@ test('plan inspector groups contextual controls in their domain sections', () =>
   assert.match(planSource, /productionPlanControls=/);
   assert.doesNotMatch(planSource, /CalculationSettingsPanel/);
   assert.doesNotMatch(planSource, /className="bearing-selection-controls"/);
-  assert.match(planSource, /hideSectionJump/);
+  assert.match(planSource, /onSectionChange=\{setParameterSection\}/);
+  assert.match(parametersSource, /<ParameterBrowser/);
+  assert.doesNotMatch(parametersSource, /parameter-section-jump/);
 });
 
 test('partition construction settings are separated from SIP and ordered before roof', () => {

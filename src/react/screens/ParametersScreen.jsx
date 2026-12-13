@@ -1,3 +1,5 @@
+import ParameterBrowser, { ParameterGroup } from '../components/ParameterBrowser.jsx';
+import { ArrowLeftRight, Blocks, Grid3X3, Cable, Columns3, Droplets, Fan, FileText, Hammer, Layers, PaintRoller, Printer, Ruler, Settings2, Snowflake, Thermometer, Triangle, Zap } from 'lucide-react';
 import { sectionIcons } from '../components/navigation-icons.jsx';
 import { toolIcons } from '../components/ProjectIcons.jsx';
 import {LATH_OVERHANG_FIELDS} from '../calculations/roof-lath-overhang.js';
@@ -116,6 +118,15 @@ const sectionAppearance = {
   production: { icon: PanelsTopLeft, color: 'teal' },
 };
 
+const serviceIcons = {
+  foundation: sectionIcons.piles, sipFloor: Layers, sipSecondFloor: Layers3,
+  sipWalls: sectionIcons.sip, sipCeiling: PanelsTopLeft, partitions: toolIcons.wall,
+  roof: sectionIcons.roof, terrace: sectionIcons.terrace, windows: sectionIcons.openings,
+  doors: DoorOpen, delivery: Truck, engineeringElectric: Zap, engineeringPlumbing: Droplets,
+  engineeringSewerage: Wrench, engineeringVentilation: Fan, engineeringHeating: Thermometer,
+  internalFinish: PaintRoller, externalFinish: HousePlus,
+};
+
 function Section({ id, number, title, description, children, active = false }) {
   const { icon: Icon, color } = sectionAppearance[id];
   const [expanded, setExpanded] = useState(id === 'house' || active);
@@ -131,6 +142,11 @@ function Section({ id, number, title, description, children, active = false }) {
       <div className="parameter-section-body">{expanded ? children : null}</div>
     </details>
   );
+}
+
+function ParameterForm({ embedded, children, ...props }) {
+  if (!embedded) return <div className="parameters-form-flow">{children}</div>;
+  return <ParameterBrowser appearance={sectionAppearance} {...props}>{children}</ParameterBrowser>;
 }
 
 function Navigator({ items }) {
@@ -182,7 +198,7 @@ function AutoLink({ label, checked, onChange, hint }) {
   );
 }
 
-export default function ParametersScreen({ embedded = false, suppliedCalculation = null, hideSectionJump = false, activeSection = '', partitionPlanControls = null, roofPlanControls = null, productionPlanControls = null }) {
+export default function ParametersScreen({ embedded = false, suppliedCalculation = null, activeSection = '', navigationKey, onSectionChange, editingPartitions = false, partitionPlanControls = null, roofPlanControls = null, productionPlanControls = null }) {
   const [focusedOpeningId, setFocusedOpeningId] = useState('');
   const { project, commit, checkpoint,undo,redo,canUndo,canRedo } = useProject();
   const [presetOpen, setPresetOpen] = useState(false);
@@ -218,6 +234,10 @@ export default function ParametersScreen({ embedded = false, suppliedCalculation
       floor: floorIndex + 1,
     })),
   );
+  const currentOpening = floorOpenings.find(({ opening }) => opening.id === focusedOpeningId)?.opening
+    || floorOpenings[0]?.opening;
+  const [platformId, setPlatformId] = useState('');
+  const currentPlatform = project.plan.platforms.find(item => item.id === platformId) || project.plan.platforms[0];
   const read = (path) =>
     path.split(".").reduce((value, key) => value?.[key], project);
   const write = (path, value, disableLink) =>
@@ -322,7 +342,7 @@ export default function ParametersScreen({ embedded = false, suppliedCalculation
       releasePlanLinkedQuantityOverrides(next);
       return next;
     });
-  const fields = (definitions, columns = "four") => (
+  const fields = (definitions, columns = "four") => definitions.some(Boolean) && (
     <div className={`form-grid ${columns}`}>
       {definitions.filter(Boolean).map((field) => {
         const value = field.value ?? read(field.path);
@@ -365,6 +385,9 @@ export default function ParametersScreen({ embedded = false, suppliedCalculation
     "engineeringVentilation",
     "engineeringHeating",
   ].some((key) => project.services[key]);
+  const serviceEnabled = key => ['windows', 'doors'].includes(key)
+    ? project.services.openings !== false && project.services[key] !== false
+    : project.services[key];
   const checklist = [
     {
       id: "project",
@@ -393,7 +416,7 @@ export default function ParametersScreen({ embedded = false, suppliedCalculation
       id: "scope",
       title: "Состав расчёта",
       ready: Object.values(project.services).some(Boolean),
-      note: `${Object.values(project.services).filter(Boolean).length} разделов включено`,
+      note: `Включено · ${serviceGroups.flatMap(([, items]) => items).filter(([key]) => serviceEnabled(key)).length}`,
     },
     {
       id: "foundation",
@@ -440,14 +463,14 @@ export default function ParametersScreen({ embedded = false, suppliedCalculation
       title: "Террасы и крыльцо",
       ready: !project.services.terrace || project.plan.platforms.length > 0,
       note: project.plan.platforms.length
-        ? `${project.plan.platforms.length} площадки · ${formatNumber(metrics.platformArea)} м²`
+        ? `Площадок · ${project.plan.platforms.length} · ${formatNumber(metrics.platformArea)} м²`
         : "площадок нет",
     },
     {
       id: "openings",
-      title: "Окна и двери",
+      title: "Окна, двери и ворота",
       ready: !project.services.openings || floorOpenings.length > 0,
-      note: `${floorOpenings.length} шт на ${floorCount} эт. · ${formatNumber(metrics.totalOpeningsArea)} м²`,
+      note: `${floorOpenings.length} шт. · ${formatNumber(metrics.totalOpeningsArea)} м²`,
     },
     {
       id: "engineering",
@@ -470,24 +493,12 @@ export default function ParametersScreen({ embedded = false, suppliedCalculation
         ? `${formatNumber(project.settings.delivery.distance)} км · ${project.settings.delivery.trips} рейс.`
         : "отключено",
     },
-    { id: 'production', title: 'Производство и раскрой', ready: true, note: 'Глобальные параметры деталировки' },
+    { id: 'production', title: 'Производство и раскрой', ready: true, note: `Мин. деталь ${project.settings.productionCutting.minPanelWidthMm} мм` },
   ];
 
   return (
     <div className={`screen parameters-master-screen${embedded ? ' parameters-embedded' : ''}`}>
-      {embedded && !hideSectionJump ? <label className="parameter-section-jump">Раздел параметров
-        <select defaultValue="" onChange={event => {
-          const section = document.getElementById(`parameter-${event.target.value}`);
-          if (section) {
-            section.open = true;
-            const scroller = section.closest('.planner-inspector-detail');
-            if (scroller) scroller.scrollTo({ top: scroller.scrollTop + section.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 8, behavior: 'smooth' });
-            else section.scrollIntoView({ behavior: 'smooth', block: 'start' });
-          }
-          event.target.value = '';
-        }}><option value="" disabled>Выберите раздел…</option>{checklist.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}</select>
-      </label> : null}
-      {embedded ? <button type="button" className="parameter-preset-button" onClick={() => setPresetOpen(true)}><Home aria-hidden="true" /> Стандарт жилого дома</button> : <ScreenHeader
+      {!embedded && <ScreenHeader
         title="Параметры проекта"
         description="Главный опросный лист: пройдите его сверху вниз, и данные перейдут в план, калькуляторы, смету и печать"
         actions={<button className="button secondary" onClick={() => setPresetOpen(true)}><Home />Стандарт жилого дома</button>}
@@ -505,7 +516,8 @@ export default function ParametersScreen({ embedded = false, suppliedCalculation
         <Stat label="Проёмы всех этажей" value={`${floorOpenings.length} шт`} />
       </div> : null}
       <div className="parameters-master-layout">
-        <div className="parameters-form-flow">
+        <ParameterForm key={navigationKey} embedded={embedded} items={checklist} active={activeSection}
+          onChange={onSectionChange} onPreset={() => setPresetOpen(true)}>
           <Section
             id="project"
             number="01"
@@ -605,7 +617,11 @@ export default function ParametersScreen({ embedded = false, suppliedCalculation
                 options: thicknesses,
               },
             ])}
-            {floorCount > 1 && project.upperFloors?.[0] ? <UpperFloorControls plan={project.upperFloors[0]} onChange={patch => commit(next => {
+            {floorCount > 1 && project.upperFloors?.[0] ? <UpperFloorControls
+              searchLabels={['Тип второго этажа', ...(project.upperFloors[0].floorType === 'attic'
+                ? ['Высота наружных стен мансарды', 'Расчётная высота перегородок мансарды', 'Горизонтальный SIP-потолок над мансардой']
+                : ['Высота стен второго этажа'])]}
+              plan={project.upperFloors[0]} onChange={patch => commit(next => {
               Object.assign(next.upperFloors[0], patch);
               releasePlanLinkedQuantityOverrides(next);
               return next;
@@ -716,8 +732,9 @@ export default function ParametersScreen({ embedded = false, suppliedCalculation
                   {items.map(([key, label]) => (
                     <Toggle
                       key={key}
+                      icon={serviceIcons[key]}
                       label={label}
-                      checked={['windows','doors'].includes(key)?project.services.openings!==false&&project.services[key]!==false:project.services[key]}
+                      checked={serviceEnabled(key)}
                       onChange={(value) => ['windows','doors'].includes(key)?commit(next=>{const other=key==='windows'?'doors':'windows';next.services[other]=next.services.openings!==false&&next.services[other]!==false;next.services.openings=true;next.services[key]=value;return next;}):write(`services.${key}`, value)}
                     />
                   ))}
@@ -800,25 +817,26 @@ export default function ParametersScreen({ embedded = false, suppliedCalculation
                 hint: "Расчётная модель обвязки сейчас использует доску 6 м",
               },
             ])}
-            <div className="parameter-subgroup"><strong>Автоматическая схема свай</strong><p className="inspector-note">Эти настройки применяются к геометрии после команды «Перестроить» в инструменте свай. Сохранённые точки сами не перемещаются.</p>{fields([
-              { path: 'settings.piles.autoLayoutMode', label: 'Расположение', type: 'select', options: [
-                { value: 'nodes', label: 'По узлам стен' }, { value: 'uniform', label: 'Равномерная сетка' }, { value: 'contour', label: 'По контуру' },
-              ] },
-              project.settings.piles.autoLayoutMode === 'uniform' && { path: 'settings.piles.autoRowSpacing', label: 'Шаг рядов', suffix: 'м', min: 0.5, max: 6 },
-            ])}
-              <Toggle label="Опоры под внутренними стенами" checked={project.settings.piles.autoIncludeInteriorWalls !== false} onChange={value => write('settings.piles.autoIncludeInteriorWalls', value)} />
-              <Toggle label="Учитывать террасы и крыльца" checked={project.settings.piles.includePlatforms !== false} onChange={value => write('settings.piles.includePlatforms', value)} />
-              <Toggle label="Обвязка следует за свайными рядами" checked={project.settings.piles.autoSyncBinding !== false} onChange={value => write('settings.piles.autoSyncBinding', value)} />
-            </div>
-            <div className="parameter-subgroup"><strong>Готовое бетонное основание</strong>
-              <Toggle label="Добавить комплект по бетону" checked={project.settings.piles.concreteBase?.enabled !== false} onChange={value => write('settings.piles.concreteBase.enabled', value)} />
-              {fields([
-                { path: 'settings.piles.concreteBase.length', label: 'Длина обвязки по бетону', suffix: 'м', min: 0, value: project.settings.piles.concreteBase?.length ?? calculation.foundation.concreteBase.perimeter },
-                { path: 'settings.piles.concreteBase.anchorSpacingM', label: 'Шаг анкеров', suffix: 'м', min: 0.3, max: 3 },
-                { path: 'settings.piles.concreteBase.anchorCount', label: 'Анкеров вручную', suffix: 'шт', min: 0, step: 1, integer: true, value: project.settings.piles.concreteBase?.anchorCount ?? calculation.foundation.concreteBase.anchorCount },
+            <ParameterGroup title="Автоматическая схема свай" icon={Grid3X3}>
+              <p className="inspector-note">Эти настройки применяются к геометрии после команды «Перестроить» в инструменте свай. Сохранённые точки сами не перемещаются.</p>{fields([
+                { path: 'settings.piles.autoLayoutMode', label: 'Расположение', type: 'select', options: [
+                  { value: 'nodes', label: 'По узлам стен' }, { value: 'uniform', label: 'Равномерная сетка' }, { value: 'contour', label: 'По контуру' },
+                ] },
+                project.settings.piles.autoLayoutMode === 'uniform' && { path: 'settings.piles.autoRowSpacing', label: 'Шаг рядов', suffix: 'м', min: 0.5, max: 6 },
               ])}
-              <button type="button" className="button secondary" onClick={() => commit(next => { next.settings.piles.concreteBase.length = null; next.settings.piles.concreteBase.anchorCount = null; return next; })}>Длину и анкеры считать по плану</button>
-            </div>
+                <Toggle label="Опоры под внутренними стенами" checked={project.settings.piles.autoIncludeInteriorWalls !== false} onChange={value => write('settings.piles.autoIncludeInteriorWalls', value)} />
+                <Toggle label="Учитывать террасы и крыльца" checked={project.settings.piles.includePlatforms !== false} onChange={value => write('settings.piles.includePlatforms', value)} />
+                <Toggle label="Обвязка следует за свайными рядами" checked={project.settings.piles.autoSyncBinding !== false} onChange={value => write('settings.piles.autoSyncBinding', value)} />
+            </ParameterGroup>
+            <ParameterGroup title="Готовое бетонное основание" icon={Blocks}>
+                <Toggle label="Добавить комплект по бетону" checked={project.settings.piles.concreteBase?.enabled !== false} onChange={value => write('settings.piles.concreteBase.enabled', value)} />
+                {fields([
+                  { path: 'settings.piles.concreteBase.length', label: 'Длина обвязки по бетону', suffix: 'м', min: 0, value: project.settings.piles.concreteBase?.length ?? calculation.foundation.concreteBase.perimeter },
+                  { path: 'settings.piles.concreteBase.anchorSpacingM', label: 'Шаг анкеров', suffix: 'м', min: 0.3, max: 3 },
+                  { path: 'settings.piles.concreteBase.anchorCount', label: 'Анкеров вручную', suffix: 'шт', min: 0, step: 1, integer: true, value: project.settings.piles.concreteBase?.anchorCount ?? calculation.foundation.concreteBase.anchorCount },
+                ])}
+                <button type="button" className="button secondary" onClick={() => commit(next => { next.settings.piles.concreteBase.length = null; next.settings.piles.concreteBase.anchorCount = null; return next; })}>Длину и анкеры считать по плану</button>
+            </ParameterGroup>
             <div className="parameter-readouts">
               <div className="readout">
                 <span>Сваи</span>
@@ -846,119 +864,139 @@ export default function ParametersScreen({ embedded = false, suppliedCalculation
             title="SIP-конструкции"
             description="Тип и толщина панелей выбираются отдельно для пола, стен, потолка и SIP-перегородок."
           >
-            {fields([
-              {
-                path: "settings.sip.floorPanelFamily",
-                label: "Тип панели пола",
-                type: "select",
-                options: panelFamilies,
-              },
-              {
-                path: "settings.sip.floorThickness",
-                label: "Толщина пола",
-                type: "select",
-                options: thicknesses,
-              },
-              (project.meta.floors || 1) > 1 && {
-                path: "settings.sip.secondFloorPanelFamily",
-                label: "Тип панели пола 2 этажа",
-                type: "select",
-                options: panelFamilies,
-              },
-              (project.meta.floors || 1) > 1 && {
-                path: "settings.sip.secondFloorThickness",
-                label: "Толщина пола 2 этажа",
-                type: "select",
-                options: thicknesses,
-              },
-              (project.meta.floors || 1) > 1 && {
-                path: "settings.sip.secondFloorPanelWidth",
-                label: "Конструктив пола 2 этажа",
-                type: "select",
-                options: [
-                  { value: "1.25", label: "Стандарт · модуль 1250 мм" },
-                  { value: "0.625", label: "Усиленный · модуль 625 мм" },
-                ],
-              },
-              {
-                path: "settings.sip.wallPanelFamily",
-                label: "Тип панели стен",
-                type: "select",
-                options: panelFamilies,
-              },
-              {
-                path: "settings.sip.wallThickness",
-                label: "Толщина стен",
-                type: "select",
-                options: thicknesses,
-              },
-              {
-                path: "settings.sip.ceilingPanelFamily",
-                label: "Тип панели потолка",
-                type: "select",
-                options: panelFamilies,
-              },
-              {
-                path: "settings.sip.ceilingThickness",
-                label: "Толщина потолка",
-                type: "select",
-                options: thicknesses,
-              },
-              {
-                path: "settings.sip.connectorType",
-                label: "Силовой каркас",
-                type: "select",
-                options: SIP_JOINERY_TYPES,
-              },
-              {
-                path: "settings.sip.floorPanelWidth",
-                label: "Раскладка пола",
-                type: "select",
-                options: [
-                  { value: "1.25", label: "1250 мм" },
-                  { value: "0.625", label: "625 мм · усиленная" },
-                ],
-              },
-              {
-                path: "settings.sip.ceilingPanelWidth",
-                label: "Раскладка потолка",
-                type: "select",
-                options: [
-                  { value: "1.25", label: "1250 мм" },
-                  { value: "0.625", label: "625 мм · усиленная" },
-                ],
-              },
-              {
-                path: "settings.sip.wastePercent",
-                label: "Запас панелей",
-                suffix: "%",
-                step: 1,
-              },
-              {
-                path: "settings.sip.consumablesMode",
-                label: "Расходники",
-                type: "select",
-                options: [
-                  { value: "node", label: "По швам и узлам" },
-                  { value: "quick", label: "Быстрый расчёт" },
-                ],
-              },
-              project.settings.sip.consumablesMode !== "quick" && {
-                path: "settings.sip.foamScope",
-                label: "Пеноклей",
-                type: "select",
-                options: [
-                  { value: "joints-and-edges", label: "Стыки и торцы" },
-                  { value: "joints", label: "Только стыки" },
-                ],
-              },
-            ])}
-            <div className="parameter-subgroup"><strong>Метизы по узлам</strong>{fields([
-              { path: 'settings.nodeFasteners.reservePercent', label: 'Запас крепежа', suffix: '%', min: 0, max: 100, step: 1, integer: true },
-            ])}
-              {Object.entries(project.settings.nodeFasteners.packSizes || {}).length ? <details><summary>Упаковки по типоразмерам</summary>{Object.entries(project.settings.nodeFasteners.packSizes).map(([size, quantity]) => <NumberField key={size} label={`${size} · штук в упаковке`} value={quantity} min={0} step={1} onChange={value => commit(next => { if (value > 0) next.settings.nodeFasteners.packSizes[size] = Math.round(value); else delete next.settings.nodeFasteners.packSizes[size]; return next; })} />)}</details> : null}
-              <p className="inspector-note">Новые типоразмеры и узлы назначаются в разделе «Метизы по узлам» после технической проверки.</p>
-            </div>
+            <ParameterGroup title="Пол" icon={Layers} expanded>
+              {fields([
+                {
+                  path: "settings.sip.floorPanelFamily",
+                  label: "Тип панели пола",
+                  type: "select",
+                  options: panelFamilies,
+                },
+                {
+                  path: "settings.sip.floorThickness",
+                  label: "Толщина пола",
+                  type: "select",
+                  options: thicknesses,
+                },
+                {
+                  path: "settings.sip.floorPanelWidth",
+                  label: "Раскладка пола",
+                  type: "select",
+                  options: [
+                    { value: "1.25", label: "1250 мм" },
+                    { value: "0.625", label: "625 мм · усиленная" },
+                  ],
+                },
+              ])}
+            </ParameterGroup>
+            {floorCount > 1 && (
+              <ParameterGroup title="Межэтажное перекрытие" icon={Layers3}>
+                {fields([
+                  {
+                    path: "settings.sip.secondFloorPanelFamily",
+                    label: "Тип панели пола 2 этажа",
+                    type: "select",
+                    options: panelFamilies,
+                  },
+                  {
+                    path: "settings.sip.secondFloorThickness",
+                    label: "Толщина пола 2 этажа",
+                    type: "select",
+                    options: thicknesses,
+                  },
+                  {
+                    path: "settings.sip.secondFloorPanelWidth",
+                    label: "Конструктив пола 2 этажа",
+                    type: "select",
+                    options: [
+                      { value: "1.25", label: "Стандарт · модуль 1250 мм" },
+                      { value: "0.625", label: "Усиленный · модуль 625 мм" },
+                    ],
+                  },
+                ])}
+              </ParameterGroup>
+            )}
+            <ParameterGroup title="Наружные стены" icon={sectionIcons.sip} expanded>
+              {fields([
+                {
+                  path: "settings.sip.wallPanelFamily",
+                  label: "Тип панели стен",
+                  type: "select",
+                  options: panelFamilies,
+                },
+                {
+                  path: "settings.sip.wallThickness",
+                  label: "Толщина стен",
+                  type: "select",
+                  options: thicknesses,
+                },
+              ])}
+            </ParameterGroup>
+            <ParameterGroup title="Потолок" icon={PanelsTopLeft}>
+              {fields([
+                {
+                  path: "settings.sip.ceilingPanelFamily",
+                  label: "Тип панели потолка",
+                  type: "select",
+                  options: panelFamilies,
+                },
+                {
+                  path: "settings.sip.ceilingThickness",
+                  label: "Толщина потолка",
+                  type: "select",
+                  options: thicknesses,
+                },
+                {
+                  path: "settings.sip.ceilingPanelWidth",
+                  label: "Раскладка потолка",
+                  type: "select",
+                  options: [
+                    { value: "1.25", label: "1250 мм" },
+                    { value: "0.625", label: "625 мм · усиленная" },
+                  ],
+                },
+              ])}
+            </ParameterGroup>
+            <ParameterGroup title="Каркас и расходники" icon={Hammer}>
+              {fields([
+                {
+                  path: "settings.sip.connectorType",
+                  label: "Силовой каркас",
+                  type: "select",
+                  options: SIP_JOINERY_TYPES,
+                },
+                {
+                  path: "settings.sip.wastePercent",
+                  label: "Запас панелей",
+                  suffix: "%",
+                  step: 1,
+                },
+                {
+                  path: "settings.sip.consumablesMode",
+                  label: "Расходники",
+                  type: "select",
+                  options: [
+                    { value: "node", label: "По швам и узлам" },
+                    { value: "quick", label: "Быстрый расчёт" },
+                  ],
+                },
+                project.settings.sip.consumablesMode !== "quick" && {
+                  path: "settings.sip.foamScope",
+                  label: "Пеноклей",
+                  type: "select",
+                  options: [
+                    { value: "joints-and-edges", label: "Стыки и торцы" },
+                    { value: "joints", label: "Только стыки" },
+                  ],
+                },
+              ])}
+              <div className="parameter-subgroup"><strong>Метизы по узлам</strong>{fields([
+                { path: 'settings.nodeFasteners.reservePercent', label: 'Запас крепежа', suffix: '%', min: 0, max: 100, step: 1, integer: true },
+              ])}
+                {Object.entries(project.settings.nodeFasteners.packSizes || {}).length ? <details><summary>Упаковки по типоразмерам</summary>{Object.entries(project.settings.nodeFasteners.packSizes).map(([size, quantity]) => <NumberField key={size} label={`${size} · штук в упаковке`} value={quantity} min={0} step={1} onChange={value => commit(next => { if (value > 0) next.settings.nodeFasteners.packSizes[size] = Math.round(value); else delete next.settings.nodeFasteners.packSizes[size]; return next; })} />)}</details> : null}
+                <p className="inspector-note">Новые типоразмеры и узлы назначаются в разделе «Метизы по узлам» после технической проверки.</p>
+              </div>
+            </ParameterGroup>
             <div className="parameter-readouts">
               {(project.meta.floors || 1) > 1 ? (
                 <>
@@ -995,7 +1033,9 @@ export default function ParametersScreen({ embedded = false, suppliedCalculation
             description="Построение, несущие участки, доски каркаса и примыкание к потолку."
             active={activeSection === 'partitions'}
           >
-            {partitionPlanControls}
+            {partitionPlanControls && <ParameterGroup title="Выбранные участки на плане" icon={toolIcons.wall} expanded={editingPartitions}>
+              {partitionPlanControls}
+            </ParameterGroup>}
             {fields([
               {
                 path: "plan.partitionThickness",
@@ -1042,23 +1082,6 @@ export default function ParametersScreen({ embedded = false, suppliedCalculation
             title="Кровля"
             description="Форма, покрытие, свесы, стропильная система, обрешётка, фронтоны, доборы и слои."
           >
-            {roofPlanControls}
-            <AutoLink
-              label={project.settings.roof.shape==='flat'?'Длина кровли из плана':'Длина конька из плана'}
-              checked={links.roofRidgeFromPlan !== false}
-              onChange={(value) =>
-                write("settings.links.roofRidgeFromPlan", value)
-              }
-              hint={`Сейчас ${formatNumber(inputs.roof.ridgeLength)} м`}
-            />
-            <div className="parameter-auto-link">
-              <Toggle
-                label="Учитывать кровельное покрытие"
-                hint={project.settings.roof.includeCovering !== false ? "Покрытие, обрешётка и контробрешётка входят в смету" : "Остаются SIP-панели, каркас и раскрой"}
-                checked={project.settings.roof.includeCovering !== false}
-                onChange={(value) => write("settings.roof.includeCovering", value)}
-              />
-            </div>
             {fields([
               {
                 path: "settings.roof.shape",
@@ -1068,8 +1091,27 @@ export default function ParametersScreen({ embedded = false, suppliedCalculation
                 options: ROOF_FORM_OPTIONS,
               },
             ])}
-            {project.settings.roof.shape === 'flat' ? <FlatRoofAssemblyFields roof={project.settings.roof} onChange={(key,value)=>write(`settings.roof.${key}`,value)}/> : null}
             {fields([
+              {
+                path: "settings.roof.type",
+                label: "Тип",
+                type: "select",
+                options: [
+                  { value: "cold", label: "Холодная" },
+                  { value: "sip", label: "Тёплая SIP" },
+                  { value: "combo", label: "Комбинированная" },
+                ],
+              },
+              {path:'settings.roof.sipPanelThickness',label:'Толщина SIP-панелей кровли',type:'select',value:String(roofPanelThickness(project)),options:thicknesses},
+              roofVisibility.showSipFrame && {
+                path: "settings.roof.sipFrameMode",
+                label: "Каркас SIP-кровли",
+                type: "select",
+                options: [
+                  { value: "standard", label: "Обычный · шаг 1250 мм" },
+                  { value: "reinforced", label: "Усиленный · шаг 625 мм" },
+                ],
+              },
               project.settings.roof.shape !== "flat" && {
                 path: "settings.roof.ridgeAxis",
                 label: project.settings.roof.shape === 'tiered' ? 'Направление линии стыка' : "Направление конька",
@@ -1079,6 +1121,22 @@ export default function ParametersScreen({ embedded = false, suppliedCalculation
                   { value: "y", label: "Вдоль ширины дома" },
                 ],
               },
+              ['gable','hip'].includes(project.settings.roof.shape) && {
+                path: "settings.roof.ridgeHeight",
+                label: "Высота конька",
+                suffix: "м",
+                min: 0.1,
+              },
+              project.settings.roof.type === "combo" && {
+                path: "settings.roof.warmPercent",
+                label: "Тёплая часть",
+                suffix: "%",
+                max: 100,
+                step: 5,
+              },
+            ])}
+            {project.settings.roof.shape === 'flat' ? <FlatRoofAssemblyFields roof={project.settings.roof} onChange={(key,value)=>write(`settings.roof.${key}`,value)}/> : null}
+            {fields([
               project.settings.roof.shape === "flat" && {
                 path: "settings.roof.flatSlopeMode",
                 label: "Формирование уклона",
@@ -1119,6 +1177,16 @@ export default function ParametersScreen({ embedded = false, suppliedCalculation
                 max: 1200,
                 step: 10,
               },
+            ])}
+            <div className="parameter-auto-link">
+              <Toggle
+                label="Учитывать кровельное покрытие"
+                hint={project.settings.roof.includeCovering !== false ? "Покрытие, обрешётка и контробрешётка входят в смету" : "Остаются SIP-панели, каркас и раскрой"}
+                checked={project.settings.roof.includeCovering !== false}
+                onChange={(value) => write("settings.roof.includeCovering", value)}
+              />
+            </div>
+            {fields([
               project.settings.roof.includeCovering !== false && (project.settings.roof.shape !== 'flat' || project.settings.roof.flatCoverSystem !== 'bitumen') && {
                 path: "settings.roof.covering",
                 label: "Кровельное покрытие",
@@ -1126,241 +1194,245 @@ export default function ParametersScreen({ embedded = false, suppliedCalculation
                 options: roofCoverings,
               },
               {
-                path: "settings.roof.type",
-                label: "Тип",
-                type: "select",
-                options: [
-                  { value: "cold", label: "Холодная" },
-                  { value: "sip", label: "Тёплая SIP" },
-                  { value: "combo", label: "Комбинированная" },
-                ],
-              },
-              {path:'settings.roof.sipPanelThickness',label:'Толщина SIP-панелей кровли',type:'select',value:String(roofPanelThickness(project)),options:thicknesses},
-              roofVisibility.showSipFrame && {
-                path: "settings.roof.sipFrameMode",
-                label: "Каркас SIP-кровли",
-                type: "select",
-                options: [
-                  { value: "standard", label: "Обычный · шаг 1250 мм" },
-                  { value: "reinforced", label: "Усиленный · шаг 625 мм" },
-                ],
-              },
-              ['gable','hip'].includes(project.settings.roof.shape) && {
-                path: "settings.roof.ridgeHeight",
-                label: "Высота конька",
-                suffix: "м",
-                min: 0.1,
-              },
-              {
-                path: "settings.roof.ridgeLength",
-                label: project.settings.roof.shape==='flat'?'Длина кровли':'Длина конька',
-                suffix: "м",
-                value: inputs.roof.ridgeLength,
-                disabled: links.roofRidgeFromPlan !== false,
-                disableLink: "roofRidgeFromPlan",
-              },
-              {
-                path: "settings.roof.eaveOverhang",
-                label: "Карнизный свес",
-                suffix: "м",
-                max: 2,
-                step: 0.05,
-              },
-              roofVisibility.showGableOverhang && {
-                path: "settings.roof.gableOverhang",
-                label: "Торцевой свес",
-                suffix: "м",
-                max: 2,
-                step: 0.05,
-              },
-              ...OVERHANG_FIELDS.map(([key,label,fallback])=>({path:'settings.roof.'+key,label,value:roofOverhangValue(project.settings.roof,key,fallback),suffix:'м',min:0,max:2,step:.05})),
-              ...LATH_OVERHANG_FIELDS.map(([key,label])=>({path:'settings.roof.'+key,label,value:Number(project.settings.roof[key])||0,suffix:'м',min:0,max:2,step:.05})),
-              {
                 path: "settings.roof.wastePercent",
                 label: "Запас",
                 suffix: "%",
                 step: 1,
               },
-              project.settings.roof.type === "combo" && {
-                path: "settings.roof.warmPercent",
-                label: "Тёплая часть",
-                suffix: "%",
-                max: 100,
-                step: 5,
-              },
-              roofVisibility.showRafterStructure && {
-                path: "settings.roof.structureMode",
-                label: "Режим",
-                type: "select",
-                options: [
-                  { value: "auto", label: "Автоматически" },
-                  { value: "manual", label: "Ручной" },
-                ],
-              },
-              roofVisibility.showRafterSystem && {
-                path: "settings.roof.rafterSystem",
-                label: "Стропильная система",
-                type: "select",
-                value: rafterControls.system,
-                disabled: project.settings.roof.structureMode === "auto",
-                options: [
-                  { value: "hanging", label: "Висячая" },
-                  { value: "layered", label: "Наслонная" },
-                  { value: "truss", label: "Ферма" },
-                ],
-              },
-              roofVisibility.showRafterDimensions && {
-                path: "settings.roof.rafterStep",
-                label: "Шаг стропил",
-                value: rafterControls.step,
-                disabled: project.settings.roof.structureMode === "auto",
-                suffix: "м",
-                min: 0.3,
-                max: 1.2,
-                step: 0.05,
-              },
-              roofVisibility.showRafterDimensions && {
-                path: "settings.roof.rafterSection",
-                label: "Доска стропил",
-                type: "select",
-                value: rafterControls.section,
-                disabled: project.settings.roof.structureMode === "auto",
-                options: [
-                  { value: "50x100", label: "50×100 мм" },
-                  { value: "50x150", label: "50×150 мм" },
-                  { value: "50x200", label: "50×200 мм" },
-                ],
-              },
-              project.settings.roof.includeCovering !== false && {
-                path: "settings.roof.lathStep",
-                label: "Шаг обрешётки",
-                suffix: "м",
-                min: 0.1,
-                max: 1.2,
-                step: 0.05,
-              },
-              roofVisibility.showMauerlat && {
-                path: "settings.roof.mauerlatLayout",
-                label: "Схема мауэрлата",
-                type: "select",
-                options: [
-                  { value: "perimeter", label: "Весь наружный периметр" },
-                  { value: "supports", label: "Только опорные стены" },
-                  { value: "none", label: "Не учитывать" },
-                ],
-              },
-              roofVisibility.showMauerlat && {
-                path: "settings.roof.mauerlatProfile",
-                label: "Сечение мауэрлата · плашмя",
-                type: "select",
-                options: [
-                  { value: "100x150", label: "Брус 100 × 150 мм" },
-                  { value: "50x150", label: "Доска 50 × 150 мм" },
-                ],
-              },
-              roofVisibility.showMauerlat && {
-                path: "settings.roof.mauerlatFastener",
-                label: "Крепление мауэрлата",
-                type: "select",
-                options: [
-                  { value: "sip-screws", label: "Саморезы · SIP" },
-                  { value: "anchors", label: "Анкеры · армопояс" },
-                  { value: "none", label: "Не учитывать" },
-                ],
-              },
-              roofVisibility.showRafterSupport && {
-                path: "settings.roof.rafterSupportConnection",
-                label: "Опора стропил",
-                type: "select",
-                options: [
-                  { value: "nails", label: "Гвоздевой узел по СП" },
-                  { value: "angles", label: "Усиленные уголки" },
-                ],
-              },
-              (project.settings.roof.shape === "gable" || (project.settings.roof.shape === "flat" && project.settings.roof.flatSlopeMode === "structural")) && {
-                path: "settings.roof.gableType",
-                label: project.settings.roof.shape === "flat" ? "Треугольные торцы" : "Фронтоны",
-                type: "select",
-                options: [
-                  { value: "auto", label: "По типу кровли" },
-                  { value: "cold", label: "Каркасные · 50×150 + ОСБ" },
-                  { value: "sip", label: "Из SIP-панелей" },
-                  { value: "none", label: "Нет" },
-                ],
-              },
-              (project.settings.roof.shape === "gable" || (project.settings.roof.shape === "flat" && project.settings.roof.flatSlopeMode === "structural")) && {
-                path: "settings.roof.gableCount",
-                label: project.settings.roof.shape === "flat" ? "Торцов" : "Фронтонов",
-                suffix: "шт",
-                max: 2,
-                step: 1,
-                integer: true,
-              },
             ])}
-            {project.settings.roof.shape === 'gable' && project.settings.roof.type === 'combo' && project.settings.roof.gableType !== 'none' ? <div className="parameter-subgroup"><strong>Фронтоны комбинированной кровли</strong>{['first', 'second'].slice(0, project.settings.roof.gableCount ?? 2).map((side, index) => <SelectField key={side} label={`Фронтон ${index + 1}`} value={project.settings.roof.gableSideTypes?.[side] || 'auto'} options={[
-              { value: 'auto', label: 'По общему выбору' }, { value: 'sip', label: 'SIP-панели' }, { value: 'frame', label: 'Каркас 50×150 мм + OSB' },
-            ]} onChange={value => write('settings.roof.gableSideTypes', { ...project.settings.roof.gableSideTypes, [side]: value })} />)}</div> : null}
-            {project.settings.roof.shape === 'gable' && project.settings.roof.type === 'cold' && calculation.roof.rafterStructure?.system === 'hanging' ? <div className="parameter-subgroup"><strong>Висячие стропила</strong>
-              <Toggle label="Ригели висячих пар" checked={project.settings.roof.hangingRiegelEnabled !== false} onChange={value => write('settings.roof.hangingRiegelEnabled', value)} />
-              {project.settings.roof.hangingRiegelEnabled !== false ? <NumberField label="Высота ригеля · % подъёма конька" value={project.settings.roof.hangingRiegelHeightPercent ?? 50} suffix="%" min={10} max={90} step={5} onChange={value => write('settings.roof.hangingRiegelHeightPercent', value)} /> : null}
-              <p className="inspector-note">Положение ригеля эскизное. Сечение и узел крепления подтверждаются расчётом.</p>
-            </div> : null}
-            {project.settings.roof.shape === 'gable' && project.settings.roof.type === 'cold' && calculation.roof.rafterStructure?.system === 'layered' ? <div className="parameter-subgroup"><strong>Наслонные стропила</strong>
-              <Toggle label="Опорные рамы" checked={project.settings.roof.layeredFrameEnabled !== false} onChange={value => write('settings.roof.layeredFrameEnabled', value)} />
-              {project.settings.roof.layeredFrameEnabled !== false ? <>
-                <SelectField label="Расположение прогонов" value={project.settings.roof.layeredFrameMode || 'auto'} options={[{ value: 'auto', label: 'Автоматически' }, { value: 'manual', label: 'Вручную' }]} onChange={value => write('settings.roof.layeredFrameMode', value)} />
-                {project.settings.roof.layeredFrameMode === 'manual' ? <>
-                  <SelectField label="Количество прогонов" value={String(project.settings.roof.layeredFrameCount || 2)} options={[1, 2, 3].map(value => ({ value: String(value), label: `${value} шт` }))} onChange={value => write('settings.roof.layeredFrameCount', Number(value))} />
-                  {Array.from({ length: Number(project.settings.roof.layeredFrameCount) || 2 }, (_, index) => {
-                    const count = Number(project.settings.roof.layeredFrameCount) || 2;
-                    const current = project.settings.roof.layeredFramePositions;
-                    return <NumberField key={index} label={`Прогон ${index + 1} · от края ширины`} value={(current?.length === count ? current[index] : undefined) ?? Math.round((index + 1) * 100 / (count + 1))} suffix="%" min={5} max={95} step={1} onChange={value => {
-                      const positions = Array.from({ length: count }, (_, item) => current?.length === count ? current[item] : Math.round((item + 1) * 100 / (count + 1)));
-                      positions[index] = value;
-                      write('settings.roof.layeredFramePositions', positions);
-                    }} />;
-                  })}
+            <ParameterGroup title="Длина и свесы" icon={ArrowLeftRight}>
+              <AutoLink
+                label={project.settings.roof.shape==='flat'?'Длина кровли из плана':'Длина конька из плана'}
+                checked={links.roofRidgeFromPlan !== false}
+                onChange={(value) =>
+                  write("settings.links.roofRidgeFromPlan", value)
+                }
+                hint={`Сейчас ${formatNumber(inputs.roof.ridgeLength)} м`}
+              />
+              {fields([
+                {
+                  path: "settings.roof.ridgeLength",
+                  label: project.settings.roof.shape==='flat'?'Длина кровли':'Длина конька',
+                  suffix: "м",
+                  value: inputs.roof.ridgeLength,
+                  disabled: links.roofRidgeFromPlan !== false,
+                  disableLink: "roofRidgeFromPlan",
+                },
+                {
+                  path: "settings.roof.eaveOverhang",
+                  label: "Карнизный свес",
+                  suffix: "м",
+                  max: 2,
+                  step: 0.05,
+                },
+                roofVisibility.showGableOverhang && {
+                  path: "settings.roof.gableOverhang",
+                  label: "Торцевой свес",
+                  suffix: "м",
+                  max: 2,
+                  step: 0.05,
+                },
+                ...OVERHANG_FIELDS.map(([key,label,fallback])=>({path:'settings.roof.'+key,label,value:roofOverhangValue(project.settings.roof,key,fallback),suffix:'м',min:0,max:2,step:.05})),
+                ...LATH_OVERHANG_FIELDS.map(([key,label])=>({path:'settings.roof.'+key,label,value:Number(project.settings.roof[key])||0,suffix:'м',min:0,max:2,step:.05})),
+              ])}
+            </ParameterGroup>
+            {roofPlanControls && (
+              <ParameterGroup title="Прогоны и опорные фермы" icon={Columns3}>
+                {roofPlanControls}
+              </ParameterGroup>
+            )}
+            <ParameterGroup title="Стропила и обрешётка" icon={Triangle}>
+              {fields([
+                roofVisibility.showRafterStructure && {
+                  path: "settings.roof.structureMode",
+                  label: "Режим",
+                  type: "select",
+                  options: [
+                    { value: "auto", label: "Автоматически" },
+                    { value: "manual", label: "Ручной" },
+                  ],
+                },
+                roofVisibility.showRafterSystem && {
+                  path: "settings.roof.rafterSystem",
+                  label: "Стропильная система",
+                  type: "select",
+                  value: rafterControls.system,
+                  disabled: project.settings.roof.structureMode === "auto",
+                  options: [
+                    { value: "hanging", label: "Висячая" },
+                    { value: "layered", label: "Наслонная" },
+                    { value: "truss", label: "Ферма" },
+                  ],
+                },
+                roofVisibility.showRafterDimensions && {
+                  path: "settings.roof.rafterStep",
+                  label: "Шаг стропил",
+                  value: rafterControls.step,
+                  disabled: project.settings.roof.structureMode === "auto",
+                  suffix: "м",
+                  min: 0.3,
+                  max: 1.2,
+                  step: 0.05,
+                },
+                roofVisibility.showRafterDimensions && {
+                  path: "settings.roof.rafterSection",
+                  label: "Доска стропил",
+                  type: "select",
+                  value: rafterControls.section,
+                  disabled: project.settings.roof.structureMode === "auto",
+                  options: [
+                    { value: "50x100", label: "50×100 мм" },
+                    { value: "50x150", label: "50×150 мм" },
+                    { value: "50x200", label: "50×200 мм" },
+                  ],
+                },
+                project.settings.roof.includeCovering !== false && {
+                  path: "settings.roof.lathStep",
+                  label: "Шаг обрешётки",
+                  suffix: "м",
+                  min: 0.1,
+                  max: 1.2,
+                  step: 0.05,
+                },
+              ])}
+              {project.settings.roof.shape === 'gable' && project.settings.roof.type === 'cold' && calculation.roof.rafterStructure?.system === 'hanging' ? <div className="parameter-subgroup"><strong>Висячие стропила</strong>
+                <Toggle label="Ригели висячих пар" checked={project.settings.roof.hangingRiegelEnabled !== false} onChange={value => write('settings.roof.hangingRiegelEnabled', value)} />
+                {project.settings.roof.hangingRiegelEnabled !== false ? <NumberField label="Высота ригеля · % подъёма конька" value={project.settings.roof.hangingRiegelHeightPercent ?? 50} suffix="%" min={10} max={90} step={5} onChange={value => write('settings.roof.hangingRiegelHeightPercent', value)} /> : null}
+                <p className="inspector-note">Положение ригеля эскизное. Сечение и узел крепления подтверждаются расчётом.</p>
+              </div> : null}
+              {project.settings.roof.shape === 'gable' && project.settings.roof.type === 'cold' && calculation.roof.rafterStructure?.system === 'layered' ? <div className="parameter-subgroup"><strong>Наслонные стропила</strong>
+                <Toggle label="Опорные рамы" checked={project.settings.roof.layeredFrameEnabled !== false} onChange={value => write('settings.roof.layeredFrameEnabled', value)} />
+                {project.settings.roof.layeredFrameEnabled !== false ? <>
+                  <SelectField label="Расположение прогонов" value={project.settings.roof.layeredFrameMode || 'auto'} options={[{ value: 'auto', label: 'Автоматически' }, { value: 'manual', label: 'Вручную' }]} onChange={value => write('settings.roof.layeredFrameMode', value)} />
+                  {project.settings.roof.layeredFrameMode === 'manual' ? <>
+                    <SelectField label="Количество прогонов" value={String(project.settings.roof.layeredFrameCount || 2)} options={[1, 2, 3].map(value => ({ value: String(value), label: `${value} шт` }))} onChange={value => write('settings.roof.layeredFrameCount', Number(value))} />
+                    {Array.from({ length: Number(project.settings.roof.layeredFrameCount) || 2 }, (_, index) => {
+                      const count = Number(project.settings.roof.layeredFrameCount) || 2;
+                      const current = project.settings.roof.layeredFramePositions;
+                      return <NumberField key={index} label={`Прогон ${index + 1} · от края ширины`} value={(current?.length === count ? current[index] : undefined) ?? Math.round((index + 1) * 100 / (count + 1))} suffix="%" min={5} max={95} step={1} onChange={value => {
+                        const positions = Array.from({ length: count }, (_, item) => current?.length === count ? current[item] : Math.round((item + 1) * 100 / (count + 1)));
+                        positions[index] = value;
+                        write('settings.roof.layeredFramePositions', positions);
+                      }} />;
+                    })}
+                  </> : null}
+                  <SelectField label="Шаг стоек" value={project.settings.roof.layeredFramePostSpacingMode || 'auto'} options={[{ value: 'auto', label: 'Автоматически' }, { value: 'manual', label: 'Вручную' }]} onChange={value => write('settings.roof.layeredFramePostSpacingMode', value)} />
+                  {project.settings.roof.layeredFramePostSpacingMode === 'manual' ? <NumberField label="Максимальный шаг стоек" value={(project.settings.roof.layeredFramePostSpacingMm || 1000) / 1000} suffix="м" min={1} max={6} step={0.1} onChange={value => write('settings.roof.layeredFramePostSpacingMm', Math.round(value * 1000))} /> : null}
                 </> : null}
-                <SelectField label="Шаг стоек" value={project.settings.roof.layeredFramePostSpacingMode || 'auto'} options={[{ value: 'auto', label: 'Автоматически' }, { value: 'manual', label: 'Вручную' }]} onChange={value => write('settings.roof.layeredFramePostSpacingMode', value)} />
-                {project.settings.roof.layeredFramePostSpacingMode === 'manual' ? <NumberField label="Максимальный шаг стоек" value={(project.settings.roof.layeredFramePostSpacingMm || 1000) / 1000} suffix="м" min={1} max={6} step={0.1} onChange={value => write('settings.roof.layeredFramePostSpacingMm', Math.round(value * 1000))} /> : null}
-              </> : null}
-              <p className="inspector-note">Опирание, соединения и сечения проверяются конструктором.</p>
-            </div> : null}
-            <div className="parameter-subgroup"><strong>Снегозадержатели</strong>
-              {['flat', 'hip'].includes(project.settings.roof.shape) ? <p className="inspector-note">Для плоской и вальмовой кровли этот расчёт не применяется.</p> : null}
-              <SelectField label="Скаты" value={project.settings.roof.snowGuards?.mode || 'none'} disabled={['flat', 'hip'].includes(project.settings.roof.shape)} options={[{ value: 'none', label: 'Не учитывать' }, { value: 'first', label: 'Первый скат' }, { value: 'second', label: 'Второй скат' }, { value: 'both', label: 'Оба ската' }]} onChange={mode => write('settings.roof.snowGuards', { ...project.settings.roof.snowGuards, mode })} />
-              {!['flat', 'hip'].includes(project.settings.roof.shape) && ['first', 'both'].includes(project.settings.roof.snowGuards?.mode) ? <NumberField label="Длина первого ската" value={calculation.roof.snowGuards?.firstLength ?? 0} suffix="м" min={0} step={0.1} onChange={firstLength => write('settings.roof.snowGuards', { ...project.settings.roof.snowGuards, firstLength })} /> : null}
-              {!['flat', 'hip'].includes(project.settings.roof.shape) && ['second', 'both'].includes(project.settings.roof.snowGuards?.mode) ? <NumberField label="Длина второго ската" value={calculation.roof.snowGuards?.secondLength ?? 0} suffix="м" min={0} step={0.1} onChange={secondLength => write('settings.roof.snowGuards', { ...project.settings.roof.snowGuards, secondLength })} /> : null}
-              {!['flat', 'hip'].includes(project.settings.roof.shape) && project.settings.roof.snowGuards?.mode !== 'none' ? <details><summary>Цены снегозадержателей</summary>
-                <NumberField label="Комплект 3 м" value={calculation.roof.snowGuards?.materialPrice ?? 0} suffix="₽/компл" min={0} disabled={Boolean(project.sharedPriceCatalog)} onChange={materialPrice => write('settings.roof.snowGuards', { ...project.settings.roof.snowGuards, materialPrice })} />
-                <NumberField label="Монтаж" value={calculation.roof.snowGuards?.laborPrice ?? 0} suffix="₽/м" min={0} disabled={Boolean(project.sharedPriceCatalog)} onChange={laborPrice => write('settings.roof.snowGuards', { ...project.settings.roof.snowGuards, laborPrice })} />
-                <button type="button" className="button secondary" onClick={() => write('settings.roof.snowGuards', { ...project.settings.roof.snowGuards, materialPrice: null, laborPrice: null })}>Вернуть цены прайса</button>
-              </details> : null}
-            </div>
+                <p className="inspector-note">Опирание, соединения и сечения проверяются конструктором.</p>
+              </div> : null}
+            </ParameterGroup>
+            {(roofVisibility.showMauerlat || roofVisibility.showRafterSupport) && (
+              <ParameterGroup title="Мауэрлат и крепление" icon={Hammer}>
+                {fields([
+                  roofVisibility.showMauerlat && {
+                    path: "settings.roof.mauerlatLayout",
+                    label: "Схема мауэрлата",
+                    type: "select",
+                    options: [
+                      { value: "perimeter", label: "Весь наружный периметр" },
+                      { value: "supports", label: "Только опорные стены" },
+                      { value: "none", label: "Не учитывать" },
+                    ],
+                  },
+                  roofVisibility.showMauerlat && {
+                    path: "settings.roof.mauerlatProfile",
+                    label: "Сечение мауэрлата · плашмя",
+                    type: "select",
+                    options: [
+                      { value: "100x150", label: "Брус 100 × 150 мм" },
+                      { value: "50x150", label: "Доска 50 × 150 мм" },
+                    ],
+                  },
+                  roofVisibility.showMauerlat && {
+                    path: "settings.roof.mauerlatFastener",
+                    label: "Крепление мауэрлата",
+                    type: "select",
+                    options: [
+                      { value: "sip-screws", label: "Саморезы · SIP" },
+                      { value: "anchors", label: "Анкеры · армопояс" },
+                      { value: "none", label: "Не учитывать" },
+                    ],
+                  },
+                  roofVisibility.showRafterSupport && {
+                    path: "settings.roof.rafterSupportConnection",
+                    label: "Опора стропил",
+                    type: "select",
+                    options: [
+                      { value: "nails", label: "Гвоздевой узел по СП" },
+                      { value: "angles", label: "Усиленные уголки" },
+                    ],
+                  },
+                ])}
+              </ParameterGroup>
+            )}
+            {(project.settings.roof.shape === "gable" || (project.settings.roof.shape === "flat" && project.settings.roof.flatSlopeMode === "structural")) && (
+              <ParameterGroup title="Фронтоны и торцы" icon={HousePlus}>
+                {fields([
+                  {
+                    path: "settings.roof.gableType",
+                    label: project.settings.roof.shape === "flat" ? "Треугольные торцы" : "Фронтоны",
+                    type: "select",
+                    options: [
+                      { value: "auto", label: "По типу кровли" },
+                      { value: "cold", label: "Каркасные · 50×150 + ОСБ" },
+                      { value: "sip", label: "Из SIP-панелей" },
+                      { value: "none", label: "Нет" },
+                    ],
+                  },
+                  {
+                    path: "settings.roof.gableCount",
+                    label: project.settings.roof.shape === "flat" ? "Торцов" : "Фронтонов",
+                    suffix: "шт",
+                    max: 2,
+                    step: 1,
+                    integer: true,
+                  },
+                ])}
+                {project.settings.roof.shape === 'gable' && project.settings.roof.type === 'combo' && project.settings.roof.gableType !== 'none' ? <div className="parameter-subgroup"><strong>Фронтоны комбинированной кровли</strong>{['first', 'second'].slice(0, project.settings.roof.gableCount ?? 2).map((side, index) => <SelectField key={side} label={`Фронтон ${index + 1}`} value={project.settings.roof.gableSideTypes?.[side] || 'auto'} options={[
+                  { value: 'auto', label: 'По общему выбору' }, { value: 'sip', label: 'SIP-панели' }, { value: 'frame', label: 'Каркас 50×150 мм + OSB' },
+                ]} onChange={value => write('settings.roof.gableSideTypes', { ...project.settings.roof.gableSideTypes, [side]: value })} />)}</div> : null}
+              </ParameterGroup>
+            )}
+            <ParameterGroup title="Доборы и снегозадержатели" icon={Snowflake}>
+              <div className="parameter-subgroup"><strong>Снегозадержатели</strong>
+                {['flat', 'hip'].includes(project.settings.roof.shape) ? <p className="inspector-note">Для плоской и вальмовой кровли этот расчёт не применяется.</p> : null}
+                <SelectField label="Скаты" value={project.settings.roof.snowGuards?.mode || 'none'} disabled={['flat', 'hip'].includes(project.settings.roof.shape)} options={[{ value: 'none', label: 'Не учитывать' }, { value: 'first', label: 'Первый скат' }, { value: 'second', label: 'Второй скат' }, { value: 'both', label: 'Оба ската' }]} onChange={mode => write('settings.roof.snowGuards', { ...project.settings.roof.snowGuards, mode })} />
+                {!['flat', 'hip'].includes(project.settings.roof.shape) && ['first', 'both'].includes(project.settings.roof.snowGuards?.mode) ? <NumberField label="Длина первого ската" value={calculation.roof.snowGuards?.firstLength ?? 0} suffix="м" min={0} step={0.1} onChange={firstLength => write('settings.roof.snowGuards', { ...project.settings.roof.snowGuards, firstLength })} /> : null}
+                {!['flat', 'hip'].includes(project.settings.roof.shape) && ['second', 'both'].includes(project.settings.roof.snowGuards?.mode) ? <NumberField label="Длина второго ската" value={calculation.roof.snowGuards?.secondLength ?? 0} suffix="м" min={0} step={0.1} onChange={secondLength => write('settings.roof.snowGuards', { ...project.settings.roof.snowGuards, secondLength })} /> : null}
+                {!['flat', 'hip'].includes(project.settings.roof.shape) && project.settings.roof.snowGuards?.mode !== 'none' ? <details><summary>Цены снегозадержателей</summary>
+                  <NumberField label="Комплект 3 м" value={calculation.roof.snowGuards?.materialPrice ?? 0} suffix="₽/компл" min={0} disabled={Boolean(project.sharedPriceCatalog)} onChange={materialPrice => write('settings.roof.snowGuards', { ...project.settings.roof.snowGuards, materialPrice })} />
+                  <NumberField label="Монтаж" value={calculation.roof.snowGuards?.laborPrice ?? 0} suffix="₽/м" min={0} disabled={Boolean(project.sharedPriceCatalog)} onChange={laborPrice => write('settings.roof.snowGuards', { ...project.settings.roof.snowGuards, laborPrice })} />
+                  <button type="button" className="button secondary" onClick={() => write('settings.roof.snowGuards', { ...project.settings.roof.snowGuards, materialPrice: null, laborPrice: null })}>Вернуть цены прайса</button>
+                </details> : null}
+              </div>
+              {roofVisibility.showMainAccessories ? <div className="toggle-grid parameter-roof-toggles">
+                {[
+                  roofVisibility.showEaveTrim && ["includeEaveTrim", "Карнизные планки"],
+                  roofVisibility.showVergeTrim && ["includeVergeTrim", "Торцевые планки"],
+                  roofVisibility.showRidgeSeal && ["includeRidgeSeal", "Уплотнитель конька"],
+                  roofVisibility.showGutter && ["includeGutter", "Водосток"],
+                ].filter(Boolean).map(([key, label]) => (
+                  <Toggle
+                    key={key}
+                    label={label}
+                    checked={project.settings.roof[key] === true}
+                    onChange={(value) => write(`settings.roof.${key}`, value)}
+                  />
+                ))}
+              </div> : null}
+            </ParameterGroup>
             {calculation.roof.layeredRidgeLength > 0 ? <div className="roof-cost-warning"><strong>Наслонная система: опоры — по проекту</strong><span>В смете учтены верхний и нижний ряды конькового прогона 100×50 мм и монтаж обоих рядов. Стойки, опирание и несущая способность прогона определяются конструктором и в автоматическую смету не включены. Количество и цену можно изменить в ведомости проекта.</span></div> : null}
-            <StructuralEnginePanel project={project} calculation={calculation} onChange={(path, value, invalidateLoads = false) => commit(next => {
-              const keys = path.split('.');
-              let target = next.settings.structuralEngine;
-              keys.slice(0, -1).forEach(key => { target = target[key]; });
-              target[keys.at(-1)] = value;
-              if (invalidateLoads) next.settings.structuralEngine.inputsConfirmed = false;
-              return next;
-            })} />
-            {roofVisibility.showMainAccessories ? <div className="toggle-grid parameter-roof-toggles">
-              {[
-                roofVisibility.showEaveTrim && ["includeEaveTrim", "Карнизные планки"],
-                roofVisibility.showVergeTrim && ["includeVergeTrim", "Торцевые планки"],
-                roofVisibility.showRidgeSeal && ["includeRidgeSeal", "Уплотнитель конька"],
-                roofVisibility.showGutter && ["includeGutter", "Водосток"],
-              ].filter(Boolean).map(([key, label]) => (
-                <Toggle
-                  key={key}
-                  label={label}
-                  checked={project.settings.roof[key] === true}
-                  onChange={(value) => write(`settings.roof.${key}`, value)}
-                />
-              ))}
-            </div> : null}
+            <ParameterGroup title="Расчёт конструкций" icon={Settings2}>
+              <StructuralEnginePanel project={project} calculation={calculation} onChange={(path, value, invalidateLoads = false) => commit(next => {
+                const keys = path.split('.');
+                let target = next.settings.structuralEngine;
+                keys.slice(0, -1).forEach(key => { target = target[key]; });
+                target[keys.at(-1)] = value;
+                if (invalidateLoads) next.settings.structuralEngine.inputsConfirmed = false;
+                return next;
+              })} />
+            </ParameterGroup>
           </Section>
           <Section
             id="extensions"
@@ -1371,15 +1443,25 @@ export default function ParametersScreen({ embedded = false, suppliedCalculation
             {fields([{ path: 'settings.terrace.deckBoard', label: 'Доска настила', type: 'select', options: [{value:'none',label:'Нет · без настила'}, {value:'45x145',label:'45×145 мм · существующая'}, {value:'28x145',label:'28×145 мм · строганая'}] }])}
             {project.plan.platforms.length ? (
               <div className="parameter-platform-list">
-                {project.plan.platforms.map((platform, index) => (
+                {embedded && project.plan.platforms.length > 1 && <div className="entity-picker">
+                  {project.plan.platforms.map((item, index) => (
+                    <button type="button" key={item.id} aria-pressed={item === currentPlatform} onClick={() => setPlatformId(item.id)}>
+                      {item.kind === 'porch' ? <toolIcons.porch /> : <toolIcons.terrace />}
+                      {index + 1}. {item.kind === 'porch' ? 'Крыльцо' : 'Терраса'}
+                    </button>
+                  ))}
+                </div>}
+                {project.plan.platforms.map((platform, index) => !embedded || currentPlatform === platform ? (
                   <PlatformEditor
+                    searchLabels={['Отметка настила относительно пола дома', 'Ширина', 'Глубина', 'Ступени',
+                      'Ширина лестницы', 'Высота ступени', 'Глубина ступени', 'Сторона лестницы', 'Сваи', 'Обвязка', 'Кровля']}
                     key={platform.id}
                     platform={platform}
                     index={index}
                     project={project}
                     update={updateEntity}
                   />
-                ))}
+                ) : null)}
               </div>
             ) : (
               <div className="parameter-info-note">
@@ -1396,9 +1478,21 @@ export default function ParametersScreen({ embedded = false, suppliedCalculation
           >
             {floorOpenings.length ? (
               <div className="parameter-opening-list">
-                <OpeningMiniPlan plans={floorPlans} selectedId={focusedOpeningId} onSelect={opening => { setFocusedOpeningId(opening.id); document.getElementById(`opening-card-${opening.id}`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }} />
-                {floorOpenings.map(({ opening, floor }, index) => (
+                <OpeningMiniPlan plans={floorPlans} selectedId={currentOpening?.id} onSelect={opening => {
+                  setFocusedOpeningId(opening.id);
+                  if (!embedded) document.getElementById(`opening-card-${opening.id}`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+                }} />
+                {embedded && <div className="entity-picker">
+                  {floorOpenings.map(({ opening, floor }, index) => (
+                    <button type="button" key={floor + opening.id} aria-pressed={opening === currentOpening}
+                      onClick={() => setFocusedOpeningId(opening.id)} title={`${floor} этаж · ${Math.round(opening.width*1000)} × ${Math.round(opening.height*1000)} мм`}>
+                      {opening.type === 'window' ? <toolIcons.window /> : <toolIcons.door />}{index + 1}
+                    </button>
+                  ))}
+                </div>}
+                {floorOpenings.map(({ opening, floor }, index) => !embedded || currentOpening === opening ? (
                   <OpeningEditor
+                    searchLabels={['Изделие', 'Ширина', 'Высота', 'Изделие в смете']}
                     key={`${floor}-${opening.id}`}
                     opening={opening}
                     product={project.windowProducts?.find(p=>p.openingId===opening.id)||floorPlans[floor-1]?.facades?.find(f=>f.id===opening.facadeId)?.windowOverrides?.[opening.facadeWindowKey]?.productTemplate}
@@ -1408,7 +1502,7 @@ export default function ParametersScreen({ embedded = false, suppliedCalculation
                     commit={commit}
                     update={updateEntity}
                   />
-                ))}
+                ) : null)}
               </div>
             ) : (
               <div className="parameter-info-note">
@@ -1421,83 +1515,91 @@ export default function ParametersScreen({ embedded = false, suppliedCalculation
             number="10"
             title="Инженерия и отделка"
           >
-            <div className="parameters-route-default"><label>Новые электрические трассы через комнату
-              <select value={project.placement?.defaultRouteSurface || 'ceiling'} onChange={event => commit(next => {
-                next.placement = { ...(next.placement || {}), defaultRouteSurface: event.target.value === 'floor' ? 'floor' : 'ceiling' };
-                return next;
-              })}><option value="ceiling">По потолку</option><option value="floor">По полу</option></select>
-            </label><small>Для отдельных линий и участков плоскость можно изменить на плане. Существующие трассы сохраняют свой путь.</small></div>
-            <LinkedGroup
-              title="Инженерия из плана"
-              group="engineering"
-              link="engineeringFromPlan"
-              data={inputs.engineering}
-              project={project}
-              write={write}
-              fields={fields}
-              definitions={[
-                ["cableRoute", "Кабельные трассы", "м"],
-                ["electricPoints", "Электроточки", "шт"],
-                ["waterPipe", "Водопровод", "м"],
-                ["waterPoints", "Точки воды", "шт"],
-                ["sewerLength", "Канализация", "м"],
-                ["sewerPoints", "Точки канализации", "шт"],
-                ["ventDuct", "Воздуховоды", "м"],
-                ["ventGrilles", "Решётки", "шт"],
-              ]}
-            />
-            <LinkedGroup
-              title="Внутренняя отделка из плана"
-              group="internal"
-              link="internalFinishFromPlan"
-              data={inputs.internal}
-              project={project}
-              write={write}
-              fields={fields}
-              definitions={[
-                ["wallArea", "Стены", "м²"],
-                ["ceilingArea", "Потолок", "м²"],
-                ["laminateArea", "Ламинат", "м²"],
-                ["tileArea", "Плитка", "м²"],
-                ["doors", "Двери", "шт"],
-              ]}
-            />
-            {project.settings.external.assemblyVersion !== 0 ? <ExteriorEditor project={project} calculation={calculation} commit={commit} undo={undo} redo={redo} canUndo={canUndo} canRedo={canRedo}/> : <>
-            <p className="exterior-note">Сохранён прежний расчёт наружной отделки. Для назначения материалов стенам и участкам включите полный расчёт: фактическая площадь и комплектация заменят прежние ручные количества. Старые параметры остаются в проекте; действие можно отменить.</p>
-            <button type="button" onClick={()=>commit(next=>{next.settings.external.assemblyVersion=1;next.settings.external.layoutMode='walls';return next;})}>Перейти к отделке по стенам и участкам</button>
-            <LinkedGroup
-              title="Наружная отделка из плана"
-              group="external"
-              link="externalFinishFromPlan"
-              data={inputs.external}
-              project={project}
-              write={write}
-              fields={fields}
-              definitions={[
-                ["facadeArea", "Фасад", "м²"],
-                ["windArea", "Ветрозащита", "м²"],
-                ["insulationArea", "Утепление", "м²"],
-                ["metalArea", "Профлист", "м²"],
-                ["soffitArea", "Подшива свесов", "м²"],
-              ]}
-            />
-            <div className="parameter-subgroup">
-              <strong>Дополнительно по фасаду</strong>
-              {fields([
-                {
-                  path: "settings.external.woodArea",
-                  label: "Деревянная отделка",
-                  suffix: "м²",
-                },
-                {
-                  path: "settings.external.cornerLength",
-                  label: "Наружные углы",
-                  suffix: "м",
-                },
-              ])}
-            </div>
-            <button className="button secondary" onClick={()=>write('settings.external.assemblyVersion',1)}>Перейти на полный расчёт фасада (изменит смету)</button>
-            </>}
+            <ParameterGroup title="Электрика и инженерные сети" icon={Cable} expanded>
+              <SelectField label="Новые электрические трассы через комнату"
+                value={project.placement?.defaultRouteSurface || 'ceiling'}
+                options={[{ value: 'ceiling', label: 'По потолку' }, { value: 'floor', label: 'По полу' }]}
+                onChange={value => commit(next => {
+                  next.placement = { ...(next.placement || {}), defaultRouteSurface: value };
+                  return next;
+                })}
+                hint="Для отдельных линий и участков плоскость можно изменить на плане. Существующие трассы сохраняют свой путь." />
+              <LinkedGroup
+                title="Инженерия из плана"
+                group="engineering"
+                link="engineeringFromPlan"
+                data={inputs.engineering}
+                project={project}
+                write={write}
+                fields={fields}
+                definitions={[
+                  ["cableRoute", "Кабельные трассы", "м"],
+                  ["electricPoints", "Электроточки", "шт"],
+                  ["waterPipe", "Водопровод", "м"],
+                  ["waterPoints", "Точки воды", "шт"],
+                  ["sewerLength", "Канализация", "м"],
+                  ["sewerPoints", "Точки канализации", "шт"],
+                  ["ventDuct", "Воздуховоды", "м"],
+                  ["ventGrilles", "Решётки", "шт"],
+                ]}
+              />
+            </ParameterGroup>
+            <ParameterGroup title="Внутренняя отделка" icon={PaintRoller}>
+              <LinkedGroup
+                title="Внутренняя отделка из плана"
+                group="internal"
+                link="internalFinishFromPlan"
+                data={inputs.internal}
+                project={project}
+                write={write}
+                fields={fields}
+                definitions={[
+                  ["wallArea", "Стены", "м²"],
+                  ["ceilingArea", "Потолок", "м²"],
+                  ["laminateArea", "Ламинат", "м²"],
+                  ["tileArea", "Плитка", "м²"],
+                  ["doors", "Двери", "шт"],
+                ]}
+              />
+            </ParameterGroup>
+            <ParameterGroup title="Наружная отделка" icon={HousePlus}>
+              {project.settings.external.assemblyVersion !== 0 ? <ExteriorEditor project={project} calculation={calculation} commit={commit} undo={undo} redo={redo} canUndo={canUndo} canRedo={canRedo}/> : <>
+              <p className="exterior-note">Сохранён прежний расчёт наружной отделки. Для назначения материалов стенам и участкам включите полный расчёт: фактическая площадь и комплектация заменят прежние ручные количества. Старые параметры остаются в проекте; действие можно отменить.</p>
+              <button type="button" onClick={()=>commit(next=>{next.settings.external.assemblyVersion=1;next.settings.external.layoutMode='walls';return next;})}>Перейти к отделке по стенам и участкам</button>
+              <LinkedGroup
+                title="Наружная отделка из плана"
+                group="external"
+                link="externalFinishFromPlan"
+                data={inputs.external}
+                project={project}
+                write={write}
+                fields={fields}
+                definitions={[
+                  ["facadeArea", "Фасад", "м²"],
+                  ["windArea", "Ветрозащита", "м²"],
+                  ["insulationArea", "Утепление", "м²"],
+                  ["metalArea", "Профлист", "м²"],
+                  ["soffitArea", "Подшива свесов", "м²"],
+                ]}
+              />
+              <div className="parameter-subgroup">
+                <strong>Дополнительно по фасаду</strong>
+                {fields([
+                  {
+                    path: "settings.external.woodArea",
+                    label: "Деревянная отделка",
+                    suffix: "м²",
+                  },
+                  {
+                    path: "settings.external.cornerLength",
+                    label: "Наружные углы",
+                    suffix: "м",
+                  },
+                ])}
+              </div>
+              <button className="button secondary" onClick={()=>write('settings.external.assemblyVersion',1)}>Перейти на полный расчёт фасада (изменит смету)</button>
+              </>}
+            </ParameterGroup>
           </Section>
           <Section
             id="delivery"
@@ -1557,73 +1659,86 @@ export default function ParametersScreen({ embedded = false, suppliedCalculation
             <details className="parameter-subgroup"><summary>Объёмы материалов по категориям</summary>
               <DeliveryVolume project={project} calculation={calculation} onChange={volumeGroups => write('settings.delivery.volumeGroups', volumeGroups)} />
             </details>
-            <div className="parameter-layer-box">
-              <strong>Печатные схемы</strong>
+            <ParameterGroup title="Печатные схемы" icon={Printer}>
+                <div className="toggle-grid">
+                  {[
+                    ["includePlan", "План дома", true],
+                    ["separatePlanSheets", "Каждый этаж отдельным листом", true],
+                    ["includeRoof", "Крыша на контуре", false],
+                    ["separatePileSheet", "Свайное поле отдельным листом", false],
+                    ["separateRoofSheet", "Крыша отдельным листом", true],
+                    ["showContour", "Контур дома", true],
+                    ["showRooms", "Комнаты", true],
+                    ["showOpenings", "Окна и двери", true],
+                    ["showPlatforms", "Пристройки", true],
+                    ["showPiles", "Сваи", true],
+                    ["showBinding", "Обвязка", true],
+                    ["showDimensions", "Размеры", true],
+                  ].map(([key, label, defaultOn]) => (
+                    <Toggle
+                      key={key}
+                      label={label}
+                      checked={
+                        defaultOn
+                          ? project.settings.print[key] !== false
+                          : project.settings.print[key] === true
+                      }
+                      onChange={(value) => write(`settings.print.${key}`, value)}
+                    />
+                  ))}
+                </div>
+            </ParameterGroup>
+            <ParameterGroup title="Состав печатной сметы" icon={FileText}>
               <div className="toggle-grid">
                 {[
-                  ["includePlan", "План дома", true],
-                  ["separatePlanSheets", "Каждый этаж отдельным листом", true],
-                  ["includeRoof", "Крыша на контуре", false],
-                  ["separatePileSheet", "Свайное поле отдельным листом", false],
-                  ["separateRoofSheet", "Крыша отдельным листом", true],
-                  ["showContour", "Контур дома", true],
-                  ["showRooms", "Комнаты", true],
-                  ["showOpenings", "Окна и двери", true],
-                  ["showPlatforms", "Пристройки", true],
-                  ["showPiles", "Сваи", true],
-                  ["showBinding", "Обвязка", true],
-                  ["showDimensions", "Размеры", true],
-                ].map(([key, label, defaultOn]) => (
-                  <Toggle
-                    key={key}
-                    label={label}
-                    checked={
-                      defaultOn
-                        ? project.settings.print[key] !== false
-                        : project.settings.print[key] === true
-                    }
-                    onChange={(value) => write(`settings.print.${key}`, value)}
-                  />
-                ))}
+                  ['includeLabor', 'Включить работы', true],
+                  ['includeAccessories', 'Крепёж и сопутствующие товары', true],
+                  ['compactAccessories', 'Сгруппировать монтажные комплекты', true],
+                  ['maximumCompact', 'Максимально компактно', false],
+                  ['superCompact', 'Сверхкомпактная таблица', false],
+                ].map(([key, label, defaultOn]) => <Toggle key={key} label={label} checked={defaultOn ? project.settings.print[key] !== false : project.settings.print[key] === true} onChange={value => write(`settings.print.${key}`, value)} />)}
               </div>
-            </div>
-            <div className="parameter-layer-box"><strong>Состав печатной сметы</strong><div className="toggle-grid">
-              {[
-                ['includeLabor', 'Включить работы', true],
-                ['includeAccessories', 'Крепёж и сопутствующие товары', true],
-                ['compactAccessories', 'Сгруппировать монтажные комплекты', true],
-                ['maximumCompact', 'Максимально компактно', false],
-                ['superCompact', 'Сверхкомпактная таблица', false],
-              ].map(([key, label, defaultOn]) => <Toggle key={key} label={label} checked={defaultOn ? project.settings.print[key] !== false : project.settings.print[key] === true} onChange={value => write(`settings.print.${key}`, value)} />)}
-            </div></div>
+            </ParameterGroup>
           </Section>
           <Section id="production" number="12" title="Производство и раскрой" description="Общие настройки деталировки. Индивидуальные панели и узлы остаются в рабочем чертеже.">
-            {productionPlanControls}
             <p className="inspector-note">Размеры и допуски изменяют производственную деталировку. Проверьте их по рабочему проекту перед выпуском в работу.</p>
+            <SelectField label="Длина закупаемых SIP-панелей" value={project.settings.sip.panelStockMode==='mixed'?'mixed':String(project.settings.formulas.panelLength||2.5)} options={[{value:'2.5',label:'2500 × 1250 мм'},{value:'2.8',label:'2800 × 1250 мм · PPS'},{value:'mixed',label:'Комбинированный · 2500 / 2800 мм'}]} onChange={value=>commit(next=>{next.settings.sip.panelStockMode=value==='mixed'?'mixed':'fixed';if(value!=='mixed'){next.settings.formulas.panelLength=Number(value);next.settings.formulas.panelArea=Number(value)*(Number(next.settings.formulas.panelWidth)||1.25);}return next;})} />
             {fields([
               { path: 'settings.productionCutting.minPanelWidthMm', label: 'Минимальная ширина детали SIP', suffix: 'мм', min: 1, max: 1250, step: 10 },
-              ...['floor','interfloor','ceiling'].map((kind,index)=>({path:`settings.productionCutting.${kind}Direction`,label:['Ориентация пола','Ориентация межэтажного перекрытия','Ориентация потолка'][index],type:'select',options:HORIZONTAL_LAYOUT_DIRECTIONS})),
-              { path: 'settings.productionCutting.wallPanelMode', label: 'Раскладка стен', type: 'select', options: [{ value: 'full', label: 'Целые панели у проёмов' }, { value: 'grid', label: 'По шагу каркаса' }] },
-              { path: 'settings.productionCutting.profileMode', label: 'Сечения деталей', type: 'select', options: [{ value: 'saved', label: 'Сохранённые в проекте' }, { value: 'estimate', label: 'Из расчётной сметы' }] },
               { path: 'settings.productionCutting.frameStepMm', label: 'Шаг силового каркаса', suffix: 'мм', min: 100, max: 2500, step: 1 },
-              { path: 'settings.productionCutting.windowSillMm', label: 'Низ окна по умолчанию', suffix: 'мм', min: 0, max: 30000, step: 1 },
-              { path: 'settings.productionCutting.stockLengthMm', label: 'Длина хлыста', suffix: 'мм', min: 500, max: 15000, step: 1 },
-              { path: 'settings.productionCutting.splineWidthMm', label: 'Ширина шпонки', suffix: 'мм', min: 20, max: 300, step: 1 },
-              { path: 'settings.productionCutting.edgeWidthMm', label: 'Толщина торцевой доски', suffix: 'мм', min: 20, max: 300, step: 1 },
-              { path: 'settings.productionCutting.rafterGeometry', label: 'Геометрия стропил', type: 'select', options: [{ value: 'wallSlope', label: 'По уклону стен' }, { value: 'estimate', label: 'По сметной модели' }] },
             ])}
             <Toggle label="Шахматная раскладка пола и потолка" checked={project.settings.productionCutting.staggered !== false} onChange={value => write('settings.productionCutting.staggered', value)} />
             <Toggle label="Поворот заготовок на 90°" checked={project.settings.productionCutting.allowRotation === true} onChange={value => write('settings.productionCutting.allowRotation', value)} />
-            <Toggle label="Деталировка каркаса перегородок в смете" checked={project.settings.productionCutting.detailedFrameEstimate !== false} onChange={value => write('settings.productionCutting.detailedFrameEstimate', value)} />
-            <SelectField label="Проём потолка второго света у наружной стены" value={project.settings.productionCutting.ceilingVoidBoundary||'outer-wall'} onChange={value=>write('settings.productionCutting.ceilingVoidBoundary',value)} options={[{value:'outer-wall',label:'До наружной границы стены'},{value:'room',label:'По контуру комнаты'}]}/>
-            <Toggle label="Привязка потолка к несущим стенам" checked={project.settings.productionCutting.ceilingBearingAlignment !== false} onChange={value => write('settings.productionCutting.ceilingBearingAlignment', value)} />
-            <SelectField label="Длина закупаемых SIP-панелей" value={project.settings.sip.panelStockMode==='mixed'?'mixed':String(project.settings.formulas.panelLength||2.5)} options={[{value:'2.5',label:'2500 × 1250 мм'},{value:'2.8',label:'2800 × 1250 мм · PPS'},{value:'mixed',label:'Комбинированный · 2500 / 2800 мм'}]} onChange={value=>commit(next=>{next.settings.sip.panelStockMode=value==='mixed'?'mixed':'fixed';if(value!=='mixed'){next.settings.formulas.panelLength=Number(value);next.settings.formulas.panelArea=Number(value)*(Number(next.settings.formulas.panelWidth)||1.25);}return next;})} />
-            {project.settings.sip.panelStockMode==='mixed'||calculation.sip.stockSelection?<p className="inspector-note">{project.settings.sip.panelStockMode==='mixed'?'Подбор PPS по фактическим деталям раскроя: сравниваются варианты упаковки в 2500 и 2800 мм по стоимости панелей.':'Локальные толщины SIP учтены по фактическим деталям раскроя.'} Ручная геометрия сохраняется. {calculation.sip.stockSelection?.status==='incomplete'?'Подбор не завершён: устраните ошибки раскроя; в смете пока предварительное количество панелей.':'Закупка объединена по толщине и формату с сохранением запаса проекта.'}</p>:null}
-            <Toggle label="Стыки SIP по примыканиям перегородок" checked={project.settings.productionCutting.partitionSipAlignment !== false} onChange={value => write('settings.productionCutting.partitionSipAlignment', value)} />
-            <Toggle label="Стыки пола вдоль перегородок" checked={project.settings.productionCutting.floorPartitionAlignment === true} onChange={value => write('settings.productionCutting.floorPartitionAlignment', value)} />
-            <Toggle label="Показывать пристройки в раскрое" checked={project.settings.productionCutting.showPlatforms !== false} onChange={value => write('settings.productionCutting.showPlatforms', value)} />
+            {productionPlanControls && (
+              <ParameterGroup title="План и раскладка" icon={LayoutGrid}>
+                {productionPlanControls}
+              </ParameterGroup>
+            )}
+            <ParameterGroup title="Ориентация панелей и стыки" icon={Layers3}>
+              {fields([
+                ...['floor','interfloor','ceiling'].map((kind,index)=>({path:`settings.productionCutting.${kind}Direction`,label:['Ориентация пола','Ориентация межэтажного перекрытия','Ориентация потолка'][index],type:'select',options:HORIZONTAL_LAYOUT_DIRECTIONS})),
+                { path: 'settings.productionCutting.wallPanelMode', label: 'Раскладка стен', type: 'select', options: [{ value: 'full', label: 'Целые панели у проёмов' }, { value: 'grid', label: 'По шагу каркаса' }] },
+              ])}
+              <SelectField label="Проём потолка второго света у наружной стены" value={project.settings.productionCutting.ceilingVoidBoundary||'outer-wall'} onChange={value=>write('settings.productionCutting.ceilingVoidBoundary',value)} options={[{value:'outer-wall',label:'До наружной границы стены'},{value:'room',label:'По контуру комнаты'}]}/>
+              <Toggle label="Привязка потолка к несущим стенам" checked={project.settings.productionCutting.ceilingBearingAlignment !== false} onChange={value => write('settings.productionCutting.ceilingBearingAlignment', value)} />
+              {project.settings.sip.panelStockMode==='mixed'||calculation.sip.stockSelection?<p className="inspector-note">{project.settings.sip.panelStockMode==='mixed'?'Подбор PPS по фактическим деталям раскроя: сравниваются варианты упаковки в 2500 и 2800 мм по стоимости панелей.':'Локальные толщины SIP учтены по фактическим деталям раскроя.'} Ручная геометрия сохраняется. {calculation.sip.stockSelection?.status==='incomplete'?'Подбор не завершён: устраните ошибки раскроя; в смете пока предварительное количество панелей.':'Закупка объединена по толщине и формату с сохранением запаса проекта.'}</p>:null}
+              <Toggle label="Стыки SIP по примыканиям перегородок" checked={project.settings.productionCutting.partitionSipAlignment !== false} onChange={value => write('settings.productionCutting.partitionSipAlignment', value)} />
+              <Toggle label="Стыки пола вдоль перегородок" checked={project.settings.productionCutting.floorPartitionAlignment === true} onChange={value => write('settings.productionCutting.floorPartitionAlignment', value)} />
+              <Toggle label="Показывать пристройки в раскрое" checked={project.settings.productionCutting.showPlatforms !== false} onChange={value => write('settings.productionCutting.showPlatforms', value)} />
+            </ParameterGroup>
+            <ParameterGroup title="Детали каркаса и проёмы" icon={Ruler}>
+              {fields([
+                { path: 'settings.productionCutting.profileMode', label: 'Сечения деталей', type: 'select', options: [{ value: 'saved', label: 'Сохранённые в проекте' }, { value: 'estimate', label: 'Из расчётной сметы' }] },
+                { path: 'settings.productionCutting.windowSillMm', label: 'Низ окна по умолчанию', suffix: 'мм', min: 0, max: 30000, step: 1 },
+                { path: 'settings.productionCutting.stockLengthMm', label: 'Длина хлыста', suffix: 'мм', min: 500, max: 15000, step: 1 },
+                { path: 'settings.productionCutting.splineWidthMm', label: 'Ширина шпонки', suffix: 'мм', min: 20, max: 300, step: 1 },
+                { path: 'settings.productionCutting.edgeWidthMm', label: 'Толщина торцевой доски', suffix: 'мм', min: 20, max: 300, step: 1 },
+                { path: 'settings.productionCutting.rafterGeometry', label: 'Геометрия стропил', type: 'select', options: [{ value: 'wallSlope', label: 'По уклону стен' }, { value: 'estimate', label: 'По сметной модели' }] },
+              ])}
+              <Toggle label="Деталировка каркаса перегородок в смете" checked={project.settings.productionCutting.detailedFrameEstimate !== false} onChange={value => write('settings.productionCutting.detailedFrameEstimate', value)} />
+            </ParameterGroup>
           </Section>
-        </div>
+        </ParameterForm>
         {!embedded ? <Navigator items={checklist} /> : null}
       </div>
       {presetOpen ? <ResidentialPresetDialog
@@ -1703,6 +1818,8 @@ function PlatformEditor({ platform, index, project, update }) {
             { value: "left", label: "Слева" },
           ]}
         />
+      </div>
+      <ParameterGroup title="Сваи и обвязка" icon={sectionIcons.piles}>
         <SelectField
           label="Сваи"
           value={platform.foundation.mode}
@@ -1723,126 +1840,130 @@ function PlatformEditor({ platform, index, project, update }) {
             { value: "none", label: "Нет" },
           ]}
         />
-        <SelectField
-          label="Кровля"
-          value={effective.mode}
-          onChange={(value) => set("roof.mode", value)}
-          options={[
-            { value: "none", label: "Нет" },
-            { value: "shared", label: "Под общей кровлей" },
-            { value: "cold", label: "Холодная" },
-            { value: "warm", label: "Тёплая SIP" },
-          ]}
-        />
-        {shared ? <p>Площадка входит в общий контур автоматической двускатной или вальмовой крыши одноэтажного дома, если примыкает по стороне. Опоры задаются отдельно.</p> : null}
-        {!shared && effective.mode !== "none" ? (
-          <>
-            <SelectField
-              label="Форма кровли"
-              value={platform.roof.shape}
-              onChange={(value) => set("roof.shape", value)}
-              options={[
-                { value: "shed", label: "Односкатная" },
-                { value: "continuation", label: "Продолжение ската" },
-                { value: "gable", label: "Двускатная" },
-              ]}
-            />
-            <SelectField
-              label="Площадь"
-              value={platform.roof.areaMode}
-              onChange={(value) => set("roof.areaMode", value)}
-              options={[
-                { value: "auto", label: "По геометрии" },
-                { value: "manual", label: "Вручную" },
-              ]}
-            />
-            {platform.roof.shape === 'continuation' ? <Toggle label="Параметры основной кровли" checked={inherited} onChange={(value) => set('roof.inheritMainRoof', value)} hint="Тип, свесы, шаг стропил и высота конька. Выключите для ручной настройки террасы." /> : null}
-            {platform.roof.areaMode === "manual" ? (
-              <NumberField
-                label="Ручная площадь"
-                value={platform.roof.manualArea}
-                suffix="м²"
-                onChange={(value) => set("roof.manualArea", value)}
+      </ParameterGroup>
+      <ParameterGroup title="Кровля и столбы" icon={sectionIcons.roof}>
+        <div className="form-grid four">
+          <SelectField
+            label="Кровля"
+            value={effective.mode}
+            onChange={(value) => set("roof.mode", value)}
+            options={[
+              { value: "none", label: "Нет" },
+              { value: "shared", label: "Под общей кровлей" },
+              { value: "cold", label: "Холодная" },
+              { value: "warm", label: "Тёплая SIP" },
+            ]}
+          />
+          {shared ? <p>Площадка входит в общий контур автоматической двускатной или вальмовой крыши одноэтажного дома, если примыкает по стороне. Опоры задаются отдельно.</p> : null}
+          {!shared && effective.mode !== "none" ? (
+            <>
+              <SelectField
+                label="Форма кровли"
+                value={platform.roof.shape}
+                onChange={(value) => set("roof.shape", value)}
+                options={[
+                  { value: "shed", label: "Односкатная" },
+                  { value: "continuation", label: "Продолжение ската" },
+                  { value: "gable", label: "Двускатная" },
+                ]}
               />
-            ) : null}
-            {[
-              ["frontOverhang", "Фронтальный свес"],
-              ["sideOverhang", "Боковой свес"],
-              ["highHeight", "Высокая сторона"],
-              ["lowHeight", "Низкая сторона"],
-            ].filter(([key]) => !inherited || !['highHeight', 'lowHeight'].includes(key)).map(([key, label]) => (
+              <SelectField
+                label="Площадь"
+                value={platform.roof.areaMode}
+                onChange={(value) => set("roof.areaMode", value)}
+                options={[
+                  { value: "auto", label: "По геометрии" },
+                  { value: "manual", label: "Вручную" },
+                ]}
+              />
+              {platform.roof.shape === 'continuation' ? <Toggle label="Параметры основной кровли" checked={inherited} onChange={(value) => set('roof.inheritMainRoof', value)} hint="Тип, свесы, шаг стропил и высота конька. Выключите для ручной настройки террасы." /> : null}
+              {platform.roof.areaMode === "manual" ? (
+                <NumberField
+                  label="Ручная площадь"
+                  value={platform.roof.manualArea}
+                  suffix="м²"
+                  onChange={(value) => set("roof.manualArea", value)}
+                />
+              ) : null}
+              {[
+                ["frontOverhang", "Фронтальный свес"],
+                ["sideOverhang", "Боковой свес"],
+                ["highHeight", "Высокая сторона"],
+                ["lowHeight", "Низкая сторона"],
+              ].filter(([key]) => !inherited || !['highHeight', 'lowHeight'].includes(key)).map(([key, label]) => (
+                <NumberField
+                  key={key}
+                  label={label}
+                  value={effective[key]}
+                  suffix="м"
+                  step={0.05}
+                  onChange={(value) => set(`roof.${key}`, value)}
+                  disabled={inherited}
+                />
+              ))}
+              {platform.roof.shape === "gable" ? (
+                <>
+                  <NumberField
+                    label="Высота конька"
+                    value={platform.roof.ridgeHeight}
+                    suffix="м"
+                    onChange={(value) => set("roof.ridgeHeight", value)}
+                  />
+                  <SelectField
+                    label="Фронтоны"
+                    value={platform.roof.gableType}
+                    onChange={(value) => set("roof.gableType", value)}
+                    options={[
+                      { value: "auto", label: "По типу" },
+                      { value: "cold", label: "Каркасные · 50×150 + ОСБ" },
+                      { value: "sip", label: "Из SIP-панелей" },
+                      { value: "none", label: "Нет" },
+                    ]}
+                  />
+                  <NumberField
+                    label="Фронтонов"
+                    value={platform.roof.gableCount}
+                    suffix="шт"
+                    max={2}
+                    step={1}
+                    onChange={(value) =>
+                      set("roof.gableCount", Math.round(value))
+                    }
+                  />
+                </>
+              ) : null}
+              <SelectField
+                label="Сечение столбов"
+                value={platform.roof.postSection}
+                onChange={(value) => set("roof.postSection", value)}
+                options={[
+                  { value: "auto", label: "Авто" },
+                  { value: "100x100", label: "100×100 мм" },
+                  { value: "150x100", label: "150×100 мм" },
+                ]}
+              />
               <NumberField
-                key={key}
-                label={label}
-                value={effective[key]}
-                suffix="м"
-                step={0.05}
-                onChange={(value) => set(`roof.${key}`, value)}
+                label="Запас"
+                value={effective.wastePercent}
+                suffix="%"
+                step={1}
+                onChange={(value) => set("roof.wastePercent", value)}
                 disabled={inherited}
               />
-            ))}
-            {platform.roof.shape === "gable" ? (
-              <>
-                <NumberField
-                  label="Высота конька"
-                  value={platform.roof.ridgeHeight}
-                  suffix="м"
-                  onChange={(value) => set("roof.ridgeHeight", value)}
-                />
-                <SelectField
-                  label="Фронтоны"
-                  value={platform.roof.gableType}
-                  onChange={(value) => set("roof.gableType", value)}
-                  options={[
-                    { value: "auto", label: "По типу" },
-                    { value: "cold", label: "Каркасные · 50×150 + ОСБ" },
-                    { value: "sip", label: "Из SIP-панелей" },
-                    { value: "none", label: "Нет" },
-                  ]}
-                />
-                <NumberField
-                  label="Фронтонов"
-                  value={platform.roof.gableCount}
-                  suffix="шт"
-                  max={2}
-                  step={1}
-                  onChange={(value) =>
-                    set("roof.gableCount", Math.round(value))
-                  }
-                />
-              </>
-            ) : null}
-            <SelectField
-              label="Сечение столбов"
-              value={platform.roof.postSection}
-              onChange={(value) => set("roof.postSection", value)}
-              options={[
-                { value: "auto", label: "Авто" },
-                { value: "100x100", label: "100×100 мм" },
-                { value: "150x100", label: "150×100 мм" },
-              ]}
-            />
-            <NumberField
-              label="Запас"
-              value={effective.wastePercent}
-              suffix="%"
-              step={1}
-              onChange={(value) => set("roof.wastePercent", value)}
-              disabled={inherited}
-            />
-            <div className="readout">
-              <span>Кровля</span>
-              <strong>{formatNumber(roof.netArea)} м²</strong>
-            </div>
-            <div className="readout">
-              <span>Опоры</span>
-              <strong>
-                {roof.postCount} шт · {roof.postSection.replace("x", "×")}
-              </strong>
-            </div>
-          </>
-        ) : null}
-      </div>
+              <div className="readout">
+                <span>Кровля</span>
+                <strong>{formatNumber(roof.netArea)} м²</strong>
+              </div>
+              <div className="readout">
+                <span>Опоры</span>
+                <strong>
+                  {roof.postCount} шт · {roof.postSection.replace("x", "×")}
+                </strong>
+              </div>
+            </>
+          ) : null}
+        </div>
+      </ParameterGroup>
     </article>
   );
 }

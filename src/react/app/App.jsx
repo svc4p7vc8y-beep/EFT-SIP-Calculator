@@ -1,3 +1,4 @@
+import { EstimateIcon, SectionsIcon } from '../components/WorkspaceIcons.jsx';
 import AppNotices from '../components/AppNotices.jsx';
 import ProjectConflictActions from '../components/ProjectConflictActions.jsx';
 import {formatSavedAt} from '../utils/saved-at.js';
@@ -10,7 +11,6 @@ import {
   BadgeAlert,
   Box,
   BellRing,
-  Calculator,
   ChevronLeft,
   ChevronRight,
   ClipboardCheck,
@@ -26,7 +26,6 @@ import {
   BookOpenCheck,
   LibraryBig,
   Mail,
-  Menu,
   Moon,
   PaintRoller,
   PanelTop,
@@ -145,7 +144,7 @@ const NAV_ITEMS = [
     icon: BookOpenCheck,
     group: "data",
   },
-  { id: "estimate", label: "Смета", icon: Calculator, group: "data" },
+  { id: "estimate", label: "Смета", icon: EstimateIcon, group: "data" },
 ].filter(item => !standaloneCalculator || item.group !== 'team');
 
 function createProjectFile(project, requestedName) {
@@ -164,14 +163,14 @@ async function downloadProject(project, requestedName, downloadOnly=false) {
   return saveProjectFile(createProjectFile(project, requestedName), {downloadOnly:downloadOnly||standaloneCalculator});
 }
 
-function Screen({ active, calculation, teamProps, onNavigate, onOpenLibraryPlan, planCommand, onPlanCommandHandled }) {
+function Screen({ active, openSections, calculation, teamProps, onNavigate, onOpenLibraryPlan, planCommand, onPlanCommandHandled }) {
   if (active === "team") return <TeamWorkspaceScreen {...teamProps} />;
   if (active === "mail") return <MailScreen />;
   if (active === "files") return <FilesScreen onOpenLibraryPlan={onOpenLibraryPlan} />;
-  if (active === "plan" || active === 'visualization') return <PlanScreen viewMode={active==='visualization'?'3d':'plan'} onNavigate={onNavigate} planCommand={planCommand} onPlanCommandHandled={onPlanCommandHandled} />;
+  if (active === "plan" || active === 'visualization') return <PlanScreen openSections={openSections} viewMode={active==='visualization'?'3d':'plan'} onNavigate={onNavigate} planCommand={planCommand} onPlanCommandHandled={onPlanCommandHandled} />;
   if (active === "placement") return <PlacementScreen onNavigate={onNavigate} />;
   if (active === "parameters") return <ParametersScreen />;
-  if (active === "price") return <PriceScreen />;
+  if (active === "price") return <PriceScreen calculation={calculation} />;
   if (active === 'local-backup') return <LocalBackupScreen />;
   if (active === "technical-assignment") return <TechnicalAssignmentScreen />;
   if (active === "request") return <RequestScreen />;
@@ -638,7 +637,7 @@ export function App() {
             onClick={() => setMenuOpen(true)}
             aria-label="Открыть меню"
           >
-            <Menu />
+            <SectionsIcon />
           </button>
           <button
             className="icon-button"
@@ -890,6 +889,7 @@ export function App() {
               fallback={<div className="screen-loader">Загружаю раздел…</div>}
             >
               <Screen
+                openSections={()=>setMenuOpen(true)}
                 active={active}
                 planCommand={planCommand}
                 onPlanCommandHandled={() => setPlanCommand(null)}
@@ -920,7 +920,7 @@ export function App() {
       {mobileNavigation&&mobileNavLabel?<div key={mobileNavLabel.id} role="status" className="mobile-nav-label">{mobileNavLabel.text}</div>:null}
       <nav className="mobile-bottom-nav" aria-label="Основные разделы">
         {[
-          ['menu','Разделы',Menu],['plan','План',PlanIcon],['visualization','3D',Box],['estimate','Смета',Calculator],
+          ['menu','Разделы',SectionsIcon],['plan','План',PlanIcon],['visualization','3D',Box],['estimate','Смета',EstimateIcon],
         ].map(([id,label,Icon])=><button key={id} className={(id==='menu'?menuOpen:active===id)?'active':''} aria-label={label} aria-expanded={id==='menu'?menuOpen:undefined} aria-current={active===id?'page':undefined} onClick={()=>{announceMobileNav(label);if(id==='menu')setMenuOpen(v=>!v);else{setActive(id);setMenuOpen(false);}}}><Icon/><span>{label}</span></button>)}
       </nav>
       {saveFileOpen ? <div className="modal-backdrop project-save-backdrop" onMouseDown={event => { if (event.target === event.currentTarget && !saveFileBusy) setSaveFileOpen(false); }}>

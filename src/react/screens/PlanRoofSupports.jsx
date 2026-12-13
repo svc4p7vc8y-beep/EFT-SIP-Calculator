@@ -5,7 +5,7 @@ import {roofSupportPlanGroups,copyPlanRoofGroup} from '../planner/roof-support-p
 import {normalizeRoofEditor,syncRoofEditorPosts} from '../planner/roof-support-editor.js';
 import {roofEditorBearingContext} from '../calculations/roof-editor-bearing.js';
 import {windowSupportHeaders} from '../calculations/window-support-headers.js';
-import {NumberField} from '../components/ui.jsx';
+import {NumberField, SelectField} from '../components/ui.jsx';
 import {ROOF_JUNCTION_SKETCH,roofJunctionSketch} from '../calculations/roof-junction-sketch.js';
 
 export default function PlanRoofSupports({project,calculation,onSelect,onDraw,embedded=false}) {
@@ -74,7 +74,11 @@ export default function PlanRoofSupports({project,calculation,onSelect,onDraw,em
   const refreshHeaders=()=>{if(windowSupportHeaders({...project,settings:{...project.settings,productionCutting:{...project.settings.productionCutting,windowSupportHeaders:{...project.settings.productionCutting.windowSupportHeaders,enabled:true}}}}).items.length>200){setMessage('Превышен лимит 200 деталей опор. Существующие детали сохранены.');return;}commit(next=>{next.settings.productionCutting.windowSupportHeaders={bearingMm:150,...next.settings.productionCutting.windowSupportHeaders,enabled:true};next.settings.productionCutting.roofSupports=windowSupportHeaders(next).items;return next;});};
   const controls=<div className="inspector-form plan-roof-support-controls">
     {onDraw&&(calculation.roof.layeredFrame?.items>0||project.settings.productionCutting.roofPlanLines?.enabled)?<><button type="button" className="button primary" onClick={onDraw}>Нарисовать / передвинуть линии на крыше</button><p>Автоматические рамы уже показаны синими линиями в слое «Крыша». Рисуйте новые линии и тяните круг на существующей. Подсказка показывает симметрию.</p></>:null}
-    <label className="field">Добавляемая опора<select aria-label="Добавляемая опора" value={selectedMode} onChange={event=>setMode(event.target.value)}><option value="bearing-truss">Ферма-прогон под стропилами</option><option value="frame" disabled={truss}>Опорный каркас под стропилами</option><option value="purlin">Прогон / ферма выбранной системы</option></select></label>
+    <SelectField label="Добавляемая опора" value={selectedMode} onChange={setMode} options={[
+      {value:'bearing-truss', label:'Ферма-прогон под стропилами'},
+      {value:'frame', label:'Опорный каркас под стропилами', disabled:truss},
+      {value:'purlin', label:'Прогон / ферма выбранной системы'},
+    ]} />
     <button type="button" className="button primary" disabled={busy} onClick={add}>{busy?'Строю…':'Добавить прогон / ферму на план'}</button>
     {canSketch?<><button type="button" className="button secondary" disabled={busy} onClick={buildSketch}>{hasSketch?'Обновить схему опор коньков':'Показать схему опор коньков'}</button><p>Стойки, подкосы и лежни под коньками. Для лежней вне заданных несущих линий укажите рабочее основание. Схема видна в 3D и не входит в смету и раскрой.</p></>:null}
     {hasSketch?<button type="button" className="button secondary" disabled={busy} onClick={()=>commit(next=>{next.settings.productionCutting.roofSupports=next.settings.productionCutting.roofSupports.filter(item=>item.autoLayout!==ROOF_JUNCTION_SKETCH);return next;})}>Убрать схему опор коньков</button>:null}

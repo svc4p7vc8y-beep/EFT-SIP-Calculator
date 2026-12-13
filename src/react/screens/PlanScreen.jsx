@@ -1,3 +1,8 @@
+import { PlanDivider, PlanMobileModel } from '../components/PlanMobileDock.jsx';
+import { EstimateIcon, SectionsIcon } from '../components/WorkspaceIcons.jsx';
+import { Box as CubeIcon } from 'lucide-react';
+import ParameterChoices from '../components/ParameterChoices.jsx';
+import { ChoiceRenderer } from '../components/ui.jsx';
 import { navIcons, toolIcons } from '../components/ProjectIcons.jsx';
 import '../styles/plan-estimate-dialog.css';
 import {formatSavedAt} from '../utils/saved-at.js';
@@ -63,7 +68,6 @@ import {
   CircleDot,
   DoorOpen,
   Download,
-  ClipboardList,
   Fence,
   HousePlus,
   Layers3,
@@ -3498,8 +3502,10 @@ function FloorOpeningInspector({ floorOpening, house, commitFloorOpening, setSel
   return (
     <div className="inspector-form">
       <h3>Лестничный проём</h3>
-      <label className="field">Форма лестницы<select aria-label="Форма лестницы" value={normalizeStairType(opening.stairType)} onChange={e=>update('stairType',e.target.value)}>{STAIR_TYPES.map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label>
-      <label className="field">Контур выреза<select aria-label="Контур выреза" value={opening.contourMode||'rectangle'} onChange={e=>update('contourMode',e.target.value)}><option value="rectangle">Прямоугольный проём</option><option value="stair">По форме лестницы</option></select></label>
+      <SelectField label="Форма лестницы" value={normalizeStairType(opening.stairType)}
+        onChange={value => update('stairType', value)} options={STAIR_TYPES.map(([value, label]) => ({value, label}))} />
+      <SelectField label="Контур выреза" value={opening.contourMode || 'rectangle'} onChange={value => update('contourMode', value)}
+        options={[{value:'rectangle', label:'Прямоугольный проём'}, {value:'stair', label:'По форме лестницы'}]} />
       <label className="field">Название проёма<input key={`${opening.id}:${opening.name||''}`} defaultValue={opening.name||'Лестничный проём'} onBlur={e=>{if(e.target.value!==opening.name)update('name',e.target.value.slice(0,100));}} /></label>
       <p className="inspector-note">
         Каждый проём показывается на первом и втором этажах. Он вычитается
@@ -4365,7 +4371,12 @@ function Inspector({ plan, selected, commitPlan, issues, setSelected, mainRoof =
           {wallSip?<SelectField label="Толщина SIP перегородки" value={String(wall.sipThickness||partitionDefaults.partitionThickness||174)} onChange={value=>update('walls',item=>{item.sipThickness=Number(value);})} options={[124,174,224].map(n=>({value:String(n),label:`${n} мм`}))}/>:null}
           <Toggle label="Несущая перегородка" checked={!!wall.bearing} onChange={value=>update('walls',item=>{item.bearing=value;})}/>
           {!wallSip?<>
-          <label className="field">Доска каркаса стены<select aria-label="Доска каркаса стены" value={(wall.bearing?wall.bearingProfile:wall.frameProfile)||''} onChange={e=>update('walls',item=>{if(item.bearing)item.bearingProfile=e.target.value;else item.frameProfile=e.target.value;})}><option value="">Общая доска проекта</option>{['50x100','50x150','50x200','45x95','45x145','45x195'].map(profile=><option key={profile} value={profile}>{profile.replace('x','×')} мм{profile.startsWith('45')?' · строганая':''}</option>)}</select></label>
+          <SelectField label="Доска каркаса стены" value={(wall.bearing ? wall.bearingProfile : wall.frameProfile) || ''}
+            onChange={value => update('walls', item => {
+              if (item.bearing) item.bearingProfile = value;
+              else item.frameProfile = value;
+            })}
+            options={[{value:'',label:'Общая доска проекта'}, ...PARTITION_BOARD_PROFILES.map(({id,label}) => ({value:id,label}))]} />
           <DraftText label="Сечение каркаса, мм · толщина × глубина" value={wall.bearing?wall.bearingProfile||'':wall.frameProfile||''} placeholder="Пусто — общие параметры; 50×100 или 45×145" onChange={raw=>{const value=raw.replace(/\s/g,'').replace(/[×х]/g,'x');if(value!==''&&(!/^\d+x\d+$/.test(value)||!value.split('x').every(n=>Number(n)>0)))return;update('walls',item=>{if(item.bearing)item.bearingProfile=value;else item.frameProfile=value;});}}/>
           </>:null}
           <p className="inspector-note">Сечение каркасной перегородки задаёт её толщину на плане. Несущая способность и узлы — по проекту. Тип и толщина SIP задаются для выбранной перегородки; общий вариант — в параметрах дома.</p>
@@ -5228,7 +5239,13 @@ function FoundationSetup({ draft, setDraft, preview, onApply, onReset, onClear, 
           </button>
         ))}
       </div>
-      <label className="field">Привязка автоматического основания<select aria-label="Привязка автоматического основания" value={draft.layoutReference||'outer'} onChange={e=>update('layoutReference',e.target.value)}><option value="outer">По наружному контуру · сохранённая схема</option><option value="wallAxes">По осям несущих стен</option><option value="floorEdges">По наружной грани обвязки · пол и стены связаны</option></select></label><p className="foundation-setup-note">Наружный габарит дома сохраняется. Главный контур — наружная грань обвязки. Для привязки пола и стен выберите «По наружной грани обвязки»: оси смещаются внутрь на половину ширины пакета ({bindingWidthMm/2} мм). Режим осей стен использует половину толщины стены ({Number(wallThicknessMm)/2} мм) и может давать другой край. Ручные опоры остаются; их опирание нужно сверить. Применение — кнопкой «Перестроить».</p>
+      <SelectField label="Привязка автоматического основания" value={draft.layoutReference || 'outer'}
+        onChange={value => update('layoutReference', value)}
+        options={[
+          {value:'outer', label:'По наружному контуру · сохранённая схема'},
+          {value:'wallAxes', label:'По осям несущих стен'},
+          {value:'floorEdges', label:'По наружной грани обвязки · пол и стены связаны'},
+        ]} /><p className="foundation-setup-note">Наружный габарит дома сохраняется. Главный контур — наружная грань обвязки. Для привязки пола и стен выберите «По наружной грани обвязки»: оси смещаются внутрь на половину ширины пакета ({bindingWidthMm/2} мм). Режим осей стен использует половину толщины стены ({Number(wallThicknessMm)/2} мм) и может давать другой край. Ручные опоры остаются; их опирание нужно сверить. Применение — кнопкой «Перестроить».</p>
       <div className="foundation-setting-grid">
         <NumberField label="Макс. шаг свай" value={draft.spacing} suffix="м" min={0.5} max={6} step={0.1} onChange={(value) => update("spacing", Math.max(0.5, value))} />
         {draft.autoLayoutMode === "uniform" ? <NumberField label="Шаг между рядами" value={draft.autoRowSpacing} suffix="м" min={0.5} max={6} step={0.1} onChange={(value) => update("autoRowSpacing", Math.max(0.5, value))} /> : null}
@@ -5260,7 +5277,7 @@ function RoofPlanSelectionInspector({selection,project,commit,roofAxes,calculati
  return <p>Опорная рама. Геометрия её деталей редактируется в разделе «Производство и раскрой».</p>;
 }
 
-export default function PlanScreen({ onNavigate, planCommand, onPlanCommandHandled, viewMode = "plan" }) {
+export default function PlanScreen({ openSections, onNavigate, planCommand, onPlanCommandHandled, viewMode = "plan" }) {
   const [isPhone,setIsPhone]=useState(()=>window.matchMedia('(max-width:700px)').matches);
   useEffect(()=>{const query=window.matchMedia('(max-width:700px)'),change=()=>setIsPhone(query.matches);query.addEventListener('change',change);return()=>query.removeEventListener('change',change);},[]);
   const team = useTeam();
@@ -5311,9 +5328,28 @@ export default function PlanScreen({ onNavigate, planCommand, onPlanCommandHandl
   const [viewportPan, setViewportPan] = useState({ x: 0, y: 0 });
   const [viewportRotation,setViewportRotation]=useState(0);
   const [isPlanFullscreen, setIsPlanFullscreen] = useState(viewMode === "plan");
+  const [floatingModel,setFloatingModel]=useState(false);
+  const [splitViews,setSplitViews]=useState(null);
+  const mobileDesk=isPhone && isPlanFullscreen && viewMode==='plan';
+  const pair=mobileDesk?splitViews:null;
+  const positionOf=id=>pair ? (pair[0]===id?'top':pair[1]===id?'bottom':'off') : undefined;
+  const choosePair=views=>{
+    setFloatingModel(false);
+    setShowFullscreenInspector(false);
+    setSplitViews(views);
+  };
+  const revealCompanion=(id,anchor='plan')=>{
+    if(!pair){setFloatingModel(false);setShowFullscreenInspector(true);return;}
+    if(!pair.includes(id))choosePair(pair.map(v=>v===anchor?v:id));
+  };
+  useEffect(()=>{
+    if(!mobileDesk){setSplitViews(null);setFloatingModel(false);}
+  },[mobileDesk]);
   const [sceneSelection,setSceneSelection]=useState(null);
   useEffect(()=>{setSceneSelection(null);},[activeTabId,activeLayer]);
-  const handle3DSelection=selection=>{if(selection.refresh){setSceneSelection(previous=>previous?.id===selection.id?selection:previous);return;}setSceneSelection(selection);setInspectorTab('element');setShowFullscreenInspector(true);};
+  const handle3DSelection=selection=>{if(selection.refresh){setSceneSelection(previous=>previous?.id===selection.id?selection:previous);return;}setSceneSelection(selection);setInspectorTab('element');
+    if(mobileDesk&&!pair) choosePair(['model','parameters']);
+    else revealCompanion('parameters','model');};
   const [plan3DSize,setPlan3DSize]=useState('small');
   const [plan3DMode,setPlan3DMode]=useState('3d');
   const [plan3DPreferences,setPlan3DPreferences]=useState(null);
@@ -5361,6 +5397,13 @@ export default function PlanScreen({ onNavigate, planCommand, onPlanCommandHandl
   const finishPaneResize=()=>{paneResizeRef.current=null;};
   useEffect(()=>{try{localStorage.setItem('eft-plan-inspector-width',String(inspectorWidth));localStorage.setItem('eft-plan-3d-width',String(modelWidth));}catch{/* Layout remains usable without local storage. */}},[inspectorWidth,modelWidth]);
   const [inspectorTab,setInspectorTab]=useState('house');
+  const [parameterSection, setParameterSection] = useState('');
+  const [parameterNavigationKey, setParameterNavigationKey] = useState(0);
+  // Plan commands reset the search even when reopening the same section.
+  const openParameterSection = id => {
+    setParameterSection(id);
+    setParameterNavigationKey(key => key + 1);
+  };
   const [directEstimatePrint,setDirectEstimatePrint]=useState(false);
   const finishEstimatePrint=useCallback(()=>setDirectEstimatePrint(false),[]);
   const [showFullscreenInspector,setShowFullscreenInspector]=useState(()=>window.innerWidth>700);
@@ -5508,6 +5551,10 @@ export default function PlanScreen({ onNavigate, planCommand, onPlanCommandHandl
   const planAdjustedTotal=useMemo(()=>calculateAdjustedPrice(project,projectCalculation).total,[project,projectCalculation]);
   const roofAxes=roofPlanLines(project,projectCalculation);
   const bearingChoices=useMemo(()=>selectableBearingEdges(plan),[plan]);
+  const selectedMaterials = new Set(bearingChoices.filter(edge => bearingSelection.includes(edge.key))
+    .map(edge => edge.partitionType === 'sip'
+      ? `sip${edge.sipThickness || project.settings.sip.partitionThickness}`
+      : edge.partitionType));
   useEffect(()=>setBearingSelection([]),[activeFloor]);
   const estimateScope = useMemo(() => buildCommercialScope(project, projectCalculation, project.settings.print || {}), [project, projectCalculation]);
   const foundationPreview = useMemo(() => {
@@ -5699,7 +5746,8 @@ export default function PlanScreen({ onNavigate, planCommand, onPlanCommandHandl
     }
     if(id==='bearingWall'){
       setActiveLayer('plan');setSelected(null);setInspectorTab('house');commitPlan(next=>{next.showPlan=true;next.showRoof=false;});
-      requestAnimationFrame(()=>{const section=inspectorRef.current?.querySelector('#parameter-partitions');if(section){section.open=true;section.scrollIntoView({block:'nearest'});}});
+      openParameterSection('partitions');
+      revealCompanion('parameters');
     }
     setTool(id);
     if (id === "stairOpening") scrollToPlanCanvas();
@@ -6639,13 +6687,13 @@ export default function PlanScreen({ onNavigate, planCommand, onPlanCommandHandl
             <button type="button" className="remove-floor" title="Удалить 2 этаж" aria-label="Удалить 2 этаж" onClick={removeSecondFloor}><Trash2 /></button>
           </> : null}
         </div>
-        <div className="plan-price-cards" aria-label="Стоимость проекта на плане" aria-live="polite">{[["Материалы",projectCalculation.totals.materials],["Работы",projectCalculation.totals.labor],["Итого",projectCalculation.totals.total],["Изменённая цена",planAdjustedTotal]].map(([label,value])=><div key={label}><span>{label}</span><strong>{formatMoney(value)}</strong></div>)}{!(isPhone&&isPlanFullscreen)?<button type="button" className="plan-quick-estimate" aria-label="Посмотреть смету поверх плана" title="Посмотреть смету" onClick={()=>setQuickEstimateOpen(true)}><ClipboardList size={20}/></button>:null}</div>
+        <div className="plan-price-cards" aria-label="Стоимость проекта на плане" aria-live="polite">{[["Материалы",projectCalculation.totals.materials],["Работы",projectCalculation.totals.labor],["Итого",projectCalculation.totals.total],["Изменённая цена",planAdjustedTotal]].map(([label,value])=><div key={label}><span>{label}</span><strong>{formatMoney(value)}</strong></div>)}{!(isPhone&&isPlanFullscreen)?<button type="button" className="plan-quick-estimate" aria-label="Посмотреть смету поверх плана" title="Посмотреть смету" onClick={()=>setQuickEstimateOpen(true)}><EstimateIcon size={20}/></button>:null}</div>
         <button type="button" className="plan-status-fullscreen" aria-label={isPlanFullscreen ? 'Свернуть план' : 'План во весь экран'} aria-pressed={isPlanFullscreen} onClick={() => { if (!isPlanFullscreen && window.innerWidth <= 760) setShowFullscreenInspector(false); setIsPlanFullscreen((value) => !value); }}>{isPlanFullscreen ? <Minimize2 /> : <Maximize2 />}<span>{isPlanFullscreen ? 'Свернуть' : 'Во весь экран'}</span></button>
 
       </div>
       {isPhone&&mobileToolLabel?<div key={mobileToolLabel.id} className="mobile-plan-tool-label" role="status">{mobileToolLabel.text}</div>:null}
-      <div ref={plannerShellRef} style={{'--plan-inspector-width':`${tabletWidths?.inspector||inspectorWidth}px`,'--plan-model-width':`${tabletWidths?.model||modelWidth}px`}} className={`planner-shell${plan3DPlacement==='split'&&showPlan3D&&!isPhone?' three-pane':''}${isPlanFullscreen ? " is-fullscreen" : ""}${!showFullscreenInspector ? " inspector-collapsed" : ""}`}>
-        <aside className="planner-tools">
+      <div ref={plannerShellRef} data-dual={pair?'yes':undefined} style={{'--plan-inspector-width':`${tabletWidths?.inspector||inspectorWidth}px`,'--plan-model-width':`${tabletWidths?.model||modelWidth}px`}} className={`planner-shell${plan3DPlacement==='split'&&showPlan3D&&!isPhone?' three-pane':''}${isPlanFullscreen ? " is-fullscreen" : ""}${!showFullscreenInspector ? " inspector-collapsed" : ""}`}>
+        <aside className="planner-tools" data-pane={positionOf('plan')}>
           {TOOLS.filter(([id]) => id === "select").map(([id, label, Icon]) => (
             <div className="planner-tools-fixed" key={id}>
               <button
@@ -6705,9 +6753,31 @@ export default function PlanScreen({ onNavigate, planCommand, onPlanCommandHandl
             </div>
           ))}
         </aside>
+          {isPhone&&!pair&&<button type="button" className="eft-split-logo" aria-label="Разделить экран" aria-pressed={false}
+            onClick={()=>{setIsPlanFullscreen(true);choosePair(['model','plan']);}}><img alt="ЭФТ" src="./icons/eft-logo.png"/></button>}
+        {mobileDesk && !pair && <div className="eft-plan-shortcuts">
+          <button type="button" aria-label="Разделы" onClick={openSections}><SectionsIcon size={27}/></button>
+          <button type="button" aria-label="Посмотреть смету поверх плана" onClick={()=>setQuickEstimateOpen(true)}><EstimateIcon size={27}/></button>
+        </div>}
+        {pair && <PlanDivider pair={pair} setPair={choosePair}
+          totals={[projectCalculation.totals.materials,projectCalculation.totals.labor,planAdjustedTotal]}/>}
+        {pair?.includes('estimate')&&<div className="eft-inline-estimate" data-pane={positionOf('estimate')}>
+          <Suspense fallback={<p>Загружаю смету…</p>}><PlanEstimateDialog inline project={project} calculation={projectCalculation}/></Suspense>
+        </div>}
+        {mobileDesk && (floatingModel||pair?.includes('model')) && <PlanMobileModel
+          slot={pair?positionOf('model'):'float'} close={()=>setFloatingModel(false)}
+          expand={()=>{setInspectorTab('house');choosePair(['model','parameters']);}}>
+          <Suspense fallback={<p role="status">Загружаю 3D…</p>}>
+            {frameWall===null&&<PlanFullscreen3D project={project} calculation={projectCalculation} view="3d"
+              viewerPreferences={plan3DPreferences} onViewerPreferencesChange={setPlan3DPreferences}
+              cameraRef={plan3DCameraRef} onSelectElement={handle3DSelection}/>}
+          </Suspense>
+        </PlanMobileModel>}
         {plan3DPlacement==='split'&&showPlan3D&&!isPhone?<><aside className="plan-3d-pane" aria-label="Откреплённый 3D вид"><div className="plan-3d-pane-head"><strong>Дом в 3D</strong><div><button type="button" onClick={()=>setPlan3DPlacement('dock')}>Вернуть вправо</button><button type="button" onClick={()=>{setShowPlan3D(false);setPlan3DPlacement('dock');}}>Скрыть</button></div></div><Suspense fallback={<p role="status">Загружаю 3D…</p>}>{frameWall===null&&!isPhone?<PlanFullscreen3D project={project} calculation={projectCalculation} view={plan3DMode} onViewChange={setPlan3DMode} viewerPreferences={plan3DPreferences} onViewerPreferencesChange={setPlan3DPreferences} cameraRef={plan3DCameraRef} onSelectElement={handle3DSelection}/>:<p className="plan-3d-loading">3D приостановлен на время работы с развёрткой.</p>}</Suspense></aside><div className="plan-pane-resizer model-resizer" role="separator" tabIndex={0} aria-label="Изменить ширину 3D вида" aria-orientation="vertical" onPointerDown={event=>startPaneResize(event,'model')} onPointerMove={movePaneResize} onPointerUp={finishPaneResize} onPointerCancel={finishPaneResize} onLostPointerCapture={finishPaneResize} onKeyDown={event=>{if(event.key==='ArrowLeft'||event.key==='ArrowRight'){event.preventDefault();setModelWidth(value=>Math.max(240,value+(event.key==='ArrowRight'?20:-20)));}}}/></>:null}
-        <div className="planner-canvas" ref={plannerCanvasRef}>
+        <div className="planner-canvas" data-pane={positionOf("plan")} ref={plannerCanvasRef}>
           <div className="plan-canvas-toolbars" ref={planToolbarsRef}>
+          {pair&&<button type="button" className="eft-split-logo" aria-label="Вернуться к плану" aria-pressed
+            onClick={()=>choosePair(null)}><img alt="ЭФТ" src="./icons/eft-logo.png"/></button>}
           <div className="plan-layer-tabs" role="group" aria-label="Слои проекта">
             {[
               ["piles", "Сваи", toolIcons.pile],
@@ -6724,11 +6794,12 @@ export default function PlanScreen({ onNavigate, planCommand, onPlanCommandHandl
                   type="button"
                   className={`layer-select ${activeLayer === id ? "active" : ""}`}
                   aria-label={`Настроить слой ${label}`}
-                  onClick={() => selectLayer(id)}
+                  aria-pressed={!!visibleLayers[id]}
+                  onClick={() => isPhone && visibleLayers[id] && activeLayer===id ? setLayerVisible(id,false) : selectLayer(id)}
                 >
                   <Icon />
                 </button>
-                <button
+                {!isPhone && <button
                   type="button"
                   className="layer-visibility"
                   aria-label={`${visibleLayers[id] ? "Скрыть" : "Показать"} слой ${label}`}
@@ -6736,12 +6807,14 @@ export default function PlanScreen({ onNavigate, planCommand, onPlanCommandHandl
                   onClick={() => setLayerVisible(id, !visibleLayers[id])}
                 >
                   {visibleLayers[id] ? <Eye /> : <EyeOff />}
-                </button>
+                </button>}
               </div>
             ))}
-            {[["showDimensions","Размеры",toolIcons.dimension],["showLabels","Подписи",MessageSquareText]].map(([field,label,Icon])=><div className="plan-layer-tab" key={field}><button type="button" className="layer-select" aria-label={`Переключить ${label}`} onClick={()=>commitPlan(next=>{next[field]=next[field]===false;})}><Icon/></button><button type="button" className="layer-visibility" aria-label={`${plan[field]!==false?'Скрыть':'Показать'} ${label}`} aria-pressed={plan[field]!==false} onClick={()=>commitPlan(next=>{next[field]=next[field]===false;})}>{plan[field]!==false?<Eye/>:<EyeOff/>}</button></div>)}
+            {[["showDimensions","Размеры",toolIcons.dimension],["showLabels","Подписи",MessageSquareText]].map(([field,label,Icon])=><div className={plan[field]!==false?"plan-layer-tab visible":"plan-layer-tab"} key={field}><button type="button" className="layer-select" aria-pressed={plan[field]!==false} aria-label={`Переключить ${label}`} onClick={()=>commitPlan(next=>{next[field]=next[field]===false;})}><Icon/></button>{!isPhone&&<button type="button" className="layer-visibility" aria-label={`${plan[field]!==false?'Скрыть':'Показать'} ${label}`} aria-pressed={plan[field]!==false} onClick={()=>commitPlan(next=>{next[field]=next[field]===false;})}>{plan[field]!==false?<Eye/>:<EyeOff/>}</button>}</div>)}
           </div>
           <div className="canvas-history-controls" role="toolbar" aria-label="Масштаб и действия плана">
+            {isPhone&&<button className="eft-show-model" aria-label="3D на плане" aria-pressed={pair?pair.includes('model'):floatingModel}
+              onClick={()=>{if(pair)revealCompanion('model');else{setIsPlanFullscreen(true);setShowFullscreenInspector(false);setFloatingModel(v=>!v);}}}><CubeIcon/></button>}
             <div className="canvas-undo-redo" role="group" aria-label="Отмена и повтор">
             <button aria-label="Отменить" onClick={undo} disabled={!canUndo}>
               <Undo2 />
@@ -6750,8 +6823,8 @@ export default function PlanScreen({ onNavigate, planCommand, onPlanCommandHandl
               <Redo2 />
             </button>
             </div>
-            <div className="canvas-view-actions">{isPhone&&isPlanFullscreen?<button type="button" aria-label="Посмотреть смету поверх плана" title="Посмотреть смету" onClick={()=>setQuickEstimateOpen(true)}><ClipboardList size={20}/></button>:null}
-            <button title={showFullscreenInspector?'Скрыть параметры':'Показать параметры'} aria-label={showFullscreenInspector?'Скрыть параметры':'Показать параметры'} onClick={()=>setShowFullscreenInspector(v=>!v)}><ListTree/></button>
+            <div className="canvas-view-actions">
+            <button title={showFullscreenInspector?'Скрыть параметры':'Показать параметры'} aria-label={showFullscreenInspector?'Скрыть параметры':'Показать параметры'} onClick={()=>{if(pair)revealCompanion("parameters");else {setFloatingModel(false);setShowFullscreenInspector(v=>!v);}}}><ListTree/></button>
             <button
               title={isPlanFullscreen ? "Свернуть поле плана" : "Развернуть поле плана на весь экран"}
               aria-label={isPlanFullscreen ? "Свернуть поле плана" : "Развернуть поле плана на весь экран"}
@@ -6824,9 +6897,9 @@ export default function PlanScreen({ onNavigate, planCommand, onPlanCommandHandl
           </div>
         </div>
         <div className="plan-pane-resizer inspector-resizer" role="separator" tabIndex={0} aria-label="Изменить ширину панели параметров" aria-orientation="vertical" onPointerDown={event=>startPaneResize(event,'inspector')} onPointerMove={movePaneResize} onPointerUp={finishPaneResize} onPointerCancel={finishPaneResize} onLostPointerCapture={finishPaneResize} onKeyDown={event=>{if(event.key==='ArrowLeft'||event.key==='ArrowRight'){event.preventDefault();setInspectorWidth(value=>Math.max(280,value+(event.key==='ArrowLeft'?20:-20)));}}}/>
-        <aside className="planner-inspector" ref={inspectorRef}>
+        <aside className="planner-inspector" data-pane={positionOf("parameters")} ref={inspectorRef}>
           <div className="plan-right-tabs" style={{gridTemplateColumns:"30px minmax(0,1fr) minmax(0,1fr)"}} role="group" aria-label="Настройки справа">
-            <button type="button" style={{flex:'0 0 30px',padding:0}} aria-label="Свернуть все разделы параметров" title="Свернуть все разделы" onClick={()=>{inspectorRef.current?.querySelectorAll('details[open]').forEach(section=>{section.open=false;});if(inspectorRef.current)inspectorRef.current.scrollTop=0;}}><ChevronsUp size={16}/></button>
+            <button type="button" style={{flex:'0 0 30px',padding:0}} aria-label="Свернуть все разделы параметров" title="Свернуть все разделы" onClick={()=>{openParameterSection('');inspectorRef.current?.querySelectorAll('details[open]').forEach(section=>{section.open=false;});if(inspectorRef.current)inspectorRef.current.scrollTop=0;}}><ChevronsUp size={16}/></button>
             <button type="button" aria-pressed={inspectorTab === 'house'} onClick={() => setInspectorTab('house')}>Параметры дома</button>
             <button type="button" aria-pressed={inspectorTab === 'element'} onClick={() => setInspectorTab('element')}>Конструкция / элемент</button>
           </div>
@@ -6846,20 +6919,41 @@ export default function PlanScreen({ onNavigate, planCommand, onPlanCommandHandl
             </div> : null}
           </div>:null}
 
+          <ChoiceRenderer.Provider value={ParameterChoices}>
           <div className="planner-inspector-detail" hidden={inspectorTab !== 'house'}>
             <div className="plan-right-house">
               <Suspense fallback={<p role="status" className="plan-3d-loading">Загружаю параметры дома…</p>}>
                 <ParametersPanel
                   embedded
-                  hideSectionJump
-                  activeSection={tool==='bearingWall'?'partitions':''}
+                  editingPartitions={tool === 'bearingWall'}
+                  navigationKey={parameterNavigationKey}
+                  activeSection={parameterSection}
+                  onSectionChange={setParameterSection}
                   suppliedCalculation={projectCalculation}
                   partitionPlanControls={<div className="partition-inspector-controls" role="group" aria-label="Доски и несущие стены">
                     <button type="button" className={tool==='bearingWall'?'button primary':'button secondary'} onClick={()=>selectTool('bearingWall')}>{tool==='bearingWall'?'Инструмент выбран':'Выбирать доски / несущие на плане'}</button>
                     <strong>Выбрано участков: {bearingSelection.length}</strong>
-                    <label className="field">Конструкция выбранных перегородок<select key={bearingSelection.join('|')} aria-label="Конструкция выбранных перегородок" defaultValue="" disabled={!bearingSelection.length} onChange={event=>{const value=event.target.value;commitPlan(next=>{assignPartitionMaterial(next,bearingSelection,value.startsWith('sip')?'sip':value,{sipThickness:project.settings.sip.partitionThickness,frameProfile:project.settings.sip.partitionFrameSection});if(value.startsWith('sip'))assignSipThickness(next,bearingSelection,value.slice(3));});setTransferStatus('Конструкция выбранных перегородок обновлена.');}}><option value="">По общим параметрам</option><option value="frame">Каркасная</option>{[124,174,224].map(n=><option key={n} value={`sip${n}`}>SIP {n} мм</option>)}</select></label>
+                    <SelectField label="Конструкция выбранных перегородок" disabled={!bearingSelection.length}
+                      value={selectedMaterials.size === 1 ? [...selectedMaterials][0] : null}
+                      hint={selectedMaterials.size > 1 ? 'Выбраны участки с разными конструкциями' : ''}
+                      options={[
+                        {value:'', label:'По общим параметрам'}, {value:'frame', label:'Каркасная'},
+                        ...[124,174,224].map(n => ({value:`sip${n}`, label:`SIP ${n} мм`})),
+                      ]}
+                      onChange={value => {
+                        commitPlan(next => {
+                          const sip = value.startsWith('sip');
+                          assignPartitionMaterial(next, bearingSelection, sip ? 'sip' : value, {
+                            sipThickness: project.settings.sip.partitionThickness,
+                            frameProfile: project.settings.sip.partitionFrameSection,
+                          });
+                          if (sip) assignSipThickness(next, bearingSelection, value.slice(3));
+                        });
+                        setTransferStatus('Конструкция выбранных перегородок обновлена.');
+                      }} />
                     <label><input type="checkbox" checked={bearingByLine} onChange={event=>setBearingByLine(event.target.checked)}/> Выбирать все участки на одной линии</label>
-                    <label className="field">Доска выбранных стен<select aria-label="Доска выбранных стен" value={bearingProfile} onChange={event=>setBearingProfile(event.target.value)}>{PARTITION_BOARD_PROFILES.map(item=><option key={item.id} value={item.id}>{item.label}</option>)}</select></label>
+                    <SelectField label="Доска выбранных стен" value={bearingProfile} onChange={setBearingProfile}
+                      options={PARTITION_BOARD_PROFILES.map(({id, label}) => ({value:id, label}))} />
                     <div className="partition-inspector-actions">
                       <button className="button primary" disabled={!bearingSelection.length} onClick={()=>{commitPlan(next=>assignPartitionProfiles(next,bearingSelection,bearingProfile));setTransferStatus(`Доска ${partitionProfileLabel(bearingProfile)} назначена участкам: ${bearingSelection.length}.`);}}>Присвоить доску</button>
                       <button className="button secondary" disabled={!bearingSelection.length} onClick={()=>{commitPlan(next=>assignPartitionProfiles(next,bearingSelection,''));setTransferStatus('Для выбранных участков восстановлена общая доска проекта.');}}>Общая доска</button>
@@ -6933,6 +7027,7 @@ export default function PlanScreen({ onNavigate, planCommand, onPlanCommandHandl
             />
           )}
           </div>
+          </ChoiceRenderer.Provider>
           <details className="plan-inspector-estimate no-print">
             <summary>Смета · Итого {formatMoney(projectCalculation.totals.total)}</summary>
             <div className="plan-inspector-estimate-content">
