@@ -1,5 +1,5 @@
 import { Children, isValidElement, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowLeft, ChevronDown, ChevronRight, Home, Search, X } from 'lucide-react';
+import { ArrowLeft, ClipboardCheck, ChevronDown, ChevronRight, Home, Search, X } from 'lucide-react';
 import '../styles/parameter-browser.css';
 
 const groups = [
@@ -46,7 +46,7 @@ function findMatches(sections, query) {
   });
 }
 
-export default function ParameterBrowser({ items, appearance, active, onChange, onPreset, children }) {
+export default function ParameterBrowser({ items, summary, appearance, active, onChange, onPreset, children }) {
   const [query, setQuery] = useState('');
   const pendingField = useRef('');
   const root = useRef(null);
@@ -78,6 +78,8 @@ export default function ParameterBrowser({ items, appearance, active, onChange, 
     found.animate?.([{ backgroundColor: '#e2f1c5' }, { backgroundColor: 'transparent' }], 1300);
   }, [active, query]);
 
+  const missing = items.filter(item=>!item.ready);
+  const completed = items.length - missing.length;
   const Icon = current && appearance[active].icon;
   return <div className="parameter-browser" ref={root}>
     <div className="parameter-navigation">
@@ -116,6 +118,23 @@ export default function ParameterBrowser({ items, appearance, active, onChange, 
       </section>
     ) : (
       <nav aria-label="Разделы параметров">
+        <details className="parameter-overview">
+          <summary>
+            <ClipboardCheck aria-hidden="true"/>
+            <span>Сводка проекта</span>
+            <strong>{completed} из {items.length}</strong><ChevronDown aria-hidden="true"/>
+          </summary>
+          <div className="parameter-overview-body">
+            <dl>{summary.map(([key,value])=><div key={key}><dt>{key}</dt><dd>{value}</dd></div>)}</dl>
+            <label>Полнота данных · {Math.round(100*completed/items.length)}%
+              <progress max={items.length} value={completed}/>
+            </label>
+            {!!missing.length && <strong>Проверьте разделы</strong>}
+            {missing.map(item=><button type="button" key={item.id} onClick={()=>goTo(item.id)}>
+              <span>{item.title}<small>{item.note}</small></span><ChevronRight aria-hidden="true"/>
+            </button>)}
+          </div>
+        </details>
         {groups.map(([title, ids]) => <div className="parameter-category" key={title}>
           <h3>{title}</h3>
           <div>

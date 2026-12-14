@@ -1,0 +1,70 @@
+import {chromium,expect} from '@playwright/test';
+
+const browser=await chromium.launch({channel:'chrome', args:['--enable-unsafe-swiftshader']});
+const errors=[];
+try {
+  const page=await browser.newPage({viewport:{width:1440,height:900}});
+  page.setDefaultTimeout(16000);
+  page.on('pageerror',err=>errors.push(err.message));
+  page.on('console',m=>{if(['warning','error'].includes(m.type()))errors.push(m.text());});
+  await page.goto(process.env.EFT_QA_URL || 'http://127.0.0.1:5268/react.html');
+  const panel=page.locator('.parameter-browser');
+  const go=title=>panel.getByText(title,{exact:true}).click();
+  const back=()=>panel.locator('.parameter-back').click();
+  const toggle=async (name,on)=>{
+    const row=panel.locator('.toggle-row[data-parameter="'+name+'"]');
+    if(await row.locator('input').isChecked()!==on)await row.click();
+  };
+  await expect(panel.locator('.parameter-tile')).toHaveCount(12);
+  await expect(page.locator('.sidebar').getByText('Параметры',{exact:true})).toHaveCount(0);
+  await panel.locator('.parameter-overview summary').click();
+  await expect(panel.locator('.parameter-overview dd')).toHaveCount(4);
+  await page.screenshot({path:'tmp/settings450.png'});
+  await panel.locator('.parameter-overview summary').click();
+  const names=await panel.locator('.parameter-tile strong').allTextContents();
+  for(const name of names) {
+    await go(name);
+    await expect(panel.locator('.parameter-page-title')).toContainText(name);
+    await back();
+  }
+  await go('Состав расчёта');
+  await expect(panel.locator('[data-parameter^="Межэтажное"]')).toHaveCount(0);
+  await toggle('Кровля',false);
+  await toggle('SIP-пол',true);
+  await toggle('Фундамент',false);
+  await toggle('SIP-потолок',false);
+  await toggle('Доставка',false);
+  await toggle('Электрика',true);
+  await toggle('Водоснабжение',false);
+  await back();
+  await go('Кровля');
+  await expect(panel.locator('[data-parameter="Форма"]')).toHaveCount(0);
+  await panel.locator('.parameter-context button').click();
+  await toggle('Кровля',true);
+  await back();
+  await go('Кровля');
+  await expect(panel.locator('[data-parameter="Форма"]')).toBeVisible();
+  await back();
+  await go('Фундамент');
+  await expect(panel.getByText('Добавить комплект по бетону')).toBeVisible();
+  await expect(panel.getByText('Автоматическая схема свай')).toHaveCount(0);
+  await back();
+  await go('SIP-конструкции');
+  await expect(panel.getByText('Толщина потолка')).toHaveCount(0);
+  await expect(panel.getByText('Толщина пола')).toBeVisible();
+  await back();
+  await go('Доставка и печать');
+  await expect(panel.getByText('Расстояние',{exact:true})).toHaveCount(0);
+  await expect(panel.getByText('Печатные схемы',{exact:true})).toBeVisible();
+  await back();
+  await go('Инженерия и отделка');
+  await expect(panel.locator('[data-parameter="Кабельные трассы"]')).toBeVisible();
+  await expect(panel.locator('[data-parameter="Водопровод"]')).toHaveCount(0);
+  await back();
+  await page.locator('.plan-status-fullscreen').click();
+  await page.locator('.sidebar button').filter({hasText:'Прайс-лист'}).first().click();
+  await page.locator('.summary-customer').click();
+  await expect(panel.locator('#parameter-project')).toBeVisible();
+  expect(errors).toEqual([]);
+  console.log('Settings routes, all 12 pages and scope filters passed');
+} finally { console.log(errors.slice(0,4)); await browser.close(); }

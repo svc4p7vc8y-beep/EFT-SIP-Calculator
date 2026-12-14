@@ -78,7 +78,6 @@ import {
 
 const PlanScreen = lazy(() => import("../screens/PlanScreen.jsx"));
 const PlacementScreen = lazy(() => import("../screens/PlacementScreen.jsx"));
-const ParametersScreen = lazy(() => import("../screens/ParametersScreen.jsx"));
 const Calculators = lazy(() => import("../screens/Calculators.jsx"));
 const PriceScreen = lazy(() => import("../screens/PriceScreen.jsx"));
 const TechnicalAssignmentScreen = lazy(() => import('../screens/TechnicalAssignmentScreen.jsx'));
@@ -110,7 +109,6 @@ const NAV_ITEMS = [
   { id: "files", label: "Файлы", icon: FolderOpen, group: "team" },
   { id: "plan", label: "План дома", icon: PlanIcon, group: "project" },
   { id: "placement", label: "Мебель и инженерия", icon: FurnitureIcon, group: "project" },
-  { id: "parameters", label: "Параметры", icon: Settings2, group: "project" },
   { id: "piles", label: "Сваи / фундамент", icon: ScrewPileIcon, group: "calculate" },
   { id: "sip", label: "СИП", icon: SipPanelIcon, group: "calculate" },
   { id: "sip-panel-order", label: "Панели на заказ", icon: PanelOrderIcon, group: "calculate" },
@@ -169,7 +167,6 @@ function Screen({ active, openSections, calculation, teamProps, onNavigate, onOp
   if (active === "files") return <FilesScreen onOpenLibraryPlan={onOpenLibraryPlan} />;
   if (active === "plan" || active === 'visualization') return <PlanScreen openSections={openSections} viewMode={active==='visualization'?'3d':'plan'} onNavigate={onNavigate} planCommand={planCommand} onPlanCommandHandled={onPlanCommandHandled} />;
   if (active === "placement") return <PlacementScreen onNavigate={onNavigate} />;
-  if (active === "parameters") return <ParametersScreen />;
   if (active === "price") return <PriceScreen calculation={calculation} />;
   if (active === 'local-backup') return <LocalBackupScreen />;
   if (active === "technical-assignment") return <TechnicalAssignmentScreen />;
@@ -426,7 +423,7 @@ export function App() {
         .then((created) => {
           openTab(created.payload, created.id, created.name, created.revision);
           rememberOpenedProject(created.payload);
-          setActive("parameters");
+          runPlanCommand('editSettings', {section:'project'});
           if (created.intakeLinkWarning) {
             reportError(`Проект создан, но связь с анкетой не установлена: ${created.intakeLinkWarning}`);
           } else {
@@ -442,7 +439,7 @@ export function App() {
       team.detachProject();
       openTab(nextProject);
       rememberOpenedProject(nextProject);
-      setActive("parameters");
+      runPlanCommand('editSettings', {section:'project'});
       setNotice(`Создан черновик по заявке: ${briefPreview.fileName}`);
     }
     setBriefPreview(null);
@@ -534,7 +531,8 @@ export function App() {
       const opened = migrateProject(validateImportedProject(result.payload));
       openTab(opened, result.id, result.name, result.revision,null,{forceNew:true});
       rememberOpenedProject(opened);
-      setActive(destination);
+      if (destination === 'project') runPlanCommand('editSettings', {section:'project'});
+      else setActive(destination);
       setNotice(`Открыт общий проект «${result.name}»`);
     } catch (error) {
       reportError(`Не удалось открыть общий проект: ${error.message}`);
@@ -900,7 +898,7 @@ export function App() {
                   project,
                   onOpenProject: openTeamProject,
                   onRestoreVersion: restoreTeamVersion,
-                  onEditProject: (id) => openTeamProject(id, 'parameters'),
+                  onEditProject: (id) => openTeamProject(id, 'project'),
                   onCreatedProject: (created) => {
                     openTab(created.payload, created.id, created.name, created.revision,null,{forceNew:true});
                   },
@@ -912,6 +910,7 @@ export function App() {
           </ScreenErrorBoundary>
         </main>
         {['plan', 'placement', 'estimate', 'local-backup', 'cutting'].includes(active) || (team.user && team.priceCatalog.status !== 'ready') ? null : <ProjectSummarySidebar
+          onOpenSettings={section=>runPlanCommand('editSettings',{section})}
           project={project}
           calculation={calculation}
           onNavigate={setActive}

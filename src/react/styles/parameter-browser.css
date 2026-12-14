@@ -227,3 +227,33 @@
     flex-shrink: 0;
   }
 }
+
+.parameter-overview, .parameter-context {
+  background:var(--surface,#f6f9f4);
+  border:1px solid var(--line,#d4e2d1);
+  border-radius:9px;
+  font-size:12px;
+}
+.parameter-overview summary, .parameter-overview-body button, .parameter-context {
+  display:flex;
+  align-items:center;
+  gap:7px;
+  padding:9px;
+}
+.parameter-overview summary { cursor:pointer; font-weight:650; list-style:none }
+.parameter-overview summary::-webkit-details-marker { display:none }
+.parameter-overview summary strong { margin-left:auto; white-space:nowrap; color:var(--green-dark) }
+.parameter-overview svg { width:17px; height:17px; flex:none }
+.parameter-overview[open] summary svg:last-child { transform:rotate(180deg) }
+.parameter-overview-body { display:grid; gap:7px; padding:0 10px 10px }
+.parameter-overview dl { margin:0 }
+.parameter-overview dl div { display:flex; flex-wrap:wrap; justify-content:space-between; gap:4px; padding-block:4px }
+.parameter-overview dd { margin:0; font-weight:700 }
+.parameter-overview progress { display:block; width:100%; height:9px; accent-color:var(--green,#568736) }
+.parameter-overview-body button, .parameter-context button {
+  justify-content:space-between; text-align:left; color:var(--green-dark); font-size:12px;
+  background:var(--panel,#fff); border:1px solid var(--line,#d4e2d1); border-radius:7px;
+}
+.parameter-overview small { display:block; font-size:11px; color:var(--muted) }
+.parameter-context { flex-wrap:wrap; line-height:1.45; margin-bottom:8px }
+.parameter-context button { font-weight:650; padding:7px 10px }

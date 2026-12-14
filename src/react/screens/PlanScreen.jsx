@@ -5922,6 +5922,11 @@ export default function PlanScreen({ openSections, onNavigate, planCommand, onPl
   };
   useEffect(() => {
     if (!planCommand) return;
+    if (planCommand.kind === 'editSettings') {
+      setInspectorTab('house');
+      openParameterSection(planCommand.section);
+      revealCompanion('parameters');
+    }
     if (planCommand.kind === 'openLibrary') setLibraryOpen(true);
     if (planCommand.kind === 'openLibraryEntry') {
       const entry = libraryPlans.find(item => item.id === planCommand.entryId && item.kind !== 'folder' && !item.deletedAt);
@@ -6893,7 +6898,6 @@ export default function PlanScreen({ openSections, onNavigate, planCommand, onPl
             <div className="plan-right-house">
               <Suspense fallback={<p role="status" className="plan-3d-loading">Загружаю параметры дома…</p>}>
                 <ParametersPanel
-                  embedded
                   editingPartitions={tool === 'bearingWall'}
                   navigationKey={parameterNavigationKey}
                   activeSection={parameterSection}
