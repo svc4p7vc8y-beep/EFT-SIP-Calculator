@@ -13,13 +13,17 @@ const KIT_NAMES = {
   "Перегородки 2 этажа": "Комплект для сборки перегородок 2 этажа",
 };
 
+export function isClientLineIncluded(section, line, options = {}) {
+  return isEstimateLayerIncluded(section, line, options) &&
+    (options.includeLabor !== false || line.kind !== 'labor' || isEstimateCutting(line)) &&
+    (options.includeAccessories !== false || !isEstimateAccessory(line));
+}
+
 // Validate final project prices before grouping, and only for rows sent to the client.
 export function unpricedClientLines(calculation, options = {}) {
   return (calculation.sections || [{key:'',title:'',lines:calculation.lines||[]}]).flatMap(section => section.lines.filter((line) =>
     Number(line.qty) > 0 &&
-    isEstimateLayerIncluded(section, line, options) &&
-    (options.includeLabor !== false || line.kind !== 'labor' || isEstimateCutting(line)) &&
-    (options.includeAccessories !== false || !isEstimateAccessory(line)) &&
+    isClientLineIncluded(section, line, options) &&
     (!Number.isFinite(Number(line.price)) || Number(line.price) <= 0)
   ));
 }
@@ -157,18 +161,12 @@ function compactInternal(lines,section) {
 }
 
 export function buildClientEstimate(calculation, options = {}) {
-  const includeLabor = options.includeLabor !== false;
   const includeAccessories = options.includeAccessories !== false;
   const compactAccessories = options.compactAccessories !== false;
   const maximumCompact = options.maximumCompact === true;
 
   let sections = (calculation.sections || []).map((section) => {
-    const visible = section.lines.filter(
-      (line) =>
-        isEstimateLayerIncluded(section, line, options) &&
-        (includeLabor || line.kind !== "labor" || isEstimateCutting(line)) &&
-        (includeAccessories || !isEstimateAccessory(line)),
-    );
+    const visible = section.lines.filter(line => isClientLineIncluded(section, line, options));
     if (maximumCompact && section.key === "roof") {
       return { ...section, lines: compactRoof(visible, section) };
     }

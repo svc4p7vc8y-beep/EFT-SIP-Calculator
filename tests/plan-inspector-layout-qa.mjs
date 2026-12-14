@@ -31,6 +31,9 @@ try {
   await expect(wall.locator('input:checked')).not.toHaveValue(initial);
   await page.locator('.canvas-undo-redo button').first().click();
   await expect(wall.locator('input:checked')).toHaveValue(initial);
+  await page.locator('.canvas-undo-redo button').nth(1).click();
+  await expect(wall.locator('input:checked')).not.toHaveValue(initial);
+  await page.locator('.canvas-undo-redo button').first().click();
   await browserPanel.locator('.parameter-navigation').getByRole('button',{name:'Кровля'}).click();
   await roof.getByText('Стропила и обрешётка',{exact:true}).click();
   await expect(roof.locator('[data-parameter="Шаг стропил"]')).toBeVisible();

@@ -7016,6 +7016,8 @@ select,
   .proposal-overview > p { margin-bottom: 2mm; font-size: 8pt; break-after: avoid; }
   .proposal-overview dl > div { grid-template-columns: 36mm minmax(0, 1fr); gap: 3mm; padding: 1.5mm 0; }
   .proposal-overview dt, .proposal-overview dd { font-size: 9pt; line-height: 1.35; }
+  .proposal-overview dl > .overview-rooms { break-inside: auto }
+  .proposal-overview .overview-rooms dd span { display:block; break-inside:avoid }
   .proposal-overview footer { font-size: 8pt; margin-top: 2mm; }
   /* Fragment large descriptions normally; only individual assemblies stay together. */
   .commercial-scope { break-inside: auto; }

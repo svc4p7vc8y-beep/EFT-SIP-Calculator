@@ -7017,10 +7017,13 @@ export default function PlanScreen({ openSections, onNavigate, planCommand, onPl
           <details className="plan-inspector-estimate no-print">
             <summary>Смета · Итого {formatMoney(estimatePreview.client.totals.total)}</summary>
             <div className="plan-inspector-estimate-content">
-              <strong>Что посчитано и входит в смету</strong>
-              <p>Состав соответствует активным разделам и настройкам печати проекта.</p>
+              <button type="button" className="button secondary" onClick={event => {
+                event.currentTarget.closest('details').open = false;
+                setInspectorTab('house');
+                openParameterSection('summary');
+              }}>Что входит в смету</button>
               <ul>{estimatePreview.client.sections.map(section => <li key={section.key}>
-                <div><strong>{section.title}</strong><small>Позиций · {section.lines.length}</small></div>
+                <strong>{section.title}</strong>
                 <strong>{formatMoney(section.amount)}</strong>
               </li>)}</ul>
               <div className="plan-inspector-estimate-actions">

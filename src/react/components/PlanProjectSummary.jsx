@@ -1,45 +1,42 @@
 import { ChevronDown, ChevronRight } from 'lucide-react';
-import { buildCommercialScope } from '../calculations/commercial-scope.js';
+import { buildEstimateParameters } from '../calculations/estimate-parameters.js';
 import { unpricedClientLines } from '../calculations/client-estimate.js';
-import { formatMoney } from '../utils/format.js';
+import { formatMoney, formatNumber } from '../utils/format.js';
 import EstimateProjectFacts from './EstimateProjectFacts.jsx';
 
-const quantity = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 4 });
-
-export default function PlanProjectSummary({ project, calculation, preview, items, onChange }) {
-  const { totals, sections } = preview.client;
-  const descriptions = new Map(buildCommercialScope(project, preview.adjusted, project.settings.print || {}, preview.client)
-    .map(item => [item.key,item]));
+export default function PlanProjectSummary({ project, calculation, preview, items, onChange, appearance }) {
+  const { totals } = preview.client;
+  const groups = buildEstimateParameters(project, preview.adjusted);
   const missing = items.filter(item => !item.ready);
   const unpriced = unpricedClientLines(preview.adjusted, project.settings.print || {});
   return <section className="parameter-overview" aria-label="Сводка проекта">
     <header>
       <h3>{project.meta.projectName || 'Проект дома'}</h3>
+      <p>{formatNumber(project.plan.house.w, 2)} × {formatNumber(project.plan.house.h, 2)} м · {calculation.metrics.floorCount} эт. · {formatNumber(calculation.metrics.totalFloorArea, 2)} м²</p>
       <dl>
         <div><dt>Материалы</dt><dd>{formatMoney(totals.materials)}</dd></div>
         <div><dt>Работы</dt><dd>{formatMoney(totals.labor)}</dd></div>
         <div className="summary-grand-total"><dt>Итого по смете</dt><dd>{formatMoney(totals.total)}</dd></div>
       </dl>
     </header>
-    <details open>
-      <summary>Параметры дома в смете<ChevronDown/></summary>
+    <details>
+      <summary>Габариты, площади и данные проекта<ChevronDown/></summary>
       <EstimateProjectFacts project={project} calculation={calculation} formationDate={new Date().toLocaleDateString('ru-RU')}/>
     </details>
     <h3>Что входит в смету</h3>
-    <p>С учётом выбранных слоёв, настроек печати и изменений цен. Откройте раздел для просмотра позиций.</p>
-    {!sections.length && <p>В смете пока нет позиций.</p>}
-    {sections.map(section => <details key={section.key} className="summary-estimate-group">
-      <summary><span>{section.title}</span><strong>{formatMoney(section.amount)}</strong><ChevronDown/></summary>
-      {descriptions.get(section.key)?.summary && <p>{descriptions.get(section.key).summary}</p>}
-      {descriptions.get(section.key)?.blocks?.map((block,i)=><p key={i}>
-        <strong>{block.title}</strong> {block.paragraphs?.join(' ') || block.text}
-      </p>)}
-      {section.lines.map((line,i)=><div className="summary-estimate-line" key={i}>
-        <span>{line.name}</span>
-        <small>{line.kind==='labor'?'Работа':'Материал'} · {quantity.format(line.qty)} {line.unit} × {formatMoney(line.price)}</small>
-        <strong>{formatMoney(line.qty*line.price)}</strong>
-      </div>)}
-    </details>)}
+    {!groups.length && <p>В смете пока нет позиций.</p>}
+    {groups.map(({ key, title, target, rows }) => {
+      const { icon: Icon, color } = appearance[target];
+      return <section key={key} className={'summary-estimate-group parameter-section theme-' + color}>
+        <button type="button" onClick={() => onChange(target)} aria-label={'Изменить параметры · ' + title}>
+          <Icon aria-hidden="true"/><strong>{title}</strong><ChevronRight aria-hidden="true"/>
+        </button>
+        <p>{formatNumber(project.plan.house.w, 2)} × {formatNumber(project.plan.house.h, 2)} м · {calculation.metrics.floorCount} эт. · {formatNumber(calculation.metrics.totalFloorArea, 2)} м²</p>
+      <dl>{rows.map(([label, value], i) => <div key={i}>
+          <dt>{label}</dt><dd>{value}</dd>
+        </div>)}</dl>
+      </section>;
+    })}
     <button type="button" onClick={()=>onChange('scope')}>Изменить состав расчёта<ChevronRight/></button>
     {!!unpriced.length && <details className="summary-unpriced">
       <summary>Без цены · {unpriced.length}<ChevronDown/></summary>

@@ -1,0 +1,231 @@
+import { isClientLineIncluded, isEstimateCutting } from './client-estimate.js';
+import { estimateLayerId, estimateLayerStages } from './estimate-layer-scope.js';
+import { CONNECTOR_TYPES, ROOF_COVERINGS, ROOF_TYPES, scopeDescription } from './commercial-scope.js';
+import { platformDeckEnabled, PLATFORM_FRAME_PROFILE } from './platform-deck-frame.js';
+import { hasSeparateOverhangs, roofOverhangValue } from './roof-overhangs.js';
+import { roofPanelThickness } from './roof-panel-settings.js';
+import { ROOF_FORM_OPTIONS, roofFormValue } from './roof-form.js';
+import { formatNumber } from '../utils/format.js';
+
+const join = (...values) => values.filter(Boolean).join(' · ');
+const unique = values => [...new Set(values.filter(Boolean))].join(', ');
+const profile = value => String(value).replace(/[xх]/g, '×') + ' мм';
+const family = value => ({ 'mineral-wool':'ОСП + минвата', 'csp-pps':'ЦСП + ППС' }[value] || 'ОСП + ППС');
+const mm = value => Math.round(Number(value) * 1000);
+const area = value => value > 0 && formatNumber(value, 2) + ' м²';
+const size = line => line?.catalogName?.match(/\d+\s*[xх×]\s*\d+(?=\s*мм)/i)?.[0]?.replace(/[xх]/g, '×');
+const coverage = lines => join(
+  lines.some(l => l.kind !== 'labor') && 'Материалы',
+  lines.some(l => l.kind === 'labor' && !isEstimateCutting(l)) && 'Работы',
+  lines.some(isEstimateCutting) && 'Раскрой',
+);
+
+function foundationRows(foundation, find) {
+  const screw = find('piles'), concrete = find('concrete-piles'), blocks = find('concrete-blocks');
+  const pile = screw || concrete || blocks;
+  const rows = [];
+  if (pile) {
+    const dimensions = pile.catalogName?.match(/\d+\s*мм\s+\d+(?:[,.]\d+)?\s*м|\d+\s*[хx×]\s*\d+(?:\s*[хx×]\s*\d+)?\s*мм/i);
+    rows.push([screw ? 'Винтовые сваи' : concrete ? 'ЖБ сваи' : 'Блоки', join(pile.qty + ' шт.', dimensions?.[0])]);
+  }
+  if (find('slab-concrete')) rows.push(['Плита', join('В25', foundation.slab?.settings?.thicknessMm && foundation.slab.settings.thicknessMm + ' мм', area(foundation.slab?.areaM2))]);
+  if (find('concrete-base-beam')) rows.push(['По готовому бетону', 'Брус 100×150 мм']);
+  if (find('binding-board')) rows.push(['Обвязка', join(
+    foundation.bindingType === 'timber' ? 'Брус' : 'Доска в ' + foundation.bindingLayers + ' сл.',
+    profile(foundation.bindingProfile), formatNumber(foundation.bindingLength, 2) + ' м')]);
+  return rows;
+}
+
+function sipRows(project, calculation, section, lines) {
+  const s = project.settings.sip, m = calculation.metrics;
+  const rows = [], partitions = [];
+  const stock = lines.filter(l => l.source === 'sip-mixed-stock');
+  const hasStock = (thickness, type) => stock.some(l => l.id.startsWith('sip:mixed-panel-' + type + '-' + thickness + '-'));
+  const panels = lines.filter(l => estimateLayerId(section, l).endsWith('|panel'));
+  const surfaces = [
+    ['Пол', 'Пол 1 этажа', 'floor', m.floorArea, 'sipFloor'],
+    ['Межэтажное перекрытие / пол 2 этажа', 'Межэтажное перекрытие', 'secondFloor', m.secondFloorArea, 'sipSecondFloor'],
+    ['Наружные стены 1 этажа', 'Стены 1 этажа', 'wall', m.firstFloorExteriorWallNetArea, 'sipWalls'],
+    ['Наружные стены 2 этажа', 'Стены 2 этажа', 'wall', m.secondFloorExteriorWallNetArea, 'sipWalls'],
+    ['Потолок', 'Потолок', 'ceiling', m.ceilingArea, 'sipCeiling'],
+  ];
+  for (const [group, label, key, surfaceArea, service] of surfaces) {
+    const thickness = s[key + 'Thickness'], type = s[key + 'PanelFamily'];
+    const supplied = panels.some(l => l.estimateGroup === group)
+      || (project.services[service] && surfaceArea > 0 && hasStock(thickness, type));
+    const remaining = lines.filter(l => l.estimateGroup === group);
+    if (supplied) rows.push([label, join(thickness + ' мм', family(type), area(surfaceArea))]);
+    else if (remaining.length) rows.push([label, 'Без панелей · ' + coverage(remaining)]);
+  }
+  if (rows.some(([label]) => label.startsWith('Стены'))) {
+    rows.push(['Высота стен', m.floorPlans.map(({ floor, plan }) => floor + ' эт. · ' + mm(plan.wallHeight) + ' мм').join(', ')]);
+  }
+  if (m.openCeilingArea > 0 && rows.length) rows.push(['Второй свет', area(m.openCeilingArea)]);
+  const connectors = lines.filter(l => l.id.endsWith('-connector'));
+  const sizes = unique(connectors.map(size));
+  if (connectors.length) rows.push(['Соединение', join(CONNECTOR_TYPES[s.connectorType] || 'термобрус', sizes && profile(sizes))]);
+  if (panels.length || stock.length) {
+    const lengths = stock.length ? unique(stock.map(l => l.id.split('-').at(-1))) : mm(calculation.inputs.formulas.panelLength);
+    if (lengths) rows.push(['Длина панелей', lengths + ' мм']);
+    if (s.wastePercent != null) rows.push(['Запас СИП', s.wastePercent + ' %']);
+  }
+  const partitionPanels = panels.filter(l => l.id.startsWith('sip:panel-partitions'));
+  if (partitionPanels.length || (stock.length && lines.some(l => l.id.startsWith('sip:install-partitions')))) {
+    const thicknesses = unique(partitionPanels.map(l => l.catalogName?.match(/[×хx](\d+)\s*мм/i)?.[1]));
+    partitions.push(['СИП', join((thicknesses || s.partitionThickness) + ' мм', family(s.partitionPanelFamily))]);
+  }
+  const frame = lines.filter(l => l.id.startsWith('sip:partition-board'));
+  if (frame.length) partitions.push(['Каркас', profile(unique(frame.map(l => l.id.match(/\d+[×xх]\d+/)?.[0] || size(l) || s.partitionFrameSection)))]);
+  if (lines.some(l => l.id.startsWith('sip:partition-reinforcement'))) partitions.push(['Усиление', 'Включено']);
+  if (!partitions.length && lines.some(l => /перегород/i.test(l.estimateGroup))) partitions.push(['Перегородки', coverage(lines.filter(l => /перегород/i.test(l.estimateGroup)))]);
+  return { rows, partitions };
+}
+
+function roofRows(project, calculation, find) {
+  const s = project.settings.roof, roof = calculation.roof, r = roof.rafterStructure;
+  const form = ROOF_FORM_OPTIONS.find(item => item.value === roofFormValue(s))?.label;
+  const overhang = (keys, fallback) => hasSeparateOverhangs(s)
+    ? keys.map(k => mm(roofOverhangValue(s, k, fallback))).join(' / ') + ' мм'
+    : mm(roof[fallback]) + ' мм';
+  const covering = find('flat-waterproof-top') ? 'Рулонная гидроизоляция' :
+    find('cover') ? ROOF_COVERINGS[s.covering] || 'профлист С-21' : 'Не включено';
+  return [
+    ['Тип', join(form, ROOF_TYPES[s.type], area(roof.totalArea))],
+    ['Покрытие', covering],
+    ['Высота конька', ['gable', 'hip'].includes(s.shape) && s.ridgeHeight > 0 && mm(s.ridgeHeight) + ' мм'],
+    ['Карнизный свес', s.shape === 'gable' && overhang(['overhangFirstM','overhangSecondM'], 'eaveOverhang')],
+    ['Торцевой свес', s.shape === 'gable' && overhang(['overhangFrontM','overhangBackM'], 'gableOverhang')],
+    ['СИП скатов', find('sip-panel') && join(roofPanelThickness(project) + ' мм', family(project.settings.sip.ceilingPanelFamily))],
+    ['Уклон', roof.flatSlopePercent > 0 && s.shape === 'flat' && formatNumber(roof.flatSlopePercent, 2) + ' %'],
+    ['Каркас СИП', find('sip-frame') && join(size(find('sip-frame')) && profile(size(find('sip-frame'))), roof.sipFrameStep && 'шаг ' + mm(roof.sipFrameStep) + ' мм')],
+    ['Стропила', r && roof.mainColdSlopeArea > 0 && find('rafters') && join(
+      { layered:'Наслонные', hanging:'Висячие', truss:'Фермы' }[r.system], r.section && profile(r.section), r.step && 'шаг ' + mm(r.step) + ' мм')],
+    ['Мауэрлат', find('mauerlat-timber') && profile(roof.mauerlatProfile)],
+    ['Обрешётка', find('lath') && roof.lathStep > 0 && 'Шаг ' + mm(roof.lathStep) + ' мм'],
+    ['Фронтоны', join(find('gable-sip-panel') && 'СИП ' + project.settings.sip.wallThickness + ' мм', find('gable-frame') && 'Каркас')],
+    ['Утепление', find('open-rafter-insulation') && join('Минвата ' + mm(calculation.inputs.formulas.rafterInsulationThicknessM) + ' мм', area(roof.insulatedRafterArea))],
+    ['Плёнки', join(find('membrane') && 'Гидроветрозащита', find('open-rafter-vapor') && 'Пароизоляция')],
+    ['Водоотведение', find('gutter') && 'Водосток ' + formatNumber(roof.gutterLength, 2) + ' м'],
+    ['Снегозадержатели', find('snow-guard-kits') && 'Включены'],
+  ];
+}
+
+function platformGroups(project, calculation, lines, roofLines, add) {
+  const settings = project.settings.terrace;
+  const has = key => lines.some(l => l.id === 'terrace:' + key);
+  const counters = {};
+  for (const t of project.plan.platforms.filter(t => t.include !== false)) {
+    const prefix = 'roof:platform-' + t.id + '-';
+    const ownRoof = roofLines.filter(l => l.id.startsWith(prefix));
+    const result = calculation.roof.terraceRoofs?.find(e => e.platform.id === t.id)?.result;
+    const posts = ownRoof.some(l => l.id.startsWith(prefix + 'posts'));
+    const shared = t.roof?.mode === 'shared' && result && roofLines.length;
+    const deck = platformDeckEnabled(t, settings) && has('deck');
+    const joists = t.joistsEnabled !== false && has('frame-board');
+    const stairs = t.steps > 0 && has('steps');
+    const railing = t.railings?.length && lines.some(l => l.id.startsWith('terrace:railing-material-'));
+    if (!deck && !joists && !stairs && !railing && !shared && !ownRoof.length && !lines.some(l => l.kind === 'labor')) continue;
+    const title = t.kind === 'porch' ? 'Крыльцо' : 'Терраса';
+    const number = counters[title] = (counters[title] || 0) + 1;
+    add('platform-' + t.id, title + (number > 1 ? ' ' + number : ''), 'extensions', [
+      ['Размер', mm(t.w) + ' × ' + mm(t.h) + ' мм'],
+      ['Настил', deck ? (settings?.deckBoard === '28x145' ? 'Строганая доска 28×145 мм' : 'Доска 45×145 мм') : 'Нет'],
+      ['Лаги', joists ? join(PLATFORM_FRAME_PROFILE + ' мм', 'шаг ' + (t.joistSpacingMm || 500) + ' мм') : 'Нет'],
+      ['Кровля', shared ? 'Общая с домом' : ownRoof.length && join(ROOF_TYPES[t.roof?.mode] || 'Отдельная',
+        ownRoof.some(l => l.id === prefix + 'cover') && ROOF_COVERINGS[project.settings.roof.covering])],
+      ['Столбы', posts && result && join(result.postCount + ' шт.', result.postSection && profile(result.postSection))],
+      ['Лестница', stairs && join(t.steps + ' ступ.', t.stairWidth && 'ширина ' + mm(t.stairWidth) + ' мм')],
+      ['Ограждение', railing && 'Высота ' + (t.railingSettings?.heightMm || 950) + ' мм'],
+    ]);
+  }
+}
+
+function openingRows(project, calculation, lines) {
+  const openings = calculation.metrics.floorPlans.flatMap(({ plan }) => plan.openings || []).filter(o => o.includeInEstimate !== false);
+  const products = new Map((project.windowProducts || []).map(p => ['openings:window-product-' + p.id, p]));
+  const counts = new Map();
+  for (const line of lines) {
+    const index = line.id.match(/^openings:opening-(\d+)$/)?.[1];
+    const product = products.get(line.id);
+    const o = product ? openings.find(o => o.id === product.openingId) : openings[index];
+    if (!o && !product) continue;
+    const title = product || o.type === 'window'
+      ? o?.windowType === 'panoramic' ? 'Панорамные окна' : 'Окна'
+      : o.doorType === 'garage' ? o.garageDoorType === 'roller-shutter' ? 'Рольставни' : 'Секционные ворота'
+      : o.entranceDoorType === 'thermal-break' ? 'Двери с терморазрывом' : 'Входные двери';
+    counts.set(title, (counts.get(title) || 0) + (product ? Number(line.qty) : 1));
+  }
+  return [
+    ...Array.from(counts, ([title, count]) => [title, count + ' шт.']),
+    ['Монтаж', lines.some(l => l.kind === 'labor' && /:work-|:window-installation-|монтаж/i.test(l.id + ' ' + l.name)) ? 'Включён' : 'Не включён'],
+  ];
+}
+
+// Keep identical room finishes together. The detailed room breakdown remains in the estimate.
+function finishRows(data) {
+  const finishes = new Map();
+  for (const block of data.blocks || []) {
+    const value = block.text || block.paragraphs?.join(' ');
+    if (!value) continue;
+    if (!finishes.has(value)) finishes.set(value, []);
+    finishes.get(value).push(block.title);
+  }
+  return Array.from(finishes, ([value, rooms]) => [rooms.join(', '), value]);
+}
+
+// Read the final project values before presentation-only estimate grouping.
+export function buildEstimateParameters(project, calculation, options = project.settings.print || {}) {
+  const sections = (calculation.sections || []).map(section => ({
+    ...section, lines: section.lines.filter(l => Number(l.qty) > 0 && isClientLineIncluded(section, l, options)),
+  })).filter(section => section.lines.length);
+  const groups = [];
+  const exclusions = [];
+  if (options.includeLabor === false) exclusions.push(['Монтаж', 'Исключён']);
+  if (options.includeAccessories === false) exclusions.push(['Крепёж и расходники', 'Исключены']);
+  if (options.excludedEstimateLayers?.length) {
+    for (const stage of estimateLayerStages(calculation)) {
+      const off = stage.layers.filter(l => options.excludedEstimateLayers.includes(l.id));
+      if (off.length) exclusions.push([stage.title, off.length === stage.layers.length ? 'Весь раздел' : off.map(l => l.title).join(', ')]);
+    }
+  }
+  function add(key, title, target, pairs) {
+    const rows = pairs.filter(([, value]) => value).map(([label, value]) => [
+      label, String(value).replace(/(\d) (мм|м²|м|шт\.|%)(?= |$)/g, '$1\u00a0$2'),
+    ]);
+    if (rows.length) groups.push({ key, title, target, rows });
+  }
+  if (sections.length) add('excluded', 'Исключено из сметы', 'scope', exclusions);
+  const linesFor = key => sections.find(s => s.key === key)?.lines || [];
+  for (const section of sections) {
+    const { key, lines } = section;
+    const find = id => lines.find(l => l.id === key + ':' + id);
+    const before = groups.length;
+    if (key === 'foundation') add(key, 'Фундамент и обвязка', key, foundationRows(calculation.foundation, find));
+    else if (key === 'sip') {
+      const { rows, partitions } = sipRows(project, calculation, section, lines);
+      add(key, 'СИП-конструкции', key, rows);
+      add('partitions', 'Перегородки', 'partitions', partitions);
+    } else if (key === 'roof') add(key, 'Кровля', key, roofRows(project, calculation, find));
+    else if (key === 'openings') add(key, 'Окна, двери и ворота', key, openingRows(project, calculation, lines));
+    else if (key === 'terrace') platformGroups(project, calculation, lines, linesFor('roof'), add);
+    else {
+      const data = scopeDescription(key, project, calculation, lines.length, lines);
+      if (key === 'engineering') {
+        add(key, 'Инженерия', key, data.systems);
+      } else if (key === 'delivery') add(key, 'Доставка', key, [['Маршрут', data.summary]]);
+      else if (key === 'external' || key === 'internal') {
+        const supplied = lines.some(l => l.kind !== 'labor');
+        add(key, section.title, 'engineering', supplied ? [
+          ['Отделка', !data.blocks?.length && data.summary], ...finishRows(data),
+          ['Дополнительно', key === 'external' && data.details],
+          ['Межкомнатные двери', key === 'internal' && calculation.inputs.internal.doors > 0 && calculation.inputs.internal.doors + ' шт.'],
+        ] : [['Учтено', coverage(lines)]]);
+      }
+    }
+    if (groups.length === before) add(key, section.title, 'scope', [['Учтено', coverage(lines)]]);
+  }
+  if (project.services.terrace && !linesFor('terrace').length) {
+    platformGroups(project, calculation, linesFor('terrace'), linesFor('roof'), add);
+  }
+  return groups;
+}

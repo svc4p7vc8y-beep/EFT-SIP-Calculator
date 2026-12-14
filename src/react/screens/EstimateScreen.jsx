@@ -1,3 +1,4 @@
+import { buildEstimateParameters } from '../calculations/estimate-parameters.js';
 import EstimateProjectFacts from '../components/EstimateProjectFacts.jsx';
 import FileThumbnail from '../components/FileThumbnail.jsx';
 import { lazy, Suspense, useMemo, useState, useEffect, useRef } from 'react';
@@ -174,6 +175,7 @@ export default function EstimateScreen({ directPrint = false, onDirectPrintDone 
     }
     return stages;
   }, [adjustedCalculation]);
+  const parameters = useMemo(() => buildEstimateParameters(project, adjustedCalculation, printOptions), [project, adjustedCalculation, printOptions]);
   const commercialScope = useMemo(() => buildCommercialScope(project, adjustedCalculation, printOptions), [project, adjustedCalculation, printOptions]);
   const clientEstimate = useMemo(
     () => buildClientEstimate(adjustedCalculation, printOptions),
@@ -322,7 +324,7 @@ export default function EstimateScreen({ directPrint = false, onDirectPrintDone 
         <EstimateProjectFacts project={project} calculation={calculation} formationDate={formationDate}/>
       </div>
       <div className="estimate-totals"><Stat label="Материалы" value={formatMoney(clientEstimate.totals.materials)} /><Stat label="Работы" value={formatMoney(clientEstimate.totals.labor)} /><Stat label="Итого по предложению" value={formatMoney(clientEstimate.totals.total)} tone="accent" /></div>
-      <ProposalOverview scope={commercialScope} options={printOptions} />
+      <ProposalOverview scope={commercialScope} parameters={parameters} options={printOptions} />
       <PrintProjectDiagrams project={project} calculation={calculation} />
       <section className={`estimate-images${estimateImages.length ? '' : ' no-print'}`} aria-label="Изображения проекта в смете">
 

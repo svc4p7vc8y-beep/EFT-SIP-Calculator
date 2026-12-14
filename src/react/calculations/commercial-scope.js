@@ -1,14 +1,13 @@
 import { formatMoney, formatNumber } from '../utils/format.js';
 import { EXTERIOR_TYPES } from './exterior-model.js';
 import { isInteriorDoor } from './opening-types.js';
-import { buildClientEstimate, isEstimateAccessory, isEstimateCutting } from './client-estimate.js';
-import { isEstimateLayerIncluded } from './estimate-layer-scope.js';
+import { buildClientEstimate, isClientLineIncluded } from './client-estimate.js';
 import { constructionDescription, internalDescription } from './proposal-description.js';
 
-const ROOF_TYPES = { cold: 'холодная', sip: 'тёплая SIP', combo: 'комбинированная' };
+export const ROOF_TYPES = { cold: 'холодная', sip: 'тёплая SIP', combo: 'комбинированная' };
 const ROOF_SHAPES = { flat: 'плоская', gable: 'двускатная', hip: 'вальмовая', tiered: 'два односкатных уровня' };
-const ROOF_COVERINGS = { profile: 'профлист С-21', 'profile-st15': 'профлист ST15', 'metal-tile': 'металлочерепица', soft: 'мягкая кровля с OSB' };
-const CONNECTOR_TYPES = { thermal: 'термобрус', 'board-pack': 'клеёный пакет досок', 'board-kit': 'комплект для пакета досок', solid: 'брус естественной влажности' };
+export const ROOF_COVERINGS = { profile: 'профлист С-21', 'profile-st15': 'профлист ST15', 'metal-tile': 'металлочерепица', soft: 'мягкая кровля с OSB' };
+export const CONNECTOR_TYPES = { thermal: 'термобрус', 'board-pack': 'клеёный пакет досок', 'board-kit': 'комплект для пакета досок', solid: 'брус естественной влажности' };
 
 function openingCounts(openings = []) {
   return openings.reduce((counts, opening) => {
@@ -41,7 +40,7 @@ export function sectionAmount(lines) {
   return lines.reduce((sum, line) => sum + (Number(line.qty) || 0) * (Number(line.price) || 0), 0);
 }
 
-function scopeDescription(key, project, calculation, lineCount, lines) {
+export function scopeDescription(key, project, calculation, lineCount, lines) {
   const { metrics, foundation, roof, terrace } = calculation;
   const platforms = (project.plan.platforms || []).filter((platform) => platform.include !== false);
   const floorCount = Math.max(1, Math.min(2, Number(project.meta?.floors) || 1));
@@ -105,7 +104,7 @@ function scopeDescription(key, project, calculation, lineCount, lines) {
       ? roof.footprint?.included.includes(platform.id)
       : platform.roof?.mode && platform.roof.mode !== 'none').length;
     return {
-      summary: `${ROOF_SHAPES[project.settings.roof.shape] || 'двускатная'} ${ROOF_TYPES[project.settings.roof.type] || 'холодная'} кровля, ${project.settings.roof.shape === 'flat' && project.settings.roof.flatCoverSystem === 'bitumen' ? `обрешётка, ${project.settings.roof.flatDeckMaterial === 'osb' ? 'ОСБ' : 'ЦСП'} и два слоя рулонной гидроизоляции` : ROOF_COVERINGS[project.settings.roof.covering] || 'профлист С-21'}, ${formatNumber(roof.totalArea)} м²`,
+      summary: `${ROOF_SHAPES[project.settings.roof.shape] || 'двускатная'} ${ROOF_TYPES[project.settings.roof.type] || 'холодная'} кровля, ${!lines.some(l => ['roof:cover','roof:flat-waterproof-top'].includes(l.id)) ? 'без поставки покрытия' : project.settings.roof.shape === 'flat' && project.settings.roof.flatCoverSystem === 'bitumen' ? `обрешётка, ${project.settings.roof.flatDeckMaterial === 'osb' ? 'ОСБ' : 'ЦСП'} и два слоя рулонной гидроизоляции` : ROOF_COVERINGS[project.settings.roof.covering] || 'профлист С-21'}, ${formatNumber(roof.totalArea)} м²`,
       details: joinParts([
         project.settings.roof.shape === 'flat'
           ? `плоская кровля: ${roof.flatSlopeMode === 'structural' ? 'перепад высоты стен' : roof.flatSlopeMode === 'tapered' ? 'разуклонка верхними досками' : 'уклон не задан'}; ${project.settings.roof.type === 'cold' ? roof.flatSlopeMode === 'structural' ? `стеновые SIP подрезаны по уклону, потолок и мауэрлат следуют перепаду, стропила с шагом ${formatNumber(roof.rafterStructure?.step || .6)} м; узлы требуют проверки` : `верхние стропила с шагом ${formatNumber(roof.rafterStructure?.step || .6)} м, нижний пояс и стойки через 1 м${roof.flatSlopeMode === 'tapered' ? '' : `, глубина каркаса ${Number(project.settings.roof.flatFrameDepthMm) || 300} мм`}; раскрой и узлы требуют проверки` : 'несущая схема по проекту'}`
@@ -138,7 +137,7 @@ function scopeDescription(key, project, calculation, lineCount, lines) {
     const steps = platforms.reduce((sum, platform) => sum + (Number(platform.steps) || 0), 0);
     return {
       summary: `${pluralRu(platforms.length, 'площадка', 'площадки', 'площадок')}, ${formatNumber(terrace.area)} м²`,
-      details: joinParts([terraces && `террасы: ${terraces}`, porches && `крыльца: ${porches}`, steps && `ступени: ${steps}`, 'каркас и настил'])
+      details: joinParts([terraces && `террасы: ${terraces}`, porches && `крыльца: ${porches}`, steps && `ступени: ${steps}`, lines.some(l=>l.id==='terrace:frame-board') && 'каркас', lines.some(l=>l.id==='terrace:deck') && 'настил'])
     };
   }
   if (key === 'openings') return {
@@ -150,13 +149,13 @@ function scopeDescription(key, project, calculation, lineCount, lines) {
     const stage = value => ({ rough: 'черновая', prefinish: 'предчистовая без приборов', complete: 'полная' }[value] || 'базовая');
     const ventilation = { natural: 'КИВ + вытяжка', decentralized: 'комнатные рекуператоры', supply: 'общий приток с подогревом' }[s.ventilationSolution];
     const systems = [
-      project.services.engineeringElectric && `электрика: ${stage(s.electricStage)}`,
-      project.services.engineeringPlumbing && `водоснабжение: ${stage(s.waterStage)}${s.waterSource === 'well' ? `, колодец ${s.wellRings || 0} колец` : ''}`,
-      project.services.engineeringSewerage && `канализация: ${stage(s.sewerStage)}`,
-      project.services.engineeringVentilation && `вентиляция: ${stage(s.ventilationStage)}${ventilation ? `, ${ventilation}` : ''}`,
-      project.services.engineeringHeating && `отопление: ${stage(s.heatingStage)}, ${s.heatingBoilerType === 'none' ? 'без котла' : `${s.heatingBoilerType === 'gas' ? 'газовый' : 'электрический'} котёл ${s.heatingBoilerPowerKw || 0} кВт`}, тёплый пол ${formatNumber(s.heatingArea)} м², стяжка ${s.screedThicknessMm || 0} мм`,
+      project.services.engineeringElectric && ['Электрика', `${stage(s.electricStage)}`],
+      project.services.engineeringPlumbing && ['Водоснабжение', `${stage(s.waterStage)}${s.waterSource === 'well' ? `, колодец ${s.wellRings || 0} колец` : ''}`],
+      project.services.engineeringSewerage && ['Канализация', `${stage(s.sewerStage)}`],
+      project.services.engineeringVentilation && ['Вентиляция', `${stage(s.ventilationStage)}${ventilation ? `, ${ventilation}` : ''}`],
+      project.services.engineeringHeating && ['Отопление', `${stage(s.heatingStage)}, ${s.heatingBoilerType === 'none' ? 'без котла' : `${s.heatingBoilerType === 'gas' ? 'газовый' : 'электрический'} котёл ${s.heatingBoilerPowerKw || 0} кВт`}, тёплый пол ${formatNumber(s.heatingArea)} м², стяжка ${s.screedThicknessMm || 0} мм`],
     ].filter(Boolean);
-    return { summary: systems.join(', '), details: 'Каждая система учитывает выбранную стадию; в предчистовой комплектации финальные приборы не входят' };
+    return { systems, summary: systems.map(([label, value]) => label.toLowerCase() + ': ' + value).join(', '), details: 'Каждая система учитывает выбранную стадию; в предчистовой комплектации финальные приборы не входят' };
   }
   if (key === 'internal') {
     const detailed=calculation.internal?.mode==='rooms';
@@ -199,9 +198,7 @@ export function buildCommercialScope(project, calculation, options = {}, client 
   const clientSections = new Map(client.sections.map(section => [section.key, section]));
   return calculation.sections.map(section => ({ ...section, lines: section.lines.filter(line =>
     Number(line.qty) > 0 &&
-    isEstimateLayerIncluded(section, line, options) &&
-    (options.includeLabor !== false || line.kind !== 'labor' || isEstimateCutting(line)) &&
-    (options.includeAccessories !== false || !isEstimateAccessory(line))
+    isClientLineIncluded(section, line, options)
   ) })).filter((section) => section.lines.length).map((section) => {
     const description = options.excludedEstimateLayers?.length
       ? { summary: section.lines.slice(0,3).map(line=>line.name).join(' · ') + (section.lines.length>3 ? ` · ещё ${section.lines.length-3} поз.` : ''), details: 'Состав ограничен выбранными слоями сметы; точные количества и цены приведены в позициях ниже.' }

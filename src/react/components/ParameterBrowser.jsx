@@ -27,7 +27,7 @@ export default function ParameterBrowser({ items, project, calculation, estimate
   const Icon = current && appearance[active].icon;
   return <div className="parameter-browser" ref={root}>
     {active === 'summary' ? (
-      <PlanProjectSummary project={project} calculation={calculation} preview={estimatePreview} items={items} onChange={onChange}/>
+      <PlanProjectSummary appearance={appearance} project={project} calculation={calculation} preview={estimatePreview} items={items} onChange={onChange}/>
     ) : current ? <>
       <nav className="parameter-navigation" aria-label="Переключение разделов">
         {groups.flatMap(([,ids])=>ids).map(id=>{
