@@ -21,6 +21,14 @@ const details = {
   courtyard:
     'Два крыла дома образуют внутренний двор. В одном крыле расположена кухня-гостиная, в другом — две спальни. У входа есть котельная.',
 };
+// These five original plan sheets are line drawings. Their furnished views are separate files.
+const furnishedViews = {
+  lotos: 'lotos-interior.png',
+  oniks: 'oniks-interior.png',
+  ladoga: 'ladoga-interior.png',
+  briz: 'briz-interior.png',
+  rodnik: 'rodnik-interior.png',
+};
 const fmt = (n) => Number(n.toFixed(1)).toLocaleString('ru-RU');
 export function catalogProject(h) {
   const p = layouts[h.id];
@@ -42,7 +50,8 @@ export function catalogProject(h) {
   const bath = p.source === 'Бани';
   return {
     ...h,
-    image: 'eft-' + h.id + '-house.webp',
+    interior: furnishedViews[h.id] || h.planImage,
+    renderNote: 'Исходный проект. Актуальная расстановка стен и проёмов показана во вкладке «План».',
     planImage: 'eft-' + h.id + '-layout.webp',
     description:
       details[h.id] || 'Баня с комнатой отдыха, парной и душевой. Из комнаты отдыха есть выход на террасу.',

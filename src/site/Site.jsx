@@ -81,7 +81,7 @@ function ProjectCard({ project, onOpen, index = 0 }) {
       <div className="house-caption">
         <div>
           <h3>{project.name}</h3>
-          <span>{project.mood}</span>
+          <span>{view === 1 && project.renderNote ? 'Исходный вариант планировки' : project.mood}</span>
         </div>
         <span className="house-tag">{project.tag}</span>
       </div>

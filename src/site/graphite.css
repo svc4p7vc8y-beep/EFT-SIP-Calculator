@@ -125,6 +125,11 @@
 .house-card-shell .card-views {max-width:calc(100% - 24px);padding:3px}
 .house-card-shell .card-views button,.project-dialog .dialog-visual>.segmented button {font-size:clamp(11px,.9vw,14px);padding:8px clamp(6px,.8vw,14px);white-space:nowrap;line-height:1.25}
 .house-card-shell .house-image.interior-preview {padding:52px 8px 8px;background:#28352d}
-.house-card-shell .house-image.interior-preview img,.project-dialog .inside-render img {object-fit:contain;mix-blend-mode:normal;border-radius:7px;transform:none}
-.project-dialog .inside-render {background:#242f29;padding:80px 12px 14px}
+.house-card-shell .house-image.interior-preview img,.project-dialog .dialog-facade img {object-fit:contain;mix-blend-mode:normal;border-radius:7px;transform:none}
+.project-dialog .dialog-facade {background:#242f29;padding:80px 12px 14px}
+.house-card-shell .house-caption .house-tag {flex-shrink:0}
+@media(max-width:600px){
+  .house-card-shell .house-image {aspect-ratio:3/2}
+  .project-dialog .dialog-facade {padding:62px 0 8px}
+}
 @media(max-width:420px){.project-dialog .dialog-visual>.segmented{gap:0}.project-dialog .dialog-visual>.segmented button{padding:9px 4px}.house-card-shell .card-views{left:6px;max-width:calc(100% - 12px)}}

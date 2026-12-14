@@ -16,7 +16,12 @@ test('each public card has separate images and a floor plan or illustrative diag
   assert.equal(houses.length, 28);
   for (const h of houses) {
     assert.notEqual(interior(h), h.image);
-    for (const source of [h.image, interior(h), h.scheme].filter(Boolean))
+    assert.doesNotMatch(h.image, /^eft-.*-house\.webp$/, h.id);
+    if (!h.scheme) {
+      assert.notEqual(interior(h), h.planImage, h.id);
+      assert.equal(h.planImage, 'eft-' + h.id + '-layout.webp');
+    }
+    for (const source of [h.image, interior(h), h.planImage, h.scheme].filter(Boolean))
       assert.ok(existsSync('public/site-assets/' + source), source);
   }
 });
