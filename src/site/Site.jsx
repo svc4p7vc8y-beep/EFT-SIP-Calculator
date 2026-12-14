@@ -7,6 +7,7 @@ import {
   Check,
   Menu,
   MessageCircle,
+  Phone,
   X,
 } from "lucide-react";
 import { asset, contacts, houses, projectCategories } from "./data.js";
@@ -512,7 +513,7 @@ export default function Site() {
                 aria-current={activeNav === id ? "location" : undefined}
                 onClick={()=>{setActiveNav(id);setMenuOpen(false)}}>{label}</a>)}
             </nav>
-            <a className="phone" href={`tel:${contacts.phones[0].replace(/[^+\d]/g, "")}`}>{contacts.phones[0]}</a>
+            <a className="phone" href={`tel:${contacts.phones[0].replace(/[^+\d]/g, "")}`}><Phone aria-hidden="true" />{contacts.phones[0]}</a>
             <a className="discuss" href="#contact" onClick={()=>setMenuOpen(false)}>Обсудить дом <ArrowUpRight /></a>
             <button type="button" className="river-burger" aria-label={menuOpen ? "Закрыть меню" : "Открыть меню"}
               aria-expanded={menuOpen} aria-controls="main-navigation" onClick={()=>setMenuOpen(!menuOpen)}>
