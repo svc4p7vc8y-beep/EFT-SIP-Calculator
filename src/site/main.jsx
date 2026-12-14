@@ -14,3 +14,5 @@ const app = (
 if (root.hasChildNodes()) hydrateRoot(root, app);
 else createRoot(root).render(app);
 import "./graphite.css";
+
+import "./river.css";

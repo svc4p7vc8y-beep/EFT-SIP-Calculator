@@ -499,73 +499,27 @@ export default function Site() {
       <a className="skip-link" href="#main">
         К содержанию
       </a>
-      <header className="site-header welcome-header">
-        <div className="header-brand-group">
-          <a
-            className="wordmark header-wordmark"
-            href="#"
-            aria-label="ЭФТ — на главную"
-          >
-            <AnimatedLogo />
-            <span className="brand-caption">
-              Энергоэффективные
-              <br />
-              технологии
-            </span>
-          </a>
-          <div className="header-contact">
-            <a className="header-phone" href={`tel:${contacts.phones[0].replace(/[^+\d]/g, "")}`}>
-              {contacts.phones[0]}
-            </a>
-            <span>Московская область</span>
-            <span>Калужская область</span>
-          </div>
-        </div>
-        <nav
-          className={menuOpen ? "site-nav open" : "site-nav"}
-          id="main-navigation"
-          aria-label="Основная навигация"
-        >
-          {nav.map(([id, label]) => (
-            <a
-              className={activeNav === id ? "active" : undefined}
-              aria-current={activeNav === id ? "location" : undefined}
-              key={id}
-              href={`#${id}`}
-              onClick={() => {
-                setActiveNav(id);
-                setMenuOpen(false);
-              }}
-            >
-              {label}
-            </a>
-          ))}
-        </nav>
-        <a
-          className="btn outline header-cta"
-          href="#contact"
-          onClick={() => setActiveNav("contact")}
-        >
-          Обсудить дом
-          <ArrowUpRight size={16} />
-        </a>
-        <button
-          className="icon-btn menu-toggle"
-          aria-label={menuOpen ? "Закрыть меню" : "Открыть меню"}
-          aria-expanded={menuOpen}
-          aria-controls="main-navigation"
-          onClick={() => setMenuOpen(!menuOpen)}
-        >
-          {menuOpen ? <X /> : <Menu />}
-        </button>
-        <div className="header-build-line" aria-hidden="true" />
-      </header>
       <ScrollProgress
         expandedCategory={expandedCategory}
         onCollapse={collapseExpanded}
       />
       <main id="main">
-        <HeroIntro />
+        <HeroIntro>
+          <header onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))setMenuOpen(false)}}>
+            <a href="#" className="brand" aria-label="ЭФТ — на главную"><AnimatedLogo /></a>
+            <nav id="main-navigation" aria-label="Основная навигация" className={menuOpen ? "visible" : ""}>
+              {nav.map(([id,label]) => <a key={id} href={`#${id}`}
+                aria-current={activeNav === id ? "location" : undefined}
+                onClick={()=>{setActiveNav(id);setMenuOpen(false)}}>{label}</a>)}
+            </nav>
+            <a className="phone" href={`tel:${contacts.phones[0].replace(/[^+\d]/g, "")}`}>{contacts.phones[0]}</a>
+            <a className="discuss" href="#contact" onClick={()=>setMenuOpen(false)}>Обсудить дом <ArrowUpRight /></a>
+            <button type="button" className="river-burger" aria-label={menuOpen ? "Закрыть меню" : "Открыть меню"}
+              aria-expanded={menuOpen} aria-controls="main-navigation" onClick={()=>setMenuOpen(!menuOpen)}>
+              {menuOpen ? <X /> : <Menu />}
+            </button>
+          </header>
+        </HeroIntro>
         <Escrow />
         <section id="house-estimate" className="section project-collection projects-section">
           <h2>Расчёт стоимости СИП-дома</h2>
