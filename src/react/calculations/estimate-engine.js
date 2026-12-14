@@ -1283,14 +1283,18 @@ function roofSection(project, metrics, index, inputs, footprint) {
   const mainArea = geometry.totalSlopeArea;
   const mainWarmPercent =
     roof.type === "sip" ? 100 : roof.type === "combo" ? roof.warmPercent : 0;
-  const insulatedRafterArea = Math.min(
+  // A void in the ceiling does not replace a full SIP slope with a cold
+  // rafter assembly. Keep partial and explicitly mixed levels independent.
+  const fullSipRoof = roof.type === 'sip' || (roof.type === 'combo' &&
+    (mainRoofShape === 'tiered' ? normalizeTieredRoof(roof.tiered).warmLevel === 'both' : Number(mainWarmPercent) === 100));
+  const insulatedRafterArea = fullSipRoof ? 0 : Math.min(
     mainArea,
     (metrics.openCeilingArea || 0) * geometry.slopeCoefficient,
   );
   const tieredWarmLevel = normalizeTieredRoof(roof.tiered).warmLevel;
   const tieredWarmArea = tieredWarmLevel === 'both' ? mainArea
     : tieredWarmLevel === 'lower' ? geometry.lowerArea : geometry.upperArea;
-  const mainWarmSlopeArea = Math.max(0,
+  const mainWarmSlopeArea = fullSipRoof ? mainArea : Math.max(0,
     (mainRoofShape === 'tiered' && roof.type === 'combo' ? tieredWarmArea : (mainArea * mainWarmPercent) / 100)
       - insulatedRafterArea,
   );

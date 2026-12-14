@@ -307,6 +307,41 @@ const mergeWalls = segments => {
   return result;
 };
 
+// A staggered run ending just past a seam may leave a strip shorter than
+// the minimum. Try the nearest vertex/clearance offsets in panel coordinates.
+// A common offset keeps the half-panel stagger and the opposite edge is
+// checked by the same clipping and minimum tests as all other parts.
+function retryDeckGrid(surface, panelWidth, panelLength, step, staggered, bounds, width, minimum) {
+  const vertices = surface.geometry.flat(2);
+  const candidates = (axis, pitch, halfPitch) => {
+    const offsets = new Set();
+    for (const point of vertices) for (const edge of [-minimum, 0, minimum]) {
+      const distance = point[axis] - (axis ? bounds.y : bounds.x) + edge;
+      const repeat = halfPitch ? pitch / 2 : pitch;
+      const shift = distance - Math.round(distance / repeat) * repeat;
+      if (Math.abs(shift) > .001) offsets.add(Math.round(shift * 1000) / 1000);
+    }
+    return [...offsets].sort((a,b) => Math.abs(a) - Math.abs(b)).slice(0, 12);
+  };
+  const ys = candidates(1, panelLength, staggered && surface.staggered !== false);
+  const xs = candidates(0, width, false);
+  // Keep the balanced column widths first. Only move transverse joints
+  // if no longitudinal shift works (for example beside an opening).
+  const trials = [...ys.map(y => [0,y]), ...xs.map(x => [x,0]),
+    ...xs.slice(0,4).flatMap(x => ys.slice(0,4).map(y => [x,y]))];
+  for (const [dx,dy] of trials) {
+    const layout = { ...surface.layout };
+    if (dx) layout.originX = bounds.x + dx;
+    if (dy) layout.originY = bounds.y + dy;
+    try {
+      const parts = tileSurface({ ...surface, layout }, panelWidth, panelLength, step, staggered);
+      if (parts.length) return parts;
+    } catch (error) {
+      if (error.code !== 'MIN_PANEL_WIDTH') throw error;
+    }
+  }
+}
+
 // Each connected polygon is a separate labelled part, including concave cuts
 // and holes. A stock blank is its bounding rectangle, never its net area.
 export function tileSurface(surface, panelWidth, panelLength, step, staggered) {
@@ -339,7 +374,7 @@ export function tileSurface(surface, panelWidth, panelLength, step, staggered) {
     for(let i=0;i<xx.length-1;i++)for(let j=0;j<yy.length-1;j++){
       const geometry=clipping.intersection(surface.geometry,rect(xx[i],yy[j],xx[i+1]-xx[i],yy[j+1]-yy[j]));
       if(!geometry.length)continue;
-      const zone={...surface,bearingTiled:true,geometry,layout:{...surface.layout,originX:undefined,originY:undefined}};
+      const zone={...surface,bearingTiled:true,geometry,lockedGrid:['originX','originY'].some(k=>presentNumber(surface.layout?.[k])),layout:{...surface.layout,originX:undefined,originY:undefined}};
       parts.push(...tileSurface(zone,panelWidth,panelLength,step,staggered).map(p=>({...p,id:`${surface.id}-P${parts.length+1}-${i+1}.${j+1}-${p.id.split('-P')[1]}`})));
     }
     if(parts.some(p=>Math.min(p.width,p.height)<minimum-.01))throw narrowPanelError(surface.name,minimum);
@@ -390,7 +425,15 @@ export function tileSurface(surface, panelWidth, panelLength, step, staggered) {
       });
     }
   }
-  return mergeNarrowParts(parts,panelWidth,panelLength,surface.name,minimum);
+  try {
+    return mergeNarrowParts(parts,panelWidth,panelLength,surface.name,minimum);
+  } catch (error) {
+    if (error.code !== 'MIN_PANEL_WIDTH' || !surface.horizontal || !/-(ПТ|ПОЛ)$/.test(surface.id)
+      || surface.manual || surface.lockedGrid || ['originX','originY','step'].some(k => presentNumber(surface.layout?.[k]))) throw error;
+    const shifted = retryDeckGrid(surface, panelWidth, panelLength, step, staggered, bounds, width, minimum);
+    if (!shifted) throw error;
+    return shifted;
+  }
 }
 
 // A failed automatic horizontal layout may use the other stock orientation.
@@ -605,7 +648,7 @@ export function calculateProductionCutting(project, calculation) {
     const bounds=polygonBounds(surface.geometry.flat());
     surface.width??=bounds.width;surface.height??=bounds.height;
     surface.layoutKey = `${surface.id}:${cuttingRevision([surface.geometry, surface.planStart, surface.planEnd])}`;
-    const direction=surface.id.endsWith('-ПТ')?settings.ceilingDirection:surface.id.endsWith('-ПОЛ')?(surface.floor===1?settings.floorDirection:settings.interfloorDirection):'auto';
+    const direction=surface.id.endsWith('-ПТ')?settings.ceilingDirection:surface.id.endsWith('-ПОЛ')?(surface.floor===1?settings.floorDirection:settings.interfloorDirection):surface.sipRoof?settings.roofDirection:'auto';
     surface.layout = {...(direction!=='auto'?{direction}:{}),...(settings.layouts[surface.layoutKey]||settings.layouts[surface.layoutFallbackKey])};
     for (const key of ['originX', 'originY', 'step']) if (presentNumber(surface.layout[key]) && (Math.abs(Number(surface.layout[key])) > 100000 || (key === 'step' && (Number(surface.layout[key]) < 100 || Number(surface.layout[key]) > 2500)))) throw new Error(`${surface.id}: недопустимая сетка раскладки`);
     if (presentNumber(surface.layout.step)) surface.layoutWidth = Number(surface.layout.step);
@@ -764,7 +807,7 @@ export function calculateProductionCutting(project, calculation) {
   if (services.roof && roofGeometry && plans.at(-1).house?.contourDefined !== false) {
     const shape = polygon(houseContourPoints(plans.at(-1))), bounds = polygonBounds(shape);
     const rectangular = Math.abs(polygonAreaMm(shape) - bounds.width * bounds.height) < 1;
-    const addRoof = (id, name, shape, thickness = roofPanelThickness(project), horizontal = true) => addSurface({ id, name, floor: plans.length, horizontal, staggered: false, thickness: Number(thickness), family: horizontal ? sip.ceilingPanelFamily : sip.wallPanelFamily, geometry: clipping.union(shape), layoutWidth: mm(roof.sipFrameStep || f.panelWidth || 1.25) });
+    const addRoof = (id, name, shape, thickness = roofPanelThickness(project), horizontal = true) => addSurface({ id, name, floor: plans.length, horizontal, sipRoof: horizontal, staggered: false, thickness: Number(thickness), family: horizontal ? sip.ceilingPanelFamily : sip.wallPanelFamily, geometry: clipping.union(shape), layoutWidth: mm(roof.sipFrameStep || f.panelWidth || 1.25) });
     const addGable=(id,name,geometry,type)=>{const surface=addRoof(id,`${name} · ${type==='sip'?'СИП':'каркас'}`,geometry,sip.wallThickness,false);surface.frameOnly=type==='cold';return surface;};
     if(assembly.usesRoofPlanes||assembly.usesPlatformRoofPlanes){
       for(const face of assembly.roofModel.faces.filter(f=>f.warm&&(assembly.usesRoofPlanes||f.group?.startsWith('terrace:')))){

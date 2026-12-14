@@ -34,8 +34,8 @@ export const ScrewIcon = props => <Icon {...props}>
   </g>
 </Icon>;
 export const SawIcon = props => <Icon {...props}>
-  <path d="M2 21h20M4 17a8 8 0 0 1 16 0M12 9l2-4m3.5 6L21 9M6.5 11 6 7m-1.7 8L2 12"/>
-  <circle cx="12" cy="16" r="2.2"/>
+  <path d="M2 17 15 4l5 5-2 2-1.6-.4.1 1.8-2-.2.2 2-2-.2.2 2-2-.2.2 2-2-.2.2 2-2-.2.1 1.5L2 20Z" strokeWidth="1.5"/>
+  <path d="m14 5 2-2a2 2 0 0 1 3 0l3 3a2 2 0 0 1 0 3l-2 1.5M18 5.5l2 2" strokeWidth="1.8"/>
 </Icon>;
 export const RoofIcon = props => <Icon {...props}>
   <path d="M2 15 9.5 6H17l5 9H14.5l-5-9M3 18h18m-14.5-3 3-4 2 4"/>

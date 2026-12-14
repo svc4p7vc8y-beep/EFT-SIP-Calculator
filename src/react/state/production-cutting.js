@@ -68,6 +68,7 @@ export function normalizeProductionCutting(value = {}) {
     allowRotation: value.allowRotation === true,
     continuousMembers: value.continuousMembers === true,
     floorDirection: ['x','y'].includes(value.floorDirection)?value.floorDirection:'auto',
+    roofDirection: ['x','y'].includes(value.roofDirection)?value.roofDirection:'auto',
     ceilingDirection: ['x','y'].includes(value.ceilingDirection)?value.ceilingDirection:'auto',
     interfloorDirection: ['x','y'].includes(value.interfloorDirection)?value.interfloorDirection:'auto',
     layouts: value.layouts && typeof value.layouts === 'object' && !Array.isArray(value.layouts) ? value.layouts : {},

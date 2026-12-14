@@ -1,3 +1,4 @@
+import { SawIcon } from "../components/navigation-icons.jsx";
 import ParameterBrowser, { ParameterGroup } from '../components/ParameterBrowser.jsx';
 import { ArrowLeftRight, Blocks, Grid3X3, Cable, Columns3, Droplets, Fan, FileText, Hammer, Layers, PaintRoller, Printer, Ruler, Settings2, Snowflake, Thermometer, Triangle, Zap } from 'lucide-react';
 import { sectionIcons } from '../components/navigation-icons.jsx';
@@ -113,7 +114,7 @@ const sectionAppearance = {
   openings: { icon: sectionIcons.openings, color: 'sky' },
   engineering: { icon: sectionIcons.engineering, color: 'blue' },
   delivery: { icon: sectionIcons.delivery, color: 'olive' },
-  production: { icon: PanelsTopLeft, color: 'teal' },
+  production: { icon: SawIcon, color: 'teal' },
 };
 
 const serviceIcons = {
@@ -143,6 +144,14 @@ export default function PlanParameters({ estimatePreview, suppliedCalculation = 
   const calculation = useMemo(() => suppliedCalculation || calculateProject(project), [project, suppliedCalculation]);
   const rafterControls = roofRafterControlValues(project.settings.roof, calculation.roof);
   const roofVisibility = roofControlVisibility(project.settings.roof);
+  const sipRoofDirection = {
+    path: 'settings.productionCutting.roofDirection', label: 'Ориентация панелей СИП-кровли',
+    type: 'select', options: [
+      {value:'auto', label:'Автоматически'},
+      {value:'x', label:'Вдоль ската'},
+      {value:'y', label:'Поперёк ската'},
+    ],
+  };
   const { metrics, inputs } = calculation;
   const links = project.settings.links;
   const floorCount = Math.max(
@@ -1051,6 +1060,7 @@ export default function PlanParameters({ estimatePreview, suppliedCalculation = 
                   { value: "combo", label: "Комбинированная" },
                 ],
               },
+              roofVisibility.showSipFrame && sipRoofDirection,
               roofVisibility.showSipFrame && {path:'settings.roof.sipPanelThickness',label:'Толщина SIP-панелей кровли',type:'select',value:String(roofPanelThickness(project)),options:thicknesses},
               roofVisibility.showSipFrame && {
                 path: "settings.roof.sipFrameMode",
@@ -1091,7 +1101,7 @@ export default function PlanParameters({ estimatePreview, suppliedCalculation = 
                 label: "Формирование уклона",
                 type: "select",
                 options: [
-                  { value: "none", label: "Без уклона · старый расчёт" },
+                  { value: "none", label: "Без уклона" },
                   { value: "tapered", label: "Разуклонка поверх основания" },
                   { value: "structural", label: "Перепад высоты стен" },
                 ],
@@ -1508,7 +1518,7 @@ export default function PlanParameters({ estimatePreview, suppliedCalculation = 
             </ParameterGroup>)}
             {services.externalFinish && (<ParameterGroup title="Наружная отделка" icon={HousePlus}>
               {project.settings.external.assemblyVersion !== 0 ? <ExteriorEditor project={project} calculation={calculation} commit={commit} undo={undo} redo={redo} canUndo={canUndo} canRedo={canRedo}/> : <>
-              <p className="exterior-note">Сохранён прежний расчёт наружной отделки. Для назначения материалов стенам и участкам включите полный расчёт: фактическая площадь и комплектация заменят прежние ручные количества. Старые параметры остаются в проекте; действие можно отменить.</p>
+              <p className="exterior-note">Чтобы назначить материалы стенам и участкам, включите полный расчёт. Площадь фасада заменит введённые вручную объёмы. Действие можно отменить.</p>
               <button type="button" onClick={()=>commit(next=>{next.settings.external.assemblyVersion=1;next.settings.external.layoutMode='walls';return next;})}>Перейти к отделке по стенам и участкам</button>
               <LinkedGroup
                 title="Наружная отделка из плана"
@@ -1663,6 +1673,7 @@ export default function PlanParameters({ estimatePreview, suppliedCalculation = 
             <ParameterGroup title="Ориентация панелей и стыки" icon={Layers3}>
               {fields([
                 ...['floor','interfloor','ceiling'].map((kind,index)=>({path:`settings.productionCutting.${kind}Direction`,label:['Ориентация пола','Ориентация межэтажного перекрытия','Ориентация потолка'][index],type:'select',options:HORIZONTAL_LAYOUT_DIRECTIONS})),
+                services.roof && (roofVisibility.showSipFrame || calculation.roof.warmSlopeArea > 0) && sipRoofDirection,
                 { path: 'settings.productionCutting.wallPanelMode', label: 'Раскладка стен', type: 'select', options: [{ value: 'full', label: 'Целые панели у проёмов' }, { value: 'grid', label: 'По шагу каркаса' }] },
               ])}
               <SelectField label="Проём потолка второго света у наружной стены" value={project.settings.productionCutting.ceilingVoidBoundary||'outer-wall'} onChange={value=>write('settings.productionCutting.ceilingVoidBoundary',value)} options={[{value:'outer-wall',label:'До наружной границы стены'},{value:'room',label:'По контуру комнаты'}]}/>

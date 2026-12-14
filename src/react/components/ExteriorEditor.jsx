@@ -23,13 +23,13 @@ export function ExteriorEditor({ project, calculation, commit,undo,redo,canUndo,
   return <div className="exterior-editor">
     <Toggle label="Включить наружную отделку в смету" checked={project.services.externalFinish} onChange={value=>commit(next=>{next.services.externalFinish=value;return next;})}/>
     {s.assemblyVersion === 0 ? <>
-      <p>Сохранён прежний расчёт фасада. Новая комплектация добавит ранее не учтённые материалы и работы и изменит итог.</p>
+      <p>Подробный расчёт добавит материалы и работы и изменит итог.</p>
       <button className="button primary" onClick={()=>set('assemblyVersion',1)}>Перейти на полный расчёт фасада</button>
       <div className="form-grid">{[['facadeArea','Фасад'],['windArea','Ветрозащита'],['insulationArea','Утепление'],['metalArea','Профлист'],['soffitArea','Подшива']].map(([key,label])=><NumberField key={key} label={label} value={calculation.inputs.external[key]} suffix="м²" onChange={value=>commit(next=>{Object.assign(next.settings.external,calculation.inputs.external,{[key]:value});next.settings.links.externalFinishFromPlan=false;return next;})}/>)}</div>
-      <SelectField label="Профлист прежнего расчёта" value={s.legacyMetalType} options={[{value:'metal',label:'С-21'},{value:'metal-st15',label:'ST-15'}]} onChange={value=>set('legacyMetalType',value)}/>
+      <SelectField label="Профлист фасада" value={s.legacyMetalType} options={[{value:'metal',label:'С-21'},{value:'metal-st15',label:'ST-15'}]} onChange={value=>set('legacyMetalType',value)}/>
     </> : <>
       <SelectField label="Назначение отделки" value={s.layoutMode} options={[{value:'global',label:'Общая площадь / доли материалов'},{value:'walls',label:'По стенам и участкам фасада'}]} onChange={value=>commit(next=>{next.settings.external.layoutMode=value;return next;})}/>
-      <p className="exterior-note">В режиме участков площадь и доли материалов берутся с размеченных стен. Неназначенные поверхности не включаются в отделку. Прежний расчёт по общей площади сохранён отдельно.</p>
+      <p className="exterior-note">В режиме участков площадь и доли материалов берутся с размеченных стен. Неназначенные поверхности не включаются в отделку. Настройки общей площади сохранены отдельно.</p>
       {s.layoutMode==='walls'?<Suspense fallback={<p>Загружаю редактор отделки…</p>}><FacadeFinishEditor project={project} result={result} commit={commit} undo={undo} redo={redo} canUndo={canUndo} canRedo={canRedo}/></Suspense>:<><div className="form-grid">
         <SelectField label="Материал фасада" value={s.cladding} options={[...EXTERIOR_TYPES,{value:'combined',label:'Комбинированная отделка'}]} onChange={value=>set('cladding',value)}/>
         <NumberField label="Площадь отделки стен" value={result.area} suffix="м²" onChange={value=>set('facadeArea',value)}/>

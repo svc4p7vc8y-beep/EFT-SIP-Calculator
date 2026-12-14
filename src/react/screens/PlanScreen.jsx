@@ -3299,7 +3299,7 @@ function RoofLayerInspector({ roof, commitRoof }) {
             value={roof.flatSlopeMode || "none"}
             onChange={(value) => commitRoof("flatSlopeMode", value)}
             options={[
-              { value: "none", label: "Без уклона · старый расчёт" },
+              { value: "none", label: "Без уклона" },
               { value: "tapered", label: "Разуклонка поверх основания" },
               { value: "structural", label: "Перепад высоты стен" },
             ]}
@@ -6953,7 +6953,6 @@ export default function PlanScreen({ openSections, onNavigate, planCommand, onPl
                   roofPlanControls={<Suspense fallback={<p>Загружаю опоры…</p>}><PlanRoofSupports embedded project={project} calculation={projectCalculation} onDraw={()=>{setActiveLayer("roof");setTool("select");setSelected(null);commitPlan(next=>{next.showRoof=true;});}} onSelect={id=>{setSelected({type:'roofSupport',id});setTool('select');}}/></Suspense>}
                   productionPlanControls={<div className="plan-house-fields plan-layout-controls">
                     <div style={{gridColumn:'1 / -1'}}>
-                      <h3><Grid3X3 aria-hidden="true" /> План и раскладка</h3>
                       <strong>{plan.layoutMode==='walls'?'Планировка стенами':'Планировка комнатами'}</strong>
                       <Toggle label="Сопряжения перегородок по граням" checked={plan.partitionJunctions==='butt'} onChange={value=>commitPlan(next=>{next.partitionJunctions=value?'butt':'axes';})}/>
                       <p className="inspector-note">Примыкающая перегородка заканчивается у грани непрерывной перегородки или внутренней грани наружной SIP-стены. В прямоугольном углу горизонтальная проходит. Координаты осей сохраняются; изготовляемые длины пересчитываются.</p>

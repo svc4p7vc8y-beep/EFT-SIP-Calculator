@@ -261,3 +261,37 @@
 .parameter-overview small { display:block; font-size:11px; color:var(--muted) }
 .parameter-context { flex-wrap:wrap; line-height:1.45; margin-bottom:8px }
 .parameter-context button { font-weight:650; padding:7px 10px }
+
+/* Separate neighbouring settings without reducing the stepper input width. */
+.parameter-browser .parameter-page .form-grid {
+  gap:10px 12px; align-items:stretch;
+}
+.parameter-browser .parameter-page :is(.form-grid,.parameter-section-body,.parameter-group > div) > :is(.field,.toggle-row) {
+  min-width:0; align-self:stretch; padding-block:6px 8px;
+  border-bottom:1px solid var(--section-border,var(--line));
+}
+.parameter-browser .parameter-page .field > span:first-child {
+  font-weight:650; color:var(--ink); line-height:1.35;
+}
+.parameter-browser .parameter-page .parameter-group[open] {
+  border:1px solid var(--section-border,var(--line)); border-radius:10px; min-width:0;
+}
+.parameter-browser .parameter-group[open] > summary {border-radius:9px 9px 0 0}
+.parameter-browser .parameter-group[open] > div {padding:8px; gap:7px}
+.parameter-browser .parameter-page .form-grid > .field {
+  position:relative; border-top:2px solid var(--section-border,var(--line)); border-bottom:0;
+}
+.parameter-browser .parameter-page .form-grid > .field::before {
+  content:""; position:absolute; inset:0 0 auto; height:28px; pointer-events:none;
+  background:linear-gradient(to bottom,var(--section-wash),transparent); z-index:-1;
+}
+@container(max-width:350px) {
+  .parameter-browser .parameter-page .parameter-group .form-grid {grid-template-columns:minmax(0,1fr)}
+}
+
+.parameter-browser .parameter-page .plan-layout-controls {
+  grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));
+  min-width:0; margin:0; padding:0; border:0;
+}
+.parameter-browser .plan-layout-controls > * { min-width:0; overflow-wrap:anywhere }
+.parameter-browser .plan-layout-controls .toggle-row { gap:8px; padding-block:8px }

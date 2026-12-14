@@ -97,6 +97,7 @@ function roofRows(project, calculation, find) {
     ['Торцевой свес', s.shape === 'gable' && overhang(['overhangFrontM','overhangBackM'], 'gableOverhang')],
     ['СИП скатов', find('sip-panel') && join(roofPanelThickness(project) + ' мм', family(project.settings.sip.ceilingPanelFamily))],
     ['Уклон', roof.flatSlopePercent > 0 && s.shape === 'flat' && formatNumber(roof.flatSlopePercent, 2) + ' %'],
+    ['Ориентация СИП', find('sip-panel') && ({x:'Вдоль ската', y:'Поперёк ската'}[project.settings.productionCutting?.roofDirection] || 'Автоматически')],
     ['Каркас СИП', find('sip-frame') && join(size(find('sip-frame')) && profile(size(find('sip-frame'))), roof.sipFrameStep && 'шаг ' + mm(roof.sipFrameStep) + ' мм')],
     ['Стропила', r && roof.mainColdSlopeArea > 0 && find('rafters') && join(
       { layered:'Наслонные', hanging:'Висячие', truss:'Фермы' }[r.system], r.section && profile(r.section), r.step && 'шаг ' + mm(r.step) + ' мм')],

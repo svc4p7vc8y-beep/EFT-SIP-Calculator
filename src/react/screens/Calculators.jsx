@@ -453,7 +453,7 @@ function RoofConstructionPanels({
                 value={project.settings.roof.flatSlopeMode || "none"}
                 onChange={(value) => setSetting("roof", "flatSlopeMode", value)}
                 options={[
-                  { value: "none", label: "Без уклона · старый расчёт" },
+                  { value: "none", label: "Без уклона" },
                   { value: "tapered", label: "Разуклонка поверх основания" },
                   { value: "structural", label: "Перепад высоты стен" },
                 ]}

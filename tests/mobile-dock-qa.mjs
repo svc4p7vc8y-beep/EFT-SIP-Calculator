@@ -40,7 +40,11 @@ try {
   await drag('.eft-model-resize',30,55);
   expect((await model.boundingBox()).height).toBeGreaterThan(start.height+40);
   await model.getByRole('button',{name:'Слои 3D',exact:true}).tap();
-  await expect(page.locator('.eft-layer-dialog details')).toHaveCount(8);
+  await expect(page.locator('.eft-layer-dialog details').first()).toBeVisible();
+  await expect(page.locator('.eft-layer-dialog').getByText('Парапет',{exact:true})).toHaveCount(0);
+  await expect(page.locator('.material-scope-toolbar')).toHaveCount(0);
+  const layerBox=await page.locator('.eft-layer-dialog').boundingBox();
+  expect(layerBox.height).toBeLessThan(844*.55);
   const walls=page.locator('.eft-layer-dialog').getByLabel('Стены',{exact:true});
   await walls.uncheck();
   await button('Закрыть слои').tap();

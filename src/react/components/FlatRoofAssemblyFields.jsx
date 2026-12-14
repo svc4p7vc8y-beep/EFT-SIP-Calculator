@@ -27,7 +27,7 @@ export default function FlatRoofAssemblyFields({ roof, onChange }) {
       {parapet === 'closed' ? <NumberField label="Воронки через парапет" value={roof.flatDrainCount ?? 2} suffix="шт" min={1} max={20} step={1} onChange={value => onChange('flatDrainCount', value)}/> : null}
     </> : null}
     {includeCovering ? <><SelectField label="Настил и гидроизоляция" value={roof.flatCoverSystem || 'sheet'} onChange={value => onChange('flatCoverSystem', value)} options={[
-      {value:'sheet',label:'Листы по обрешётке · прежний расчёт'},
+      {value:'sheet',label:'Листы по обрешётке'},
       {value:'bitumen',label:'Настил по обрешётке + рулонная гидроизоляция'},
     ]}/>
     {bitumen ? <>
