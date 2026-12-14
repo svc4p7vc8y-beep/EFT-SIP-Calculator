@@ -6,59 +6,42 @@
   min-width: 0;
   isolation: isolate;
 }
+.parameter-browser button { cursor:pointer }
+.plan-screen-v2 .plan-right-tabs button { min-width:0; white-space:normal; line-height:1.25; text-wrap:balance }
+.plan-right-tabs svg { vertical-align:middle }
 .parameter-navigation {
-  display: flex;
-  position: sticky;
-  top: 0;
-  z-index: 4;
-  gap: 6px;
-  padding-block: 4px 9px;
-  background: var(--panel);
+  display:grid;
+  grid-template-columns:repeat(6,minmax(0,1fr));
+  position:sticky;
+  top:0;
+  z-index:4;
+  gap:4px;
+  padding-block:5px 8px;
+  background:var(--panel,#fff);
 }
-.parameter-browser button {
-  cursor: pointer;
+.parameter-browser .parameter-navigation button {
+  display:grid;
+  place-items:center;
+  min-height:38px;
+  min-width:0;
+  padding:0;
+  margin:0;
+  color:var(--section-accent);
+  border:1px solid var(--section-border);
+  border-radius:8px;
+  background:var(--section-wash);
 }
-.parameter-navigation button,
-.parameter-search {
-  display: flex;
-  align-items: center;
-  min-height: 40px;
-  color: var(--green-dark);
-  border: 1px solid var(--line);
-  border-radius: 9px;
-  background: var(--surface);
+.parameter-browser .parameter-navigation button:hover { border-color:currentColor }
+.parameter-browser .parameter-navigation button[aria-pressed=true] {
+  border-color:var(--section-accent);
+  box-shadow:inset 0 0 0 1px var(--section-accent);
 }
-.parameter-search {
-  flex: 1;
-  padding-left: 10px;
-  min-width: 0;
-  gap: 7px;
+.parameter-navigation svg { width:21px; height:21px }
+.parameter-back span { display:flex; align-items:center; gap:4px; white-space:nowrap }
+.parameter-page-title.parameter-back span svg { width:15px; height:15px }
+@container (min-width:510px) {
+  .parameter-navigation { grid-template-columns:repeat(12,minmax(0,1fr)) }
 }
-.parameter-search:focus-within {
-  border-color: var(--green);
-}
-.parameter-navigation button {
-  justify-content: center;
-  width: 40px;
-}
-.parameter-search button {
-  border: none;
-  background: transparent;
-}
-.parameter-search svg, .parameter-back svg { width: 18px; flex: none; }
-.parameter-browser .parameter-search input[type=search] {
-  border: 0;
-  box-shadow: none;
-  outline: 0;
-  padding: 0;
-  width: 100%;
-  min-width: 0;
-  font: inherit;
-  font-size: 14px;
-  color: var(--ink);
-  background: transparent;
-}
-.parameter-search input::-webkit-search-cancel-button { display: none; }
 .parameter-browser .parameter-category h3 {
   font-size: 12px;
   color: var(--muted);
@@ -106,7 +89,7 @@
   border: 1px solid var(--section-border);
   background: var(--panel);
 }
-.parameter-page-title, .parameter-results button, .parameter-group > summary {
+.parameter-page-title, .parameter-group > summary {
   display: flex;
   align-items: center;
   gap: 9px;
@@ -131,19 +114,12 @@
   gap: 11px;
   padding: 10px;
 }
-.parameter-browser .parameter-results button {
-  border-radius: 0;
-  border-bottom: 1px solid var(--line);
-  font-weight: 650;
-}
-.parameter-results button:hover { background: var(--green-soft); }
-.parameter-results small { display: block; color: var(--muted); margin-top: 3px; }
-.parameter-results svg, .parameter-group > summary svg {
+.parameter-group > summary svg {
   flex: none;
   height: 19px;
   width: 19px;
 }
-.parameter-results button svg:last-child, .parameter-group > summary svg:last-child { margin-left: auto; }
+.parameter-group > summary svg:last-child { margin-left: auto; }
 .parameters-master-screen details.parameter-group {
   min-width: 0;
   margin: 0;
@@ -198,7 +174,7 @@
   border-color: currentColor;
   background: var(--section-wash);
 }
-.parameter-browser :is(.field, .parameter-group, .toggle-row) { scroll-margin-top: 65px; }
+.parameter-browser :is(.field, .parameter-group, .toggle-row) { scroll-margin-top: 100px; }
 @container (max-width: 325px) {
   .parameter-browser .parameter-tile { grid-template-columns: minmax(0,1fr); padding: 8px; gap: 4px; }
   .parameter-category > div { gap: 5px; }
@@ -228,29 +204,37 @@
   }
 }
 
-.parameter-overview, .parameter-context {
+.parameter-overview {
+  display:grid; grid-template-columns:minmax(0,1fr); gap:7px; padding-block:7px 14px;
+  overflow-wrap:anywhere; font-size:12px; line-height:1.4;
+}
+.parameter-overview header, .parameter-overview details, .parameter-context {
   background:var(--surface,#f6f9f4);
   border:1px solid var(--line,#d4e2d1);
   border-radius:9px;
   font-size:12px;
 }
-.parameter-overview summary, .parameter-overview-body button, .parameter-context {
-  display:flex;
-  align-items:center;
-  gap:7px;
-  padding:9px;
+.parameter-overview header { background:var(--green-soft,#eef7e7); padding:10px }
+.parameter-overview h3 { margin:5px 0 0; font-size:14px }
+.parameter-overview header h3 { margin:0 0 5px }
+.parameter-overview p { margin:0 0 5px; color:var(--muted) }
+.parameter-overview summary, .parameter-overview button, .parameter-context {
+  display:flex; align-items:center; gap:7px; padding:9px;
 }
-.parameter-overview summary { cursor:pointer; font-weight:650; list-style:none }
+.parameter-overview summary { cursor:pointer; font-weight:650; list-style:none; justify-content:space-between }
 .parameter-overview summary::-webkit-details-marker { display:none }
 .parameter-overview summary strong { margin-left:auto; white-space:nowrap; color:var(--green-dark) }
-.parameter-overview svg { width:17px; height:17px; flex:none }
-.parameter-overview[open] summary svg:last-child { transform:rotate(180deg) }
-.parameter-overview-body { display:grid; gap:7px; padding:0 10px 10px }
+.parameter-overview svg { width:16px; height:16px; flex:none }
+.parameter-overview details[open] summary svg { transform:rotate(180deg) }
 .parameter-overview dl { margin:0 }
+.parameter-overview details dl, .parameter-overview details p { padding:0 10px 6px }
 .parameter-overview dl div { display:flex; flex-wrap:wrap; justify-content:space-between; gap:4px; padding-block:4px }
-.parameter-overview dd { margin:0; font-weight:700 }
-.parameter-overview progress { display:block; width:100%; height:9px; accent-color:var(--green,#568736) }
-.parameter-overview-body button, .parameter-context button {
+.parameter-overview dd { margin:0 0 0 auto; font-weight:650; text-align:right }
+.parameter-overview .summary-grand-total { font-size:14px; border-top:1px solid var(--line); padding-top:7px; margin-top:4px }
+.parameter-overview .summary-estimate-line { display:flex; flex-wrap:wrap; gap:3px; justify-content:space-between; padding:7px 10px; border-top:1px solid var(--line) }
+.summary-estimate-line span { width:100% }
+.parameter-overview .summary-unpriced summary { color:#9d5312 }
+.parameter-overview button, .parameter-context button {
   justify-content:space-between; text-align:left; color:var(--green-dark); font-size:12px;
   background:var(--panel,#fff); border:1px solid var(--line,#d4e2d1); border-radius:7px;
 }

@@ -20,7 +20,7 @@ import RailingPlanLayer from '../components/RailingPlanLayer.jsx';
 import FoundationGridLayer from '../components/FoundationGridLayer.jsx';
 import FoundationGridDialog from './FoundationGridDialog.jsx';
 import RailingInspector from './RailingInspector.jsx';
-import {calculateAdjustedPrice} from '../calculations/price-adjustments.js';
+import {adjustedEstimateCalculation,calculateAdjustedPrice} from '../calculations/price-adjustments.js';
 import {drawPlanRoofPurlin} from '../planner/roof-support-plan.js';
 import {normalizeRoofEditor,roofEditablePlanGroups,snapRoofEditorPoint,roofGestureOperation} from '../planner/roof-support-editor.js';
 import RoofSupportPlanLayer from '../components/RoofSupportPlanLayer.jsx';
@@ -96,7 +96,7 @@ import {
   ZoomOut,
   ChevronLeft,
   ChevronDown,
-  ChevronsUp,
+  ClipboardList,
   Grid3X3,
   Box,
   Copy,
@@ -132,7 +132,8 @@ import {
   pileRowPoints,
 } from "../calculations/foundation-model.js";
 import { calculateProject } from "../calculations/estimate-engine.js";
-import { buildCommercialScope } from "../calculations/commercial-scope.js";
+import { sectionAmount } from "../calculations/commercial-scope.js";
+import { buildClientEstimate } from "../calculations/client-estimate.js";
 import { attachedHouseContour, shiftPlanContents } from '../planner/attached-contour.js';
 import { referenceBuildingContour, newHouseAtExistingCorner } from '../planner/existing-building.js';
 import { roofControlVisibility } from "../calculations/roof-control-visibility.js";
@@ -5374,7 +5375,7 @@ export default function PlanScreen({ openSections, onNavigate, planCommand, onPl
   const [inspectorTab,setInspectorTab]=useState('house');
   const [parameterSection, setParameterSection] = useState('');
   const [parameterNavigationKey, setParameterNavigationKey] = useState(0);
-  // Plan commands reset the search even when reopening the same section.
+  // Reopen the section at the top even when the target is already active.
   const openParameterSection = id => {
     setParameterSection(id);
     setParameterNavigationKey(key => key + 1);
@@ -5523,7 +5524,14 @@ export default function PlanScreen({ openSections, onNavigate, planCommand, onPl
       ? `sip${edge.sipThickness || project.settings.sip.partitionThickness}`
       : edge.partitionType));
   useEffect(()=>setBearingSelection([]),[activeFloor]);
-  const estimateScope = useMemo(() => buildCommercialScope(project, projectCalculation, project.settings.print || {}), [project, projectCalculation]);
+  const estimatePreview = useMemo(() => {
+    const adjusted = adjustedEstimateCalculation(project, projectCalculation);
+    const client = buildClientEstimate(adjusted, project.settings.print || {});
+    const sections = client.sections.map(section=>({
+      ...section, amount: sectionAmount(section.lines),
+    }));
+    return { adjusted, client: { ...client, sections } };
+  }, [project, projectCalculation]);
   const foundationPreview = useMemo(() => {
     const manualRows = (project.plan.pileRows || []).filter((row) => !row.auto);
     let autoRows;try{autoRows = generateAutoPileRows(project.plan, foundationDraft.spacing, {
@@ -6888,9 +6896,13 @@ export default function PlanScreen({ openSections, onNavigate, planCommand, onPl
         </aside>}
         {!isPhone && desktop.dividers}
         <aside className="planner-inspector" data-pane={positionOf("parameters")} ref={inspectorRef}>
-          <div className="plan-right-tabs" style={{gridTemplateColumns:"30px minmax(0,1fr) minmax(0,1fr)"}} role="group" aria-label="Настройки справа">
-            <button type="button" style={{flex:'0 0 30px',padding:0}} aria-label="Свернуть все разделы параметров" title="Свернуть все разделы" onClick={()=>{openParameterSection('');inspectorRef.current?.querySelectorAll('details[open]').forEach(section=>{section.open=false;});if(inspectorRef.current)inspectorRef.current.scrollTop=0;}}><ChevronsUp size={16}/></button>
-            <button type="button" aria-pressed={inspectorTab === 'house'} onClick={() => setInspectorTab('house')}>Параметры дома</button>
+          <div className="plan-right-tabs" style={{gridTemplateColumns:"0.95fr 1fr 1.15fr"}} role="group" aria-label="Настройки справа">
+            <button type="button" aria-pressed={inspectorTab === 'house' && parameterSection === 'summary'}
+              onClick={()=>{setInspectorTab('house'); openParameterSection('summary');}}>
+              <ClipboardList size={15} aria-hidden="true"/> Сводка проекта
+            </button>
+            <button type="button" aria-pressed={inspectorTab === 'house' && parameterSection !== 'summary'}
+              onClick={()=>{setInspectorTab('house'); if(parameterSection==='summary'||inspectorTab==='house')openParameterSection('');}}>Параметры дома</button>
             <button type="button" aria-pressed={inspectorTab === 'element'} onClick={() => setInspectorTab('element')}>Конструкция / элемент</button>
           </div>
           <ChoiceRenderer.Provider value={ParameterChoices}>
@@ -6903,6 +6915,7 @@ export default function PlanScreen({ openSections, onNavigate, planCommand, onPl
                   activeSection={parameterSection}
                   onSectionChange={setParameterSection}
                   suppliedCalculation={projectCalculation}
+                  estimatePreview={estimatePreview}
                   partitionPlanControls={<div className="partition-inspector-controls" role="group" aria-label="Доски и несущие стены">
                     <button type="button" className={tool==='bearingWall'?'button primary':'button secondary'} onClick={()=>selectTool('bearingWall')}>{tool==='bearingWall'?'Инструмент выбран':'Выбирать доски / несущие на плане'}</button>
                     <strong>Выбрано участков: {bearingSelection.length}</strong>
@@ -7002,11 +7015,14 @@ export default function PlanScreen({ openSections, onNavigate, planCommand, onPl
           </div>
           </ChoiceRenderer.Provider>
           <details className="plan-inspector-estimate no-print">
-            <summary>Смета · Итого {formatMoney(projectCalculation.totals.total)}</summary>
+            <summary>Смета · Итого {formatMoney(estimatePreview.client.totals.total)}</summary>
             <div className="plan-inspector-estimate-content">
               <strong>Что посчитано и входит в смету</strong>
               <p>Состав соответствует активным разделам и настройкам печати проекта.</p>
-              <ul>{estimateScope.map((item) => <li key={item.key}><div><strong>{item.title}</strong><span>{item.summary}</span><small>{item.details}</small></div><strong>{item.total}</strong></li>)}</ul>
+              <ul>{estimatePreview.client.sections.map(section => <li key={section.key}>
+                <div><strong>{section.title}</strong><small>Позиций · {section.lines.length}</small></div>
+                <strong>{formatMoney(section.amount)}</strong>
+              </li>)}</ul>
               <div className="plan-inspector-estimate-actions">
                 <button type="button" className="button secondary" onClick={() => onNavigate?.('estimate')}>Перейти в смету</button>
                 <button type="button" className="button primary" onClick={() => setDirectEstimatePrint(true)} disabled={directEstimatePrint}><Printer />Печать сметы</button>

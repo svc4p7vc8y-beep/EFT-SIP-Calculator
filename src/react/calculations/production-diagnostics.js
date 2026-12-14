@@ -5,6 +5,10 @@ export function wallHeightStockNote(report,wall){
   const parts=(report.parts||[]).filter(p=>p.surfaceId===wall.id);
   const length=Number(wall.sourcePanelLengthMm??report.panelLength);
   if(!(length>0)||!parts.some(p=>p.upperCourse)||!(wall.height>length+.5))return '';
+  if(wall.topProfile){
+    const heights=[...new Set(parts.filter(p=>p.upperCourse).map(p=>Math.round(p.height)))];
+    return `Переменная высота стены до ${Math.round(wall.height)} мм. Длина панели ${Math.round(length)} мм. Высота деталей верхнего ряда по раскрою — ${heights.join(', ')} мм. Проверьте участки второго света.`;
+  }
   return `Высота стены ${Math.round(wall.height)} мм, длина исходной панели ${Math.round(length)} мм. Верхний ряд закрывает оставшуюся высоту ${Math.round(wall.height-length)} мм. Для стены без добора выберите подходящую длину панели в раскрое; высота стены автоматически не уменьшается.`;
 }
 

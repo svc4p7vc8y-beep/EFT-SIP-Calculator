@@ -37,7 +37,7 @@ function sectionCoverage(lines) {
   return [hasMaterials && 'Материалы', hasLabor && 'Работы'].filter(Boolean);
 }
 
-function sectionAmount(lines) {
+export function sectionAmount(lines) {
   return lines.reduce((sum, line) => sum + (Number(line.qty) || 0) * (Number(line.price) || 0), 0);
 }
 
@@ -50,7 +50,8 @@ function scopeDescription(key, project, calculation, lineCount, lines) {
     ...(project.upperFloors || []).slice(0, floorCount - 1),
   ];
   const openings = openingCounts(
-    floorPlans.flatMap((plan) => plan.openings || []).filter(o => !isInteriorDoor(o) && o.includeInEstimate !== false),
+    floorPlans.flatMap((plan) => plan.openings || []).filter(o => !isInteriorDoor(o) && o.includeInEstimate !== false &&
+      o.include !== false && project.services.openings !== false && project.services[o.type === 'window' ? 'windows' : 'doors'] !== false),
   );
 
   if (key === 'foundation') return project.services.foundation ? (() => {
@@ -194,8 +195,8 @@ function scopeDescription(key, project, calculation, lineCount, lines) {
   return { summary: `${lineCount} поз.`, details: 'Позиции, включённые в текущую смету проекта' };
 }
 
-export function buildCommercialScope(project, calculation, options = {}) {
-  const clientSections = new Map(buildClientEstimate(calculation, options).sections.map(section => [section.key, section]));
+export function buildCommercialScope(project, calculation, options = {}, client = buildClientEstimate(calculation, options)) {
+  const clientSections = new Map(client.sections.map(section => [section.key, section]));
   return calculation.sections.map(section => ({ ...section, lines: section.lines.filter(line =>
     Number(line.qty) > 0 &&
     isEstimateLayerIncluded(section, line, options) &&

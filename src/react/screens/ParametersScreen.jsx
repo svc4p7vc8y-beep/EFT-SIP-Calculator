@@ -136,7 +136,7 @@ function AutoLink({ label, checked, onChange, hint }) {
   );
 }
 
-export default function PlanParameters({ suppliedCalculation = null, activeSection = '', navigationKey, onSectionChange, editingPartitions = false, partitionPlanControls = null, roofPlanControls = null, productionPlanControls = null }) {
+export default function PlanParameters({ estimatePreview, suppliedCalculation = null, activeSection = '', navigationKey, onSectionChange, editingPartitions = false, partitionPlanControls = null, roofPlanControls = null, productionPlanControls = null }) {
   const [focusedOpeningId, setFocusedOpeningId] = useState('');
   const { project, commit, checkpoint,undo,redo,canUndo,canRedo } = useProject();
   const [presetOpen, setPresetOpen] = useState(false);
@@ -458,12 +458,7 @@ export default function PlanParameters({ suppliedCalculation = null, activeSecti
     <div className="screen parameters-master-screen parameters-embedded">
       <div className="parameters-master-layout">
         <ParameterBrowser key={navigationKey} appearance={sectionAppearance} items={checklist} active={activeSection}
-          summary={[
-            ['Габариты', `${formatNumber(project.plan.house.w,2)} × ${formatNumber(project.plan.house.h,2)} м`],
-            ['Площадь всех этажей', `${formatNumber(metrics.totalFloorArea)} м²`],
-            ['Периметр', `${formatNumber(metrics.perimeter)} м`],
-            ['Проёмы всех этажей', `${floorOpenings.length} шт.`]
-          ]}
+          project={project} calculation={calculation} estimatePreview={estimatePreview}
           onChange={onSectionChange} onPreset={() => setPresetOpen(true)}>
           <Section
             id="project"
@@ -565,9 +560,6 @@ export default function PlanParameters({ suppliedCalculation = null, activeSecti
               },
             ])}
             {floorCount > 1 && project.upperFloors?.[0] ? <UpperFloorControls
-              searchLabels={['Тип второго этажа', ...(project.upperFloors[0].floorType === 'attic'
-                ? ['Высота наружных стен мансарды', 'Расчётная высота перегородок мансарды', 'Горизонтальный SIP-потолок над мансардой']
-                : ['Высота стен второго этажа'])]}
               plan={project.upperFloors[0]} onChange={patch => commit(next => {
               Object.assign(next.upperFloors[0], patch);
               releasePlanLinkedQuantityOverrides(next);
@@ -1412,8 +1404,6 @@ export default function PlanParameters({ suppliedCalculation = null, activeSecti
                 </div>}
                 {project.plan.platforms.map((platform, index) => currentPlatform === platform ? (
                   <PlatformEditor
-                    searchLabels={['Отметка настила относительно пола дома', 'Ширина', 'Глубина', 'Ступени',
-                      'Ширина лестницы', 'Высота ступени', 'Глубина ступени', 'Сторона лестницы', 'Сваи', 'Обвязка', 'Кровля']}
                     key={platform.id}
                     platform={platform}
                     index={index}
@@ -1453,7 +1443,6 @@ export default function PlanParameters({ suppliedCalculation = null, activeSecti
                 </div>
                 {floorOpenings.map(({ opening, floor }, index) => currentOpening === opening ? (
                   <OpeningEditor
-                    searchLabels={['Изделие', 'Ширина', 'Высота', 'Изделие в смете']}
                     key={`${floor}-${opening.id}`}
                     opening={opening}
                     product={project.windowProducts?.find(p=>p.openingId===opening.id)||floorPlans[floor-1]?.facades?.find(f=>f.id===opening.facadeId)?.windowOverrides?.[opening.facadeWindowKey]?.productTemplate}

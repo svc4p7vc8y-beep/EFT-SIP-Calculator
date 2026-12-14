@@ -17,14 +17,25 @@ try {
   };
   await expect(panel.locator('.parameter-tile')).toHaveCount(12);
   await expect(page.locator('.sidebar').getByText('Параметры',{exact:true})).toHaveCount(0);
-  await panel.locator('.parameter-overview summary').click();
-  await expect(panel.locator('.parameter-overview dd')).toHaveCount(4);
-  await page.screenshot({path:'tmp/settings450.png'});
-  await panel.locator('.parameter-overview summary').click();
+  const summary=page.locator('.plan-right-tabs').getByRole('button',{name:'Сводка проекта'});
+  await expect(panel.getByRole('searchbox')).toHaveCount(0);
+  await expect(panel.locator('.parameter-navigation')).toHaveCount(0);
+  await summary.click();
+  const overview=panel.locator('.parameter-overview');
+  await expect(overview.getByText('Габариты дома')).toBeVisible();
+  await expect(overview.locator('.summary-grand-total dd')).toHaveText((await page.locator('.plan-inspector-estimate > summary').textContent()).split('Итого ')[1]);
+  await overview.locator('.summary-estimate-group summary').first().click();
+  await expect(overview.locator('.summary-estimate-line').first()).toBeVisible();
+  await page.screenshot({path:'tmp/settings451.png'});
+  await page.locator('.plan-right-tabs').getByRole('button',{name:'Параметры дома'}).click();
   const names=await panel.locator('.parameter-tile strong').allTextContents();
   for(const name of names) {
     await go(name);
     await expect(panel.locator('.parameter-page-title')).toContainText(name);
+    const shortcuts=panel.locator('.parameter-navigation button');
+    await expect(shortcuts).toHaveCount(12);
+    await expect(panel.locator('.parameter-navigation [aria-pressed=true]')).toHaveAttribute('aria-label',name);
+    if(name==='Дом и помещения')await page.screenshot({path:'tmp/icons451.png'});
     await back();
   }
   await go('Состав расчёта');
@@ -37,7 +48,10 @@ try {
   await toggle('Электрика',true);
   await toggle('Водоснабжение',false);
   await back();
-  await go('Кровля');
+  await summary.click();
+  await expect(overview.locator('.summary-estimate-group summary').filter({hasText:'Кровля'})).toHaveCount(0);
+  await overview.getByText('Изменить состав расчёта').click();
+  await panel.locator('.parameter-navigation').getByRole('button',{name:'Кровля'}).click();
   await expect(panel.locator('[data-parameter="Форма"]')).toHaveCount(0);
   await panel.locator('.parameter-context button').click();
   await toggle('Кровля',true);
@@ -65,6 +79,17 @@ try {
   await page.locator('.sidebar button').filter({hasText:'Прайс-лист'}).first().click();
   await page.locator('.summary-customer').click();
   await expect(panel.locator('#parameter-project')).toBeVisible();
+  await summary.click();
+  const facts = await overview.locator('details dl').allTextContents();
+  const total = await overview.locator('.summary-grand-total dd').textContent();
+  await page.locator('.plan-inspector-estimate > summary').click();
+  await page.getByRole('button',{name:'Перейти в смету',exact:true}).click();
+  const sheet = page.locator('.estimate-screen .print-sheet');
+  await expect(sheet.locator('.project-summary dl')).toHaveText(facts);
+  await expect(sheet.locator('.estimate-totals')).toContainText(total);
+  await page.emulateMedia({media:'print'});
+  await expect(sheet.locator('.project-summary')).toBeVisible();
+  await page.pdf({path:'tmp/estimate451.pdf',format:'A4',printBackground:true});
   expect(errors).toEqual([]);
   console.log('Settings routes, all 12 pages and scope filters passed');
 } finally { console.log(errors.slice(0,4)); await browser.close(); }
