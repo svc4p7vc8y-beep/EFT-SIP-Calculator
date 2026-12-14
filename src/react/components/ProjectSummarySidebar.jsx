@@ -91,6 +91,7 @@ export default function ProjectSummarySidebar({
   project,
   calculation,
   onNavigate,
+  onOpenSettings,
 }) {
   const [openSections, setOpenSections] = useState(() => new Set(['home']));
   const toggleSection = (key) => setOpenSections((current) => { const next = new Set(current); if (next.has(key)) next.delete(key); else next.add(key); return next; });
@@ -158,7 +159,7 @@ export default function ProjectSummarySidebar({
       </div>
       <button
         className="summary-customer"
-        onClick={() => onNavigate("parameters")}
+        onClick={() => onOpenSettings('project')}
       >
         <span>
           <strong>{project.meta?.customer || "Заказчик не указан"}</strong>
@@ -518,10 +519,10 @@ export default function ProjectSummarySidebar({
       <SummarySection
         title="Комплектация"
         icon={DoorOpen}
-        target="parameters"
-        onNavigate={onNavigate}
-        open={openSections.has('parameters')}
-        onToggle={() => toggleSection('parameters')}
+        target="plan"
+        onNavigate={() => onOpenSettings('scope')}
+        open={openSections.has('scope')}
+        onToggle={() => toggleSection('scope')}
       >
         <p className="summary-detail">
           В расчёте:{" "}

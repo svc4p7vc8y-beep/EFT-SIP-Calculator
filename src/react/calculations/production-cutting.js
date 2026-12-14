@@ -129,14 +129,39 @@ function tileStockWall(surface,panelWidth,panelLength) {
       if(clipping.intersection(surface.geometry,rect(left,bottom,right-left,top-bottom)).reduce((s,p)=>s+polygonAreaMm(p),0)<1)continue;
       const direction=holes.length ? surface.layout.openingDirections?.[holes[0].key]||surface.layout.direction : surface.layout.direction;
       const options=direction==='y'?[true]:direction==='x'||!holes.length?[false]:[false,true];
-      const rowMaximum=rotated=>Math.min(rotated?panelWidth:panelLength,surface.secondLightCourseMm||Infinity);
+      const rowMaximum=rotated=>rotated?panelWidth:panelLength;
       const candidates=options.map(rotated=>({rotated,columns:stockCells(left,right,rotated?panelLength:panelWidth,minimum),rows:stockCells(bottom,top,rowMaximum(rotated),minimum)})).filter(c=>c.columns&&c.rows);
       candidates.sort((a,b)=>a.columns.length*a.rows.length-b.columns.length*b.rows.length);
       const best=candidates[0];if(!best)throw narrowPanelError(surface.name,minimum,{kind:'panel',name:`Полоса у проёма: ${Math.round(right-left)} × ${Math.round(top-bottom)} мм`,shape:rect(left,bottom,right-left,top-bottom)});
       for(const column of best.columns){
-      const localHigh=surface.topProfile?Math.max(profileHeight(surface.topProfile,column.x),profileHeight(surface.topProfile,column.x+column.width),...surface.topProfile.filter(p=>p[0]>=column.x&&p[0]<=column.x+column.width).map(p=>p[1])):surface.heightStart!=null&&surface.heightEnd!==surface.heightStart?
-        Math.max(surface.heightStart+(surface.heightEnd-surface.heightStart)*column.x/surface.width,surface.heightStart+(surface.heightEnd-surface.heightStart)*(column.x+column.width)/surface.width):top;
-      const rows=Math.abs(top-bounds.y-bounds.height)<.01?stockCells(bottom,Math.min(top,localHigh),rowMaximum(best.rotated),minimum):best.rows;
+      let rows=best.rows;
+      if(Math.abs(top-bounds.y-bounds.height)<.01){
+        const x=column.x,end=x+column.width;
+        let high=top,limit=rowMaximum(best.rotated);
+        if(surface.topProfile){
+          // A vertical step belongs to two different heights. Only count the
+          // roofline segments that actually overlap the inside of this blank.
+          const heights=[];
+          for(let j=1;j<surface.topProfile.length;j++){
+            const [a,h]=surface.topProfile[j-1],[b,k]=surface.topProfile[j];
+            const from=Math.max(x,a),to=Math.min(end,b);
+            if(to<=from)continue;
+            for(const pos of [from,to])heights.push(h+(k-h)*(pos-a)/(b-a));
+          }
+          if(heights.length){
+            high=Math.min(top,Math.max(...heights));
+            // Only a blank spanning the step may need a lower seam to avoid
+            // leaving a narrow sliver on the short side of the upper piece.
+            const low=Math.min(...heights);
+            if(surface.exterior&&high-bottom>limit+.001&&low>bottom+minimum&&low<high)
+              limit=Math.min(limit,Math.max(minimum,low-bottom-minimum));
+          }
+        }else if(surface.heightStart!=null&&surface.heightEnd!==surface.heightStart){
+          const at=pos=>surface.heightStart+(surface.heightEnd-surface.heightStart)*pos/surface.width;
+          high=Math.min(top,Math.max(at(x),at(end)));
+        }
+        rows=stockCells(bottom,high,limit,minimum);
+      }
       if(!rows)throw narrowPanelError(surface.name,minimum);
       for(const row of rows){
         for(const shape of clipping.intersection(surface.geometry,rect(column.x,row.x,column.width,row.width))){
@@ -144,7 +169,7 @@ function tileStockWall(surface,panelWidth,panelLength) {
         parts.push({id:`${surface.id}-P${parts.length+1}`,surfaceId:surface.id,surface:surface.name,floor:surface.floor,
           thickness:surface.thickness,family:surface.family,shape,...box,area:polygonAreaMm(shape),
           blankWidth:best.rotated?box.height:box.width,blankHeight:best.rotated?box.width:box.height,
-          orientation:best.rotated?'Горизонтально':'Вертикально',upperCourse:row.x>=bounds.y+panelLength});
+          orientation:best.rotated?'Горизонтально':'Вертикально',upperCourse:row.x>bottom+.001});
         }
       }
       }
@@ -684,7 +709,7 @@ export function calculateProductionCutting(project, calculation) {
       if(!edge.outer&&partitionMaterialSettings(plan,edge.a,edge.b).partitionType==='frame')source.thickness=Math.round(partitionDepth(plan,edge.a,edge.b)*1000);
       if(partitionSip){const selected=Math.round(partitionDepth(plan,edge.a,edge.b)*1000);source.thickness=[124,174,224].includes(selected)?selected:Number(sip.partitionThickness);}
       addSurface({ id: edge.id, name: `${edge.outer ? 'Стена' : 'Перегородка'} ${edge.id}`, floor, horizontal: false, planStart: [mm((edge.outer?(edge.start||edge.a):edge.a).x), mm((edge.outer?(edge.start||edge.a):edge.a).y)], planEnd: [mm((edge.outer?(edge.end||edge.b):edge.b).x), mm((edge.outer?(edge.end||edge.b):edge.b).y)], externalLength:edge.outer?mm(edge.externalLength):width,heightStart:topProfile?.[0][1]??heightStart,heightEnd:topProfile?.at(-1)[1]??heightEnd,requestedHeight:baseHeight+addition, thickness: Number(edge.outer ? sip.wallThickness : sip.partitionThickness), family: edge.outer ? sip.wallPanelFamily : sip.partitionPanelFamily, geometry, width, height, blocked, openings: selectedOpenings,
-        baseZMm:productionLevels(project,plans.length).bases[floorIndex]||0,secondLightCourseMm:edge.outer&&edge.topProfile?Math.max(minimum,baseHeight-minimum):null,managedFacade:(plan.facades||[]).some(f=>f.wallId===edge.id),grossShape:clipping.union(wallShape),exterior:!!edge.outer,topProfile,...source,...(!edge.outer?{...partitionBacking(plan,edge.a,edge.b),junctionStuds:partitionJunctionStuds(plan,edge.a,edge.b),roofTrussSupports:floorIndex===plans.length-1?settings.roofSupports.filter(m=>m.bearingTruss&&!m.referenceOnly):[]}:{}),topPlateLayers:Math.max(1,Math.round(Number(f.partitionTopPlateLayers) || 1)),frameOnly:!edge.outer&&!partitionSip,partitionFrame:!edge.outer&&!partitionSip,bearing:!!bearing,frameProfile:(partitionProfileForSegment(plan,edge.a,edge.b)||(!edge.outer&&localWallSettings(plan,edge.a,edge.b)?.frameProfile)||sip.partitionFrameSection||'50x100').replace(/[xх]/g,'×') });
+        baseZMm:productionLevels(project,plans.length).bases[floorIndex]||0,managedFacade:(plan.facades||[]).some(f=>f.wallId===edge.id),grossShape:clipping.union(wallShape),exterior:!!edge.outer,topProfile,...source,...(!edge.outer?{...partitionBacking(plan,edge.a,edge.b),junctionStuds:partitionJunctionStuds(plan,edge.a,edge.b),roofTrussSupports:floorIndex===plans.length-1?settings.roofSupports.filter(m=>m.bearingTruss&&!m.referenceOnly):[]}:{}),topPlateLayers:Math.max(1,Math.round(Number(f.partitionTopPlateLayers) || 1)),frameOnly:!edge.outer&&!partitionSip,partitionFrame:!edge.outer&&!partitionSip,bearing:!!bearing,frameProfile:(partitionProfileForSegment(plan,edge.a,edge.b)||(!edge.outer&&localWallSettings(plan,edge.a,edge.b)?.frameProfile)||sip.partitionFrameSection||'50x100').replace(/[xх]/g,'×') });
     }
     if ((floorIndex === 0 && services.sipFloor) || (floorIndex > 0 && services.sipSecondFloor)) {
       const stairs=floorIndex>0?floorOpenings(plan):[];

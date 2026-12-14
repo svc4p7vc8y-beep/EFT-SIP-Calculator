@@ -12,10 +12,9 @@ try {
   await page.goto(process.env.EFT_QA_URL || 'http://127.0.0.1:5187/react.html');
   await page.getByText('Параметры дома', { exact: true }).waitFor();
   const browserPanel = page.locator('.parameter-browser');
-  const search = browserPanel.getByRole('searchbox');
-  await search.fill('толщина');
+  await expect(browserPanel.getByRole('searchbox')).toHaveCount(0);
   await page.getByRole('button', { name: 'Доски / несущие', exact: true }).click();
-  await expect(search).toHaveValue('');
+  await expect(browserPanel.locator('.parameter-navigation button')).toHaveCount(12);
   await expect(page.locator('#parameter-partitions')).toBeVisible();
   await expect(page.getByRole('group', { name: 'Доски и несущие стены' })).toBeVisible();
   await expect(page.locator('.planner-canvas > .bearing-selection-controls')).toHaveCount(0);
@@ -32,8 +31,8 @@ try {
   await expect(wall.locator('input:checked')).not.toHaveValue(initial);
   await page.locator('.canvas-undo-redo button').first().click();
   await expect(wall.locator('input:checked')).toHaveValue(initial);
-  await search.fill('шаг стропил');
-  await browserPanel.getByRole('button', { name: /Шаг стропил/ }).click();
+  await browserPanel.locator('.parameter-navigation').getByRole('button',{name:'Кровля'}).click();
+  await roof.getByText('Стропила и обрешётка',{exact:true}).click();
   await expect(roof.locator('[data-parameter="Шаг стропил"]')).toBeVisible();
   await roof.getByText('Прогоны и опорные фермы', { exact: true }).click();
   await expect(roof.getByText('Добавить прогон / ферму на план', { exact: true })).toBeVisible();

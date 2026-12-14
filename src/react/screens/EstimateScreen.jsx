@@ -1,3 +1,4 @@
+import EstimateProjectFacts from '../components/EstimateProjectFacts.jsx';
 import FileThumbnail from '../components/FileThumbnail.jsx';
 import { lazy, Suspense, useMemo, useState, useEffect, useRef } from 'react';
 import { flushSync } from 'react-dom';
@@ -15,7 +16,7 @@ import { EditableEstimateTable, PreviewTable, ScreenHeader, Stat } from '../comp
 import { PrintProjectDiagrams } from '../components/PrintProjectDiagrams.jsx';
 import { EstimateLayerControls } from '../components/EstimateLayerControls.jsx';
 import { ProposalOverview } from '../components/ProposalOverview.jsx';
-import { formatMoney, formatNumber } from '../utils/format.js';
+import { formatMoney } from '../utils/format.js';
 import { addEstimateGroup, addEstimateLine, changeEstimateLine, removeEmptyEstimateGroup, removeEstimateLine, renameEstimateGroup, resetEstimateLine, resetEstimateSection } from '../state/estimate-edits.js';
 import { MAX_ESTIMATE_IMAGES, MAX_ESTIMATE_IMAGE_DATA, estimateImageFullPage, prepareEstimateImage } from '../state/estimate-images.js';
 import { MAX_ESTIMATE_FILES, estimateFileUrl, normalizeEstimateFiles } from '../state/estimate-files.js';
@@ -318,24 +319,7 @@ export default function EstimateScreen({ directPrint = false, onDirectPrintDone 
 </aside><main className="estimate-preview-column"><div className="estimate-preview-toolbar no-print"><div className="estimate-mode-switch" role="group" aria-label="Подробность сметы">{[['super','Суперкомпактная'],['compact','Компактная'],['detailed','Подробная']].map(([key,label])=><button type="button" key={key} aria-pressed={key===(printOptions.superCompact?'super':printOptions.maximumCompact?'compact':'detailed')} onClick={()=>commit(next=>{next.settings.print={...next.settings.print,superCompact:key==='super',maximumCompact:key==='compact'};return next;})}>{label}</button>)}</div><div className="estimate-image-source-actions"><button type="button" className="button secondary" disabled={uploadingImages || estimateImages.length >= MAX_ESTIMATE_IMAGES} onClick={() => fileInput.current?.click()}><ImagePlus />С компьютера</button><button type="button" className="button secondary" disabled={uploadingImages} onClick={() => setFilePickerOpen(true)}><FolderOpen />Из внутренних файлов</button><button type="button" className="button secondary" disabled={uploadingImages || estimateImages.length >= MAX_ESTIMATE_IMAGES} onClick={() => setViewDialogOpen(true)}><Box />Создать 3D-вид</button><input ref={fileInput} type="file" accept="image/jpeg,image/png,image/webp,application/pdf" multiple hidden onChange={addImages} /></div></div>
     <section className="print-sheet">{team.required&&(project.localPriceCatalog||team.offline||team.priceCatalog.status!=='ready')?<p className="estimate-offline-price-note">Предварительный расчёт по локальным ценам. Актуальность серверного прайса не подтверждена.</p>:null}<header className="print-title"><div className="print-brand"><img src="./icons/eft-logo.png" alt="Логотип ЭФТ" /><div><strong>ЭнергоЭффективные Технологии</strong><span>Проектирование и комплектация SIP-домов</span></div></div><div className="print-title-project"><span>СМЕТА · КОММЕРЧЕСКОЕ ПРЕДЛОЖЕНИЕ</span><h1>{project.meta.projectName || 'Проект дома'}</h1><strong>{project.meta.projectNum && project.meta.projectNum !== '0001' ? `Проект № ${project.meta.projectNum}` : 'Предварительный расчёт'} · {formationDate}</strong></div><div className="print-brand-contacts"><span>Связаться с нами</span><strong>+7 (495) 745-99-11 · +7 (901) 523-23-11</strong><span>eftsip.ru · info@eftsip.ru</span></div></header>
       <div className="project-summary">
-        <dl>
-          <div><dt>Заказчик</dt><dd>{project.meta.customer || 'Не указан'}</dd></div>
-          <div><dt>Адрес</dt><dd>{project.meta.address || 'Не указан'}</dd></div>
-          <div><dt>Дата расчёта</dt><dd>{formationDate}</dd></div>
-          <div><dt>Автор</dt><dd>{project.meta.author || 'ЭФТ'}</dd></div>
-        </dl>
-        <dl>
-          <div><dt>Габариты дома</dt><dd>{formatNumber(project.plan.house.w)} × {formatNumber(project.plan.house.h)} м · {calculation.metrics.floorCount} эт.</dd></div>
-          <div><dt>Площадь этажей</dt><dd>{formatNumber(calculation.metrics.totalFloorArea)} м²</dd></div>
-          {calculation.metrics.floorCount > 1 ? <div><dt>Полезная площадь / лестничный проём</dt><dd>{formatNumber(calculation.metrics.totalUsableFloorArea)} / {formatNumber(calculation.metrics.secondFloorOpeningArea)} м²</dd></div> : null}
-          <div><dt>Помещения / СИП-потолок</dt><dd>{formatNumber(calculation.metrics.roomArea)} / {formatNumber(calculation.metrics.ceilingArea)} м²</dd></div>
-          <div><dt>Перегородки 1 / 2 этаж</dt><dd>{formatNumber(calculation.metrics.firstFloorPartitionNetArea)} / {formatNumber(calculation.metrics.secondFloorPartitionNetArea)} м²</dd></div>
-          <div><dt>Тип перегородок</dt><dd>{project.settings.sip.partitionType==='sip'?`СИП-панели ${project.settings.sip.partitionThickness} мм`:`Деревянный каркас ${String(project.settings.sip.partitionFrameSection||'50x100').replace('x','×')} мм`}</dd></div>
-          <div><dt>Второй свет</dt><dd>{formatNumber(calculation.metrics.openCeilingArea)} м²</dd></div>
-          <div><dt>Высота стен</dt><dd>{calculation.metrics.floorPlans.map(({ floor, plan }) => `${floor} эт. ${formatNumber(plan.wallHeight)} м`).join(' · ')}</dd></div>
-          {project.upperFloors?.[0]?.floorType === 'attic' && calculation.metrics.floorCount > 1 ? <div><dt>Мансардный этаж</dt><dd>Наружные стены {formatNumber(project.upperFloors[0].wallHeight)} м · перегородки {formatNumber(project.upperFloors[0].partitionHeight)} м · {project.upperFloors[0].atticHorizontalCeiling ? 'горизонтальный SIP-потолок' : 'потолок по скатам'}</dd></div> : null}
-          <div><dt>Наружные / внутренние стены</dt><dd>{project.plan.wallThickness * 1000} / {project.plan.partitionThickness * 1000} мм</dd></div>
-        </dl>
+        <EstimateProjectFacts project={project} calculation={calculation} formationDate={formationDate}/>
       </div>
       <div className="estimate-totals"><Stat label="Материалы" value={formatMoney(clientEstimate.totals.materials)} /><Stat label="Работы" value={formatMoney(clientEstimate.totals.labor)} /><Stat label="Итого по предложению" value={formatMoney(clientEstimate.totals.total)} tone="accent" /></div>
       <ProposalOverview scope={commercialScope} options={printOptions} />

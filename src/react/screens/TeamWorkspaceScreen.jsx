@@ -306,7 +306,7 @@ export default function TeamWorkspaceScreen({
                 <div className="team-project-detail-actions">
                   <button className="button" onClick={() => onOpenProject(selectedProject.id)}>Открыть во вкладке</button>
                   <button className="button secondary" onClick={() => openHistory(selectedProject)}><FileClock /> История версий</button>
-                  {team.user?.role === 'admin' ? <button className="button secondary" onClick={() => onEditProject(selectedProject.id)}><Pencil /> Параметры</button> : null}
+                  {team.user?.role === 'admin' ? <button className="button secondary" onClick={() => onEditProject(selectedProject.id)}><Pencil /> Карточка проекта</button> : null}
                   {team.user?.role === 'admin' ? <button className="button secondary danger" onClick={() => setDeleteTarget({ kind: 'project', item: selectedProject })}><Trash2 /> В архив</button> : null}
                 </div>
               </> : <p>Выберите проект в списке.</p>}

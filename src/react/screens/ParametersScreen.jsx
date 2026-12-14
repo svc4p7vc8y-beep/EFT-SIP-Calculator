@@ -10,11 +10,11 @@ import {HORIZONTAL_LAYOUT_DIRECTIONS} from '../calculations/surface-orientation.
 import { OVERHANG_FIELDS, roofOverhangValue, resetSeparateOverhangs } from '../calculations/roof-overhangs.js';
 import { buildingTypeOptions } from '../data/building-types.js';
 import {flatSlopeAngle, setFlatSlopeAngle, flatWallDrop,setFlatWallDrop} from '../calculations/flat-wall-height.js';
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import UpperFloorControls from '../components/UpperFloorControls.jsx';
 import OpeningMiniPlan from '../components/OpeningMiniPlan.jsx';
 import { synchronizeWallThickness } from '../state/wall-thickness.js';
-import { Building2, CheckCircle2, ChevronDown, CircleAlert, DoorOpen, Home, HousePlus, Layers3, LayoutGrid, ListChecks, PanelsTopLeft, Truck, Wrench } from "lucide-react";
+import { Building2, DoorOpen, HousePlus, Layers3, LayoutGrid, ListChecks, PanelsTopLeft, Truck, Wrench } from "lucide-react";
 import { calculateTerraceRoof, resolveTerracePlatform } from "../../calculations/terrace-model.js";
 import { calculateProject } from "../calculations/estimate-engine.js";
 import { roofRafterControlValues } from "../calculations/roof-control-values.js";
@@ -32,9 +32,7 @@ import FlatRoofAssemblyFields from '../components/FlatRoofAssemblyFields.jsx';
 import {
   Field,
   NumberField,
-  ScreenHeader,
   SelectField,
-  Stat,
   Toggle,
 } from "../components/ui.jsx";
 import { formatNumber } from "../utils/format.js";
@@ -127,68 +125,8 @@ const serviceIcons = {
   internalFinish: PaintRoller, externalFinish: HousePlus,
 };
 
-function Section({ id, number, title, description, children, active = false }) {
-  const { icon: Icon, color } = sectionAppearance[id];
-  const [expanded, setExpanded] = useState(id === 'house' || active);
-  useEffect(()=>{if(active)setExpanded(true);},[active]);
-  return (
-    <details className={`parameter-section theme-${color}`} id={`parameter-${id}`} open={expanded} onToggle={(event) => setExpanded(event.currentTarget.open)}>
-      <summary>
-        <span className="parameter-section-icon"><Icon aria-hidden="true" /></span>
-        <span className="parameter-section-heading"><strong>{title}</strong><small>{description}</small></span>
-        <span className="parameter-section-number">{number}</span>
-        <ChevronDown className="parameter-section-chevron" aria-hidden="true" />
-      </summary>
-      <div className="parameter-section-body">{expanded ? children : null}</div>
-    </details>
-  );
-}
-
-function ParameterForm({ embedded, children, ...props }) {
-  if (!embedded) return <div className="parameters-form-flow">{children}</div>;
-  return <ParameterBrowser appearance={sectionAppearance} {...props}>{children}</ParameterBrowser>;
-}
-
-function Navigator({ items }) {
-  const ready = items.filter((item) => item.ready).length;
-  const percent = Math.round((ready / items.length) * 100);
-  return (
-    <aside className="parameter-navigator">
-      <div className="parameter-progress">
-        <div>
-          <span>Полнота данных</span>
-          <strong>{percent}%</strong>
-        </div>
-        <i>
-          <b style={{ width: `${percent}%` }} />
-        </i>
-        <small>
-          {ready} из {items.length} разделов готовы
-        </small>
-      </div>
-      <nav>
-        {items.map((item, index) => (
-          <a
-            key={item.id}
-            href={`#parameter-${item.id}`}
-            onClick={() => { document.getElementById(`parameter-${item.id}`).open = true; }}
-            className={item.ready ? "complete" : "attention"}
-          >
-            <span>
-              {item.ready ? <CheckCircle2 /> : <CircleAlert />}
-              {index + 1}. {item.title}
-            </span>
-            <small>{item.note}</small>
-          </a>
-        ))}
-      </nav>
-      <p>
-        Красный статус показывает, каких исходных данных не хватает. Форма дома,
-        ряды свай и геометрия кровли рисуются на плане.
-      </p>
-    </aside>
-  );
-}
+// ParameterBrowser reads section metadata and mounts only the current page.
+function Section({children}) { return children; }
 
 function AutoLink({ label, checked, onChange, hint }) {
   return (
@@ -198,7 +136,7 @@ function AutoLink({ label, checked, onChange, hint }) {
   );
 }
 
-export default function ParametersScreen({ embedded = false, suppliedCalculation = null, activeSection = '', navigationKey, onSectionChange, editingPartitions = false, partitionPlanControls = null, roofPlanControls = null, productionPlanControls = null }) {
+export default function PlanParameters({ estimatePreview, suppliedCalculation = null, activeSection = '', navigationKey, onSectionChange, editingPartitions = false, partitionPlanControls = null, roofPlanControls = null, productionPlanControls = null }) {
   const [focusedOpeningId, setFocusedOpeningId] = useState('');
   const { project, commit, checkpoint,undo,redo,canUndo,canRedo } = useProject();
   const [presetOpen, setPresetOpen] = useState(false);
@@ -378,6 +316,12 @@ export default function ParametersScreen({ embedded = false, suppliedCalculation
       })}
     </div>
   );
+  const {services} = project;
+  const concreteBaseAvailable = !services.foundation && (services.sipFloor || services.sipWalls);
+  const scopeLink = message => <div className="parameter-context">
+    <span>{message}</span>
+    <button type="button" onClick={()=>onSectionChange('scope')}>Состав расчёта</button>
+  </div>;
   const activeEngineering = [
     "engineeringElectric",
     "engineeringPlumbing",
@@ -388,6 +332,23 @@ export default function ParametersScreen({ embedded = false, suppliedCalculation
   const serviceEnabled = key => ['windows', 'doors'].includes(key)
     ? project.services.openings !== false && project.services[key] !== false
     : project.services[key];
+  const serviceAvailable = key => key !== 'sipSecondFloor' || floorCount > 1;
+  const enabledSip = [
+    ['sipFloor', 'Пол', 'floorThickness'], ['sipSecondFloor','Перекрытие','secondFloorThickness'],
+    ['sipWalls','Стены','wallThickness'], ['sipCeiling','Потолок','ceilingThickness']
+  ].filter(([key]) => serviceAvailable(key) && serviceEnabled(key));
+  const engineeringFields = [
+    ['engineeringElectric','cableRoute','Кабельные трассы','м'],
+    ['engineeringElectric','electricPoints','Электроточки','шт'],
+    ['engineeringPlumbing','waterPipe','Водопровод','м'],
+    ['engineeringPlumbing','waterPoints','Точки воды','шт'],
+    ['engineeringSewerage','sewerLength','Канализация','м'],
+    ['engineeringSewerage','sewerPoints','Точки канализации','шт'],
+    ['engineeringVentilation','ventDuct','Воздуховоды','м'],
+    ['engineeringVentilation','ventGrilles','Решётки','шт']
+  ].filter(([key])=>serviceEnabled(key)).map(([, ...field])=>field);
+  const enabledServiceCount = serviceGroups.flatMap(([,items])=>items)
+    .filter(([key])=>serviceAvailable(key) && serviceEnabled(key)).length;
   const checklist = [
     {
       id: "project",
@@ -415,8 +376,8 @@ export default function ParametersScreen({ embedded = false, suppliedCalculation
     {
       id: "scope",
       title: "Состав расчёта",
-      ready: Object.values(project.services).some(Boolean),
-      note: `Включено · ${serviceGroups.flatMap(([, items]) => items).filter(([key]) => serviceEnabled(key)).length}`,
+      ready: enabledServiceCount > 0,
+      note: `Включено · ${enabledServiceCount}`,
     },
     {
       id: "foundation",
@@ -429,23 +390,19 @@ export default function ParametersScreen({ embedded = false, suppliedCalculation
         ? project.settings.piles.pileType === 'slab'
           ? `${formatNumber(calculation.foundation.slab?.areaM2 || 0)} м² · ${formatNumber(calculation.foundation.slab?.concreteOrderM3 || 0, 3)} м³ бетона`
           : `${calculation.foundation.totalPiles} свай · ${calculation.foundation.boardCount} досок`
-        : "отключено",
+        : concreteBaseAvailable ? "Готовое основание" : "отключено",
     },
     {
       id: "sip",
       title: "SIP-конструкции",
-      ready: Boolean(
-        project.settings.sip.floorThickness &&
-        project.settings.sip.wallThickness &&
-        project.settings.sip.ceilingThickness,
-      ),
-      note: `${project.settings.sip.floorThickness}/${project.settings.sip.wallThickness}/${project.settings.sip.ceilingThickness} мм`,
+      ready: enabledSip.every(([, ,key])=>project.settings.sip[key]),
+      note: enabledSip.map(([,label,key])=>label+' '+project.settings.sip[key]).join(' · ') || 'Панели отключены',
     },
     {
       id: "partitions",
       title: "Перегородки",
-      ready: Boolean(project.settings.sip.partitionType),
-      note: project.settings.sip.partitionType === "sip" ? `SIP · ${project.settings.sip.partitionThickness} мм` : `каркас · ${project.settings.sip.partitionFrameSection}`,
+      ready: !services.partitions || Boolean(project.settings.sip.partitionType),
+      note: !services.partitions ? "Вне сметы" : project.settings.sip.partitionType === "sip" ? `SIP · ${project.settings.sip.partitionThickness} мм` : `каркас · ${project.settings.sip.partitionFrameSection}`,
     },
     {
       id: "roof",
@@ -462,27 +419,28 @@ export default function ParametersScreen({ embedded = false, suppliedCalculation
       id: "extensions",
       title: "Террасы и крыльцо",
       ready: !project.services.terrace || project.plan.platforms.length > 0,
-      note: project.plan.platforms.length
+      note: !services.terrace ? "Вне сметы" : project.plan.platforms.length
         ? `Площадок · ${project.plan.platforms.length} · ${formatNumber(metrics.platformArea)} м²`
         : "площадок нет",
     },
     {
       id: "openings",
       title: "Окна, двери и ворота",
-      ready: !project.services.openings || floorOpenings.length > 0,
-      note: `${floorOpenings.length} шт. · ${formatNumber(metrics.totalOpeningsArea)} м²`,
+      ready: (!serviceEnabled('windows') && !serviceEnabled('doors')) ||
+        floorOpenings.some(({opening})=>serviceEnabled(opening.type==='window'?'windows':'doors')),
+      note: !serviceEnabled('windows') && !serviceEnabled('doors') ? 'Вне сметы' : `${floorOpenings.length} шт. · ${formatNumber(metrics.totalOpeningsArea)} м²`,
     },
     {
       id: "engineering",
       title: "Инженерия и отделка",
       ready:
-        !activeEngineering ||
-        Object.values(inputs.engineering).some((value) => value > 0),
+        engineeringFields.length === 0 ||
+        engineeringFields.some(([key]) => inputs.engineering[key] > 0),
       note:
         activeEngineering ||
         project.services.internalFinish ||
         project.services.externalFinish
-          ? "параметры заданы"
+          ? "Включено в расчёт"
           : "отключено",
     },
     {
@@ -497,26 +455,10 @@ export default function ParametersScreen({ embedded = false, suppliedCalculation
   ];
 
   return (
-    <div className={`screen parameters-master-screen${embedded ? ' parameters-embedded' : ''}`}>
-      {!embedded && <ScreenHeader
-        title="Параметры проекта"
-        description="Главный опросный лист: пройдите его сверху вниз, и данные перейдут в план, калькуляторы, смету и печать"
-        actions={<button className="button secondary" onClick={() => setPresetOpen(true)}><Home />Стандарт жилого дома</button>}
-      />}
-      {!embedded ? <div className="stats-row">
-        <Stat
-          label="Габариты"
-          value={`${formatNumber(project.plan.house.w, 2)} × ${formatNumber(project.plan.house.h, 2)} м`}
-        />
-        <Stat
-          label="Площадь всех этажей"
-          value={`${formatNumber(metrics.totalFloorArea)} м²`}
-        />
-        <Stat label="Периметр" value={`${formatNumber(metrics.perimeter)} м`} />
-        <Stat label="Проёмы всех этажей" value={`${floorOpenings.length} шт`} />
-      </div> : null}
+    <div className="screen parameters-master-screen parameters-embedded">
       <div className="parameters-master-layout">
-        <ParameterForm key={navigationKey} embedded={embedded} items={checklist} active={activeSection}
+        <ParameterBrowser key={navigationKey} appearance={sectionAppearance} items={checklist} active={activeSection}
+          project={project} calculation={calculation} estimatePreview={estimatePreview}
           onChange={onSectionChange} onPreset={() => setPresetOpen(true)}>
           <Section
             id="project"
@@ -618,9 +560,6 @@ export default function ParametersScreen({ embedded = false, suppliedCalculation
               },
             ])}
             {floorCount > 1 && project.upperFloors?.[0] ? <UpperFloorControls
-              searchLabels={['Тип второго этажа', ...(project.upperFloors[0].floorType === 'attic'
-                ? ['Высота наружных стен мансарды', 'Расчётная высота перегородок мансарды', 'Горизонтальный SIP-потолок над мансардой']
-                : ['Высота стен второго этажа'])]}
               plan={project.upperFloors[0]} onChange={patch => commit(next => {
               Object.assign(next.upperFloors[0], patch);
               releasePlanLinkedQuantityOverrides(next);
@@ -729,7 +668,7 @@ export default function ParametersScreen({ embedded = false, suppliedCalculation
               {serviceGroups.map(([group, items]) => (
                 <section key={group}>
                   <h3>{group}</h3>
-                  {items.map(([key, label]) => (
+                  {items.filter(([key])=>serviceAvailable(key)).map(([key, label]) => (
                     <Toggle
                       key={key}
                       icon={serviceIcons[key]}
@@ -750,7 +689,21 @@ export default function ParametersScreen({ embedded = false, suppliedCalculation
               ? 'Контур плиты следует за наружным контуром дома; объёмы основания и отмостки считаются отдельно.'
               : 'Шаг свай и сечение обвязки; ряды и линии рисуются на плане.'}
           >
-            {!project.services.foundation ? <p className="inspector-note">Бетонное основание считается готовым. Комплект лежачего бруса 100×150, отсечную гидроизоляцию, анкеры и монтаж настройте в разделе «Сваи → Готовое бетонное основание». Свайные работы не добавляются.</p> : null}
+            {!services.foundation && scopeLink(concreteBaseAvailable
+              ? 'Фундамент исключён из сметы. Обвязка по готовому бетону настраивается отдельно.'
+              : 'Для настройки основания включите фундамент, SIP-пол или SIP-стены.')}
+            {concreteBaseAvailable && (<ParameterGroup title="Готовое бетонное основание" icon={Blocks} expanded>
+                <Toggle label="Добавить комплект по бетону" checked={project.settings.piles.concreteBase?.enabled !== false} onChange={value => write('settings.piles.concreteBase.enabled', value)} />
+                {project.settings.piles.concreteBase?.enabled !== false && <>
+                {fields([
+                  { path: 'settings.piles.concreteBase.length', label: 'Длина обвязки по бетону', suffix: 'м', min: 0, value: project.settings.piles.concreteBase?.length ?? calculation.foundation.concreteBase.perimeter },
+                  { path: 'settings.piles.concreteBase.anchorSpacingM', label: 'Шаг анкеров', suffix: 'м', min: 0.3, max: 3 },
+                  { path: 'settings.piles.concreteBase.anchorCount', label: 'Анкеров вручную', suffix: 'шт', min: 0, step: 1, integer: true, value: project.settings.piles.concreteBase?.anchorCount ?? calculation.foundation.concreteBase.anchorCount },
+                ])}
+                <button type="button" className="button secondary" onClick={() => commit(next => { next.settings.piles.concreteBase.length = null; next.settings.piles.concreteBase.anchorCount = null; return next; })}>Длину и анкеры считать по плану</button>
+                </>}
+            </ParameterGroup>)}
+            {services.foundation && <>
             {fields([
               { path: 'settings.piles.pileType', label: 'Тип основания', type: 'select', options: [
                 { value: 'screw', label: 'Винтовые сваи' },
@@ -828,15 +781,7 @@ export default function ParametersScreen({ embedded = false, suppliedCalculation
                 <Toggle label="Учитывать террасы и крыльца" checked={project.settings.piles.includePlatforms !== false} onChange={value => write('settings.piles.includePlatforms', value)} />
                 <Toggle label="Обвязка следует за свайными рядами" checked={project.settings.piles.autoSyncBinding !== false} onChange={value => write('settings.piles.autoSyncBinding', value)} />
             </ParameterGroup>
-            <ParameterGroup title="Готовое бетонное основание" icon={Blocks}>
-                <Toggle label="Добавить комплект по бетону" checked={project.settings.piles.concreteBase?.enabled !== false} onChange={value => write('settings.piles.concreteBase.enabled', value)} />
-                {fields([
-                  { path: 'settings.piles.concreteBase.length', label: 'Длина обвязки по бетону', suffix: 'м', min: 0, value: project.settings.piles.concreteBase?.length ?? calculation.foundation.concreteBase.perimeter },
-                  { path: 'settings.piles.concreteBase.anchorSpacingM', label: 'Шаг анкеров', suffix: 'м', min: 0.3, max: 3 },
-                  { path: 'settings.piles.concreteBase.anchorCount', label: 'Анкеров вручную', suffix: 'шт', min: 0, step: 1, integer: true, value: project.settings.piles.concreteBase?.anchorCount ?? calculation.foundation.concreteBase.anchorCount },
-                ])}
-                <button type="button" className="button secondary" onClick={() => commit(next => { next.settings.piles.concreteBase.length = null; next.settings.piles.concreteBase.anchorCount = null; return next; })}>Длину и анкеры считать по плану</button>
-            </ParameterGroup>
+
             <div className="parameter-readouts">
               <div className="readout">
                 <span>Сваи</span>
@@ -857,6 +802,7 @@ export default function ParametersScreen({ embedded = false, suppliedCalculation
               </div>
             </div>
             </> : null}
+            </>}
           </Section>
           <Section
             id="sip"
@@ -864,7 +810,8 @@ export default function ParametersScreen({ embedded = false, suppliedCalculation
             title="SIP-конструкции"
             description="Тип и толщина панелей выбираются отдельно для пола, стен, потолка и SIP-перегородок."
           >
-            <ParameterGroup title="Пол" icon={Layers} expanded>
+            {enabledSip.length < (floorCount>1?4:3) && scopeLink('Показаны только включённые SIP-конструкции.')}
+            {services.sipFloor && (<ParameterGroup title="Пол" icon={Layers} expanded>
               {fields([
                 {
                   path: "settings.sip.floorPanelFamily",
@@ -888,8 +835,8 @@ export default function ParametersScreen({ embedded = false, suppliedCalculation
                   ],
                 },
               ])}
-            </ParameterGroup>
-            {floorCount > 1 && (
+            </ParameterGroup>)}
+            {floorCount > 1 && services.sipSecondFloor && (
               <ParameterGroup title="Межэтажное перекрытие" icon={Layers3}>
                 {fields([
                   {
@@ -916,7 +863,7 @@ export default function ParametersScreen({ embedded = false, suppliedCalculation
                 ])}
               </ParameterGroup>
             )}
-            <ParameterGroup title="Наружные стены" icon={sectionIcons.sip} expanded>
+            {services.sipWalls && (<ParameterGroup title="Наружные стены" icon={sectionIcons.sip} expanded>
               {fields([
                 {
                   path: "settings.sip.wallPanelFamily",
@@ -931,8 +878,8 @@ export default function ParametersScreen({ embedded = false, suppliedCalculation
                   options: thicknesses,
                 },
               ])}
-            </ParameterGroup>
-            <ParameterGroup title="Потолок" icon={PanelsTopLeft}>
+            </ParameterGroup>)}
+            {services.sipCeiling && (<ParameterGroup title="Потолок" icon={PanelsTopLeft}>
               {fields([
                 {
                   path: "settings.sip.ceilingPanelFamily",
@@ -956,7 +903,7 @@ export default function ParametersScreen({ embedded = false, suppliedCalculation
                   ],
                 },
               ])}
-            </ParameterGroup>
+            </ParameterGroup>)}
             <ParameterGroup title="Каркас и расходники" icon={Hammer}>
               {fields([
                 {
@@ -998,7 +945,7 @@ export default function ParametersScreen({ embedded = false, suppliedCalculation
               </div>
             </ParameterGroup>
             <div className="parameter-readouts">
-              {(project.meta.floors || 1) > 1 ? (
+              {services.sipSecondFloor && floorCount > 1 ? (
                 <>
                 <div className="readout">
                   <span>Пол 2 этажа</span>
@@ -1016,14 +963,14 @@ export default function ParametersScreen({ embedded = false, suppliedCalculation
                 </div>
                 </>
               ) : null}
-                <div className="readout">
+                {services.sipCeiling && (<div className="readout">
                   <span>Цена панели потолка</span>
                   <strong>
                     {formatNumber(
                       calculation.lines.find((line) => line.id === "sip:panel-ceiling")?.price || 0,
                     )} ₽/шт
                   </strong>
-                </div>
+                </div>)}
             </div>
           </Section>
           <Section
@@ -1033,6 +980,7 @@ export default function ParametersScreen({ embedded = false, suppliedCalculation
             description="Построение, несущие участки, доски каркаса и примыкание к потолку."
             active={activeSection === 'partitions'}
           >
+            {!services.partitions && scopeLink('Перегородки остаются на плане. В смету они не включены.')}
             {partitionPlanControls && <ParameterGroup title="Выбранные участки на плане" icon={toolIcons.wall} expanded={editingPartitions}>
               {partitionPlanControls}
             </ParameterGroup>}
@@ -1082,6 +1030,7 @@ export default function ParametersScreen({ embedded = false, suppliedCalculation
             title="Кровля"
             description="Форма, покрытие, свесы, стропильная система, обрешётка, фронтоны, доборы и слои."
           >
+            {!services.roof ? scopeLink('Кровля отключена. Настройки сохранены.') : <>
             {fields([
               {
                 path: "settings.roof.shape",
@@ -1102,7 +1051,7 @@ export default function ParametersScreen({ embedded = false, suppliedCalculation
                   { value: "combo", label: "Комбинированная" },
                 ],
               },
-              {path:'settings.roof.sipPanelThickness',label:'Толщина SIP-панелей кровли',type:'select',value:String(roofPanelThickness(project)),options:thicknesses},
+              roofVisibility.showSipFrame && {path:'settings.roof.sipPanelThickness',label:'Толщина SIP-панелей кровли',type:'select',value:String(roofPanelThickness(project)),options:thicknesses},
               roofVisibility.showSipFrame && {
                 path: "settings.roof.sipFrameMode",
                 label: "Каркас SIP-кровли",
@@ -1433,6 +1382,7 @@ export default function ParametersScreen({ embedded = false, suppliedCalculation
                 return next;
               })} />
             </ParameterGroup>
+            </>}
           </Section>
           <Section
             id="extensions"
@@ -1441,9 +1391,10 @@ export default function ParametersScreen({ embedded = false, suppliedCalculation
             description="Ступени, фундамент, обвязка, кровля, свесы, фронтоны и столбы каждой площадки."
           >
             {fields([{ path: 'settings.terrace.deckBoard', label: 'Доска настила', type: 'select', options: [{value:'none',label:'Нет · без настила'}, {value:'45x145',label:'45×145 мм · существующая'}, {value:'28x145',label:'28×145 мм · строганая'}] }])}
+            {!services.terrace && scopeLink('Площадки остаются на плане. В смету они не включены.')}
             {project.plan.platforms.length ? (
               <div className="parameter-platform-list">
-                {embedded && project.plan.platforms.length > 1 && <div className="entity-picker">
+                {project.plan.platforms.length > 1 && <div className="entity-picker">
                   {project.plan.platforms.map((item, index) => (
                     <button type="button" key={item.id} aria-pressed={item === currentPlatform} onClick={() => setPlatformId(item.id)}>
                       {item.kind === 'porch' ? <toolIcons.porch /> : <toolIcons.terrace />}
@@ -1451,10 +1402,8 @@ export default function ParametersScreen({ embedded = false, suppliedCalculation
                     </button>
                   ))}
                 </div>}
-                {project.plan.platforms.map((platform, index) => !embedded || currentPlatform === platform ? (
+                {project.plan.platforms.map((platform, index) => currentPlatform === platform ? (
                   <PlatformEditor
-                    searchLabels={['Отметка настила относительно пола дома', 'Ширина', 'Глубина', 'Ступени',
-                      'Ширина лестницы', 'Высота ступени', 'Глубина ступени', 'Сторона лестницы', 'Сваи', 'Обвязка', 'Кровля']}
                     key={platform.id}
                     platform={platform}
                     index={index}
@@ -1476,23 +1425,24 @@ export default function ParametersScreen({ embedded = false, suppliedCalculation
             title="Окна, двери и ворота"
             description="Размеры, включение в смету и вычеты SIP."
           >
+            {(!serviceEnabled('windows') || !serviceEnabled('doors')) && scopeLink(
+              (!serviceEnabled('windows') && !serviceEnabled('doors') ? 'Окна и двери' : serviceEnabled('windows') ? 'Двери и ворота' : 'Окна') +
+              ' исключены из сметы. Проёмы остаются на плане.')}
             {floorOpenings.length ? (
               <div className="parameter-opening-list">
                 <OpeningMiniPlan plans={floorPlans} selectedId={currentOpening?.id} onSelect={opening => {
                   setFocusedOpeningId(opening.id);
-                  if (!embedded) document.getElementById(`opening-card-${opening.id}`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
                 }} />
-                {embedded && <div className="entity-picker">
+                <div className="entity-picker">
                   {floorOpenings.map(({ opening, floor }, index) => (
                     <button type="button" key={floor + opening.id} aria-pressed={opening === currentOpening}
                       onClick={() => setFocusedOpeningId(opening.id)} title={`${floor} этаж · ${Math.round(opening.width*1000)} × ${Math.round(opening.height*1000)} мм`}>
                       {opening.type === 'window' ? <toolIcons.window /> : <toolIcons.door />}{index + 1}
                     </button>
                   ))}
-                </div>}
-                {floorOpenings.map(({ opening, floor }, index) => !embedded || currentOpening === opening ? (
+                </div>
+                {floorOpenings.map(({ opening, floor }, index) => currentOpening === opening ? (
                   <OpeningEditor
-                    searchLabels={['Изделие', 'Ширина', 'Высота', 'Изделие в смете']}
                     key={`${floor}-${opening.id}`}
                     opening={opening}
                     product={project.windowProducts?.find(p=>p.openingId===opening.id)||floorPlans[floor-1]?.facades?.find(f=>f.id===opening.facadeId)?.windowOverrides?.[opening.facadeWindowKey]?.productTemplate}
@@ -1515,15 +1465,18 @@ export default function ParametersScreen({ embedded = false, suppliedCalculation
             number="10"
             title="Инженерия и отделка"
           >
-            <ParameterGroup title="Электрика и инженерные сети" icon={Cable} expanded>
-              <SelectField label="Новые электрические трассы через комнату"
+            {services.engineeringHeating && <p className="inspector-note">Отопление включено в расчёт.</p>}
+            {(!activeEngineering || !services.internalFinish || !services.externalFinish || engineeringFields.length < 8) &&
+              scopeLink('Выберите инженерные сети и отделку в составе расчёта.')}
+            {engineeringFields.length > 0 && (<ParameterGroup title="Электрика и инженерные сети" icon={Cable} expanded>
+              {services.engineeringElectric && (<SelectField label="Новые электрические трассы через комнату"
                 value={project.placement?.defaultRouteSurface || 'ceiling'}
                 options={[{ value: 'ceiling', label: 'По потолку' }, { value: 'floor', label: 'По полу' }]}
                 onChange={value => commit(next => {
                   next.placement = { ...(next.placement || {}), defaultRouteSurface: value };
                   return next;
                 })}
-                hint="Для отдельных линий и участков плоскость можно изменить на плане. Существующие трассы сохраняют свой путь." />
+                hint="Для отдельных линий и участков плоскость можно изменить на плане. Существующие трассы сохраняют свой путь." />)}
               <LinkedGroup
                 title="Инженерия из плана"
                 group="engineering"
@@ -1532,19 +1485,10 @@ export default function ParametersScreen({ embedded = false, suppliedCalculation
                 project={project}
                 write={write}
                 fields={fields}
-                definitions={[
-                  ["cableRoute", "Кабельные трассы", "м"],
-                  ["electricPoints", "Электроточки", "шт"],
-                  ["waterPipe", "Водопровод", "м"],
-                  ["waterPoints", "Точки воды", "шт"],
-                  ["sewerLength", "Канализация", "м"],
-                  ["sewerPoints", "Точки канализации", "шт"],
-                  ["ventDuct", "Воздуховоды", "м"],
-                  ["ventGrilles", "Решётки", "шт"],
-                ]}
+                definitions={engineeringFields}
               />
-            </ParameterGroup>
-            <ParameterGroup title="Внутренняя отделка" icon={PaintRoller}>
+            </ParameterGroup>)}
+            {services.internalFinish && (<ParameterGroup title="Внутренняя отделка" icon={PaintRoller}>
               <LinkedGroup
                 title="Внутренняя отделка из плана"
                 group="internal"
@@ -1561,8 +1505,8 @@ export default function ParametersScreen({ embedded = false, suppliedCalculation
                   ["doors", "Двери", "шт"],
                 ]}
               />
-            </ParameterGroup>
-            <ParameterGroup title="Наружная отделка" icon={HousePlus}>
+            </ParameterGroup>)}
+            {services.externalFinish && (<ParameterGroup title="Наружная отделка" icon={HousePlus}>
               {project.settings.external.assemblyVersion !== 0 ? <ExteriorEditor project={project} calculation={calculation} commit={commit} undo={undo} redo={redo} canUndo={canUndo} canRedo={canRedo}/> : <>
               <p className="exterior-note">Сохранён прежний расчёт наружной отделки. Для назначения материалов стенам и участкам включите полный расчёт: фактическая площадь и комплектация заменят прежние ручные количества. Старые параметры остаются в проекте; действие можно отменить.</p>
               <button type="button" onClick={()=>commit(next=>{next.settings.external.assemblyVersion=1;next.settings.external.layoutMode='walls';return next;})}>Перейти к отделке по стенам и участкам</button>
@@ -1599,7 +1543,7 @@ export default function ParametersScreen({ embedded = false, suppliedCalculation
               </div>
               <button className="button secondary" onClick={()=>write('settings.external.assemblyVersion',1)}>Перейти на полный расчёт фасада (изменит смету)</button>
               </>}
-            </ParameterGroup>
+            </ParameterGroup>)}
           </Section>
           <Section
             id="delivery"
@@ -1607,6 +1551,7 @@ export default function ParametersScreen({ embedded = false, suppliedCalculation
             title="Доставка и печать"
             description="Логистика и состав схем коммерческого предложения."
           >
+            {!services.delivery ? scopeLink('Доставка отключена. Печать доступна независимо от доставки.') : <>
             <AutoLink
               label="Объём груза из плана"
               checked={links.deliveryVolumeFromPlan !== false}
@@ -1659,6 +1604,7 @@ export default function ParametersScreen({ embedded = false, suppliedCalculation
             <details className="parameter-subgroup"><summary>Объёмы материалов по категориям</summary>
               <DeliveryVolume project={project} calculation={calculation} onChange={volumeGroups => write('settings.delivery.volumeGroups', volumeGroups)} />
             </details>
+            </>}
             <ParameterGroup title="Печатные схемы" icon={Printer}>
                 <div className="toggle-grid">
                   {[
@@ -1738,8 +1684,7 @@ export default function ParametersScreen({ embedded = false, suppliedCalculation
               <Toggle label="Деталировка каркаса перегородок в смете" checked={project.settings.productionCutting.detailedFrameEstimate !== false} onChange={value => write('settings.productionCutting.detailedFrameEstimate', value)} />
             </ParameterGroup>
           </Section>
-        </ParameterForm>
-        {!embedded ? <Navigator items={checklist} /> : null}
+        </ParameterBrowser>
       </div>
       {presetOpen ? <ResidentialPresetDialog
         project={project}
@@ -1794,7 +1739,7 @@ function PlatformEditor({ platform, index, project, update }) {
           ["stairWidth", "Ширина лестницы", "м"],
           ["riser", "Высота ступени", "м"],
           ["tread", "Глубина ступени", "м"],
-        ].map(([key, label, suffix]) => (
+        ].filter(([key])=>platform.steps > 0 || ['w','h','steps'].includes(key)).map(([key, label, suffix]) => (
           <NumberField
             key={key}
             label={label}
@@ -1807,7 +1752,7 @@ function PlatformEditor({ platform, index, project, update }) {
             }
           />
         ))}
-        <SelectField
+        {platform.steps > 0 && (<SelectField
           label="Сторона лестницы"
           value={platform.stairSide || "bottom"}
           onChange={(value) => set("stairSide", value)}
@@ -1817,7 +1762,7 @@ function PlatformEditor({ platform, index, project, update }) {
             { value: "bottom", label: "Снизу" },
             { value: "left", label: "Слева" },
           ]}
-        />
+        />)}
       </div>
       <ParameterGroup title="Сваи и обвязка" icon={sectionIcons.piles}>
         <SelectField
@@ -1920,7 +1865,7 @@ function PlatformEditor({ platform, index, project, update }) {
                       { value: "none", label: "Нет" },
                     ]}
                   />
-                  <NumberField
+                  {platform.roof.gableType !== 'none' && (<NumberField
                     label="Фронтонов"
                     value={platform.roof.gableCount}
                     suffix="шт"
@@ -1929,7 +1874,7 @@ function PlatformEditor({ platform, index, project, update }) {
                     onChange={(value) =>
                       set("roof.gableCount", Math.round(value))
                     }
-                  />
+                  />)}
                 </>
               ) : null}
               <SelectField

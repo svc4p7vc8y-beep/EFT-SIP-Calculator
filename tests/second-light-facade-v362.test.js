@@ -42,6 +42,24 @@ test('second-light side wall fills only open-room ceiling band; quantity and cut
   const lower=structuredClone(p);lower.services.sipCeiling=false;
   assert.equal(calculateProductionCutting(lower,calculateProject(lower)).surfaces.find(s=>s.id==='Э1-С1').height,2500);
 });
+for (const length of [2500,2800]) for(const reversed of [false,true]) {
+  test(`one-piece wall to either side of second light, stock ${length}, reversed ${reversed}`,()=>{
+    const p=fixture();
+    p.settings.formulas.panelLength=length/1000;
+    p.settings.productionCutting.minPanelWidthMm=150;
+    p.plan.rooms=[{id:'open',x:reversed?5:.174,y:.174,w:reversed?2.826:2.326,h:3,ceilingMode:'open-rafter'}];
+    const c=calculateProject(p),r=calculateProductionCutting(p,c);
+    const side=r.surfaces.find(s=>s.id==='Э1-С1');
+    const parts=r.parts.filter(x=>x.surfaceId===side.id);
+    assert.equal(side.blocked,false);
+    const short=parts.filter(x=>reversed?x.x+x.width<=5000:x.x>=2500);
+    assert.ok(short.length>0);
+    assert.ok(short.every(x=>x.y===0&&x.height===2500&&!x.upperCourse));
+    assert.ok(parts.every(x=>x.height<=length&&x.height>=150));
+    assert.equal(parts.some(x=>x.upperCourse),length===2500);
+    assert.ok(Math.abs(parts.reduce((sum,p)=>sum+p.area,0)-shapeArea(side.geometry))<1);
+  });
+}
 test('room manual eave height overrides the automatic ceiling band and survives import',()=>{
   const p=fixture();p.plan.rooms=[{id:'open',x:.174,y:.174,w:3,h:3,ceilingMode:'open-rafter',secondLightEaveHeightMm:2850}];
   const n=migrateProject(JSON.parse(JSON.stringify(p))),r=calculateProductionCutting(n,calculateProject(n));
