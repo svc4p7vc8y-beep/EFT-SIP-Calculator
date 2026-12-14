@@ -11,8 +11,55 @@ export function inlineEstimateSvgPaint(root) {
   }
 }
 
+// A WebKit print snapshot can precede decoding, especially when the sheet
+// was mounted offscreen by the plan. Fail explicitly instead of printing blanks.
+export async function prepareEstimatePrintImages(sheet) {
+  if (!sheet) throw new Error('Не найден лист сметы для печати.');
+  const images = [...sheet.querySelectorAll('.estimate-images figure img')];
+  if (!images.length) return;
+  for (const image of images) {
+    try {
+      if (image.decode) await image.decode();
+      else if (!image.complete) await new Promise((resolve, reject) => {
+        image.addEventListener('load', resolve, {once:true});
+        image.addEventListener('error', reject, {once:true});
+      });
+      if (!image.naturalWidth || !image.naturalHeight) throw new Error();
+    } catch {
+      throw new Error('Не удалось подготовить изображение «' + image.alt + '». Повторите печать или создайте вид заново.');
+    }
+  }
+  await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+}
+
+// Draw only the Cyrillic caption. The JPEG itself goes into the PDF unchanged,
+// without nesting another image inside a foreignObject SVG in Safari.
+function captionCanvas(text) {
+  if (!text) return null;
+  const canvas = document.createElement('canvas');
+  canvas.width = 1600;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Недостаточно памяти для подписи изображения.');
+  const font = 'bold 36px Arial, sans-serif';
+  ctx.font = font;
+  const lines = [''];
+  for (const letter of text) {
+    if (ctx.measureText(lines.at(-1) + letter).width > canvas.width - 48) lines.push('');
+    lines[lines.length - 1] += letter;
+  }
+  canvas.height = lines.length * 48 + 12;
+  ctx.font = font;
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = '#111';
+  ctx.textAlign = 'center';
+  lines.forEach((line,i) => ctx.fillText(line, canvas.width/2, 42 + i * 48));
+  return canvas;
+}
+
 export async function downloadEstimatePdf(source, filename, { save = true } = {}) {
   if (!source) throw new Error('Не найден лист сметы для PDF.');
+  await prepareEstimatePrintImages(source);
   const [{ jsPDF }, { toCanvas }] = await Promise.all([import('jspdf'), import('html-to-image')]);
   const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true });
   const margin = 10, pageWidth = 210, pageHeight = 297, contentWidth = pageWidth - margin * 2, bottom = pageHeight - margin;
@@ -39,6 +86,8 @@ export async function downloadEstimatePdf(source, filename, { save = true } = {}
   const addCanvas = canvas => {
     const height = canvas.height / canvas.width * contentWidth;
     pdf.addImage(canvas.toDataURL('image/jpeg', .88), 'JPEG', margin, y, contentWidth, height, undefined, 'FAST');
+    // Reclaim each backing store before rendering the next section on iPad.
+    canvas.width = canvas.height = 0;
     y += height + 2;
   };
   const addBlock = async node => {
@@ -58,9 +107,11 @@ export async function downloadEstimatePdf(source, filename, { save = true } = {}
       const slice = document.createElement('canvas'); slice.width = canvas.width; slice.height = sliceHeight;
       slice.getContext('2d').drawImage(canvas, 0, top, canvas.width, sliceHeight, 0, 0, canvas.width, sliceHeight);
       pdf.addImage(slice.toDataURL('image/jpeg', .88), 'JPEG', margin, y, contentWidth, sliceHeight / pixelsPerMm, undefined, 'FAST');
+      slice.width = slice.height = 0;
       top += sliceHeight; y += sliceHeight / pixelsPerMm;
       if (top < canvas.height) newPage();
     }
+    canvas.width = canvas.height = 0;
     y += 2;
   };
   const addTableSection = async section => {
@@ -101,33 +152,27 @@ export async function downloadEstimatePdf(source, filename, { save = true } = {}
       if (offset + count < rows.length) total.remove();
       const canvas = await render(part);
       const height = canvas.height / canvas.width * contentWidth;
-      if (height > bottom - y && y > margin) { newPage(); continue; }
+      if (height > bottom - y && y > margin) { canvas.width = canvas.height = 0; newPage(); continue; }
       addCanvas(canvas);
       offset += count;
       if (offset < rows.length) newPage();
     }
   };
-  const addFullPageImage = async figure => {
+  const addFullPageImage = figure => {
     const image = figure.querySelector('img');
-    if (!image) return;
-    await image.decode?.();
-    const page = document.createElement('div');
-    page.style.cssText = 'width:800px;background:#fff;text-align:center;';
-    const copy = image.cloneNode(true);
-    copy.style.cssText = 'display:block;width:800px;height:auto;max-height:1070px;object-fit:contain;background:#fff;';
-    page.append(copy);
-    const caption = figure.querySelector('figcaption .print-only')?.textContent;
-    if (caption) {
-      const label = document.createElement('div');
-      label.textContent = caption;
-      label.style.cssText = 'padding:8px 12px;font:700 18px Arial,sans-serif;color:#111;';
-      page.append(label);
-    }
-    const canvas = await render(page);
+    if (!image) throw new Error('На листе 3D-вида нет изображения.');
+    const caption = captionCanvas(figure.querySelector('figcaption .print-only')?.textContent);
+    const captionHeight = caption ? contentWidth * caption.height / caption.width : 0;
+    const availableHeight = pageHeight - margin * 2 - captionHeight;
+    const scale = Math.min(contentWidth / image.naturalWidth, availableHeight / image.naturalHeight);
+    const width = image.naturalWidth * scale, height = image.naturalHeight * scale;
+    const top = margin + (availableHeight - height) / 2;
     pdf.addPage('a4', 'portrait');
-    const scale = Math.min((pageWidth - margin*2)/canvas.width,(pageHeight - margin*2)/canvas.height);
-    const width = canvas.width*scale,height = canvas.height*scale;
-    pdf.addImage(canvas.toDataURL('image/jpeg', .9), 'JPEG', (pageWidth-width)/2, (pageHeight-height)/2, width, height, undefined, 'FAST');
+    pdf.addImage(image.src, (pageWidth-width)/2, top, width, height);
+    if (caption) {
+      pdf.addImage(caption.toDataURL('image/jpeg', .94), 'JPEG', margin, top+height, contentWidth, captionHeight);
+      caption.width = caption.height = 0;
+    }
     imagePage = true;
   };
   try {
@@ -149,7 +194,7 @@ export async function downloadEstimatePdf(source, filename, { save = true } = {}
         for (const figure of child.querySelectorAll('.estimate-images-grid > figure')) {
           if (figure.classList.contains('is-full-page')) {
             await flushRegular();
-            await addFullPageImage(figure);
+            addFullPageImage(figure);
           } else regular.push(figure.cloneNode(true));
         }
         await flushRegular();

@@ -12,7 +12,7 @@ import { buildClientEstimate, isEstimateCutting, unpricedClientLines,mergeIdenti
 import { estimateLayerStages } from '../calculations/estimate-layer-scope.js';
 import { downloadEstimateWorkbook } from '../export/xlsx.js';
 import { estimatePdfTitle } from '../export/estimate-pdf-title.js';
-import { downloadEstimatePdf } from '../export/download-estimate-pdf.js';
+import { downloadEstimatePdf, prepareEstimatePrintImages } from '../export/download-estimate-pdf.js';
 import { EditableEstimateTable, PreviewTable, ScreenHeader, Stat } from '../components/ui.jsx';
 import { PrintProjectDiagrams } from '../components/PrintProjectDiagrams.jsx';
 import { EstimateLayerControls } from '../components/EstimateLayerControls.jsx';
@@ -70,6 +70,7 @@ export default function EstimateScreen({ directPrint = false, onDirectPrintDone 
     document.title = pdfTitle;
     return () => { document.title = previousTitle; };
   }, [pdfTitle]);
+  const printSheet = useRef(null);
   const fileInput = useRef(null);
   const [localFiles,setLocalFiles]=useState([]);
   const [imageError, setImageError] = useState('');
@@ -203,12 +204,13 @@ export default function EstimateScreen({ directPrint = false, onDirectPrintDone 
     }
     window.print();
   };
-  const preparePrint = useCurrentPriceAction(() => {
+  const preparePrint = useCurrentPriceAction(async () => {
     if (pendingClientPrices.length) {
       window.alert(`Заполните цены в прайс-листе: ${pendingClientPrices.map(line => line.name).join(' · ')}`);
       return;
     }
-    setPrintReady(true);
+    await prepareEstimatePrintImages(printSheet.current);
+    if (printSheet.current) setPrintReady(true);
   });
   const printCurrent = async () => {
     if (printPreparing) return;
@@ -220,11 +222,13 @@ export default function EstimateScreen({ directPrint = false, onDirectPrintDone 
     flushSync(() => setPrintReady(false));
     handlePrint();
   };
-  const runDirectPrint = useCurrentPriceAction(() => {
+  const runDirectPrint = useCurrentPriceAction(async () => {
     if (pendingClientPrices.length) {
       window.alert(`Заполните цены в прайс-листе: ${pendingClientPrices.map((line) => line.name).join(' · ')}`);
       return false;
     }
+    await prepareEstimatePrintImages(printSheet.current);
+    if (!printSheet.current) return false;
     document.body.classList.add('print-estimate-from-plan');
     window.print();
     return true;
@@ -258,7 +262,7 @@ export default function EstimateScreen({ directPrint = false, onDirectPrintDone 
   });
   const preparePdf = useCurrentPriceAction(async () => {
     if (pendingClientPrices.length) { window.alert(`Заполните цены в прайс-листе: ${pendingClientPrices.map(line => line.name).join(' · ')}`); return; }
-    await downloadEstimatePdf(document.querySelector('.estimate-screen .print-sheet'), pdfTitle);
+    await downloadEstimatePdf(printSheet.current, pdfTitle);
   });
   const downloadPdf = async () => {
     if (pdfPreparing) return;
@@ -268,7 +272,7 @@ export default function EstimateScreen({ directPrint = false, onDirectPrintDone 
   };
   const makePdfFile = async () => {
     if (pendingClientPrices.length) throw new Error('Укажите недостающие цены перед отправкой сметы.');
-    const blob = await downloadEstimatePdf(document.querySelector('.estimate-screen .print-sheet'), pdfTitle, { save: false });
+    const blob = await downloadEstimatePdf(printSheet.current, pdfTitle, { save: false });
     return new File([blob], `${pdfTitle}.pdf`, { type: 'application/pdf' });
   };
   const shareEstimate = useCurrentPriceAction(async () => {
@@ -319,7 +323,7 @@ export default function EstimateScreen({ directPrint = false, onDirectPrintDone 
     <section className="print-diagram-options no-print" aria-label="Настройки предложения"><div><strong>Смета для клиента</strong></div><div className="print-option-group"><label><input type="checkbox" checked={printOptions.includeLabor !== false} onChange={(event) => setPrintOption('includeLabor', event.target.checked)} />Включить работы</label><label><input type="checkbox" checked={printOptions.includeAccessories !== false} onChange={(event) => setPrintOption('includeAccessories', event.target.checked)} />Включить крепёж и сопутствующие товары</label><label><input type="checkbox" checked={printOptions.compactAccessories !== false} onChange={(event) => setPrintOption('compactAccessories', event.target.checked)} />Сгруппировать их в монтажные комплекты</label><label className="estimate-merge-option"><input type="checkbox" checked={printOptions.mergeConstructionMaterials === true} onChange={event=>setPrintOption('mergeConstructionMaterials',event.target.checked)}/>Объединить одинаковые панели и пиломатериал всех конструкций в сводные позиции</label></div><div><strong>Планы из редактора дома</strong><small>Планы этажей формируются из текущего проекта и обновляются вместе с ним.</small></div><div className="print-option-group"><label><input type="checkbox" checked={printOptions.includePlan !== false} onChange={(event) => setPrintOption('includePlan', event.target.checked)} />Планы этажей в смете</label><label><input type="checkbox" checked={printOptions.separatePlanSheets !== false} disabled={printOptions.includePlan === false} onChange={(event) => setPrintOption('separatePlanSheets', event.target.checked)} />Каждый этаж отдельным листом</label><label><input type="checkbox" checked={printOptions.includeRoof === true} onChange={(event) => setPrintOption('includeRoof', event.target.checked)} />Крыша на контуре дома</label><label><input type="checkbox" checked={printOptions.separatePileSheet === true} onChange={(event) => setPrintOption('separatePileSheet', event.target.checked)} />Свайное поле отдельным листом</label><label><input type="checkbox" checked={printOptions.separateRoofSheet !== false} disabled={printOptions.includeRoof !== true} onChange={(event) => setPrintOption('separateRoofSheet', event.target.checked)} />Крыша отдельным листом</label></div>{printOptions.includePlan !== false ? <div className="print-option-group plan-layers"><span>Слои плана:</span>{planLayers.map(([key, label]) => <label key={key}><input type="checkbox" checked={printOptions[key] !== false} onChange={(event) => setPrintOption(key, event.target.checked)} />{label}</label>)}</div> : null}</section>
     <EstimateLayerControls stages={layerStages} options={printOptions} total={clientEstimate.totals.total} onChange={setExcludedLayers} onEnable={service=>commit(next=>{next.services[service]=true;return next;})} /></section>
 </aside><main className="estimate-preview-column"><div className="estimate-preview-toolbar no-print"><div className="estimate-mode-switch" role="group" aria-label="Подробность сметы">{[['super','Суперкомпактная'],['compact','Компактная'],['detailed','Подробная']].map(([key,label])=><button type="button" key={key} aria-pressed={key===(printOptions.superCompact?'super':printOptions.maximumCompact?'compact':'detailed')} onClick={()=>commit(next=>{next.settings.print={...next.settings.print,superCompact:key==='super',maximumCompact:key==='compact'};return next;})}>{label}</button>)}</div><div className="estimate-image-source-actions"><button type="button" className="button secondary" disabled={uploadingImages || estimateImages.length >= MAX_ESTIMATE_IMAGES} onClick={() => fileInput.current?.click()}><ImagePlus />С компьютера</button><button type="button" className="button secondary" disabled={uploadingImages} onClick={() => setFilePickerOpen(true)}><FolderOpen />Из внутренних файлов</button><button type="button" className="button secondary" disabled={uploadingImages || estimateImages.length >= MAX_ESTIMATE_IMAGES} onClick={() => setViewDialogOpen(true)}><Box />Создать 3D-вид</button><input ref={fileInput} type="file" accept="image/jpeg,image/png,image/webp,application/pdf" multiple hidden onChange={addImages} /></div></div>
-    <section className="print-sheet">{team.required&&(project.localPriceCatalog||team.offline||team.priceCatalog.status!=='ready')?<p className="estimate-offline-price-note">Предварительный расчёт по локальным ценам. Актуальность серверного прайса не подтверждена.</p>:null}<header className="print-title"><div className="print-brand"><img src="./icons/eft-logo.png" alt="Логотип ЭФТ" /><div><strong>ЭнергоЭффективные Технологии</strong><span>Проектирование и комплектация SIP-домов</span></div></div><div className="print-title-project"><span>СМЕТА · КОММЕРЧЕСКОЕ ПРЕДЛОЖЕНИЕ</span><h1>{project.meta.projectName || 'Проект дома'}</h1><strong>{project.meta.projectNum && project.meta.projectNum !== '0001' ? `Проект № ${project.meta.projectNum}` : 'Предварительный расчёт'} · {formationDate}</strong></div><div className="print-brand-contacts"><span>Связаться с нами</span><strong>+7 (495) 745-99-11 · +7 (901) 523-23-11</strong><span>eftsip.ru · info@eftsip.ru</span></div></header>
+    <section className="print-sheet" ref={printSheet}>{team.required&&(project.localPriceCatalog||team.offline||team.priceCatalog.status!=='ready')?<p className="estimate-offline-price-note">Предварительный расчёт по локальным ценам. Актуальность серверного прайса не подтверждена.</p>:null}<header className="print-title"><div className="print-brand"><img src="./icons/eft-logo.png" alt="Логотип ЭФТ" /><div><strong>ЭнергоЭффективные Технологии</strong><span>Проектирование и комплектация SIP-домов</span></div></div><div className="print-title-project"><span>СМЕТА · КОММЕРЧЕСКОЕ ПРЕДЛОЖЕНИЕ</span><h1>{project.meta.projectName || 'Проект дома'}</h1><strong>{project.meta.projectNum && project.meta.projectNum !== '0001' ? `Проект № ${project.meta.projectNum}` : 'Предварительный расчёт'} · {formationDate}</strong></div><div className="print-brand-contacts"><span>Связаться с нами</span><strong>+7 (495) 745-99-11 · +7 (901) 523-23-11</strong><span>eftsip.ru · info@eftsip.ru</span></div></header>
       <div className="project-summary">
         <EstimateProjectFacts project={project} calculation={calculation} formationDate={formationDate}/>
       </div>
@@ -329,7 +333,7 @@ export default function EstimateScreen({ directPrint = false, onDirectPrintDone 
       <section className={`estimate-images${estimateImages.length ? '' : ' no-print'}`} aria-label="Изображения проекта в смете">
 
         {imageError ? <p className="estimate-image-error no-print" role="alert">{imageError}</p> : null}
-        {estimateImages.length ? <div className="estimate-images-grid">{estimateImages.map((image, index) => <figure key={image.id} className={estimateImageFullPage(image) ? 'is-full-page' : ''}><header className="estimate-image-header no-print"><strong>{image.caption || `Изображение ${index + 1}`}</strong><button type="button" className="estimate-image-delete" aria-label={`Удалить из сметы: ${image.caption || `изображение ${index + 1}`}`} onClick={() => removeImage(image.id)}><Trash2 size={17}/>Удалить из сметы</button></header><img src={image.data} alt={image.caption || `Изображение проекта ${index + 1}`} /><figcaption><span className="print-only">{image.caption || `Изображение ${index + 1}`}</span><input className="no-print" aria-label={`Подпись изображения ${index + 1}`} value={image.caption} maxLength={160} placeholder="Подпись к изображению" onChange={(event) => updateImage(image.id, { caption: event.target.value })} /></figcaption><label className="estimate-image-page-option no-print"><input type="checkbox" checked={estimateImageFullPage(image)} onChange={(event) => updateImage(image.id, { fullPage: event.target.checked })} />На отдельный лист</label><div className="estimate-image-actions no-print"><button type="button" aria-label={`Переместить изображение ${index + 1} влево`} disabled={index === 0} onClick={() => moveImage(index, -1)}><ArrowLeft /></button><button type="button" aria-label={`Переместить изображение ${index + 1} вправо`} disabled={index === estimateImages.length - 1} onClick={() => moveImage(index, 1)}><ArrowRight /></button></div></figure>)}</div> : <p className="estimate-images-empty no-print">Пока без дополнительных изображений.</p>}
+        {estimateImages.length ? <div className={estimateImages.some(estimateImageFullPage) ? "estimate-images-grid has-full-page" : "estimate-images-grid"}>{estimateImages.map((image, index) => <figure key={image.id} className={estimateImageFullPage(image) ? 'is-full-page' : ''}><header className="estimate-image-header no-print"><strong>{image.caption || `Изображение ${index + 1}`}</strong><button type="button" className="estimate-image-delete" aria-label={`Удалить из сметы: ${image.caption || `изображение ${index + 1}`}`} onClick={() => removeImage(image.id)}><Trash2 size={17}/>Удалить из сметы</button></header><img loading="eager" decoding="sync" src={image.data} alt={image.caption || `Изображение проекта ${index + 1}`} /><figcaption><span className="print-only">{image.caption || `Изображение ${index + 1}`}</span><input className="no-print" aria-label={`Подпись изображения ${index + 1}`} value={image.caption} maxLength={160} placeholder="Подпись к изображению" onChange={(event) => updateImage(image.id, { caption: event.target.value })} /></figcaption><label className="estimate-image-page-option no-print"><input type="checkbox" checked={estimateImageFullPage(image)} onChange={(event) => updateImage(image.id, { fullPage: event.target.checked })} />На отдельный лист</label><div className="estimate-image-actions no-print"><button type="button" aria-label={`Переместить изображение ${index + 1} влево`} disabled={index === 0} onClick={() => moveImage(index, -1)}><ArrowLeft /></button><button type="button" aria-label={`Переместить изображение ${index + 1} вправо`} disabled={index === estimateImages.length - 1} onClick={() => moveImage(index, 1)}><ArrowRight /></button></div></figure>)}</div> : <p className="estimate-images-empty no-print">Пока без дополнительных изображений.</p>}
       </section>
       {estimateFiles.length ? <section className="estimate-file-references" aria-label="Внутренние документы проекта"><h2>Внутренние документы · доступ сотрудникам</h2><p>Документы хранятся на сервере. Для открытия ссылки нужен вход во внутренние файлы.</p><ul>{estimateFiles.map(file => <li key={file.id}><FileThumbnail url={estimateFileUrl(file, resolveEftApiUrl())} mime={file.mime} name={file.name}/><a href={estimateFileUrl(file, resolveEftApiUrl())} target="_blank" rel="noreferrer">{file.name}</a><button type="button" className="icon-button no-print" aria-label={`Удалить файл ${file.name}`} onClick={() => removeFile(file.id)}><Trash2 size={16} /></button></li>)}</ul></section> : null}
       <section className="commercial-scope" aria-labelledby="commercial-scope-title">

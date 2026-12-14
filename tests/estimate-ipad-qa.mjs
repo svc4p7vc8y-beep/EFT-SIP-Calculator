@@ -1,0 +1,43 @@
+import {readFile,mkdir} from 'node:fs/promises';
+import {chromium,webkit,expect,devices} from '@playwright/test';
+const apple=process.env.EFT_WEBKIT==='1', engine=apple?webkit:chromium;
+await mkdir('tmp',{recursive:true});
+const browser=await engine.launch(apple?{}:{channel:'chrome',args:['--enable-unsafe-swiftshader']});
+const page=await browser.newPage({...devices['iPad Pro 11'], viewport:{width:834,height:1194},hasTouch:true,isMobile:true});
+const errors=[];const key=apple?'webkit':'chrome';
+page.on('pageerror',err=>errors.push(err.message));
+page.on('dialog',async d=>{errors.push(d.message());await d.dismiss()});
+page.setDefaultTimeout(30000);
+try{
+  await page.goto(process.env.EFT_QA_URL || 'http://127.0.0.1:5268/react.html',{timeout:45000,waitUntil:'domcontentloaded'});
+  const click=name=>page.getByRole('button',{name,exact:true}).click();
+  await page.locator('.plan-status-fullscreen').click();
+  await page.locator('.sidebar button').filter({hasText:'Смета'}).first().click();
+  await click('Создать 3D-вид');
+  const dialog=page.locator('.estimate-3d-dialog');
+  await dialog.locator('canvas').first().waitFor();
+  await dialog.getByText('Создать вид',{exact:true}).click();
+  const img=page.locator('.estimate-images figure img').first();
+  await expect(img).toBeVisible();
+  const jpeg=Buffer.from((await img.getAttribute('src')).split(',')[1],'base64');
+  expect(jpeg.length).toBeGreaterThan(8000);
+  await page.evaluate(()=>{window.print=()=>{
+    const img=document.querySelector('.estimate-images figure img');
+    document.body.dataset.ready=String(img.complete && img.naturalWidth>0);
+  };});
+  await click('Печать');
+  await click('Открыть печать / PDF');
+  await expect(page.locator('body')).toHaveAttribute('data-ready','true');
+  await page.emulateMedia({media:'print'});
+  await expect(img).toBeVisible();
+  expect((await img.boundingBox()).height).toBeGreaterThan(100);
+  if(!apple)await page.pdf({path:'tmp/paper454.pdf',format:'A4',printBackground:true});
+  await page.emulateMedia({media:'screen'});
+  const download=page.waitForEvent('download',{timeout:50000});
+  await page.locator('.estimate-download-pdf').click();
+  await (await download).saveAs('tmp/'+key+'454.pdf');
+  const pdf=await readFile('tmp/'+key+'454.pdf');
+  expect(pdf.includes(jpeg)).toBe(true);
+  expect(errors).toEqual([]);
+  console.log(key,'3D view ready for print and embedded unchanged in PDF');
+} finally { if(errors.length)console.log(errors.slice(0,4)); await browser.close(); }

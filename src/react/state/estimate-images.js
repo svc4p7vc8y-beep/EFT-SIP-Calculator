@@ -37,9 +37,9 @@ export async function prepareEstimateImage(file) {
     fallback.onerror = () => { URL.revokeObjectURL(objectUrl); reject(new Error('Не удалось открыть изображение.')); };
     fallback.src = objectUrl;
   });
+  const canvas = document.createElement('canvas');
   try {
     const scale = Math.min(1, 1600 / Math.max(image.width, image.height));
-    const canvas = document.createElement('canvas');
     canvas.width = Math.max(1, Math.round(image.width * scale));
     canvas.height = Math.max(1, Math.round(image.height * scale));
     const context = canvas.getContext('2d');
@@ -47,8 +47,11 @@ export async function prepareEstimateImage(file) {
     context.fillStyle = '#fff';
     context.fillRect(0, 0, canvas.width, canvas.height);
     context.drawImage(image, 0, 0, canvas.width, canvas.height);
-    return { id: crypto.randomUUID(), data: canvas.toDataURL('image/jpeg', .78), caption: file.name.replace(/\.[^.]+$/, '').slice(0, 160) };
+    const data = canvas.toDataURL('image/jpeg', .78);
+    if (!safeImage.test(data)) throw new Error('Не удалось сохранить снимок. Закройте лишние вкладки и повторите попытку.');
+    return { id: crypto.randomUUID(), data, caption: file.name.replace(/\.[^.]+$/, '').slice(0, 160) };
   } finally {
+    canvas.width = canvas.height = 0;
     image.close?.();
     if (objectUrl) URL.revokeObjectURL(objectUrl);
   }

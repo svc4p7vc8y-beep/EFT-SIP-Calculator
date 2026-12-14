@@ -126,7 +126,7 @@ export default memo(function ProductionHouse3D({report,project,selected=[],onSel
     const camera=new THREE.PerspectiveCamera(42,1,Math.max(.02,Math.min(.1,span/100)),span*30),controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.minDistance=.15;controls.maxDistance=span*8;
     // Manual placement matrices have not yet been propagated by the first render.
     // Project each member's bounds, so empty corners of the site don't shrink the preview.
-    const preview=el.closest('.eft-mobile-model');
+    const preview=el.closest('.eft-mobile-model, .estimate-3d-dialog');
     const axis=new THREE.Vector3(1,.85,1).normalize();
     const right=new THREE.Vector3().crossVectors(camera.up,axis).normalize();
     const up=new THREE.Vector3().crossVectors(axis,right);
