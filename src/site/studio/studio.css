@@ -11,19 +11,16 @@
     Arial,
     sans-serif;
 }
-.st-editor {
+.st-details {
   display: grid;
   grid-template-columns: minmax(0, 1fr) clamp(365px, 31vw, 510px);
-  height: clamp(540px, 82dvh, 800px);
+  min-height: clamp(510px, 68dvh, 690px);
   margin-top: 16px;
   border: 1px solid var(--line);
   border-radius: 18px;
   overflow: hidden;
-  scroll-margin-top: -50px;
+  scroll-margin-top: 16px;
   background: #26322b;
-}
-.st-editor:focus {
-  outline: none;
 }
 .st button,
 .st input {
@@ -84,15 +81,10 @@
   height: 14px;
 }
 .st-heading,
-.st-history,
-.st-tools,
 .st-options,
 .st-section,
-.st-object,
-.st-controls,
 .st-filters,
 .st-fields,
-.st-controls label,
 .st-options label,
 .st-totals div {
   display: flex;
@@ -103,7 +95,7 @@
   min-width: 0;
   min-height: 0;
   display: grid;
-  grid-template-rows: auto auto minmax(0, 1fr) auto auto;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
   background-color: #222e28;
   background-image:
     linear-gradient(#ccdfbe0b 1px, transparent 1px), linear-gradient(90deg, #ccdfbe0b 1px, transparent 1px);
@@ -128,72 +120,6 @@
   font-size: 12px;
   margin-top: 3px;
 }
-.st-history {
-  margin-left: auto;
-  gap: 4px;
-}
-.st-tools {
-  gap: 4px;
-  overflow-x: auto;
-  scrollbar-width: none;
-  min-width: 0;
-}
-.st-tools button {
-  padding: 7px 9px;
-}
-.st-tools button[aria-pressed='true'],
-.st-tabs button[aria-pressed='true'] {
-  background: var(--leaf);
-  color: var(--pine);
-  border-color: var(--pine);
-  box-shadow: none;
-}
-.st-board {
-  position: relative;
-  min-height: 0;
-  overflow: hidden;
-  isolation: isolate;
-  margin-block: 4px;
-  touch-action: none;
-}
-.st-canvas {
-  position: absolute;
-  inset: 0;
-  touch-action: none;
-  user-select: none;
-  cursor: crosshair;
-}
-.st-canvas svg,
-.st-thumb svg {
-  display: block;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-}
-.st-canvas.st-select {
-  cursor: default;
-}
-.st-canvas.st-pan {
-  cursor: grab;
-}
-.st-zoom {
-  position: absolute;
-  right: 0;
-  bottom: 6px;
-  display: grid;
-  gap: 3px;
-}
-.st-zoom button {
-  min-height: 34px;
-  background: #293b30f0;
-}
-.st-hint {
-  text-align: center;
-  font-size: 12px;
-  line-height: 1.35;
-  color: var(--dim);
-  min-height: 17px;
-}
 .st-error {
   color: #f7b381;
   font-weight: 700;
@@ -207,43 +133,6 @@
 .st-options label {
   cursor: pointer;
   gap: 5px;
-}
-.st .st-distance {
-  stroke: #c5612d;
-  stroke-width: 4;
-  stroke-dasharray: 8 4;
-}
-.st .st-dot,
-.st .st-measure circle {
-  fill: #d2773c;
-  stroke: #fff;
-  stroke-width: 2;
-}
-.st-hit {
-  stroke: transparent;
-  stroke-width: 13px;
-  pointer-events: stroke;
-  vector-effect: non-scaling-stroke;
-  cursor: grab;
-}
-.st-hit:hover,
-.st-hit.st-picked,
-.st-hit.st-ghost {
-  stroke: #e68639aa;
-  stroke-width: 9px;
-}
-.st .st-picked rect,
-.st .st-picked .fixture,
-.st .st-ghost rect {
-  stroke: #d67632;
-  stroke-width: 4;
-}
-.st .st-guide,
-.st-guide * {
-  pointer-events: none;
-}
-.st .st-ghost {
-  opacity: 0.7;
 }
 .st-side {
   border-left: 1px solid var(--line);
@@ -264,8 +153,7 @@
 .st-fields {
   gap: 9px;
 }
-.st-fields label,
-.st-controls label {
+.st-fields label {
   flex: 1;
   min-width: 0;
   color: var(--dim);
@@ -282,71 +170,6 @@
   justify-content: space-between;
   margin: clamp(8px, 1.5vh, 22px) 0 7px;
   font-size: 16px;
-}
-.st-section span {
-  font-size: 12px;
-  color: var(--dim);
-  max-width: 65%;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.st-object {
-  min-height: 40px;
-  margin-top: 8px;
-  justify-content: space-between;
-  font-size: 12px;
-}
-.st-controls {
-  min-width: 0;
-  flex: 1;
-  gap: 5px;
-}
-.st-controls > input {
-  font-size: 12px;
-  width: 40%;
-  flex: 0 1 40%;
-}
-.st-controls input[type='number'] {
-  padding-inline: 4px;
-  min-width: 0;
-}
-.st-controls label {
-  white-space: nowrap;
-}
-.st-controls label {
-  flex-direction: column;
-  gap: 2px;
-  align-items: start;
-  font-size: 10px;
-}
-.st-controls label input {
-  width: 100%;
-  font-size: 13px;
-}
-.st-controls span {
-  white-space: nowrap;
-}
-.st-palette {
-  position: absolute;
-  inset: 0;
-  background: #303e34;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  display: flex;
-  flex-wrap: wrap;
-  align-content: start;
-  gap: 5px;
-  overflow: auto;
-  padding: 10px;
-  z-index: 2;
-}
-.st-palette b {
-  flex: 0 0 100%;
-}
-.st .st-palette button {
-  font-size: 11px;
-  padding: 4px 6px;
 }
 .st-quote {
   background: var(--pine);
@@ -476,12 +299,6 @@
   background: #cce5ac;
   color: #17261b;
 }
-.st-source {
-  font-size: 12px;
-  color: #c3d9ad;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
 .st-carousel {
   display: grid;
   grid-template-columns: 24px minmax(0, 1fr) 24px;
@@ -503,7 +320,7 @@
   position: absolute;
   top: 0;
   bottom: 0;
-  width: 33px;
+  width: 100%;
 }
 .st-carousel > button:hover:enabled,
 .st-carousel > button:focus-visible {
@@ -604,16 +421,18 @@
 .st-carousel > button {
   position: relative;
 }
-.st-carousel > button::before {
-  width: calc(100% + 12px);
+.st-carousel > button:first-child::before {
+  left: 0;
+  width: calc(100% + 6px);
+}
+.st-carousel > button:last-child::before {
+  right: 0;
+  width: calc(100% + 6px);
 }
 .st-carousel > button:enabled:hover:not([aria-pressed='true']) {
   background: #b6cd98;
   color: #18251c;
   box-shadow: 0 0 20px #b6cd9840;
-}
-.st-tabs {
-  display: none;
 }
 @media (min-width: 901px) and (max-height: 820px) {
   .st-side {
@@ -631,10 +450,7 @@
   .st-quote th {
     padding: 3px 0;
   }
-  .st-object {
-    min-height: 30px;
-    margin-top: 6px;
-  }
+
   .st-totals b {
     font-size: 19px;
   }
@@ -662,13 +478,6 @@
 }
 
 @media (max-width: 1200px) {
-  .st-tools button {
-    flex: 1;
-    padding: 8px 6px;
-  }
-  .st-tools button span {
-    display: none;
-  }
   .st-library .st-track > button {
     flex-basis: calc((100% - 36px) / 4);
   }
@@ -703,11 +512,11 @@
     flex-basis: calc((100% - 24px) / 3);
     height: 220px;
   }
-  .st-editor {
+  .st-details {
     scroll-margin-top: 0;
     height: auto;
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: clamp(420px, 58dvh, 660px) auto auto;
+    grid-template-rows: clamp(380px, 55dvh, 580px) auto;
   }
   .st-stage {
     padding: 12px;
@@ -721,25 +530,11 @@
   .st-heading small {
     font-size: 11px;
   }
-  .st-tabs {
-    display: flex;
-    gap: 6px;
-    padding: 6px 12px;
-    background: #1e2a22;
-  }
-  .st-tabs button {
-    flex: 1;
-    min-height: 38px;
-  }
   .st-side {
     padding: 12px;
     display: block;
     border: none;
     overflow: visible;
-  }
-  .st-side[data-tab='rooms'] .st-quote,
-  .st-side[data-tab='price'] .st-settings {
-    display: none;
   }
   .st-quote {
     padding: 14px;
@@ -748,23 +543,15 @@
     font-size: 12px;
   }
   .st-settings {
-    min-height: 205px;
+    margin-bottom: 12px;
   }
-  .st-fields input,
-  .st-controls input[type='number'] {
+  .st-fields input {
     font-size: 16px;
   }
   .st-options {
     gap: 10px;
     font-size: 11px;
     flex-wrap: wrap;
-  }
-  .st-hint {
-    font-size: 11px;
-  }
-  .st-tools button {
-    padding: 10px 3px;
-    min-width: 30px;
   }
 }
 @media (max-width: 680px) {
@@ -790,8 +577,7 @@
   .st-filters {
     gap: 4px;
     margin-bottom: 12px;
-    flex-wrap: nowrap;
-    overflow-x: auto;
+    flex-wrap: wrap;
     scrollbar-width: none;
   }
   .st-filters b {
@@ -821,16 +607,9 @@
   .st-edit {
     grid-column: 1/-1;
   }
-  .st-editor {
+  .st-details {
     margin-inline: -10px;
     scroll-margin-top: 0;
-  }
-  .st-history button,
-  .st-zoom button {
-    padding: 6px;
-  }
-  .st-zoom {
-    right: 0;
   }
   .st-stage {
     padding: 8px;
@@ -856,9 +635,6 @@
   .st-fields label {
     font-size: 11px;
   }
-  .st-controls > input {
-    max-width: 38%;
-  }
 }
 @media (max-width: 380px) {
   .st-filters button {
@@ -874,4 +650,149 @@
   .st-options {
     font-size: 10px;
   }
+}
+
+.st-thumb svg,
+.st-sheet,
+.st-sheet svg,
+.st-picture img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.st-thumb svg text {
+  display: none;
+}
+.st-picture {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  margin-block: 12px;
+}
+.st-picture > * {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.st-picture[data-hidden~='names'] :is(.st-label, .st-area, .st-deck-label),
+.st-picture[data-hidden~='furniture'] .furniture-item,
+.st-picture[data-hidden~='terrace'] [data-deck='terrace'],
+.st-picture[data-hidden~='porch'] [data-deck='porch'] {
+  display: none;
+}
+.st-views {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.st-views button {
+  min-height: 36px;
+  border-radius: 20px;
+  padding: 7px 14px;
+}
+.st-views button[aria-pressed='true'] {
+  color: var(--pine);
+  background: var(--leaf);
+}
+.st-caption {
+  text-align: center;
+}
+.st-options {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+.st-options label {
+  min-height: 36px;
+}
+.st-options input[type='checkbox'] {
+  appearance: auto;
+  width: 16px;
+  height: 16px;
+  cursor: pointer;
+}
+.st-metrics {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: space-between;
+  margin-top: 12px;
+  color: var(--dim);
+  font-size: 13px;
+}
+.st-metrics b {
+  color: #daf2be;
+  font-size: 17px;
+}
+.st-settings .st-section {
+  margin: 0 0 12px;
+}
+.st-settings .st-section button {
+  border-radius: 18px;
+}
+.st-fields input {
+  min-height: 40px;
+}
+.st-request {
+  grid-column: span 2;
+}
+.st-quote {
+  min-width: 0;
+}
+.st-side {
+  justify-content: start;
+  gap: 18px;
+}
+.st-error {
+  font-size: 12px;
+  line-height: 1.4;
+  margin: 8px 0;
+}
+.st-library .st-track button .st-thumb {
+  pointer-events: none;
+}
+@media (max-width: 680px) {
+  .st-views button {
+    flex-grow: 1;
+    font-size: 11px;
+    padding: 5px 6px;
+  }
+  .st-options {
+    column-gap: 10px;
+  }
+  .st-details {
+    margin-inline: 0;
+  }
+  .st-settings .st-section {
+    font-size: 15px;
+  }
+  .st-quote table {
+    white-space: normal;
+  }
+  .st-quote td {
+    white-space: nowrap;
+  }
+  .st-fields {
+    gap: 6px;
+  }
+}
+.st-heading .st-magnify {
+  margin-left: auto;
+  border-radius: 50%;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+}
+.st-picture.st-large {
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #90a686 transparent;
+}
+.st-picture.st-large .st-sheet {
+  width: 200%;
+  height: 200%;
+}
+.st-heading strong {
+  white-space: normal;
+  line-height: 1.15;
 }

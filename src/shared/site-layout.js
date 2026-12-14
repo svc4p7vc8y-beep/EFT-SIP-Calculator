@@ -69,6 +69,15 @@ export function importSiteLayout(project, brief) {
     brief.project?.floors !== 1
   )
     invalid();
+  // Only the two extra collections use variable-width windows. Keep the existing
+  // 1200 x 1200 restriction for catalog and legacy submissions.
+  const { projectId, number } = brief.siteLayout;
+  const collection = Number.isInteger(number) && (
+    (number >= 61 && number <= 90 && projectId === 'selection-' + number) ||
+    (((number >= 1 && number <= 25) || (number >= 49 && number <= 60)) && projectId === 'sketch-' + number)
+  );
+  // Wall coordinates round independently to mm at both ends of a window.
+  const windowWidths = collection ? [680, 1100, 1250, 1450, 1500, 1650, 2050, 2100, 2250] : [];
   const ids = new Set();
   const pair = (a) =>
     Array.isArray(a) && a.length === 2 && a.every((v) => Number.isInteger(v) && v >= 0 && v <= 20000);
@@ -80,7 +89,7 @@ export function importSiteLayout(project, brief) {
     } else if (
       !['entrance', 'interior', 'window'].includes(el.type) ||
       typeof el.wallId !== 'string' ||
-      (el.type === 'window' && (el.width !== 1200 || el.height !== 1200))
+      (el.type === 'window' && (el.height !== 1200 || (el.width !== 1200 && !windowWidths.some(w => Math.abs(w - el.width) <= 1))))
     )
       invalid();
   }

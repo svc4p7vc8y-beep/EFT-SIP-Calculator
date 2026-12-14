@@ -18,6 +18,7 @@ export function createDrawing(makeNode) {
   function deckGraphic(d, i, small) {
     const g = node('g', { class: 'st-platform' });
     tag(g, 'deck', i);
+    g.setAttribute('data-deck', d.kind);
     g.append(node('rect', { x: d.x * 100, y: d.y * 100, width: d.w * 100, height: d.h * 100, rx: 3 }));
     const vertical = ['left', 'right'].includes(d.side);
     for (let k = 0.16; k < (vertical ? d.w : d.h); k += 0.16) {

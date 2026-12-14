@@ -5,6 +5,7 @@ export function layoutInquiry(request, house, editedPlan, consent) {
   const plan = editedPlan || approved[house?.id];
   if (!plan) return request;
   if (!consent) throw new Error('Подтвердите согласие на передачу данных.');
+  if (plan.diagram) return request; // Desired dimensions are in the comment, without a fictitious SIP shell.
   const { values, extended, elements } = quoteInput(plan);
   const scope = ['Сваи и обвязка', 'SIP-пол', 'SIP-стены', 'SIP-потолок', 'Кровля'];
   if (elements.some((el) => el.type === 'partition')) scope.push('Перегородки');
