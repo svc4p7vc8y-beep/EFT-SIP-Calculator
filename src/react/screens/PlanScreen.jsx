@@ -6,7 +6,7 @@ import { ChoiceRenderer } from '../components/ui.jsx';
 import { navIcons, toolIcons } from '../components/ProjectIcons.jsx';
 import '../styles/plan-estimate-dialog.css';
 import {formatSavedAt} from '../utils/saved-at.js';
-import {tabletPaneWidths} from '../planner/pane-layout.js';
+import {DesktopPlanViews, useDesktopViews} from '../components/DesktopPlanViews.jsx';
 import Production3DWarnings from './Production3DWarnings.jsx';
 import {repeatedWindowOpening,addRepeatedWindow} from '../state/repeat-window.js';
 import {bindingPackageWidthMm} from '../calculations/foundation-reference.js';
@@ -1423,7 +1423,14 @@ function PlanCanvas({
   const pendingTapRef=useRef(null);
   useLayoutEffect(()=>{
     const svg=svgRef.current;if(!svg)return;
-    const measure=()=>{const r=svg.getBoundingClientRect();const next=adaptivePlanView(r.width,r.height,window.matchMedia('(max-width:700px)').matches);setView(old=>Math.abs(old.width-next.width)<.5&&Math.abs(old.height-next.height)<.5?old:next);};
+    const measure=()=>{
+      const {width,height}=svg.getBoundingClientRect();
+      if(!width||!height)return;
+      const adaptive=window.matchMedia('(max-width:700px)').matches ||
+        (svg.closest('.planner-shell[data-desktop]') && width/height<VIEW.width/VIEW.height);
+      const next=adaptivePlanView(width,height,adaptive);
+      setView(old=>Math.abs(old.width-next.width)<.5&&Math.abs(old.height-next.height)<.5?old:next);
+    };
     const observer=new ResizeObserver(measure);observer.observe(svg);measure();
     window.addEventListener('resize',measure);
     return()=>{observer.disconnect();window.removeEventListener('resize',measure);};
@@ -5339,6 +5346,7 @@ export default function PlanScreen({ openSections, onNavigate, planCommand, onPl
     setSplitViews(views);
   };
   const revealCompanion=(id,anchor='plan')=>{
+    if(!isPhone){desktop.show(id);return;}
     if(!pair){setFloatingModel(false);setShowFullscreenInspector(true);return;}
     if(!pair.includes(id))choosePair(pair.map(v=>v===anchor?v:id));
   };
@@ -5350,15 +5358,12 @@ export default function PlanScreen({ openSections, onNavigate, planCommand, onPl
   const handle3DSelection=selection=>{if(selection.refresh){setSceneSelection(previous=>previous?.id===selection.id?selection:previous);return;}setSceneSelection(selection);setInspectorTab('element');
     if(mobileDesk&&!pair) choosePair(['model','parameters']);
     else revealCompanion('parameters','model');};
-  const [plan3DSize,setPlan3DSize]=useState('small');
   const [plan3DMode,setPlan3DMode]=useState('3d');
   const [plan3DPreferences,setPlan3DPreferences]=useState(null);
   const plan3DCameraRef=useRef(null);
-  const [showPlan3D,setShowPlan3D]=useState(true);
-  const [plan3DPlacement,setPlan3DPlacement]=useState('dock');
-  const [inspectorWidth,setInspectorWidth]=useState(()=>{try{return Math.min(620,Math.max(280,Number(localStorage.getItem('eft-plan-inspector-width'))||360));}catch{return 360;}});
-  const [modelWidth,setModelWidth]=useState(()=>{try{return Math.min(620,Math.max(240,Number(localStorage.getItem('eft-plan-3d-width'))||340));}catch{return 340;}});
-  const planHeaderRootRef=useRef(null),plannerShellRef=useRef(null),paneResizeRef=useRef(null);
+  const planHeaderRootRef=useRef(null),plannerShellRef=useRef(null);
+  const desktop=useDesktopViews(plannerShellRef,!isPhone && viewMode==='plan',isPlanFullscreen);
+  const planVisible=isPhone||desktop.visible.includes('plan');
   useLayoutEffect(()=>{
     const root=planHeaderRootRef.current,header=root?.querySelector(':scope > .screen-header');
     if(!root||!header)return;
@@ -5366,36 +5371,6 @@ export default function PlanScreen({ openSections, onNavigate, planCommand, onPl
     const observer=new ResizeObserver(measure);observer.observe(header);measure();
     return ()=>observer.disconnect();
   },[mobilePlanEditing]);
-  const startPaneResize=(event,side)=>{
-    if(event.pointerType==='mouse'&&event.button!==0)return;
-    event.preventDefault();event.stopPropagation();
-    const shell=plannerShellRef.current;
-    const model=shell?.querySelector('.plan-3d-pane')?.getBoundingClientRect().width||0;
-    const inspector=shell?.querySelector('.planner-inspector')?.getBoundingClientRect().width||0;
-    paneResizeRef.current={side,x:event.clientX,width:side==='inspector'?inspector:model,model,inspector};
-    // Freeze the visible widths before dragging; stored desktop widths can be larger.
-    if(shell?.matches('.three-pane')&&window.matchMedia('(min-width:701px) and (pointer:coarse)').matches){
-      setModelWidth(model);if(inspector)setInspectorWidth(inspector);
-    }
-    event.currentTarget.setPointerCapture(event.pointerId);
-  };
-  const movePaneResize=event=>{
-    const drag=paneResizeRef.current;if(!drag)return;
-    event.preventDefault();
-    const shell=plannerShellRef.current,shellWidth=shell?.clientWidth||1200,delta=event.clientX-drag.x;
-    const tablet=window.matchMedia('(min-width:701px) and (pointer:coarse)').matches;
-    const sideBySide=tablet||window.matchMedia('(min-width:1401px)').matches;
-    const split=plan3DPlacement==='split'&&sideBySide;
-    const inspectorVisible=!shell?.classList.contains('inspector-collapsed');
-    const minimum=tablet?(drag.side==='inspector'?150:120):(drag.side==='inspector'?280:240);
-    const limit=tablet
-      ?shellWidth-58-140-(split?8:0)-(inspectorVisible?8:0)-(drag.side==='inspector'?(split?drag.model:0):(inspectorVisible?drag.inspector:0))
-      :drag.side==='inspector'?shellWidth-100-(split?drag.model+8:0)-320:shellWidth-100-(inspectorVisible?drag.inspector:0)-320-16;
-    const value=Math.round(Math.max(minimum,Math.min(Math.max(minimum,limit),drag.width+(drag.side==='inspector'?-delta:delta))));
-    if(drag.side==='inspector')setInspectorWidth(value);else setModelWidth(value);
-  };
-  const finishPaneResize=()=>{paneResizeRef.current=null;};
-  useEffect(()=>{try{localStorage.setItem('eft-plan-inspector-width',String(inspectorWidth));localStorage.setItem('eft-plan-3d-width',String(modelWidth));}catch{/* Layout remains usable without local storage. */}},[inspectorWidth,modelWidth]);
   const [inspectorTab,setInspectorTab]=useState('house');
   const [parameterSection, setParameterSection] = useState('');
   const [parameterNavigationKey, setParameterNavigationKey] = useState(0);
@@ -5407,15 +5382,7 @@ export default function PlanScreen({ openSections, onNavigate, planCommand, onPl
   const [directEstimatePrint,setDirectEstimatePrint]=useState(false);
   const finishEstimatePrint=useCallback(()=>setDirectEstimatePrint(false),[]);
   const [showFullscreenInspector,setShowFullscreenInspector]=useState(()=>window.innerWidth>700);
-  const [tabletShellWidth,setTabletShellWidth]=useState(0);
-  useLayoutEffect(()=>{
-    const shell=plannerShellRef.current;if(!shell)return;
-    const media=window.matchMedia('(min-width:701px) and (pointer:coarse)');
-    const measure=()=>setTabletShellWidth(media.matches?shell.clientWidth:0);
-    const observer=new ResizeObserver(measure);observer.observe(shell);media.addEventListener('change',measure);measure();
-    return()=>{observer.disconnect();media.removeEventListener('change',measure);};
-  },[viewMode,isPlanFullscreen,mobilePlanEditing]);
-  const tabletWidths=tabletShellWidth?tabletPaneWidths(tabletShellWidth,modelWidth,inspectorWidth,plan3DPlacement==='split'&&showPlan3D,showFullscreenInspector):null;
+  const inspectorVisible=isPhone?showFullscreenInspector:desktop.visible.includes('parameters');
 
   const [bindingSetupOpen, setBindingSetupOpen] = useState(false);
   const [foundationDraft, setFoundationDraft] = useState(() => ({
@@ -6142,6 +6109,7 @@ export default function PlanScreen({ openSections, onNavigate, planCommand, onPl
         redo();
         return;
       }
+      if (!planVisible && event.key !== "Escape") return;
       if (keyboardCommand === "select") {
         event.preventDefault();
         setPolygonDraft([]);
@@ -6275,7 +6243,7 @@ export default function PlanScreen({ openSections, onNavigate, planCommand, onPl
     };
     window.addEventListener("keydown", keydown);
     return () => window.removeEventListener("keydown", keydown);
-  }, [quickEstimateOpen, selected, commitPlan, commit, projectCalculation, commitFloorOpening, floorOpening, undo, redo, isPlanFullscreen, project.settings.productionCutting.roofEditor, project.settings.productionCutting.roofSupports]);
+  }, [quickEstimateOpen, planVisible, selected, commitPlan, commit, projectCalculation, commitFloorOpening, floorOpening, undo, redo, isPlanFullscreen, project.settings.productionCutting.roofEditor, project.settings.productionCutting.roofSupports]);
   const toolHint =
     tool === "railing" ? "Проведите ограждение между опорами на террасе, крыльце или ступенях. Поручень цельный; промежуточные стойки добавятся автоматически." : tool === "select"
       ? "Сначала выберите элемент, затем перетаскивайте его или ручки. Пробел — «Выбор», Ctrl+Z — отмена."
@@ -6688,11 +6656,15 @@ export default function PlanScreen({ openSections, onNavigate, planCommand, onPl
           </> : null}
         </div>
         <div className="plan-price-cards" aria-label="Стоимость проекта на плане" aria-live="polite">{[["Материалы",projectCalculation.totals.materials],["Работы",projectCalculation.totals.labor],["Итого",projectCalculation.totals.total],["Изменённая цена",planAdjustedTotal]].map(([label,value])=><div key={label}><span>{label}</span><strong>{formatMoney(value)}</strong></div>)}{!(isPhone&&isPlanFullscreen)?<button type="button" className="plan-quick-estimate" aria-label="Посмотреть смету поверх плана" title="Посмотреть смету" onClick={()=>setQuickEstimateOpen(true)}><EstimateIcon size={20}/></button>:null}</div>
+        {!isPhone && <DesktopPlanViews visible={desktop.visible} toggle={desktop.toggle}/>}
         <button type="button" className="plan-status-fullscreen" aria-label={isPlanFullscreen ? 'Свернуть план' : 'План во весь экран'} aria-pressed={isPlanFullscreen} onClick={() => { if (!isPlanFullscreen && window.innerWidth <= 760) setShowFullscreenInspector(false); setIsPlanFullscreen((value) => !value); }}>{isPlanFullscreen ? <Minimize2 /> : <Maximize2 />}<span>{isPlanFullscreen ? 'Свернуть' : 'Во весь экран'}</span></button>
 
       </div>
       {isPhone&&mobileToolLabel?<div key={mobileToolLabel.id} className="mobile-plan-tool-label" role="status">{mobileToolLabel.text}</div>:null}
-      <div ref={plannerShellRef} data-dual={pair?'yes':undefined} style={{'--plan-inspector-width':`${tabletWidths?.inspector||inspectorWidth}px`,'--plan-model-width':`${tabletWidths?.model||modelWidth}px`}} className={`planner-shell${plan3DPlacement==='split'&&showPlan3D&&!isPhone?' three-pane':''}${isPlanFullscreen ? " is-fullscreen" : ""}${!showFullscreenInspector ? " inspector-collapsed" : ""}`}>
+      <div ref={plannerShellRef} data-dual={pair?'yes':undefined}
+        data-desktop={isPhone?undefined:'yes'} data-plan-hidden={planVisible?undefined:'yes'}
+        style={isPhone?undefined:desktop.style}
+        className={`planner-shell${isPlanFullscreen ? " is-fullscreen" : ""}${!inspectorVisible ? " inspector-collapsed" : ""}`}>
         <aside className="planner-tools" data-pane={positionOf('plan')}>
           {TOOLS.filter(([id]) => id === "select").map(([id, label, Icon]) => (
             <div className="planner-tools-fixed" key={id}>
@@ -6773,7 +6745,6 @@ export default function PlanScreen({ openSections, onNavigate, planCommand, onPl
               cameraRef={plan3DCameraRef} onSelectElement={handle3DSelection}/>}
           </Suspense>
         </PlanMobileModel>}
-        {plan3DPlacement==='split'&&showPlan3D&&!isPhone?<><aside className="plan-3d-pane" aria-label="Откреплённый 3D вид"><div className="plan-3d-pane-head"><strong>Дом в 3D</strong><div><button type="button" onClick={()=>setPlan3DPlacement('dock')}>Вернуть вправо</button><button type="button" onClick={()=>{setShowPlan3D(false);setPlan3DPlacement('dock');}}>Скрыть</button></div></div><Suspense fallback={<p role="status">Загружаю 3D…</p>}>{frameWall===null&&!isPhone?<PlanFullscreen3D project={project} calculation={projectCalculation} view={plan3DMode} onViewChange={setPlan3DMode} viewerPreferences={plan3DPreferences} onViewerPreferencesChange={setPlan3DPreferences} cameraRef={plan3DCameraRef} onSelectElement={handle3DSelection}/>:<p className="plan-3d-loading">3D приостановлен на время работы с развёрткой.</p>}</Suspense></aside><div className="plan-pane-resizer model-resizer" role="separator" tabIndex={0} aria-label="Изменить ширину 3D вида" aria-orientation="vertical" onPointerDown={event=>startPaneResize(event,'model')} onPointerMove={movePaneResize} onPointerUp={finishPaneResize} onPointerCancel={finishPaneResize} onLostPointerCapture={finishPaneResize} onKeyDown={event=>{if(event.key==='ArrowLeft'||event.key==='ArrowRight'){event.preventDefault();setModelWidth(value=>Math.max(240,value+(event.key==='ArrowRight'?20:-20)));}}}/></>:null}
         <div className="planner-canvas" data-pane={positionOf("plan")} ref={plannerCanvasRef}>
           <div className="plan-canvas-toolbars" ref={planToolbarsRef}>
           {pair&&<button type="button" className="eft-split-logo" aria-label="Вернуться к плану" aria-pressed
@@ -6824,7 +6795,7 @@ export default function PlanScreen({ openSections, onNavigate, planCommand, onPl
             </button>
             </div>
             <div className="canvas-view-actions">
-            <button title={showFullscreenInspector?'Скрыть параметры':'Показать параметры'} aria-label={showFullscreenInspector?'Скрыть параметры':'Показать параметры'} onClick={()=>{if(pair)revealCompanion("parameters");else {setFloatingModel(false);setShowFullscreenInspector(v=>!v);}}}><ListTree/></button>
+            {isPhone&&<button title={showFullscreenInspector?'Скрыть параметры':'Показать параметры'} aria-label={showFullscreenInspector?'Скрыть параметры':'Показать параметры'} onClick={()=>{if(pair)revealCompanion("parameters");else {setFloatingModel(false);setShowFullscreenInspector(v=>!v);}}}><ListTree/></button>}
             <button
               title={isPlanFullscreen ? "Свернуть поле плана" : "Развернуть поле плана на весь экран"}
               aria-label={isPlanFullscreen ? "Свернуть поле плана" : "Развернуть поле плана на весь экран"}
@@ -6896,29 +6867,27 @@ export default function PlanScreen({ openSections, onNavigate, planCommand, onPl
                 : toolHint}
           </div>
         </div>
-        <div className="plan-pane-resizer inspector-resizer" role="separator" tabIndex={0} aria-label="Изменить ширину панели параметров" aria-orientation="vertical" onPointerDown={event=>startPaneResize(event,'inspector')} onPointerMove={movePaneResize} onPointerUp={finishPaneResize} onPointerCancel={finishPaneResize} onLostPointerCapture={finishPaneResize} onKeyDown={event=>{if(event.key==='ArrowLeft'||event.key==='ArrowRight'){event.preventDefault();setInspectorWidth(value=>Math.max(280,value+(event.key==='ArrowLeft'?20:-20)));}}}/>
+        {!isPhone && desktop.visible.includes('model') && <aside className="plan-3d-pane" aria-label="Дом в 3D">
+          <Suspense fallback={<p role="status">Загружаю 3D…</p>}>
+            {frameWall===null ? <PlanFullscreen3D project={project} calculation={projectCalculation}
+              view={plan3DMode} onViewChange={setPlan3DMode} viewerPreferences={plan3DPreferences}
+              onViewerPreferencesChange={setPlan3DPreferences} cameraRef={plan3DCameraRef}
+              onSelectElement={handle3DSelection}/> :
+              <p className="plan-3d-loading">3D приостановлен на время работы с развёрткой.</p>}
+          </Suspense>
+        </aside>}
+        {!isPhone && desktop.visible.includes('estimate') && <aside className="desktop-plan-estimate" aria-label="Смета проекта">
+          <Suspense fallback={<p role="status">Загружаю смету…</p>}>
+            <PlanEstimateDialog inline project={project} calculation={projectCalculation}/>
+          </Suspense>
+        </aside>}
+        {!isPhone && desktop.dividers}
         <aside className="planner-inspector" data-pane={positionOf("parameters")} ref={inspectorRef}>
           <div className="plan-right-tabs" style={{gridTemplateColumns:"30px minmax(0,1fr) minmax(0,1fr)"}} role="group" aria-label="Настройки справа">
             <button type="button" style={{flex:'0 0 30px',padding:0}} aria-label="Свернуть все разделы параметров" title="Свернуть все разделы" onClick={()=>{openParameterSection('');inspectorRef.current?.querySelectorAll('details[open]').forEach(section=>{section.open=false;});if(inspectorRef.current)inspectorRef.current.scrollTop=0;}}><ChevronsUp size={16}/></button>
             <button type="button" aria-pressed={inspectorTab === 'house'} onClick={() => setInspectorTab('house')}>Параметры дома</button>
             <button type="button" aria-pressed={inspectorTab === 'element'} onClick={() => setInspectorTab('element')}>Конструкция / элемент</button>
           </div>
-          {plan3DPlacement==='dock'?<div className="plan-right-3d" aria-label="3D и параметры дома">
-            <div className="plan-right-3d-heading">
-              <div><strong>Дом в 3D</strong><small>Текущий проект · изменения отображаются здесь</small></div>
-              <div className="plan-right-3d-actions">
-                <button type="button" onClick={() => {setPlan3DSize('large');setPlan3DPlacement('split');}} disabled={!showPlan3D}>Открепить</button>
-                <button type="button" onClick={() => setShowPlan3D((value) => !value)}>{showPlan3D ? 'Скрыть' : 'Показать'}</button>
-              </div>
-            </div>
-            {showPlan3D ? <div className={`plan-right-3d-view size-${plan3DSize}`}>
-              <Suspense fallback={<p role="status" className="plan-3d-loading">Загружаю 3D…</p>}>{frameWall===null&&!isPhone?<PlanFullscreen3D project={project} calculation={projectCalculation} view={plan3DMode} onViewChange={setPlan3DMode} viewerPreferences={plan3DPreferences} onViewerPreferencesChange={setPlan3DPreferences} cameraRef={plan3DCameraRef} onSelectElement={handle3DSelection}/>:<p className="plan-3d-loading">3D приостановлен на время работы с развёрткой.</p>}</Suspense>
-            </div> : <p className="plan-right-3d-placeholder">3D-вид скрыт.</p>}
-            {showPlan3D ? <div className="plan-right-3d-sizes" role="group" aria-label="Размер 3D-вида">
-              {[['small','Малый'],['medium','Средний'],['large','Большой']].map(([size,label]) => <button key={size} type="button" aria-pressed={plan3DSize === size} onClick={() => setPlan3DSize(size)}>{label}</button>)}
-            </div> : null}
-          </div>:null}
-
           <ChoiceRenderer.Provider value={ParameterChoices}>
           <div className="planner-inspector-detail" hidden={inspectorTab !== 'house'}>
             <div className="plan-right-house">

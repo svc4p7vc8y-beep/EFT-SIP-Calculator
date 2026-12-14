@@ -1,0 +1,112 @@
+@media screen and (min-width:701px) {
+  .plan-screen-v2 > .plan-status-bar:has(.desktop-view-picker) {
+    display:flex; flex-wrap:nowrap; height:62px; box-sizing:border-box; gap:8px;
+    min-width:0; padding:6px 8px; background:var(--panel,#fff);
+  }
+  .desktop-view-picker {
+    display:flex; flex:none; gap:3px; padding:3px; border-radius:11px;
+    background:var(--surface,#f6f9f4); border:1px solid var(--line,#d1dfcd);
+  }
+  .desktop-view-picker button {
+    display:flex; align-items:center; justify-content:center; gap:5px; font:inherit;
+    font-weight:650; font-size:12px; cursor:pointer; padding:0 10px; height:38px;
+    background:transparent; color:var(--muted,#54665b); border:1px solid transparent; border-radius:8px;
+  }
+  .desktop-view-picker button:hover { border-color:#92b385 }
+  .desktop-view-picker button[aria-pressed=true] {
+    background:#e2f1d9; border-color:#8bb572; color:#24551f;
+  }
+  .desktop-view-picker button:disabled { opacity:1; cursor:default }
+  .desktop-view-picker svg { width:20px; height:20px }
+  .plan-status-bar:has(.desktop-view-picker) .plan-price-cards { flex:0 1 auto; scrollbar-width:none; max-height:50px }
+  .plan-status-bar:has(.desktop-view-picker) .plan-status-floor-switcher { margin-right:auto }
+  .plan-status-bar:has(.desktop-view-picker) .desktop-view-picker { margin-left:auto }
+  .plan-status-bar:has(.desktop-view-picker) .plan-status-fullscreen { flex:none; min-height:40px }
+
+  /* Keep the status row accessible even when the drawing itself is switched off. */
+  :is(#root,.mobile-fullscreen-host) .plan-screen-v2 .planner-shell[data-desktop] {
+    display:grid!important; grid-template-columns:var(--desktop-columns)!important;
+    grid-template-rows:minmax(0,1fr)!important; gap:0; min-width:0; overflow:hidden;
+  }
+  .plan-screen-v2 .planner-shell[data-desktop].is-fullscreen {
+    top:62px; height:calc(100dvh - 62px); box-sizing:border-box;
+  }
+  .plan-screen-v2 .planner-shell[data-desktop] > :is(.planner-canvas,.planner-tools,.planner-inspector,.plan-3d-pane,.desktop-plan-estimate,.desktop-divider) {
+    grid-row:1; min-height:0; min-width:0; box-sizing:border-box; padding-top:0;
+  }
+  .plan-screen-v2 .planner-shell[data-desktop] > .planner-canvas { grid-column:var(--column-plan) }
+  .plan-screen-v2 .planner-shell[data-desktop] > .plan-3d-pane { grid-column:var(--column-model); padding:6px }
+  .plan-screen-v2 .planner-shell[data-desktop] > .planner-inspector { grid-column:var(--column-parameters) }
+  .plan-screen-v2 .planner-shell[data-desktop].inspector-collapsed > .planner-inspector,
+  .plan-screen-v2 .planner-shell[data-desktop][data-plan-hidden] > :is(.planner-canvas,.planner-tools) { display:none!important }
+  .planner-shell[data-desktop] > .desktop-divider { z-index:12; touch-action:none; user-select:none }
+  .planner-shell[data-desktop] > .desktop-divider::before { content:''; position:absolute; inset:0 -4px; touch-action:none }
+  .plan-screen-v2 .planner-shell[data-desktop] > .planner-tools {
+    grid-column:1; width:100%; padding:6px 4px; display:flex; flex-direction:column;
+  }
+  .planner-shell[data-desktop] .planner-tools-fixed { padding:0; background:transparent; border:0 }
+  .planner-shell[data-desktop] .planner-tools button {
+    width:100%; min-width:0; padding:2px; min-height:44px; margin:0 0 3px; justify-content:center;
+  }
+  .planner-shell[data-desktop] .planner-tools button span { display:none }
+  .planner-shell[data-desktop] .planner-tools button svg { width:30px; height:30px; flex:none }
+  .planner-shell[data-desktop] .planner-tools-delete button { background:#fff3ee; color:#aa412f }
+  .planner-shell[data-desktop] .planner-tools-fixed button { margin:0 }
+  .plan-screen-v2 .planner-shell[data-desktop] > .plan-3d-pane {
+    display:flex; flex-direction:column; overflow:auto;
+  }
+  .planner-shell[data-desktop] .plan-3d-pane > .plan-3d-view-switch { flex:none; gap:4px }
+  .planner-shell[data-desktop] .plan-3d-pane .production-3d-toolbar { flex:none; padding:2px 0 }
+  .planner-shell[data-desktop] .plan-3d-pane .material-scope-toolbar { flex:none; padding:0; gap:5px }
+  .planner-shell[data-desktop] .material-scope-toolbar button {
+    background:var(--surface,#f6f9f4); border:1px solid var(--line,#d1dfcd); border-radius:6px;
+    color:var(--green-dark); font-size:11px; cursor:pointer;
+  }
+  .plan-screen-v2 .planner-shell[data-desktop] .plan-3d-pane .production-3d-canvas {
+    flex:1 0 170px; height:auto; box-sizing:border-box;
+  }
+  .planner-shell[data-desktop] .plan-3d-drawing { display:flex; flex:1; flex-direction:column; min-height:200px }
+  .planner-shell[data-desktop] .plan-3d-drawing .workbench-drawing { flex:1; min-height:0; height:auto }
+  .desktop-plan-estimate { grid-column:var(--column-estimate); container-type:inline-size; overflow:hidden }
+  .desktop-plan-estimate .plan-estimate-dialog-scroll { height:100%; padding:0 10px 12px }
+  .desktop-plan-estimate h3 { font-size:15px; margin:12px 0 6px }
+  .desktop-plan-estimate footer { font-size:13px }
+  .desktop-plan-estimate .table-wrap { min-width:0; overflow:auto }
+  @container (max-width:680px) {
+    .desktop-plan-estimate .estimate-preview-table { display:block; min-width:0; width:100% }
+    .desktop-plan-estimate :is(thead,tbody,tfoot) { display:block }
+    .desktop-plan-estimate tr { display:grid; grid-template-columns:minmax(0,1fr) 20% 32%; align-items:stretch }
+    .desktop-plan-estimate tr > :is(th,td) {
+      width:auto!important; min-width:0; padding:7px 3px; white-space:normal;
+      font-size:12px; overflow-wrap:anywhere; text-align:right; font-variant-numeric:tabular-nums;
+    }
+    .desktop-plan-estimate tr > :first-child { text-align:left }
+    .desktop-plan-estimate :is(thead,tbody) tr > :is(:nth-child(2),:nth-child(3),:nth-child(5)) { display:none }
+    .desktop-plan-estimate .eft-unit { display:inline; color:var(--muted) }
+    .desktop-plan-estimate tfoot td:first-child { grid-column:span 2 }
+  }
+  @container (max-width:310px) {
+    .desktop-plan-estimate tr { grid-template-columns: 1fr 1.5fr }
+    .desktop-plan-estimate tr > :first-child { grid-column:1/-1; padding-bottom:2px }
+    .desktop-plan-estimate tr > :nth-child(4) { text-align:left }
+    .desktop-plan-estimate thead tr > :first-child { display:none }
+    .desktop-plan-estimate tfoot td:first-child { grid-column:1 }
+  }
+  @container (max-width:400px) {
+    .plan-3d-pane .material-scope-toolbar small { font-size:10px }
+
+  }
+}
+@media screen and (min-width:701px) and (max-width:1200px) {
+  .desktop-view-picker button { width:40px; padding:0 }
+  .desktop-view-picker button span,.plan-status-bar:has(.desktop-view-picker) .plan-status-fullscreen span { display:none }
+  .plan-status-bar:has(.desktop-view-picker) .plan-price-cards > div { padding:5px }
+}
+
+@media screen and (min-width:701px) and (max-width:820px) {
+  .plan-screen-v2 .plan-status-bar:has(.desktop-view-picker) { gap:4px; padding-inline:4px }
+  .plan-status-bar:has(.desktop-view-picker) .plan-status-floor-switcher button { padding:5px; font-size:12px }
+  .plan-status-bar:has(.desktop-view-picker) .plan-price-cards > div { padding:6px 4px }
+  .plan-status-bar:has(.desktop-view-picker) .plan-price-cards strong { font-size:10px }
+  .plan-status-bar:has(.desktop-view-picker) .plan-price-cards span { font-size:9px }
+}
