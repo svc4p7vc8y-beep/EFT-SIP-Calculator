@@ -36,7 +36,7 @@ export function catalogProject(h) {
     return {
       ...h,
       scheme: 'eft-' + h.id + '-plan.svg',
-      interior: 'eft-' + h.id + '-layout.webp',
+      interior: h.id + '-interior.png',
       planNote: 'Пример зонирования. Размеры и расположение уточним под ваш участок.',
     };
   const dims = p.w.toLocaleString('ru-RU') + ' × ' + p.d.toLocaleString('ru-RU') + ' м',
