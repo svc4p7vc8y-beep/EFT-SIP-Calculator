@@ -133,3 +133,97 @@
   .project-dialog .dialog-facade {padding:62px 0 8px}
 }
 @media(max-width:420px){.project-dialog .dialog-visual>.segmented{gap:0}.project-dialog .dialog-visual>.segmented button{padding:9px 4px}.house-card-shell .card-views{left:6px;max-width:calc(100% - 12px)}}
+
+/* The decorative assembly sequence sits between the phone numbers and maps. */
+@media (max-width: 767px), (max-height: 500px) and (hover: none) and (pointer: coarse) {
+  #locations .location-prelude { display: none; }
+}
+
+/* The product and the order form share one dark surface. */
+#panels {
+  background: radial-gradient(ellipse at 12% 44%, #303b33, transparent 62%),
+              linear-gradient(160deg, #1d2621, #171e1b 80%);
+}
+#panels .material-stage {
+  border-radius: 16px;
+  background: #25302a;
+  border-color: #445247;
+}
+#panels .panel-selector {
+  background: #25312a;
+  border-color: #445247;
+  border-radius: 12px;
+}
+#panels .material-image-panels {
+  background:
+    linear-gradient(105deg, transparent 65%, #0e171431),
+    radial-gradient(ellipse at 44% 34%, #566159 0%, #34433c 42%, #17231e 96%);
+  isolation: isolate;
+}
+#panels .material-image-panels::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: linear-gradient(#e7efda0c 1px, transparent 1px),
+                    linear-gradient(90deg, #e7efda0c 1px, transparent 1px);
+  background-size: 34px 34px;
+  mask-image: linear-gradient(125deg, #000, transparent 80%);
+}
+#panels .material-image-panels::after {
+  content: '';
+  position: absolute;
+  width: 96%;
+  aspect-ratio: 3 / 2;
+  transform: translate(3%, 8%);
+  background: radial-gradient(ellipse 47% 31% at 50% 68%, #030806cb, transparent);
+  z-index: -1;
+}
+/* Use the original 3:2 proportions for the three product silhouettes, including thumbnails. */
+#panels :is(.material-image-panels, .material-filmstrip) img {
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  max-height: none;
+  aspect-ratio: 3 / 2;
+  background: transparent;
+  clip-path: var(--panel-outline);
+}
+#panels .material-image-panels img {
+  position: absolute;
+  width: 96%;
+  right: 0;
+  top: 50%;
+  translate: 0 -50%;
+}
+#panels img[src$="/panel.webp"] {
+  --panel-outline: polygon(2.7% 29.8%, 59% 7.3%, 75.8% 0, 100% 0, 100% 51.1%, 52.8% 87.4%, 3.5% 49.8%);
+}
+#panels img[src$="/panel-minwool.webp"] {
+  --panel-outline: polygon(1.2% 29.1%, 65.8% 6.6%, 100% 19.1%, 100% 48.4%, 32.7% 89.2%, 2.25% 56.9%);
+}
+#panels img[src$="/panel-csp-pps.webp"] {
+  --panel-outline: polygon(2.2% 32.4%, 64.7% 8.5%, 100% 14.3%, 100% 50.2%, 62.5% 90.1%, 2.8% 57.4%);
+}
+#panels :is(.material-image-index, .material-image-spec) {
+  background: #17241ee8;
+  color: #eef4e5;
+  border: 1px solid #dfead331;
+  border-radius: 30px;
+}
+#panels .material-image-spec { color: #d3ebba; }
+#panels .field input {
+  background: #17231d;
+  color: #f3f5ec;
+  border-color: #647669;
+  color-scheme: dark;
+}
+#panels .stepper { border-color: #647669; overflow: hidden; }
+#panels .material-tabs button span { color: #b6c6b7; }
+#panels :is(button,input):focus-visible { outline: 2px solid #d2eeb0; outline-offset: -2px; }
+#panels .material-info .feedback { color: #d2eeb0; }
+@media (max-width: 700px) {
+  #panels .material-image-panels { height: auto; aspect-ratio: 1.32; }
+  #panels .field input { font-size: 16px; }
+  #panels .material-image-spec { top: 12px; right: auto; left: 12px; }
+  #panels .material-image-index { bottom: 12px; left: 12px; }
+}

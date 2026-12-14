@@ -320,7 +320,7 @@ export default function Studio({ request, onDiscuss }) {
               aria-controls="plan-details"
               onClick={toggle}
             >
-              {expanded ? 'Свернуть подробности' : 'Изменить размеры'} <ChevronDown />
+              {expanded ? 'Свернуть подробности' : 'Подробнее'} <ChevronDown />
             </button>
             <span className="st-scope">
               <button
