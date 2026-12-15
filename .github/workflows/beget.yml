@@ -11,6 +11,7 @@ on:
       - '!public/site-assets/**'
       - 'index.html'
       - 'react.html'
+      - 'proposal.html'
       - 'legacy-v45.html'
       - 'EFT_client_questionnaire.html'
       - 'vite.config.js'
