@@ -10,3 +10,13 @@
 .shared-price-history small { display: block; }
 .shared-price-screen details > summary { cursor: pointer; padding: 10px 0; }
 @media(max-width: 600px) { .shared-price-new label, .shared-price-unlock label { width: 100%; } .shared-price-screen .price-toolbar { gap: 10px; } }
+
+.shared-review { display:grid; gap:6px; border:1px solid var(--border,#c5d6be); padding:12px; border-radius:12px; margin-bottom:12px; }
+.shared-review-head,.shared-differences > div { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; }
+.shared-review-head > div,.shared-differences > div > span:first-child { flex:1 1 220px; min-width:0; overflow-wrap:anywhere; }
+.shared-review strong { display:flex; align-items:center; gap:7px; color:var(--primary,#38743d); }
+.shared-review small { display:block; margin-top:4px; line-height:1.45; }
+.shared-differences { max-height:40dvh; overflow:auto; }
+.shared-differences > div { padding:9px 0; border-top:1px solid var(--border,#c5d6be); }
+.shared-price-new input { min-width:0; width:100%; box-sizing:border-box; }
+@media(max-width:600px){ .shared-review-head .button { width:100%; } .shared-price-new label { min-width:0; } }

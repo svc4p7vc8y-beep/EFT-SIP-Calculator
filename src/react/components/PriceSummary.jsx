@@ -21,7 +21,7 @@ export function PriceSummary({row,quantities}){
   const qty=quantities.get(row.id+'|'+row.unit);
   return <>
     <td className="eft-price-cell"><button className="eft-line-toggle" type="button" aria-expanded={open} onClick={()=>setOpen(!open)}>
-      {row.name} <span className="eft-unit">({row.unit})</span><span className="eft-rate">{formatMoney(row.price)} / {row.unit}{row.priceEstimated?' · ориентир':''}</span>
+      {row.name} <span className="eft-unit">({row.unit})</span><span className="eft-rate">{Number(row.price).toLocaleString('ru-RU')} ₽ / {row.unit}{row.priceEstimated?' · ориентир':''}</span>
     </button></td>
     <td className="eft-price-cell">{qty==null?'—':formatNumber(qty,qty%1?2:0)}</td>
     <td className="eft-price-cell">{qty==null?'—':formatMoney(row.price*qty)}</td>

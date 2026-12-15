@@ -756,21 +756,11 @@ export function App() {
             <strong>Ошибка сохранения</strong><span>{saveState.message}</span>
             <button className="button secondary" data-close-notices onClick={saveProject}>Скачать .eft.json</button>
           </div>}
-          {!standaloneCalculator && !team.offline && !selectedTab?.serverId && <div className="notice-item">
-            <strong>Локальный проект</strong>
-            <span>Эта вкладка сохраняется на устройстве. Скачайте файл, чтобы перенести проект.</span>
-            <button className="button secondary" data-close-notices onClick={saveProject}>Скачать .eft.json</button>
-          </div>}
           {standaloneCalculator ? <div className="notice-item" role="status"><strong>Резервная версия · сохранение на этом устройстве.</strong> Общие проекты и файлы сервера не подключены. Цены — из сборки калькулятора или загруженного проекта. <button className="button secondary" data-close-notices onClick={saveProject}>Скачать .eft.json</button></div> : null}
           {team.projectSaveConflict && team.current ? <div className="notice-item" role="alert">{team.projectSaveConflict} <button className="button secondary" data-close-notices onClick={saveProject}>Скачать копию проекта</button><button className="button secondary" data-close-notices onClick={() => { setTeamFocus('projects'); setActive('team'); }}>Открыть общие проекты</button><ProjectConflictActions project={project} tab={selectedTab} team={team} onResolved={async remote=>{attachServer(activeTabId,null,'',0);openTab(migrateProject(validateImportedProject(remote.payload)),remote.id,remote.name,remote.revision,null,{forceNew:true});team.activateProjectSession(null);setNotice(`Конфликт разрешён. Серверная ревизия ${remote.revision}; исходная копия оставлена отдельной локальной вкладкой.`);}}/></div> : null}
           {project.localPriceCatalog?<div className="notice-item" role="status"><strong>Прайс текущего проекта: {project.localPriceCatalog.name}.</strong><span>Общий прайс не изменён. Эти цены сохранятся после подключения к серверу.</span>{team.priceCatalog.status==='ready'?<button className="button secondary" onClick={()=>commit(next=>{delete next.localPriceCatalog;return next;})}>Применить общий прайс</button>:null}</div>:null}
           {team.offline?<div className="notice-item" role="alert"><strong>Локальный режим · сервер не подключён.</strong><span>{team.error} Изменения пока сохранены только на этом устройстве. Используются {project.localPriceCatalog?'цены из локального файла проекта':team.priceCatalog.payload?'последние сохранённые цены':'цены проекта или встроенного прайса'}.</span><button type="button" className="button secondary" onClick={()=>team.reconnect()}>Проверить связь</button><button type="button" className="button secondary" data-close-notices onClick={()=>setReconnectOpen(true)}>Войти на сервер</button><button type="button" className="button secondary" data-close-notices onClick={saveProject}>Скачать .eft.json</button></div>:team.user&&team.priceCatalog.status!=='ready'?<div className="notice-item" role="alert"><strong>Актуальность цен пока не подтверждена.</strong><span>{team.priceCatalog.error||'Получаем общий прайс.'} Работа доступна по {team.priceCatalog.payload?'сохранённой копии прайса':'ценам проекта или встроенного прайса'}. Проверьте цены перед отправкой сметы.</span><button type="button" className="button secondary" onClick={()=>team.refreshPriceCatalog().catch(()=>{})}>Обновить прайс</button></div>:null}
 
-          {team.user && team.priceCatalog.status === 'ready' && !project.localPriceCatalog && priceChanges.total > 0 ?
-            <div className="notice-item">
-              <strong>Общий прайс</strong>
-              <span>Отличий от базового прайса — {priceChanges.total}.</span>
-            </div> : null}
           {appUpdateReady ? <div className="notice-item" role="status">Доступна новая версия калькулятора. Сохраните проект, затем обновите страницу. <button className="button secondary" onClick={() => { const url = new URL(window.location.href); url.searchParams.set('refresh', String(Date.now())); window.location.assign(url.href); }}>Обновить версию</button></div> : null}
           {!team.offline && team.error && team.error !== team.refreshError && team.error !== team.mailError ?
             <div className="notice-item" role="alert">{team.error}</div> : null}

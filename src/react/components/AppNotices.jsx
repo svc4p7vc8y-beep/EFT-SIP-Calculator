@@ -1,5 +1,5 @@
 import { Children, isValidElement, useEffect, useId, useRef, useState } from 'react';
-import { CircleAlert, X } from 'lucide-react';
+import { Bell, CircleAlert, X } from 'lucide-react';
 
 export default function AppNotices({ children, onPrices }) {
   const [open, setOpen] = useState(false);
@@ -31,9 +31,9 @@ export default function AppNotices({ children, onPrices }) {
   }, [open]);
 
   return <div className="app-notices" ref={root}>
-    <button type="button" ref={trigger} className="notice-toggle" aria-label={label}
+    <button type="button" ref={trigger} className="notice-toggle" data-empty={!count} aria-label={label}
       aria-expanded={open} aria-controls={id} onClick={() => setOpen(value => !value)}>
-      <CircleAlert aria-hidden="true" size={27} strokeWidth={2.2}/>
+      {count ? <CircleAlert aria-hidden="true" size={27} strokeWidth={2.2}/> : <Bell aria-hidden="true" size={22}/>}
       {count > 1 && <span aria-hidden="true">{count}</span>}
     </button>
     <span className="visually-hidden" role="status">{count ? label : ''}</span>

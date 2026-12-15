@@ -66,14 +66,53 @@ function eft_price_add_bundled_positions(PDO $pdo): void {
 function eft_price_read(PDO $pdo): array {
     static $checked = false;
     if (!$checked && !$pdo->inTransaction()) { eft_price_seed($pdo); eft_price_add_bundled_positions($pdo); $checked = true; }
-    $statement = $pdo->query("SELECT d.revision, d.payload, d.updated_at, u.display_name AS updated_by FROM eft_shared_documents d JOIN eft_users u ON u.id = d.updated_by WHERE d.document_key = 'price-catalog'");
-    $row = $statement->fetch();
+    $sql = "SELECT d.revision, d.payload, d.updated_at, u.display_name AS updated_by,
+                   c.revision AS confirmed_revision, c.updated_at AS confirmed_at, author.display_name AS confirmed_by
+            FROM eft_shared_documents d
+            JOIN eft_users u ON u.id = d.updated_by
+            LEFT JOIN eft_shared_documents c ON c.document_key = 'price-catalog-confirmed'
+            LEFT JOIN eft_users author ON author.id = c.updated_by
+            WHERE d.document_key = 'price-catalog'";
+    $row = $pdo->query($sql)->fetch();
     if (!$row) {
         eft_price_seed($pdo);
-        $row = $pdo->query("SELECT d.revision, d.payload, d.updated_at, u.display_name AS updated_by FROM eft_shared_documents d JOIN eft_users u ON u.id = d.updated_by WHERE d.document_key = 'price-catalog'")->fetch();
+        $row = $pdo->query($sql)->fetch();
         if (!$row) throw new RuntimeException('Price catalog could not be initialized');
     }
-    return ['revision' => (int)$row['revision'], 'payload' => json_decode($row['payload'], true), 'updatedAt' => $row['updated_at'], 'updatedBy' => $row['updated_by']];
+    return ['revision' => (int)$row['revision'], 'payload' => json_decode($row['payload'], true),
+        'updatedAt' => $row['updated_at'], 'updatedBy' => $row['updated_by'],
+        'confirmation' => $row['confirmed_revision'] === null ? null : [
+            'revision' => (int)$row['confirmed_revision'], 'by' => $row['confirmed_by'],
+            'at' => str_replace(' ', 'T', $row['confirmed_at']) . 'Z'
+        ]];
+}
+
+// A review is separate from pricing. An unchanged catalog keeps its revision and original reviewer.
+function eft_price_confirm(PDO $pdo, array $user, int $revision): array {
+    eft_price_require_edit($user);
+    eft_price_read($pdo);
+    $pdo->beginTransaction();
+    try {
+        $current = (int)$pdo->query("SELECT revision FROM eft_shared_documents WHERE document_key = 'price-catalog' FOR UPDATE")->fetchColumn();
+        if ($current !== $revision) {
+            $pdo->rollBack();
+            eft_json(['ok' => false, 'code' => 'price_conflict', 'currentRevision' => $current,
+                'message' => 'Прайс изменился. Проверьте новую версию перед подтверждением.'], 409);
+        }
+        $confirmed = (int)$pdo->query("SELECT revision FROM eft_shared_documents WHERE document_key = 'price-catalog-confirmed' FOR UPDATE")->fetchColumn();
+        if ($confirmed !== $revision) {
+            $save = $pdo->prepare("INSERT INTO eft_shared_documents (document_key, revision, payload, updated_by, updated_at)
+                VALUES ('price-catalog-confirmed', ?, '{}', ?, UTC_TIMESTAMP())
+                ON DUPLICATE KEY UPDATE revision = ?, updated_by = ?, updated_at = UTC_TIMESTAMP()");
+            $save->execute([$revision, (int)$user['id'], $revision, (int)$user['id']]);
+        }
+        $result = eft_price_read($pdo);
+        $pdo->commit();
+        return $result;
+    } catch (Throwable $error) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        throw $error;
+    }
 }
 
 function eft_price_project(PDO $pdo, array $payload): array {
@@ -99,6 +138,12 @@ function eft_price_row(array $row, string $key, string $id): array {
 }
 
 function eft_price_update(PDO $pdo, array $user, array $input): array {
+    if (array_key_exists('confirmRevision', $input)) {
+        if (array_key_exists('changes', $input) || !is_int($input['confirmRevision']) || $input['confirmRevision'] < 1) {
+            eft_json(['ok' => false, 'code' => 'invalid_confirmation', 'message' => 'Сначала сохраните изменения, затем подтвердите версию прайса.'], 422);
+        }
+        return eft_price_confirm($pdo, $user, $input['confirmRevision']);
+    }
     $changes = $input['changes'] ?? null;
     if (!is_array($changes) || !$changes || count($changes) > 2000) eft_json(['ok' => false, 'code' => 'invalid_changes', 'message' => 'Нет корректных изменений прайса.'], 422);
     // Validate before locking: bad input must not leave a partially saved catalog.

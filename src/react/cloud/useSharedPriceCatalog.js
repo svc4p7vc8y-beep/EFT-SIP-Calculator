@@ -9,6 +9,7 @@ export function useSharedPriceCatalog(user, csrf, offlineOwner = null) {
   currentUser.current = user?.id;
   const latestRevision = useRef(0);
   const pendingRead = useRef(null);
+  const writing = useRef(false);
   const accessEpoch = useRef(0);
   const catalogOwner=useRef(null);
   const accept = useCallback((result, acceptAccess = true) => {
@@ -16,7 +17,10 @@ export function useSharedPriceCatalog(user, csrf, offlineOwner = null) {
     if (result.revision < latestRevision.current) return;
     latestRevision.current = result.revision;
     cacheCatalog(currentUser.current,result);
-    setPriceCatalog(previous => ({ ...previous, ...result, canEdit: acceptAccess ? result.canEdit : previous.canEdit, payload: previous.revision === result.revision ? previous.payload || result.payload : result.payload, status: 'ready', error: '', checkedAt: new Date().toISOString() }));
+    setPriceCatalog(previous => ({ ...previous, ...result,
+      // A GET started before confirmation can finish later at the same catalog revision.
+      confirmation: previous.confirmation?.revision === result.revision ? previous.confirmation : result.confirmation,
+      canEdit: acceptAccess ? result.canEdit : previous.canEdit, payload: previous.revision === result.revision ? previous.payload || result.payload : result.payload, status: 'ready', error: '', checkedAt: new Date().toISOString() }));
   }, []);
   const refreshPriceCatalog = useCallback(() => {
     if (!user) return Promise.resolve(null);
@@ -56,17 +60,33 @@ export function useSharedPriceCatalog(user, csrf, offlineOwner = null) {
     setPriceCatalog(previous => ({ ...previous, canEdit: result.canEdit }));
     return result.canEdit;
   }, [csrf, user?.id]);
-  const savePriceCatalog = useCallback(async (changes) => {
+  const writeCatalog = useCallback(async body => {
+    if (writing.current) throw new Error('Дождитесь сохранения предыдущего изменения.');
+    writing.current = true;
     setPriceCatalog(previous => ({ ...previous, saving: true }));
     try {
-      const result = await eftApi('price-catalog', { method: 'PUT', csrf, body: { revision: latestRevision.current, changes } });
+      const result = await eftApi('price-catalog', { method: 'PUT', csrf, body });
       if (currentUser.current !== user?.id) throw new Error('Сеанс прайса изменился');
       accept(result); return result;
     } catch (error) {
-      if (error.code === 'price_conflict' || error.code === 'price_editor_locked') await refreshPriceCatalog().catch(() => {});
+      if (currentUser.current === user?.id && (error.code === 'price_conflict' || error.code === 'price_editor_locked')) {
+        pendingRead.current = null;
+        await refreshPriceCatalog().catch(() => {});
+      }
       throw error;
-    } finally { setPriceCatalog(previous => ({ ...previous, saving: false })); }
+    } finally {
+      writing.current = false;
+      if (currentUser.current === user?.id) setPriceCatalog(previous => ({ ...previous, saving: false }));
+    }
   }, [csrf, user?.id, accept, refreshPriceCatalog]);
+  const savePriceCatalog = useCallback(changes => writeCatalog({revision: latestRevision.current, changes}), [writeCatalog]);
+  const confirmPriceCatalog = useCallback(async revision => {
+    const result = await writeCatalog({confirmRevision: revision});
+    if (result.confirmation?.revision !== revision || latestRevision.current !== revision) {
+      throw new Error('Подтверждение этой версии не получено. Обновите прайс и проверьте его ещё раз.');
+    }
+    return result;
+  }, [writeCatalog]);
   const loadPriceHistory = useCallback((query = {}) => eftApi('price-history', { query }), []);
-  return useMemo(() => ({ priceCatalog, refreshPriceCatalog, savePriceCatalog, setPriceAccess, loadPriceHistory }), [priceCatalog, refreshPriceCatalog, savePriceCatalog, setPriceAccess, loadPriceHistory]);
+  return useMemo(() => ({ priceCatalog, refreshPriceCatalog, savePriceCatalog, confirmPriceCatalog, setPriceAccess, loadPriceHistory }), [priceCatalog, refreshPriceCatalog, savePriceCatalog, confirmPriceCatalog, setPriceAccess, loadPriceHistory]);
 }

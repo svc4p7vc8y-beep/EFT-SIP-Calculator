@@ -35,3 +35,30 @@ export function restoreLocalPrices(project, data, name='Резервный пр�
   }
   return {...project,priceMat:data.priceMat.map(row=>({...row})),priceLab:data.priceLab.map(row=>({...row})),localPriceCatalog:{name,restoredAt:new Date().toISOString()}};
 }
+
+// Compare the shared list with all bundled variants, independently of any project overrides.
+export function sharedPriceDifferences(payload, baseline) {
+  if (!payload) return [];
+  return ['priceMat', 'priceLab'].flatMap(key => {
+    const base = new Map(baseline[key].map(row => [row.id, row]));
+    const differences = [];
+    for (const row of payload[key]) {
+      const original = base.get(row.id);
+      if (!original || Number(original.price) !== Number(row.price)) {
+        differences.push({key, row, original, type: original ? 'changed' : 'added'});
+      }
+      base.delete(row.id);
+    }
+    for (const row of base.values()) differences.push({key, row, type: 'missing'});
+    return differences;
+  });
+}
+
+export function parseCatalogPrice(value) {
+  const clean = String(value).trim().replace(/(\d)[ \u00a0\u202f](?=\d{3}(?:[ \u00a0\u202f.,]|$))/g, '$1').replace(',', '.');
+  return /^\d+(?:\.\d{1,2})?$/.test(clean) && Number(clean) <= 1e9 ? Number(clean) : null;
+}
+
+export function isPriceConfirmed(catalog) {
+  return catalog.status === 'ready' && catalog.revision > 0 && catalog.confirmation?.revision === catalog.revision;
+}

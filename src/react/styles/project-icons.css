@@ -162,9 +162,9 @@
   border-radius:11px;
   background:transparent;
 }
-#root .app .notice-toggle svg.lucide { stroke:#ce3029!important }
-#root .app[data-theme="dark"] .notice-toggle svg.lucide { stroke:#ff837c!important }
-.app-notices .notice-toggle:is(:hover,[aria-expanded="true"]) {
+#root .app .notice-toggle[data-empty="false"] svg.lucide { stroke:#ce3029!important }
+#root .app[data-theme="dark"] .notice-toggle[data-empty="false"] svg.lucide { stroke:#ff837c!important }
+.app-notices .notice-toggle[data-empty="false"]:is(:hover,[aria-expanded="true"]) {
   background:color-mix(in srgb,#e94137 9%,var(--panel));
   border-color:#df645950;
 }
