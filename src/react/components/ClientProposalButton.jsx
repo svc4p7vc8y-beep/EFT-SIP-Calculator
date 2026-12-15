@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { Box, Download, X } from 'lucide-react';
 import { useCurrentPriceAction } from '../cloud/useCurrentPriceAction.js';
 import { useTeam } from '../cloud/TeamContext.jsx';
@@ -7,6 +7,7 @@ import '../styles/client-proposal.css';
 
 export default function ClientProposalButton({project,calculation,total,missingPrices}) {
   const dialog=useRef(null);
+  const title=useId();
   const [prices,setPrices]=useState(true);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
@@ -29,15 +30,15 @@ export default function ClientProposalButton({project,calculation,total,missingP
     try { await prepare(); } finally { setBusy(false); }
   };
   return <>
-    <button type="button" className="button secondary no-print" onClick={()=>{
+    <button type="button" className="button secondary no-print proposal-trigger" onClick={()=>{
       setError('');
       setPrices(!missingPrices);
       dialog.current.showModal();
     }}><Box/>3D для клиента</button>
-    <dialog className="proposal-dialog no-print" ref={dialog} aria-labelledby="proposal-title"
-      onCancel={event=>{if(busy)event.preventDefault();}}>
+    <dialog className="proposal-dialog no-print" ref={dialog} aria-labelledby={title} onKeyDown={e=>e.stopPropagation()}
+      onCancel={event=>{event.stopPropagation();if(busy)event.preventDefault();}}>
       <div className="proposal-heading">
-        <h2 id="proposal-title">Проект дома для клиента</h2>
+        <h2 id={title}>Проект дома для клиента</h2>
         <button type="button" className="icon-button" disabled={busy} aria-label="Закрыть" onClick={()=>dialog.current.close()}><X/></button>
       </div>
       <p>Один HTML-файл с вращаемой моделью, планом и составом заказа. Открывается в браузере без интернета.</p>

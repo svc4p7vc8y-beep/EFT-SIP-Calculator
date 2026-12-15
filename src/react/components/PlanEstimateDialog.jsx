@@ -1,16 +1,22 @@
 import {useEffect,useId,useMemo,useRef} from 'react';
 import {X} from 'lucide-react';
 import {PreviewTable} from './ui.jsx';
-import {buildClientEstimate} from '../calculations/client-estimate.js';
+import ClientProposalButton from './ClientProposalButton.jsx';
+import {buildClientEstimate,unpricedClientLines} from '../calculations/client-estimate.js';
 import {adjustedEstimateCalculation} from '../calculations/price-adjustments.js';
 import {formatMoney} from '../utils/format.js';
 import '../styles/plan-estimate-dialog.css';
 
 export default function PlanEstimateDialog({project,calculation,onClose,inline=false}){
  const dialog=useRef(null),title=useId();
- const estimate=useMemo(()=>buildClientEstimate(adjustedEstimateCalculation(project,calculation),project.settings.print||{}),[project,calculation]);
+ const {estimate,missingPrices}=useMemo(()=>{
+   const adjusted=adjustedEstimateCalculation(project,calculation);
+   const options=project.settings.print||{};
+   return {estimate:buildClientEstimate(adjusted,options),missingPrices:unpricedClientLines(adjusted,options).length>0};
+ },[project,calculation]);
  useEffect(()=>{if(inline)return;const previous=document.activeElement,overflow=document.body.style.overflow;dialog.current.showModal();document.body.style.overflow='hidden';return()=>{document.body.style.overflow=overflow;previous?.focus?.();};},[inline]);
  const body=(<div className="plan-estimate-dialog-scroll" tabIndex={0} aria-label="Прокручиваемая смета">
+   <ClientProposalButton project={project} calculation={calculation} total={estimate.totals.total} missingPrices={missingPrices}/>
    {estimate.sections.map(section=><section key={section.key}><h3>{section.title}</h3><PreviewTable lines={section.lines}/></section>)}
    {!estimate.sections.length?<p>В выбранном составе нет позиций.</p>:null}
    <footer><span>Материалы: {formatMoney(estimate.totals.materials)} · Работы: {formatMoney(estimate.totals.labor)}</span><strong>Итого: {formatMoney(estimate.totals.total)}</strong></footer>
