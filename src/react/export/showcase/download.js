@@ -1,10 +1,12 @@
+import cedar from './cedar.webp?inline';
+import clearing from './clearing.webp?inline';
 import template from './template.html?raw';
 import viewer from './viewer.js?raw';
 import { clientHtml, clientProposal } from './proposal.js';
 
 export function downloadClientProposal(project,calculation,options) {
   const snapshot=clientProposal(project,calculation,options);
-  const html=clientHtml(snapshot,template,viewer);
+  const html=clientHtml(snapshot,template,viewer,clearing,cedar);
   const blob=new Blob([html],{type:'text/html;charset=utf-8'});
   const url=URL.createObjectURL(blob);
   const link=document.createElement('a');

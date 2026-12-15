@@ -62,7 +62,8 @@ export function clientProposal(project, calculation, {prices=true,date=new Date(
   };
 }
 
-export function clientHtml(data,template,viewer) {
+export function clientHtml(data,template,viewer,clearing='',cedar='') {
   const json=JSON.stringify(data).replaceAll('<','\\u003c').replaceAll('>','\\u003e').replaceAll('&','\\u0026');
-  return template.replace('/*VIEWER*/',()=>viewer).replace('/*DATA*/',()=>json);
+  const image=value=>/^data:image\/webp;base64,[a-zA-Z0-9+/]+=*$/.test(value) ? value : '';
+  return template.replace('/*CLEARING*/',()=>image(clearing)).replace('/*CEDAR*/',()=>image(cedar)).replace('/*VIEWER*/',()=>viewer).replace('/*DATA*/',()=>json);
 }

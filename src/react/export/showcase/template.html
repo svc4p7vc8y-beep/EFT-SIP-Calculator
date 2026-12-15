@@ -112,6 +112,15 @@ footer p{font-size:12px;color:#d4e4d7;margin-top:5px}
  details{break-inside:avoid}.content{padding-bottom:8px}.intro{padding-top:14px}
  footer{color:#111;background:white;border-top:2px solid #234;break-inside:avoid}footer p{color:#333}
 }
+#setting{font-size:14px;gap:6px;border-radius:24px;padding:0 14px;min-height:40px;border:1px solid #36504066;background:#fffc}
+#setting svg{width:19px;height:19px}
+.scene.outdoor .scene-top button,.outdoor .zoom button{color:#153022;background:#fffef8f0;box-shadow:0 2px 8px #14251830;border-color:#fff8}
+.outdoor #spin{border-radius:26px;padding:5px 16px 5px 12px}
+.outdoor .hint{color:#fff;text-shadow:0 1px 4px #000,0 0 10px #182814}
+.scene.outdoor:after{content:"";pointer-events:none;position:absolute;inset:70% 0 0;background:linear-gradient(transparent,#131c10a3)}
+.scene.outdoor .hint{z-index:1}
+@media(max-width:520px){#setting{padding:0 9px;font-size:13px;min-height:36px;gap:3px}.outdoor #spin{padding:3px 9px}.scene-top{gap:6px}#setting svg{display:none}}
+@media(max-width:365px){#spin svg{display:none}}
 </style>
 </head>
 <body>
@@ -125,6 +134,7 @@ footer p{font-size:12px;color:#d4e4d7;margin-top:5px}
  <section class="scene" aria-label="Интерактивная модель дома">
   <div class="scene-top">
    <button id="spin" aria-pressed="false" title="Автоматическое вращение"><svg viewBox="0 0 32 32"><path d="M10 10C-2 12 0 25 16 25s18-13 6-15m2-3-4 3 3 4M8 6l4 4-4 4"/></svg><span>Обзор 360°</span></button>
+   <button id="setting" hidden title="Переключить окружение дома"><svg viewBox="0 0 24 24"><path d="M9 2L3 11h3l-4 7h14l-4-7h3L9 2Zm0 16v4m8-16 4 7h-2l3 5h-4"/></svg><span>В студию</span></button>
    <span id="mapTitle" hidden></span>
    <button class="circle" id="home" aria-label="Исходный вид" title="Исходный вид"><svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></svg></button>
    <button class="circle" id="expand" aria-label="Развернуть" title="Развернуть"><svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-6 6M4 14v6h6M4 20l6-6"/></svg></button>
@@ -151,6 +161,8 @@ footer p{font-size:12px;color:#d4e4d7;margin-top:5px}
   <footer><div class="total"></div><p></p></footer>
  </aside>
 </main>
+<img id="cedar" hidden alt="" data-src="/*CEDAR*/">
+<img id="clearing" hidden alt="" data-src="/*CLEARING*/">
 <script type="application/json" id="snapshot">/*DATA*/</script>
 <script>/*VIEWER*/</script>
 </body></html>

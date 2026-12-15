@@ -52,6 +52,21 @@ test('В презентации без стоимости нет цен, кон�
   assert.ok(data.sections.every(s => s.items.every(item => item.length === 3)));
 });
 
+test('Окружение и материал фасада встраиваются в автономный HTML только как WebP', () => {
+  const asData = name => 'data:image/webp;base64,' + readFileSync(
+    new URL('../src/react/export/showcase/'+name, import.meta.url)
+  ).toString('base64');
+  const photo = asData('clearing.webp');
+  const timber = asData('cedar.webp');
+  const template = source('template.html');
+  const html = clientHtml({}, template, source('viewer.js'), photo, timber);
+  assert.ok(html.includes('data-src="'+photo+'"'));
+  assert.ok(html.includes('data-src="'+timber+'"'));
+  assert.equal((html.match(/data:image\/webp;base64,/g)||[]).length, 2);
+  const unsafe = clientHtml({}, template, '', 'https://example.org/photo.webp', '" onload="alert(1)');
+  assert.doesNotMatch(unsafe, /example\.org|onload=|\/\*(?:CEDAR|CLEARING)\*\//);
+});
+
 test('Презентация различает этажи и отклоняет незавершённый контур', () => {
   const project = createDefaultProject();
   project.meta.floors = 2;
