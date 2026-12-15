@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { asset } from '../data.js';
 
 const sizes = {
@@ -33,20 +33,21 @@ function Furniture({item}) {
   </g>;
 }
 
-function Wall({edge}) {
+function Wall({edge, compact}) {
   const {x,z,A,length,gaps,outer}=edge;
-  const w=outer?.2:.11;
+  const w = compact ? (outer ? .125 : .075) : (outer ? .2 : .11);
   return <g transform={`translate(${x} ${z}) rotate(${A*180/Math.PI})`}>
-    <path d={`M0 0H${length}`} stroke="#e0e8d8" strokeWidth={w} strokeLinecap="square"/>
+    <path d={`M0 0H${length}`} stroke={compact ? "#d4ddc7" : "#e0e8d8"} strokeWidth={w} strokeLinecap="square"/>
     {gaps.map(([a,b,c],i)=><g key={i}>
       <rect x={a} width={b-a} y={-w*.56} height={w*1.12} fill="#425849"/>
-      {['p','w','r'].includes(c) && <path d={`M${a} 0H${b}`} stroke="#95dbe8" strokeWidth=".07"/>}
+      {['p','w','r'].includes(c) && <path d={`M${a} 0H${b}`} stroke={compact ? "#83cbd0" : "#95dbe8"} strokeWidth={compact ? ".105" : ".07"}/>}
       {['d','e'].includes(c) && <path d={`M${a} 0v${b-a} A${b-a} ${b-a} 0 0 0 ${b} 0`} fill="none" stroke="#c0d3b5" strokeWidth=".035"/>}
     </g>)}
   </g>;
 }
 
-export default function AlbumDrawing({plan, floor, show}) {
+export default function AlbumDrawing({plan, floor, show, compact = false}) {
+  const deckPattern = useId();
   const [data,setData] = useState(null);
   const [failed,setFailed] = useState(false);
   useEffect(()=>{
@@ -61,20 +62,28 @@ export default function AlbumDrawing({plan, floor, show}) {
   const points=[...main,...decks].flat();
   const xs=points.map(v=>v[0]),ys=points.map(v=>v[1]);
   const x=Math.min(...xs),y=Math.min(...ys);
-  const polygons=(group,fill)=>group.map((points,i)=>
-    <polygon key={i} points={points.join(' ')} fill={fill} stroke="#869d89" strokeWidth=".032"/>);
+  const pad = compact ? .15 : .88;
+  const polygons=(group,fill,stroke="#869d89")=>group.map((points,i)=>
+    <polygon key={i} points={points.join(' ')} fill={fill} stroke={stroke} strokeWidth=".032"/>);
   return <span className="st-sheet">
-    <svg viewBox={[x-.88,y-.88,Math.max(...xs)-x+1.76,Math.max(...ys)-y+1.76].join(' ')}
+    <svg viewBox={[x-pad,y-pad,Math.max(...xs)-x+2*pad,Math.max(...ys)-y+2*pad].join(' ')}
       role="img" aria-label={plan.title+' · схема этажа '+(floor+1)}>
-      {show.terrace && polygons(decks,'#796550')}
-      {polygons(main,'#405649')}{polygons(tile,'#3b5960')}
-      {show.furniture && <g stroke="#bdcaba" strokeWidth=".035" fill="#65776b">
+      {compact && decks.length > 0 && <defs>
+        <pattern id={deckPattern} patternUnits="userSpaceOnUse" width=".16" height=".16">
+          <rect width=".16" height=".16" fill="#5e513c"/>
+          <path d="M0 .08H.16" stroke="#95815c" strokeWidth=".016"/>
+        </pattern>
+      </defs>}
+      {show.terrace && (compact ? polygons(decks, 'url(#' + deckPattern + ')', '#c3a87d') : polygons(decks,'#796550'))}
+      {polygons(main,compact ? '#3a5045' : '#405649')}
+      {polygons(tile,compact ? '#344e51' : '#3b5960')}
+      {show.furniture && <g stroke={compact ? "#d1dac8" : "#bdcaba"} strokeWidth={compact ? ".03" : ".035"} fill={compact ? "#647368" : "#65776b"}>
         {f.filter(([,u,v])=>show.terrace||main.some(poly=>poly.reduce((odd,[a,b],i)=>{
           const [c,d]=poly[(i+1)%poly.length];
           return (b>v)!==(d>v)&&u<(c-a)*(v-b)/(d-b)+a?!odd:odd;
         },false))).map((item,i)=><Furniture key={i} item={item}/>)}
       </g>}
-      {edges.map((edge,i)=><Wall key={i} edge={edge}/>)}
+      {edges.map((edge,i)=><Wall key={i} edge={edge} compact={compact}/>)}
       {show.names && <g fontSize=".28" textAnchor="middle" fill="white" fontWeight="600"
         stroke="#203b30" strokeWidth=".083" paintOrder="stroke">
         {f.map(([kind,x,y],i)=>names[kind]&&<text key={i} x={x} y={y+.09}>{names[kind]}</text>)}

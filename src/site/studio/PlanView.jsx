@@ -33,34 +33,42 @@ function diagram(plan) {
   return svg;
 }
 
+const thumbnailLayers = { names: false, furniture: true, terrace: true };
+
 const Drawing = memo(function Drawing({ plan, small = false }) {
-  if (plan.album) return <span className="st-thumb"><img loading="lazy" alt="" className="album-thumb" src={asset('studio/album/' + plan.number + '-mini.webp')} /></span>;
-  return <OriginalDrawing plan={plan} small={small} />;
-});
-function OriginalDrawing({ plan, small }) {
   const ref = useRef();
+  const [nearby, setNearby] = useState(false);
   useLayoutEffect(() => {
     const el = ref.current;
-    function render() {
-      el.replaceChildren(plan.diagram ? diagram(plan) : catalogPlan(plan, small));
+    function render(visible) {
+      if (plan.album) {
+        setNearby(visible);
+      } else if (visible) {
+        el.replaceChildren(plan.diagram ? diagram(plan) : catalogPlan(plan, small));
+      } else {
+        el.replaceChildren();
+      }
     }
     if (!small || !window.IntersectionObserver) {
-      render();
+      render(true);
       return;
     }
-    // Mount the detailed SVGs only as their cards approach the carousel viewport.
+    // Load floor geometry and mount SVGs only for cards near the visible strip.
     const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) render();
-        else el.replaceChildren();
-      },
+      ([entry]) => render(entry.isIntersecting),
       { root: el.closest('.st-track'), rootMargin: '0px 320px' },
     );
     observer.observe(el);
     return () => observer.disconnect();
   }, [plan, small]);
-  return <span className={small ? 'st-thumb' : 'st-sheet'} ref={ref} />;
-}
+  return (
+    <span className={small ? 'st-thumb' : 'st-sheet'} ref={ref}>
+      {plan.album && nearby && (
+        <AlbumDrawing key={plan.number} plan={plan} floor={0} show={thumbnailLayers} compact={small} />
+      )}
+    </span>
+  );
+});
 export { Drawing };
 
 const layers = { names: 'Подписи', furniture: 'Мебель', terrace: 'Терраса', porch: 'Крыльцо' };

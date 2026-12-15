@@ -218,7 +218,7 @@ function ProjectCollection({ category, expanded, onOpen, onToggle }) {
       >
         <span>{expanded ? "Свернуть раздел" : "Показать весь раздел"}</span>
         {!expanded ? <small>{projectCountLabel(category.projects.length).replace(' в подборке', '')}</small> : null}
-        {expanded ? <ArrowDown className="turn-up" size={17} /> : <ArrowUpRight size={17} />}
+        <ArrowDown className={expanded ? "turn-up" : undefined} size={21} aria-hidden="true" />
       </button>
       <p className="catalog-note">
         Демонстрационные эскизы: размеры, состав и стоимость уточняются после

@@ -18,7 +18,7 @@
 .welcome-header :is(.brand-caption,.header-contact,.header-phone,.site-nav a) {color:var(--linen)}
 .welcome-header .site-nav a {border:0}
 .welcome-header .site-nav a:hover,.welcome-header .site-nav a.active {background:#384339;color:white}
-.welcome-header .header-cta,.welcome-actions .welcome-primary,.project-collection .collection-open {
+.welcome-header .header-cta,.welcome-actions .welcome-primary {
   border-radius:32px;
   background:var(--sage);
   color:#1a2518;
