@@ -43,11 +43,15 @@ export function facadeLayout(config,envelope){
   if(posts[0]<postWidth/2||posts.at(-1)>width-postWidth/2||posts.some((x,i)=>i&&x-posts[i-1]<postWidth+2*clearance+150))errors.push('Стойки или межстоечные проёмы не помещаются на фасаде.');
   if(!config.nodeRef?.trim())warnings.push('Рабочие узлы и крепёж не заданы. Несущая способность пакета досок не подтверждена.');
   if(!config.foundationRef?.trim())warnings.push('Укажите основание стоек: путь нагрузки до фундамента не заполнен.');
+  const horizontal=config.fullHeight&&Number(config.horizontalHeadMm)>0;
+  const topAt=x=>horizontal?Number(config.horizontalHeadMm):facadeHeight(envelope.shape,x);
+  if(horizontal&&[...posts,...envelope.shape.flat(2).map(p=>p[0]).filter(x=>x>=posts[0]&&x<=posts.at(-1))].some(x=>topAt(x)>facadeHeight(envelope.shape,x)+.5))
+    errors.push('Уменьшите высоту панорамы. Верхняя балка выходит за кровлю.');
   const windows=[],members=[];
   posts.forEach((x,i)=>{
     const top=facadeHeight(envelope.shape,x)-inset;
     if(!config.autoClip&&top<=transom+depth/2)errors.push(`Стойка ${i+1}: верхняя часть фасада ниже перемычки.`);
-    members.push({key:stations[i].key,name:`Стойка ${i+1}`,type:'post',a:[x,0],b:[x,config.fullHeight?facadeHeight(envelope.shape,x):Math.max(1,top,config.autoClip?transom+depth/2:0)],profile:`${postWidth}×${depth}`,cutWidth:postWidth});
+    members.push({key:stations[i].key,name:`Стойка ${i+1}`,type:'post',a:[x,0],b:[x,config.fullHeight?topAt(x):Math.max(1,top,config.autoClip?transom+depth/2:0)],profile:`${postWidth}×${depth}`,cutWidth:postWidth});
   });
   for(let i=0;i<posts.length-1;i++){
     const left=posts[i],right=posts[i+1],x=left+postWidth/2+clearance,w=right-left-postWidth-2*clearance;
@@ -57,7 +61,7 @@ export function facadeLayout(config,envelope){
     if(!config.fullHeight)members.push({key:`header-${stations[i].key}-${stations[i+1].key}`,name:`Перемычка ${i+1}`,type:'beam',a:[left,bayTransom],b:[right,bayTransom],profile:`${postWidth}×${depth}`,cutWidth:depth,startKey:stations[i].key,endKey:stations[i+1].key});
     // Roof shape is independent of the number of full-height posts.
     const roofXs=[left,...envelope.shape.flatMap(p=>p[0].map(p=>p[0])).filter(v=>v>left+.1&&v<right-.1),right].sort((a,b)=>a-b);
-    const unique=[...new Set(roofXs)],capPoints=unique.map(at=>[at,facadeHeight(envelope.shape,at)-inset]);
+    const unique=[...new Set(roofXs)],capPoints=unique.map(at=>[at,topAt(at)-inset]);
     const breaks=capPoints.slice(1,-1).filter((p,j)=>{const a=capPoints[j],b=capPoints[j+2];return Math.abs((p[1]-a[1])/(p[0]-a[0])-(b[1]-p[1])/(b[0]-p[0]))>.0001;}).map(p=>p[0]);
     const capNodes=[capPoints[0],...capPoints.filter(p=>breaks.includes(p[0])),capPoints.at(-1)];
     if(breaks.length)warnings.push(`Пролёт ${i+1}: верхняя балка сохраняет излом скатов без сквозной стойки. Опирание и соединение в коньке требуют рабочего узла.`);
@@ -138,7 +142,7 @@ function expandFacadeRing(ring,gap){
  return lines.map((line,i)=>{const p=lines[(i+lines.length-1)%lines.length],cross=p.d[0]*line.d[1]-p.d[1]*line.d[0];if(Math.abs(cross)<1e-8)return line.a;const dx=line.a[0]-p.a[0],dy=line.a[1]-p.a[1],t=(dx*line.d[1]-dy*line.d[0])/cross;return [p.a[0]+t*p.d[0],p.a[1]+t*p.d[1]];});
 }
 // A deliberate beam edit rebuilds dependent pane positions; catalogue and price choices remain.
-function resetFacadePanePositions(config){
+export function resetFacadePanePositions(config){
  for(const v of Object.values(config.windowOverrides||{}))for(const key of ['xMm','sillMm','widthMm','heightMm'])delete v[key];
  return config;
 }
