@@ -17,9 +17,10 @@ test('flat parapet is a form choice over the existing saved flat roof model',()=
   assert.equal(roof.flatParapetMode,'none');
 });
 
-test('new roof accessories start off and legacy projects keep their prior inclusion',()=>{
+test('new roofs include eaves by default and legacy projects keep their prior inclusion',()=>{
   const project=createDefaultProject();
-  for(const key of ['includeEaveTrim','includeVergeTrim','includeRidgeSeal','includeGutter'])assert.equal(project.settings.roof[key],false,key);
+  assert.equal(project.settings.roof.includeEaveTrim,true);
+  for(const key of ['includeVergeTrim','includeRidgeSeal','includeGutter'])assert.equal(project.settings.roof[key],false,key);
   const old=structuredClone(project);old.appVersion=308;
   for(const key of ['includeEaveTrim','includeVergeTrim','includeRidgeSeal','includeGutter'])delete old.settings.roof[key];
   const restored=migrateProject(old);
@@ -30,7 +31,7 @@ test('new roof accessories start off and legacy projects keep their prior inclus
   const included=calculateProject(enabled);
   assert.ok(included.totals.total>base.totals.total);
   assert.ok(included.lines.some(line=>line.id==='roof:eave-trim'));
-  assert.ok(!base.lines.some(line=>line.id==='roof:eave-trim'));
+  assert.ok(base.lines.some(line=>line.id==='roof:eave-trim'));
 });
 
 test('controls follow construction and form without clearing saved choices',()=>{

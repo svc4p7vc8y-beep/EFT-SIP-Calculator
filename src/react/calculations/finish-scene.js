@@ -29,9 +29,16 @@ export function finishScene(report,project,placements,{beams=[],links=[]}={}){
   if(ext && (s.exterior&&p.layer==='walls'||gable)){
    // Inherit only the parent wall's base material. Finite painted regions
    // do not extend above the wall. Keep the actual gable cuts and glazing.
+   if(gable&&ext.gableFinish==='none')continue;
+   if(gable&&ext.gableFinish==='roof'){
+    const face=move(p,Number(s.thickness)/2+6);
+    add(s.id+':roof-end','roofCover',s.geometry,face,8,roofTexture(project.settings.roof.covering),
+      find(l=>l.id==='roof:cover'),'Облицовка фронтона в составе кровли');
+    continue;
+   }
    const inherited=gable && ext.layout && ext.settings.wallFinishes?.[parent?.id]?.material;
    if(gable&&ext.layout&&(!inherited||inherited==='none'))continue;
-   const note=gable?'Продолжение отделки стены. Дополнительная площадь фронтона в смету автоматически не добавляется.':'';
+   const note=gable?'Облицовка фронтона по контуру раскроя, за вычетом проёмов.':'';
    const assigned=ext.layout?.walls.find(w=>w.id===s.id),assignedPieces=assigned?.pieces.filter(piece=>piece.material!=='none')||[];
    const alongOffset=assigned?assigned.planStart.reduce((sum,v,i)=>sum+(v-s.planStart[i])*p.u[i],0):0,facadePlacement=assigned?{...p,origin:p.origin.map((v,i)=>v+p.u[i]*alongOffset)}:p;
    const surface=ext.layout&&!gable?(assignedPieces.length?clipping.union(...assignedPieces.map(piece=>piece.geometry)):[]):s.geometry,half=Number(s.thickness)/2,insulation=ext.settings.insulationEnabled?50:0,vent=ext.settings.counterEnabled?25:0;

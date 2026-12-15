@@ -627,7 +627,7 @@ export function packMembers(members, stockLength, kerf) {
   return { bars, unplaced };
 }
 
-export function calculateProductionCutting(project, calculation) {
+export function calculateProductionCutting(project, calculation, {envelopeOnly=false}={}) {
   const settings = normalizeProductionCutting(project.settings?.productionCutting);
   const minimum=settings.minPanelWidthMm;
   validateProductionSettings(settings);
@@ -944,6 +944,8 @@ export function calculateProductionCutting(project, calculation) {
   }
   const gableOptions=surfaces.filter(s=>s.id.startsWith('ФР-')).map(s=>({id:s.id,name:s.name,parentWallId:s.parentWallId,excluded:settings.excludedGables.includes(s.id)}));
   for(let i=surfaces.length-1;i>=0;i--)if(settings.excludedGables.includes(surfaces[i].id))surfaces.splice(i,1);
+  // Exterior estimating needs the net outlines, without tiling or stock allocation.
+  if(envelopeOnly)return {surfaces,assembly,settings};
   for(const plan of plans)for(const facade of plan.facades||[]){
     const envelope=facadeEnvelope({surfaces},facade.wallId);
     const errors=envelope?facadeLayout(facade,envelope).errors:['Стена фасада удалена или не построена.'];

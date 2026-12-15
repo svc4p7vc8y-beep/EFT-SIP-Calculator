@@ -64,7 +64,7 @@ test('residential preset applies the approved SIP and roof standard while preser
   assert.equal(project.settings.roof.gableOverhang, 0.5);
   assert.equal(project.settings.roof.rafterSection, '50x150');
   assert.equal(project.settings.roof.lathStep, 0.5);
-  assert.equal(project.settings.roof.includeEaveTrim, false);
+  assert.equal(project.settings.roof.includeEaveTrim, true);
   assert.equal(project.settings.roof.includeVergeTrim, false);
   assert.equal(project.settings.roof.includeRidgeSeal, false);
   assert.equal(project.settings.roof.includeGutter, false);

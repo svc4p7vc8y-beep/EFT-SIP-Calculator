@@ -33,7 +33,8 @@ test('mixed estimate, project JSON and production use the same selected base for
  const p=createDefaultProject();p.settings.sip.panelStockMode='mixed';const original=JSON.stringify(p);
  const c=calculateProject(p),report=calculateProductionCutting(p,c);
  assert.equal(c.sip.stockSelection.status,'calculated');assert.equal(report.panelLength,c.inputs.formulas.panelLength*1000);
- assert.equal(c.totals.total,c.lines.reduce((sum,r)=>sum+r.qty*r.price,0));
+ // Grouped materials + labour and direct row sums differ by floating-point order.
+ assert.ok(Math.abs(c.totals.total-c.lines.reduce((sum,r)=>sum+r.qty*r.price,0))<1e-8);
  assert.equal(JSON.stringify(p),original);assert.equal(migrateProject(JSON.parse(original)).settings.sip.panelStockMode,'mixed');
  assert.ok(c.lines.some(r=>r.source==='sip-mixed-stock'));
 });

@@ -1,5 +1,5 @@
-// Presentation geometry only, in mm. Never feed trim widths or overlaps back
-// into the stock model. Adjacent roof sheets are offset along different normals.
+// Millimetres. Folded trim faces share a key and one run length.
+// The profile widths and display overlaps are never added to linear stock.
 const dot=(a,b)=>a.reduce((s,n,i)=>s+n*b[i],0);
 const sub=(a,b)=>a.map((n,i)=>n-b[i]);
 const shift=(a,u,d)=>a.map((n,i)=>n+d*u[i]);
@@ -11,9 +11,44 @@ const panel=(id,layer,placement,ring,thickness,color,estimateIds,visualName)=>({
 });
 const roofColor={metalTile:'#584036',shingle:'#43494d',st15:'#384146',c21:'#424e53'};
 
+// Horizontal low edges get eave flashing. A verge follows an exposed slope,
+// never a valley, a hip or an internal joint. Two folded faces = one strip.
+function roofEdgeTrims(finishes,rows){
+  const result=[];
+  for(const sheet of finishes.filter(f=>f.layer==='roofCover'&&f.id.endsWith(':cover:0'))){
+    const cover=sheet.estimateIds.find(id=>id.endsWith('cover'));
+    if(!cover)continue;
+    const frame=sheet.placement,points=sheet.shape[0].map(pt=>world(frame,pt));
+    const low=Math.min(...points.map(p=>p[2])),normal=frame.normal;
+    const center=normal.map((_,k)=>points.reduce((s,p)=>s+p[k],0)/points.length);
+    points.forEach((start,i)=>{
+      const end=points[(i+1)%points.length],delta=sub(end,start),length=Math.hypot(...delta);
+      if(length<1)return;
+      const eave=near(start[2],low)&&near(end[2],low);
+      const verge=!near(start[2],end[2]) && Math.abs(dot(delta,frame.u))<1;
+      if(!eave&&!verge)return;
+      const row=cover.replace(/cover$/,eave?'eave-trim':'verge-trim');
+      if(!rows.some(l=>l.id===row))return;
+      const u=unit(delta);
+      let v=[normal[1]*u[2]-normal[2]*u[1],normal[2]*u[0]-normal[0]*u[2],normal[0]*u[1]-normal[1]*u[0]];
+      if(dot(sub(center,start),v)<0)v=v.map(n=>-n);
+      const origin=shift(shift(start,normal,sheet.thickness/2+5),v,-7);
+      const id=sheet.id+':edge:'+i,color=roofColor[sheet.materialKey],name=eave?'Карнизная планка':'Торцевая планка';
+      const face=(placement,width,side)=>({
+        ...panel(id+side,'roofEdgeTrim',placement,[[0,0],[length,0],[length,width],[0,width]],4,color,[row],name),
+        detailKey:id,length,visualNote:eave?'Вдоль нижнего края ската':'Вдоль торца ската'
+      });
+      result.push(face({origin,u,v,normal},eave?70:115,':top'),
+        face({origin,u,v:eave?[0,0,-1]:normal.map(n=>-n),normal:eave?unit([-v[0],-v[1],0]):v.map(n=>-n)},eave?115:140,':front'));
+    });
+  }
+  return result;
+}
+
 function ridgeCaps(report, finishes, rows) {
   const edges=[], caps=[];
   for(const sheet of finishes.filter(f=>f.layer==='roofCover')){
+    if(!sheet.id.endsWith(':cover:0'))continue;
     const cover=sheet.estimateIds.find(id=>id.endsWith('cover'));
     const ridge=cover?.replace(/cover$/,'ridge');
     if(!ridge||!rows.some(r=>r.id===ridge))continue;
@@ -46,8 +81,9 @@ function ridgeCaps(report, finishes, rows) {
     for(const edge of [left,right]){
       const normal=edge.n,down=unit([normal[0]*normal[2],normal[1]*normal[2],normal[2]**2-1]);
       const width=Math.max(155,dot(sub(edge.a,tip),down)+75);
-      caps.push(panel('ridge:'+i+':'+left.id+':'+right.id+':'+edge.id,'ridgeCap',{origin,u:axis,v:down,normal},
-        [[0,-1],[length,-1],[length,width],[0,width]],6,roofColor[edge.sheet.materialKey],[edge.ridge],'Планка конька'));
+      const detailKey='ridge:'+i+':'+left.id+':'+right.id;
+      caps.push({...panel(detailKey+':'+edge.id,'ridgeCap',{origin,u:axis,v:down,normal},
+        [[0,-1],[length,-1],[length,width],[0,width]],6,roofColor[edge.sheet.materialKey],[edge.ridge],'Планка конька'),detailKey,length,visualNote:'Закрывает стык двух скатов'});
     }
   }
   return caps;
@@ -80,8 +116,8 @@ function wallBands(result,sheet,from,to,lo,hi,family,rows){
   const band=(key,bottom,top,name)=>{
     const id='external:'+family+'-'+key;
     if(top<=bottom||!rows.some(r=>r.id===id))return;
-    result.push(panel(sheet.id+':'+key,'facadeTrim',base,
-      [[from,bottom],[to,bottom],[to,top],[from,top]],3,trimColor[family],[id],name));
+    result.push({...panel(sheet.id+':'+key,'facadeTrim',base,
+      [[from,bottom],[to,bottom],[to,top],[from,top]],3,trimColor[family],[id],name),length:to-from});
   };
   if(lo<0)band('startLength',lo,0,'Стартовая планка · торец пола');
   if(hi>0)band('finishLength',hi-55,hi,'Финишная планка · карниз');
@@ -107,21 +143,21 @@ function gableFlashing(result,g,covers,family,rows,reach){
     const end=x+sign*reach, z=roofTop-(run+reach)*slope;
     const front={...frame,origin:shift(frame.origin,frame.normal,10)};
     const id=g.id+':rake:'+side;
-    result.push(panel(id,'facadeTrim',front,
-      [[peak[0],peak[1]-48],[end,h-slope*reach-48],[end,z],[peak[0],roofTop]],4,
-      trimColor[family],[link],'Финишная планка · фронтон'));
-    const down=unit([along[0],along[1],-slope]);
     const length=(run+reach)*Math.hypot(1,slope);
+    result.push({...panel(id,'facadeTrim',front,
+      [[peak[0],peak[1]-48],[end,h-slope*reach-48],[end,z],[peak[0],roofTop]],4,
+      trimColor[family],[link],'Финишная планка · фронтон'),detailKey:id,length});
+    const down=unit([along[0],along[1],-slope]);
     const origin=world(front,[peak[0],roofTop]);
     const lip={origin,u:down,v:frame.normal.map(v=>-v),normal};
     const depth=Math.max(65,reach+15);
-    result.push(panel(id+':lip','facadeTrim',lip,[[0,0],[length,0],[length,depth],[0,depth]],3,
-      trimColor[family],[link],'Отгиб планки фронтона'));
+    result.push({...panel(id+':lip','facadeTrim',lip,[[0,0],[length,0],[length,depth],[0,depth]],3,
+      trimColor[family],[link],'Финишная планка · фронтон'),detailKey:id,length});
   }
 }
 
 export function exteriorDetails(report,finishes,rows,gableWalls,placements){
-  const result=ridgeCaps(report,finishes,rows);
+  const result=[...ridgeCaps(report,finishes,rows),...roofEdgeTrims(finishes,rows)];
   const ext=report.visualEstimate?.exterior;
   if(!ext?.settings.trimsEnabled)return result;
   const walls=report.surfaces.filter(w=>w.exterior&&placements.get(w.id)?.layer==='walls');
@@ -130,7 +166,8 @@ export function exteriorDetails(report,finishes,rows,gableWalls,placements){
   const covers=report.assembly.roofShape==='gable'?finishes.filter(f=>f.layer==='roofCover'&&
     model?.faces.some(face=>face.group==='main'&&f.id===`finish:${face.id}:cover:0`)):[];
   const floor=report.surfaces.find(s=>s.id==='Э1-ПОЛ');
-  const skirt=ext.settings.plinthEnabled?0:Number(floor?.thickness||0);
+  // The facade corners cover the SIP floor edge regardless of the separate plinth skin.
+  const skirt=Number(floor?.thickness||0);
   for(const w of walls){
     const p=placements.get(w.id), contour=report.assembly.floors[w.floor-1]?.contour||[];
     const gables=[...gableWalls].filter(([,wall])=>wall.id===w.id).flatMap(([id])=>sheets(id));
@@ -215,10 +252,15 @@ export function exteriorDetails(report,finishes,rows,gableWalls,placements){
         }
         const from=gap>1?edge+sign*(gap-15):first;
         const top=high+(low-high)*Math.max(0,sign*(from-edge))/(gap+reach||1);
-        result.push(panel(id,'facadeTrim',{...frame,origin:shift(frame.origin,p.normal,sheet.thickness/2+4)},
-          [[from,bottom],[last,bottom],[last,low],[from,top]],5,trimColor[family],[link],'Наружный угол фасада'));
+        result.push({...panel(id,'facadeTrim',{...frame,origin:shift(frame.origin,p.normal,sheet.thickness/2+4)},
+          [[from,bottom],[last,bottom],[last,low],[from,top]],5,trimColor[family],[link],'Наружный угол фасада'),
+          detailKey:'corner:'+w.floor+':'+corner+':'+bottom,length:low-bottom,visualNote:'Закрывает стык облицовки и торец панели'});
       }
     }
   }
+  // The cut must cover the longer wing of each folded corner.
+  const longest=new Map();
+  for(const item of result)if(item.detailKey)longest.set(item.detailKey,Math.max(longest.get(item.detailKey)||0,item.length));
+  for(const item of result)if(item.detailKey)item.length=longest.get(item.detailKey);
   return result;
 }

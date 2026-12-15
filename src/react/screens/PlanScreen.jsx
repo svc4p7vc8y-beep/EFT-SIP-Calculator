@@ -2249,7 +2249,7 @@ function PlanCanvas({
   };
   const renderCut = (item, className) => {
     const q = p(item.x, item.y);
-    const size = Math.max(18, item.width * layout.scale);
+    const size = item.width * layout.scale;
     if(item.orientation==='d')return <line className={className} {...openingLineGeometry(item,q,size)}/>;
     return item.orientation === "v" ? (
       <line
@@ -2298,6 +2298,7 @@ function PlanCanvas({
   return (
     <svg
       ref={svgRef}
+      style={{'--wall-depth':outerWallWidth,'--partition-depth':partitionWidth}}
       className={`plan-svg${visibleLayers.frame?" structural-plan-active":""} tool-${tool}${middlePanEnabled ? " viewport-pan-enabled" : ""}${isViewportPanning ? " is-viewport-panning" : ""}`}
       viewBox={`0 0 ${view.width} ${view.height}`}
       role="img"
@@ -2736,7 +2737,7 @@ function PlanCanvas({
       {visibleLayers.plan
         ? (shownPlan.openings || []).map((opening) => {
             const q = p(opening.x, opening.y);
-            const size = Math.max(18, opening.width * layout.scale);
+            const size = opening.width * layout.scale;
             const selectedNow =
               selected?.type === "opening" && selected.id === opening.id;
             const garage =
@@ -2745,6 +2746,7 @@ function PlanCanvas({
               <g
                 key={opening.id}
                 className={`planner-object ${selectedNow ? "selected-opening" : ""}`}
+                style={{'--opening-depth':opening.outer ? outerWallWidth : partitionWidth}}
                 onPointerDown={(event) =>
                   objectDown(event, "opening", opening.id)
                 }
@@ -2754,7 +2756,7 @@ function PlanCanvas({
                   opening,
                   `opening ${opening.type}${garage ? " garage" : ""}`,
                 )}
-                {opening.type==='window'&&windowProducts.find(w=>w.openingId===opening.id)?(()=>{const product=windowProducts.find(w=>w.openingId===opening.id),depth=Math.max(8,outerWallWidth),angle=Number.isFinite(Number(opening.angle))?Number(opening.angle):opening.orientation==='v'?90:0;return <g pointerEvents="none" transform={`translate(${q.x} ${q.y}) rotate(${angle})`}><svg x={-size/2} y={-depth/2} width={size} height={depth} viewBox={`0 0 ${product.widthMm||product.baseWidthMm} 150`} preserveAspectRatio="none"><WindowConstruction product={product} plan/></svg></g>;})():null}
+                {opening.type==='window'&&windowProducts.find(w=>w.openingId===opening.id)?(()=>{const product=windowProducts.find(w=>w.openingId===opening.id),depth=outerWallWidth,angle=Number.isFinite(Number(opening.angle))?Number(opening.angle):opening.orientation==='v'?90:0;return <g pointerEvents="none" transform={`translate(${q.x} ${q.y}) rotate(${angle})`}><svg x={-size/2} y={-depth/2} width={size} height={depth} viewBox={`0 0 ${product.widthMm||product.baseWidthMm} 150`} preserveAspectRatio="none"><WindowConstruction product={product} plan/></svg></g>;})():null}
                 {garage ? (
                   <GarageGate
                     opening={opening}

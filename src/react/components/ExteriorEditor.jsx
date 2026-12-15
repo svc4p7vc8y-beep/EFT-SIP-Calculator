@@ -32,14 +32,22 @@ export function ExteriorEditor({ project, calculation, commit,undo,redo,canUndo,
       <p className="exterior-note">В режиме участков площадь и доли материалов берутся с размеченных стен. Неназначенные поверхности не включаются в отделку. Настройки общей площади сохранены отдельно.</p>
       {s.layoutMode==='walls'?<Suspense fallback={<p>Загружаю редактор отделки…</p>}><FacadeFinishEditor project={project} result={result} commit={commit} undo={undo} redo={redo} canUndo={canUndo} canRedo={canRedo}/></Suspense>:<><div className="form-grid">
         <SelectField label="Материал фасада" value={s.cladding} options={[...EXTERIOR_TYPES,{value:'combined',label:'Комбинированная отделка'}]} onChange={value=>set('cladding',value)}/>
-        <NumberField label="Площадь отделки стен" value={result.area} suffix="м²" onChange={value=>set('facadeArea',value)}/>
+        <NumberField label="Площадь отделки стен" value={result.wallArea} suffix="м²" onChange={value=>set('facadeArea',value)}/>
         {number('reserve','Запас материалов','%',1)}
       </div>
-      <Toggle label="Площадь стен из плана (оба этажа, за вычетом проёмов)" checked={calculation.inputs.links.externalFinishFromPlan} onChange={value=>commit(next=>{if(!value)next.settings.external.facadeArea=result.area;next.settings.links.externalFinishFromPlan=value;return next;})}/>
-      <p className="exterior-note">Фронтоны и их покрытие остаются в «Кровле». Цоколь считается отдельно ниже и не добавляется к площади фасада.</p>
+      <Toggle label="Площадь стен из плана (оба этажа, за вычетом проёмов)" checked={calculation.inputs.links.externalFinishFromPlan} onChange={value=>commit(next=>{if(!value)next.settings.external.facadeArea=result.wallArea;next.settings.links.externalFinishFromPlan=value;return next;})}/>
+
       {s.cladding === 'combined' ? <div className="form-grid">{EXTERIOR_TYPES.map(type=><NumberField key={type.value} label={type.label} value={s.shares[type.value]} suffix="%" min={0} max={100} step={1} onChange={value=>set('shares',{...s.shares,[type.value]:value})}/>)}</div> : null}
       </>}
       {s.layoutMode==='walls'?number('reserve','Запас материалов','%',1):null}
+      {calculation.roof.gableFinish && calculation.roof.mainRoofShape==='gable' && <>
+        <SelectField label="Отделка фронтонов" value={s.gableFinishMode}
+          options={[{value:'auto',label:'Авто · по стенам или кровле'},{value:'facade',label:'Как у фасада'},{value:'roof',label:'Как у кровли'},{value:'none',label:'Без отделки'}]}
+          onChange={value=>set('gableFinishMode',value)}/>
+        <p className="exterior-note">{calculation.roof.gableFinish==='facade'
+          ? 'По контуру раскроя без проёмов. Стены '+result.wallArea.toFixed(2)+' м² + фронтоны '+result.gableArea.toFixed(2)+' м². В кровле эта отделка не дублируется.'
+          :calculation.roof.gableFinish==='roof'?'Покрытие фронтонов учитывается вместе с покрытием кровли.':'Облицовка исключена. Конструкция фронтонов сохранена.'}</p>
+      </>}
       <div className="exterior-area-summary">{EXTERIOR_TYPES.filter(type=>result.areas[type.value]>0).map(type=><Stat key={type.value} label={type.label} value={`${formatNumber(result.areas[type.value])} м²`}/>)}</div>
       {project.services.externalFinish && result.warnings.length ? <div className="exterior-warnings" role="status">{result.warnings.map(warning=><p key={warning}>{warning}</p>)}</div> : null}
       <section className="exterior-block"><h3>Утепление и основание</h3>
@@ -54,7 +62,8 @@ export function ExteriorEditor({ project, calculation, commit,undo,redo,canUndo,
       </section>:null}
       <section className="exterior-block"><h3>Углы, окна и доборы</h3>
         {toggle('trimsEnabled','Учитывать углы, планки и отливы')}
-        <Toggle label="Длины из плана" checked={s.trimAuto} onChange={value=>setAuto('trimAuto',value)}/>
+        {s.trimAuto && result.gableArea>0 && <p className="exterior-note">Длина углов и финишных планок берётся по контуру отделки в 3D. В закупке учитываются запас и целые планки.</p>}
+        <Toggle label="Длины из плана и 3D" checked={s.trimAuto} onChange={value=>setAuto('trimAuto',value)}/>
         <SelectField label="Материал доборов" value={s.trimMaterial} options={[{value:'auto',label:'По материалу облицовки'},{value:'PVC',label:'ПВХ'},{value:'WOOD',label:'Дерево'},{value:'METAL',label:'Окрашенный металл'},{value:'BITUMEN',label:'Металл с гранулятом'}]} onChange={value=>set('trimMaterial',value)}/>
         <div className="form-grid">{TRIMS.map(([key,label])=><NumberField key={key} label={label} suffix="м" value={result.trim[key]} onChange={value=>commit(next=>{Object.assign(next.settings.external,result.trim,{trimAuto:false,[key]:value});return next;})}/>)}</div>
         <p className="exterior-note">Окна: верх и два откоса + отдельный отлив. Двери и ворота: верх и два откоса, без нижней планки. Для комбинации автоматические доборы распределяются по долям площадей — уточните стыки вручную. Закупка планок округляется до 3 м для ПВХ и 2 м для остальных.</p>

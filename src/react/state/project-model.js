@@ -688,7 +688,7 @@ export function createDefaultProject() {
         showRafters: true,
         showLath: true,
         showCounterLath: false,
-        includeEaveTrim: false,
+        includeEaveTrim: true,
         includeVergeTrim: false,
         includeRidgeSeal: false,
         includeGutter: false,
@@ -1116,6 +1116,7 @@ export function migrateProject(raw) {
       },
       roof: {
         ...base.settings.roof,
+        ...(savedVersion >= 309 && savedVersion < 456 ? {includeEaveTrim:false} : {}),
         ...(!Number.isFinite(savedVersion) || savedVersion < 309 ? {
           includeEaveTrim:true,includeVergeTrim:true,includeRidgeSeal:true,
         } : {}),

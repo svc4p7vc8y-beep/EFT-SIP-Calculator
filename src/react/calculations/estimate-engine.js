@@ -43,7 +43,10 @@ import { calculateFoundationSlab } from './foundation-slab.js';
 import { deriveLinkedInputs } from "./calculation-links.js";
 import { openingSupplyEnabled } from './opening-scope.js';
 import { isInteriorDoor } from './opening-types.js';
-import { calculateExterior } from './exterior-model.js';
+import { envelopeGeometry } from './envelope-geometry.js';
+import { finishScene } from './finish-scene.js';
+import { shapeArea } from '../../calculations/opening-shape.js';
+import { calculateExterior, gableFinishMode } from './exterior-model.js';
 import { calculateInternal } from './internal-model.js';
 import { saunaIncomplete } from './sauna-details.js';
 import { calculateEngineering } from './engineering-model.js';
@@ -1700,8 +1703,10 @@ function roofSection(project, metrics, index, inputs, footprint) {
   const mainCoverPurchaseArea = includeCovering
     ? mainCoverArea * (1 + roof.wastePercent / 100)
     : 0;
-  const mainGablePurchaseArea = (tieredGables ? tieredGables.exteriorArea : mainGableArea) * (1 + roof.wastePercent / 100);
-  const mainConstructionArea = includeCovering ? mainCoverArea + (tieredGables ? tieredGables.exteriorArea : mainGableArea) : 0;
+  const gableFinish = gableFinishMode(project,inputs.links);
+  const coveredEnds = gableFinish==='roof' ? (tieredGables ? tieredGables.exteriorArea : mainGableArea) : 0;
+  const mainGablePurchaseArea = coveredEnds * (1 + roof.wastePercent / 100);
+  const mainConstructionArea = includeCovering ? mainCoverArea + coveredEnds : 0;
   const tieredJoinPieces = mainRoofShape === 'tiered' && includeCovering
     ? Math.ceil(geometry.junctionLength * inputs.formulas.roofTrimReserve / 1.25) : 0;
   const mainGableBoardRequiredLength =
@@ -3008,6 +3013,7 @@ function roofSection(project, metrics, index, inputs, footprint) {
     sipRidgePlateScrewCount: mainSipRidgePlateScrewCount,
     mainGableType,
     mainGableArea: round(mainGableArea),
+    gableFinish,
     rafterStructure,
     layeredFrame: { fractions: layeredFrame.fractions, items: layeredFrame.items.length, bridgeItems: layeredFrame.bridgeItems || [],
       purchases: layeredFramePurchasing.map(({ role, profile, count, volume }) => ({ role, profile, count, volume })),
@@ -3608,7 +3614,37 @@ export function calculateProject(project, { nodeTypeRules = {}, stockCandidate =
   const openings = openingSection(project, index);
   const engineering = engineeringSection(project, index, inputs, metrics);
   const finishes = finishSections(project, index, inputs, metrics);
-  const exterior = calculateExterior(project, metrics, roof, inputs.external);
+  let ends=[], envelope;
+  if(roof.gableFinish==='facade'||(project.services.externalFinish && project.settings.external.assemblyVersion!==0 && project.settings.external.trimAuto && project.settings.external.trimsEnabled && roof.mainRoofShape==='gable' && inputs.links.externalFinishFromPlan)){
+    try {
+      const report=calculateProductionCutting(project,{metrics,inputs,foundation:foundation.foundation,sip,roof,terrace},{envelopeOnly:true});
+      envelope={report,...envelopeGeometry(report,project)};
+      if(roof.gableFinish==='facade')ends=envelope.links
+        .filter(l=>l.wall?.exterior || (!l.stale && l.gable.gableAnchor?.exterior))
+        .map(({gable,wall})=>({id:gable.id,wallId:wall?.id,area:shapeArea(gable.geometry)/1e6}));
+    } catch (error) {
+      // Invalid cutting settings must not prevent opening and repairing the project.
+      roof.gableFinishWarning='Не удалось рассчитать отделку фронтонов. Проверьте раскрой. '+error.message;
+    }
+  }
+  let exterior = calculateExterior(project, metrics, roof, inputs.external,ends);
+  if(envelope && exterior.settings.trimAuto && exterior.settings.trimsEnabled && exterior.area>0){
+    // Use the pre-reserve dimensions of distinct physical runs. Reapply the
+    // normal pack sizes, project waste and labour rates only once.
+    const {report,placements,beams,links}=envelope;
+    report.visualEstimate={exterior,lines:[...exterior.lines,...roof.lines]};
+    const runs=finishScene(report,project,placements,{beams,links}).filter(item=>item.layer==='facadeTrim'&&item.length>0);
+    const sumRuns=suffix=>{
+      const unique=new Map(runs.filter(item=>item.estimateIds.some(id=>id.endsWith(suffix)))
+        .map(item=>[item.detailKey||item.id,item.length]));
+      return [...unique.values()].reduce((sum,length)=>sum+length,0)/1000;
+    };
+    const outerCornerLength=sumRuns('-corners'),finishLength=sumRuns('-finishLength');
+    const measured={};
+    if(outerCornerLength>0)measured.outerCornerLength=outerCornerLength;
+    if(finishLength>0 && exterior.gableArea>0)measured.finishLength=finishLength;
+    if(Object.keys(measured).length)exterior=calculateExterior(project,metrics,roof,inputs.external,ends,measured);
+  }
   if (project.settings.external.assemblyVersion !== 0) {
     finishes.externalLines = exterior.lines;
     Object.assign(inputs.external, {

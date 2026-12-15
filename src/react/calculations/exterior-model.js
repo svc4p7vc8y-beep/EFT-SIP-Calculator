@@ -7,7 +7,7 @@ export const EXTERIOR_TYPES = [
   { value: 'bitumen', label: 'Битумная фасадная плитка (HAUBERK)' },
 ];
 export const DEFAULT_EXTERIOR = {
-  layoutMode:'global',wallFinishes:{},
+  layoutMode:'global',wallFinishes:{},gableFinishMode:'auto',
   assemblyVersion: 1, cladding: 'siding', shares: { siding: 50, wood: 50, metal: 0, 'metal-st15': 0, brick: 0, bitumen: 0 },
   legacyMetalType: 'metal',
   reserve: 10, insulationEnabled: true, windEnabled: true, counterEnabled: true, crossBattens: 'auto',
@@ -75,16 +75,32 @@ export function exteriorGeometry(project, metrics, roof = {}) {
   return { facadeArea: metrics.exteriorWallNetArea, plinthPerimeter: bottom.perimeter, plinthCorners: corners(floors[0]).outer + corners(floors[0]).inner, outerCornerLength, innerCornerLength, openingTrimLength, sillLength,
     startLength: Math.max(0, bottom.perimeter - groundDoors), finishLength: top.perimeter, soffitArea, soffitTrimLength };
 }
-export function calculateExterior(project, metrics, roof = {}, linked = {}) {
-  const s = normalizeExterior(project.settings.external), auto = exteriorGeometry(project, metrics, roof);
+// The roof and facade share one owner for the external gable skin.
+export function gableFinishMode(project, links) {
+  const s=project.settings.external;
+  if (!project.services.externalFinish || s.assemblyVersion===0 || project.settings.roof.shape!=='gable') return 'roof';
+  if (['facade','none','roof'].includes(s.gableFinishMode)) return s.gableFinishMode;
+  return s.layoutMode==='walls'||links.externalFinishFromPlan?'facade':'roof';
+}
+
+export function calculateExterior(project, metrics, roof = {}, linked = {}, ends = [], measured = {}) {
+  const s = normalizeExterior(project.settings.external), auto = {...exteriorGeometry(project, metrics, roof),...measured};
   const layout=s.layoutMode==='walls'?facadeFinishLayout(project,metrics.floorPlans?.map(f=>f.plan)):null;
-  const area = layout?layout.area:n(linked.facadeArea ?? s.facadeArea), reserve = 1 + n(s.reserve) / 100;
-  const fractions = Object.fromEntries(EXTERIOR_TYPES.map(t => [t.value, layout?(area?layout.areas[t.value]/area:0):s.cladding === 'combined' ? n(s.shares[t.value]) / 100 : Number(s.cladding === t.value)]));
-  const areas = Object.fromEntries(Object.entries(fractions).map(([key, fraction]) => [key, area * fraction]));
+  const wallArea=layout?layout.area:n(linked.facadeArea ?? s.facadeArea), reserve=1+n(s.reserve)/100;
+  const gables=ends.map(end=>({...end,material:layout?s.wallFinishes?.[end.wallId]?.material:s.cladding}))
+    .filter(end=>end.material==='combined'||EXTERIOR_TYPES.some(t=>t.value===end.material));
+  const gableArea=gables.reduce((sum,end)=>sum+end.area,0);
+  const area=wallArea+gableArea;
+  const areas=Object.fromEntries(EXTERIOR_TYPES.map(({value})=>[value,layout
+    ?layout.areas[value]+gables.reduce((sum,end)=>sum+(end.material===value?end.area:0),0)
+    :area*(s.cladding==='combined'?n(s.shares[value])/100:Number(s.cladding===value))]));
+  const fractions=Object.fromEntries(EXTERIOR_TYPES.map(({value})=>[value,area?areas[value]/area:0]));
   const trim = Object.fromEntries(['outerCornerLength', 'innerCornerLength', 'openingTrimLength', 'sillLength', 'startLength', 'finishLength', 'jointLength'].map(key => [key, n(s.trimAuto && key !== 'jointLength' ? auto[key] : s[key])]));
   const soffitArea = s.soffitEnabled ? n(s.soffitAuto ? auto.soffitArea : s.soffitArea) : 0;
   const soffitTrimLength = soffitArea ? n(s.soffitAuto ? auto.soffitTrimLength : s.soffitTrimLength) : 0;
   const warnings = [];
+  if(roof.gableFinishWarning)warnings.push(roof.gableFinishWarning);
+  if(gables.length<ends.length)warnings.push('У части фронтонов нет материала. Назначьте отделку основной стене под фронтоном.');
   if(layout?.unassignedArea>.001)warnings.push(`Без отделки: ${r(layout.unassignedArea)} м². Назначьте материал стене или участку, чтобы включить эту площадь в смету.`);
   if(layout?.staleWallIds.length)warnings.push(`Стены удалены или изменён контур: ${layout.staleWallIds.join(', ')}. Проверьте назначения отделки.`);
   if (s.soffitEnabled && s.soffitAuto && !roof.geometry) warnings.push('Для автоматической подшивки включите расчёт кровли или задайте площадь вручную.');
@@ -233,5 +249,5 @@ export function calculateExterior(project, metrics, roof = {}, linked = {}) {
     add('LAB-004','plinth-extra-piles-work',extraPiles,group);
     if (!project.services.foundation) warnings.push('Цоколь опирается на существующие сваи; фундамент сейчас выключен в смете.');
   }
-  return { settings: s, layout, auto, area, areas, trim, soffitArea, soffitTrimLength, plinthPerimeter, plinthArea, plinthTubeLength, plinthTubePurchase, extraPiles, lines, warnings };
+  return { settings: s, layout, auto, gableFinish:roof.gableFinish, wallArea, gables, gableArea, area, areas, trim, soffitArea, soffitTrimLength, plinthPerimeter, plinthArea, plinthTubeLength, plinthTubePurchase, extraPiles, lines, warnings };
 }

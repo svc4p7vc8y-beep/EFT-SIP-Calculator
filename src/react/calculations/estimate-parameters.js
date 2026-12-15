@@ -81,6 +81,25 @@ function sipRows(project, calculation, section, lines) {
   return { rows, partitions };
 }
 
+const runningMetres = qty => formatNumber(qty, 2) + ' м';
+function trimRow(label, description, material, installed) {
+  return [label, material && join(description, installed > 0 && 'Длина ' + runningMetres(installed),
+    'К закупке ' + runningMetres(material.qty))];
+}
+function facadeTrims(lines, trim) {
+  if(!trim)return [];
+  return [
+    ['corners','Углы фасада','Стыки облицовки',trim.outerCornerLength+trim.innerCornerLength],
+    ['startLength','Стартовая планка','По низу стен',trim.startLength],
+    ['finishLength','Финишная планка','Верхняя кромка отделки',trim.finishLength],
+    ['openingTrimLength','Обрамление','По периметру проёмов',trim.openingTrimLength],
+    ['jointLength','Соединительные планки','Стыки панелей',trim.jointLength],
+    ['sills','Отливы','Под окнами',trim.sillLength],
+  ].flatMap(([suffix,label,note,length])=>{
+    const rows=lines.filter(l=>l.kind!=='labor' && (l.id==='external:'+suffix || l.id.endsWith('-'+suffix)));
+    return rows.map(row=>trimRow(rows.length>1?row.name:label,note,row,rows.length===1?length:0));
+  });
+}
 function roofRows(project, calculation, find) {
   const s = project.settings.roof, roof = calculation.roof, r = roof.rafterStructure;
   const form = ROOF_FORM_OPTIONS.find(item => item.value === roofFormValue(s))?.label;
@@ -92,6 +111,11 @@ function roofRows(project, calculation, find) {
   return [
     ['Тип', join(form, ROOF_TYPES[s.type], area(roof.totalArea))],
     ['Покрытие', covering],
+    trimRow('Карнизная планка','Нижний край скатов',find('eave-trim'),roof.mainEaveLength),
+    trimRow('Торцевая планка','Боковые края скатов',find('verge-trim'),roof.mainVergeLength),
+    trimRow('Планка конька','Стык скатов',find('ridge'),find('ridge-work')?.qty),
+    ['Облицовка фронтонов',roof.gableFinish==='roof' && roof.mainGableArea>0 && find('cover') && join(covering,area(roof.mainGableArea))],
+    ['Добавка к длине кровли', find('ridge') && calculation.inputs.links?.roofRidgeFromPlan && calculation.inputs.formulas.roofRidgeExtra>0 && runningMetres(calculation.inputs.formulas.roofRidgeExtra)+' по настройке расчёта конька'],
     ['Высота конька', ['gable', 'hip'].includes(s.shape) && s.ridgeHeight > 0 && mm(s.ridgeHeight) + ' мм'],
     ['Карнизный свес', s.shape === 'gable' && overhang(['overhangFirstM','overhangSecondM'], 'eaveOverhang')],
     ['Торцевой свес', s.shape === 'gable' && overhang(['overhangFrontM','overhangBackM'], 'gableOverhang')],
@@ -132,6 +156,8 @@ function platformGroups(project, calculation, lines, roofLines, add) {
       ['Размер', mm(t.w) + ' × ' + mm(t.h) + ' мм'],
       ['Настил', deck ? (settings?.deckBoard === '28x145' ? 'Строганая доска 28×145 мм' : 'Доска 45×145 мм') : 'Нет'],
       ['Лаги', joists ? join(PLATFORM_FRAME_PROFILE + ' мм', 'шаг ' + (t.joistSpacingMm || 500) + ' мм') : 'Нет'],
+      ...[['eave-trim','Карнизная планка'],['verge-trim','Торцевая планка'],['ridge','Планка конька']].map(([key,title])=>
+        trimRow(title,'Кровля площадки',ownRoof.find(l=>l.id===prefix+key),ownRoof.find(l=>l.id===prefix+key+'-work')?.qty)),
       ['Кровля', shared ? 'Общая с домом' : ownRoof.length && join(ROOF_TYPES[t.roof?.mode] || 'Отдельная',
         ownRoof.some(l => l.id === prefix + 'cover') && ROOF_COVERINGS[project.settings.roof.covering])],
       ['Столбы', posts && result && join(result.postCount + ' шт.', result.postSection && profile(result.postSection))],
@@ -218,6 +244,8 @@ export function buildEstimateParameters(project, calculation, options = project.
         const supplied = lines.some(l => l.kind !== 'labor');
         add(key, section.title, 'engineering', supplied ? [
           ['Отделка', !data.blocks?.length && data.summary], ...finishRows(data),
+          ['Отделка фронтонов', key==='external' && calculation.exterior?.gableArea>0 && join('В составе фасада',area(calculation.exterior.gableArea))],
+          ...(key==='external'?facadeTrims(lines,calculation.exterior?.trim):[]),
           ['Дополнительно', key === 'external' && data.details],
           ['Межкомнатные двери', key === 'internal' && calculation.inputs.internal.doors > 0 && calculation.inputs.internal.doors + ' шт.'],
         ] : [['Учтено', coverage(lines)]]);

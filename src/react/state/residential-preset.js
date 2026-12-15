@@ -83,7 +83,7 @@ export function applyResidentialPreset(project) {
     showRafters: true,
     showLath: true,
     showCounterLath: true,
-    includeEaveTrim: false,
+    includeEaveTrim: project.settings.roof.includeEaveTrim !== false,
     includeVergeTrim: false,
     includeRidgeSeal: false,
     includeGutter: false,

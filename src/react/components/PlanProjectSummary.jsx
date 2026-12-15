@@ -1,3 +1,5 @@
+import { useProject } from '../state/ProjectContext.jsx';
+import { roofControlVisibility } from '../calculations/roof-control-visibility.js';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { buildEstimateParameters } from '../calculations/estimate-parameters.js';
 import { unpricedClientLines } from '../calculations/client-estimate.js';
@@ -5,6 +7,10 @@ import { formatMoney, formatNumber } from '../utils/format.js';
 import EstimateProjectFacts from './EstimateProjectFacts.jsx';
 
 export default function PlanProjectSummary({ project, calculation, preview, items, onChange, appearance }) {
+  const { commit }=useProject();
+  const roof=project.settings.roof;
+  const visibility=roofControlVisibility(roof);
+  const enableTrim=key=>commit(next=>{next.settings.roof[key]=true;return next;});
   const { totals } = preview.client;
   const groups = buildEstimateParameters(project, preview.adjusted);
   const missing = items.filter(item => !item.ready);
@@ -31,10 +37,15 @@ export default function PlanProjectSummary({ project, calculation, preview, item
         <button type="button" onClick={() => onChange(target)} aria-label={'Изменить параметры · ' + title}>
           <Icon aria-hidden="true"/><strong>{title}</strong><ChevronRight aria-hidden="true"/>
         </button>
-        <p>{formatNumber(project.plan.house.w, 2)} × {formatNumber(project.plan.house.h, 2)} м · {calculation.metrics.floorCount} эт. · {formatNumber(calculation.metrics.totalFloorArea, 2)} м²</p>
       <dl>{rows.map(([label, value], i) => <div key={i}>
           <dt>{label}</dt><dd>{value}</dd>
         </div>)}</dl>
+        {key==='roof' && <>
+          {visibility.showEaveTrim && roof.includeEaveTrim===false && calculation.roof.mainEaveLength>0 &&
+            <button type="button" className="button secondary" onClick={()=>enableTrim('includeEaveTrim')}>+ Включить карнизную планку · {formatNumber(calculation.roof.mainEaveLength,2)} м</button>}
+          {visibility.showVergeTrim && roof.includeVergeTrim===false && calculation.roof.mainVergeLength>0 &&
+            <button type="button" className="button secondary" onClick={()=>enableTrim('includeVergeTrim')}>+ Включить торцевую планку · {formatNumber(calculation.roof.mainVergeLength,2)} м</button>}
+        </>}
       </section>;
     })}
     <button type="button" onClick={()=>onChange('scope')}>Изменить состав расчёта<ChevronRight/></button>

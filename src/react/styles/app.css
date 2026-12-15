@@ -3213,6 +3213,15 @@ select,
   stroke: #c4483d;
   stroke-width: 4;
 }
+/* Wall thickness is measured in drawing coordinates. Only targets and
+   the fine outline should keep a screen-space width as the plan scales. */
+.plan-svg :is(.outer-wall,.wall-band-base,.wall-band-hatch,.opening-cut,.opening,.wall-gap,.binding-guide-line) {
+  vector-effect: none;
+}
+.plan-svg .binding-guide-line { stroke-width: calc(var(--wall-depth) * .8); }
+.plan-svg .opening-cut { stroke-width: calc(var(--opening-depth) * 1.15); }
+.plan-svg .opening { stroke-width: calc(var(--opening-depth) * .85); }
+.plan-svg .wall-gap { stroke-width: calc(var(--partition-depth) * 1.25); }
 polygon.house-outer-outline,
 .house-draft .polygon-draft,
 .polygon-hover-edge.house-draft line {
@@ -3223,7 +3232,8 @@ polygon.house-outer-outline,
   vector-effect: non-scaling-stroke;
   stroke-linejoin: round;
 }
-polygon.house-outer-outline.selected { stroke-width: 3; }
+polygon.house-outer-outline { stroke-width: 1.15; }
+polygon.house-outer-outline.selected { stroke-width: 2; }
 .house-draft .polygon-point { fill: #dc2828; }
 .plan-screen-v2 svg .house-outline-icon { stroke: #dc2828 !important; }
 .contour-handle {
