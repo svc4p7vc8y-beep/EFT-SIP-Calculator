@@ -71,6 +71,9 @@ export default memo(function ProductionHouse3D({report,project,selected=[],onSel
     const scene=productionScene(report,project,{includeFinishes:true}),rows=activeMaterialRows(report);
     const links=openingVisualLinks(project);
     for(const item of scene.panels){
+      // Detail pieces follow the existing layer switches, including saved views.
+      if(item.layer==='facadeTrim')item.layer='facadeFinish';
+      if(item.layer==='ridgeCap')item.layer='roofCover';
       if(['windows','doors'].includes(item.layer)){
         const link=links.find(({opening:o})=>item.id.startsWith(`${o.type==='window'?'window':'door'}:${o.id}:`));
         if(link){item.estimateIds=link.estimateIds;item.visualName=link.opening.type==='window'?'Оконное изделие':item.visualName||'Входная дверь';}

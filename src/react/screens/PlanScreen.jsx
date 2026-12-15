@@ -739,7 +739,7 @@ function TemporaryGuide({ guide, p, active, selected, onPointerDown, view = VIEW
   </g>;
 }
 
-function DraftPolygonEdge({ points, hoverPoint, p }) {
+function DraftPolygonEdge({ points, hoverPoint, p, house }) {
   if (!points.length || !hoverPoint) return null;
   const start = points.at(-1);
   const closing = shouldClosePolygon(points, hoverPoint);
@@ -756,7 +756,7 @@ function DraftPolygonEdge({ points, hoverPoint, p }) {
   });
   return (
     <g
-      className={`polygon-hover-edge guide-${alignment.state === "aligned" ? "aligned" : "off-axis"} ${closing ? "closing" : ""}`}
+      className={`polygon-hover-edge ${house ? "house-draft" : ""} guide-${alignment.state === "aligned" ? "aligned" : "off-axis"} ${closing ? "closing" : ""}`}
     >
       <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} />
       <text x={(a.x + b.x) / 2} y={(a.y + b.y) / 2 - 8}>
@@ -3065,6 +3065,12 @@ function PlanCanvas({
           </text>
         </g>
       ) : null}
+      {/* Keep the perimeter visible above the binding, below opening handles. */}
+      {houseDefined && (visibleLayers.plan || visibleLayers.roof) ? (
+        <polygon className={`house-outer-outline${selected?.type === "houseContour" ? " selected" : ""}`}
+          pointerEvents="none"
+          points={houseContour.map(point => { const q = p(point.x, point.y); return `${q.x},${q.y}`; }).join(" ")} />
+      ) : null}
       {visibleLayers.plan
         ? (shownPlan.openings || []).map((opening) => (
             <g
@@ -3134,7 +3140,7 @@ function PlanCanvas({
           })()
         : null}
       {polygonDraft.length ? (
-        <g>
+        <g className={tool === "houseContour" ? "house-draft" : ""}>
           <polyline
             className="polygon-draft"
             points={polygonDraft
@@ -3163,6 +3169,7 @@ function PlanCanvas({
       {temporaryGuides.length ? <g className="temporary-guide-clear" role="button" aria-label="Очистить временные направляющие" tabIndex="0" onPointerDown={(event) => { event.stopPropagation(); setTemporaryGuides([]); }} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setTemporaryGuides([]); } }}><rect x={view.width - 183} y="55" width="171" height="31" rx="7" /><text x={view.width - 98} y="76">Очистить направляющие</text></g> : null}
       {["polygon", "houseContour", "existingContour", "attachedContour"].includes(tool) ? (
         <DraftPolygonEdge
+          house={tool === "houseContour"}
           points={polygonDraft}
           hoverPoint={hoverSnap?.point}
           p={p}

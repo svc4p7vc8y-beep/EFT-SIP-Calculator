@@ -1,3 +1,4 @@
+import {exteriorDetails} from './exterior-details.js';
 import {roofCoverCenterOffset} from './roof-display-clearance.js';
 import {EXTERIOR_TYPES} from './exterior-model.js';
 import {roomPoints} from '../planner/geometry.js';
@@ -15,28 +16,38 @@ const rectangle=(a,b,c,d)=>[[[a,b],[c,b],[c,d],[a,d]]];
 const move=(p,d)=>({...p,origin:p.origin.map((v,i)=>v+p.normal[i]*d)});
 const intersect=(a,b)=>a?.length&&b?.length?clipping.intersection(a,b):[];
 // Presentation only. Surfaces and holes come from the production model; no stock or prices are generated.
-export function finishScene(report,project,placements,{beams=[]}={}){
+export function finishScene(report,project,placements,{beams=[],links=[]}={}){
  const result=[],rows=activeMaterialRows(report),find=predicate=>rows.filter(predicate).map(l=>l.id),ext=report.visualEstimate?.exterior;
  const add=(id,layer,shape,placement,thickness,materialKey,estimateIds,note='')=>{
   if(!estimateIds.length)return;
   for(const [i,part] of shape.entries())if(part[0]?.length>=3)result.push({id:`finish:${id}:${i}`,layer,shape:part,placement,thickness,materialKey,estimateIds,visualName:MATERIAL_LABELS[materialKey],visualNote:note,visualFinish:true,referenceOnly:true});
  };
+ const gableWalls=new Map(links.filter(l=>l.wall?.exterior).map(l=>[l.gable.id,l.wall]));
  for(const s of report.surfaces){
   const p=placements.get(s.id);if(!p)continue;
-  if(s.exterior&&['walls','gables'].includes(p.layer)&&ext){
+  const parent=gableWalls.get(s.id),gable=p.layer==='gables'&&(parent||s.gableAnchor?.exterior);
+  if(ext && (s.exterior&&p.layer==='walls'||gable)){
+   // Inherit only the parent wall's base material. Finite painted regions
+   // do not extend above the wall. Keep the actual gable cuts and glazing.
+   const inherited=gable && ext.layout && ext.settings.wallFinishes?.[parent?.id]?.material;
+   if(gable&&ext.layout&&(!inherited||inherited==='none'))continue;
+   const note=gable?'Продолжение отделки стены. Дополнительная площадь фронтона в смету автоматически не добавляется.':'';
    const assigned=ext.layout?.walls.find(w=>w.id===s.id),assignedPieces=assigned?.pieces.filter(piece=>piece.material!=='none')||[];
    const alongOffset=assigned?assigned.planStart.reduce((sum,v,i)=>sum+(v-s.planStart[i])*p.u[i],0):0,facadePlacement=assigned?{...p,origin:p.origin.map((v,i)=>v+p.u[i]*alongOffset)}:p;
-   const surface=ext.layout?(assignedPieces.length?clipping.union(...assignedPieces.map(piece=>piece.geometry)):[]):s.geometry,half=Number(s.thickness)/2,insulation=ext.settings.insulationEnabled?50:0,vent=ext.settings.counterEnabled?25:0;
+   const surface=ext.layout&&!gable?(assignedPieces.length?clipping.union(...assignedPieces.map(piece=>piece.geometry)):[]):s.geometry,half=Number(s.thickness)/2,insulation=ext.settings.insulationEnabled?50:0,vent=ext.settings.counterEnabled?25:0;
    add(`${s.id}:insulation`,'facadeInsulation',surface,move(facadePlacement,half+25),50,'mineral',find(l=>l.id==='external:insulation'));
    add(`${s.id}:wind`,'windBarrier',surface,move(facadePlacement,half+insulation+2),1,'wind',find(l=>l.id==='external:wind'));
-   if(ext.layout){
+   if(inherited){
+    const key={'metal-st15':'st15',metal:'c21'}[inherited]||inherited;
+    add(`${s.id}:${inherited}`,'facadeFinish',surface,move(p,half+insulation+vent+6),12,key,find(l=>l.id===`external:${inherited}`),note);
+   }else if(ext.layout){
     for(const piece of assignedPieces){const key={'metal-st15':'st15',metal:'c21'}[piece.material]||piece.material;
      add(`${s.id}:zone:${piece.id}`,'facadeFinish',piece.geometry,move(facadePlacement,half+insulation+vent+6),12,key,find(l=>l.id===`external:${piece.material}`),`${assigned.name} · ${piece.name} · ${piece.areaM2.toFixed(3)} м²`);}
    }else{
     const entries=EXTERIOR_TYPES.filter(t=>Number(ext.areas?.[t.value])>0),total=entries.reduce((sum,t)=>sum+ext.areas[t.value],0);
     const xs=surface.flatMap(poly=>poly[0].map(pt=>pt[0])),lo=Math.min(...xs),hi=Math.max(...xs);let cursor=lo;
     for(const type of entries){const end=cursor+(hi-lo)*ext.areas[type.value]/total,shape=intersect(surface,rectangle(cursor,-1e6,end,1e6)),key={'metal-st15':'st15',metal:'c21'}[type.value]||type.value;
-     add(`${s.id}:${type.value}`,'facadeFinish',shape,move(facadePlacement,half+insulation+vent+6),12,key,find(l=>l.id===`external:${type.value}`),entries.length>1?'Распределение по долям условное: зоны материалов в проекте не заданы.':'');cursor=end;}
+     add(`${s.id}:${type.value}`,'facadeFinish',shape,move(facadePlacement,half+insulation+vent+6),12,key,find(l=>l.id===`external:${type.value}`),note||(entries.length>1?'Распределение по долям условное: зоны материалов в проекте не заданы.':''));cursor=end;}
    }
   }
  }
@@ -102,7 +113,7 @@ export function finishScene(report,project,placements,{beams=[]}={}){
    add(`${wall.id}:plinth`,'plinthFinish',[rectangle(0,-height,wall.width,-10)],move(p,Number(wall.thickness)/2+25),12,settings.plinthMaterial==='brick'?'brick':settings.plinthMaterial==='metal-st15'?'st15':'c21',find(l=>l.id==='external:plinth-cover'));
   }
  }
- return result;
+ return result.concat(exteriorDetails(report,result,rows,gableWalls,placements));
 }
 
 // The saved estimate uses the filtered original opening index. Keep this link read-only.

@@ -3213,9 +3213,19 @@ select,
   stroke: #c4483d;
   stroke-width: 4;
 }
-.house-contour-object.selected .outer-wall-border {
-  stroke: #4e9634;
+polygon.house-outer-outline,
+.house-draft .polygon-draft,
+.polygon-hover-edge.house-draft line {
+  fill: none;
+  stroke: #dc2828;
+  stroke-width: 2;
+  stroke-dasharray: none;
+  vector-effect: non-scaling-stroke;
+  stroke-linejoin: round;
 }
+polygon.house-outer-outline.selected { stroke-width: 3; }
+.house-draft .polygon-point { fill: #dc2828; }
+.plan-screen-v2 svg .house-outline-icon { stroke: #dc2828 !important; }
 .contour-handle {
   fill: #f8fff5;
 }

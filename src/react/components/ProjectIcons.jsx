@@ -57,7 +57,7 @@ export const toolIcons = {
   stairOpening:pick(12), annotation:pick(13), delete:pick(14), pile, terrace, dimension,
   polygon:symbol(<><path d="M7 8 21 4l7 12-8 12-15-5Z" fill="#fff1d6"/>
     {[[7,8],[21,4],[28,16],[20,28],[5,23]].map(([x,y])=><circle key={x} cx={x} cy={y} r="2.3" fill="#78a65f"/>)}</>),
-  houseContour:symbol(<><path d="M3 8h13V4h13v24H3Z" strokeWidth="2.7"/><path d="M16 8v20M3 17h13m0-4h13m-6 0v8h6"/></>),
+  houseContour:symbol(<><path className="house-outline-icon" d="M3 8h13V4h13v24H3Z" stroke="#dc2828" strokeWidth="2.9"/><path d="M16 8v20M3 17h13m0-4h13m-6 0v8h6"/></>),
   wall:symbol(<><path d="M3 5h26v22H3Z" strokeWidth="2.4"/><path d="M16 5v22" stroke={accent} strokeWidth="2.6"/>
     <circle cx="16" cy="5" r="2.7" fill={accent} stroke="white"/><circle cx="16" cy="27" r="2.7" fill={accent} stroke="white"/></>),
   gap:symbol(<><path d="M2 9 11 6v17l-9 3Zm19-2 9-3v17l-9 3Z" fill={timber}/><path d="M8 8v15M24 7v15" strokeWidth="1.1"/>
