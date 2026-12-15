@@ -9,10 +9,10 @@ import {elevationContext} from '../calculations/elevation-context.js';
 import {windowGeometry,windowPrice,sectionWidths} from '../state/window-products.js';
 import {confirmWindowPrice} from '../state/window-price-confirmation.js';
 import {fitWindowChoice} from '../state/window-choice.js';
-import {clamp,floorOf,studioDraft,studioPreview,studioCost,postGap,splitAxes,redistribute,movePost,ridgeDoor,sash,changeSplit} from '../calculations/window-studio.js';
+import {clamp,floorOf,studioDraft,studioPreview,studioCost,postGap,freeRanges,fitRange,splitAxes,redistribute,movePost,ridgeDoor,sash,changeSplit} from '../calculations/window-studio.js';
 import WindowChoices from '../components/WindowChoices.jsx';
 import WindowConfigurator from './WindowConfigurator.jsx';
-import FacadeParameters from './FacadeParameters.jsx';
+import FacadeParameters,{FacadeIssueList} from './FacadeParameters.jsx';
 import StudioDrawing from './WindowStudioDrawing.jsx';
 import './structural-wall-editor.css';
 import './window-studio.css';
@@ -39,7 +39,7 @@ function Costs({preview,config}){
    },240);
    return ()=>clearTimeout(timer);
  },[preview,config]);
- if(preview.errors.length)return <div className="ws-totals">Расчёт после исправления геометрии</div>;
+ if(preview.errors.length)return <div className="ws-totals">Расчёт после исправления ошибок</div>;
  if(result?.preview!==preview||result.error)return <div className="ws-totals">{result?.preview===preview?result.error:'Пересчёт…'}</div>;
  return <div className="ws-totals" aria-live="polite">
    <div>В смете {result.included} из {result.count}<b>{result.area.toFixed(2)} м²</b></div>
@@ -148,6 +148,48 @@ function Editor({project,report,wall,dirty,go,apply,target,applied,setApplied}){
      }
    }catch(e){notify(e.message);}
  }
+ const [review,setReview]=useState(false),[request,setRequest]=useState(null);
+ const [cut,setCut]=useState(null);
+ function checkCut(){
+   if(!next||errors.length){setReview(true);return;}
+   try{
+     const report=calculateProductionCutting(next,calculateProject(next));
+     const surfaces=report.surfaces.filter(s=>s.id===wall.id||s.parentWallId===wall.id);
+     const blocked=surfaces.filter(s=>s.blocked);
+     const notes=blocked.flatMap(s=>{
+       const reasons=report.issues.filter(t=>t.target===s.id&&t.code!=='FACADE_NODE');
+       return reasons.length?reasons.map(t=>[t.message,...(t.blockers||[]).map(b=>b.name)].filter(Boolean).join(' · ')):[s.name+' — проверьте раскрой в разделе производства.'];
+     });
+     setCut({preview,notes,hasGable:surfaces.length>1});
+   }catch(e){setCut({preview,notes:['Не удалось проверить раскрой. '+e.message]});}
+   setReview(true);
+ }
+ const advanced=useRef(null);
+ useEffect(()=>{if(!errors.length&&!preview.warnings.length)setReview(false);},[errors.length,preview.warnings.length]);
+ const ranges=c?freeRanges(wall,all.filter(o=>o.facadeId!==c.id)):[];
+ function jump(v){
+   setReview(false);
+   const key=v.target;
+   if(key==='pane'){
+     const pane=panes.find(p=>p.key===v.key);if(pane)choose(pane);
+     advance(true);
+   }else if(key==='axis'){
+     setAxis(v.index);setZoom(false);
+   }else if(!['left','width','height','gap','bar','sill','fit','range'].includes(key)){
+     advanced.current.open=true;setRequest({...v});return;
+   }
+   requestAnimationFrame(()=>{
+     const el=scroll.current.querySelector('#ws-'+key)||scroll.current.querySelector('#ws-range');
+     if(key==='range'&&el)el.open=true;
+     el?.scrollIntoView({block:'center'});el?.focus({preventScroll:true});if(el?.type==='number')el.select();
+   });
+ }
+ function setRange(interval){
+   const fitted=fitRange(c,interval);
+   if(!fitted)return;
+   change({config:fitted,mirror:false});setAxis(0);setZoom(false);
+   notify('Участок от '+Math.round(interval[0])+' мм. Пролётов по ширине — '+(fitted.posts.length-1)+'.');
+ }
  const axisIndex=c?Math.min(axis,c.posts.length-1):0;
  const focusField=id=>{
    if(id.startsWith('axis-')){setAxis(Number(id.slice(5)));id='axis';}
@@ -166,7 +208,7 @@ function Editor({project,report,wall,dirty,go,apply,target,applied,setApplied}){
    }catch(e){notify(e.message);}
  }
  function save(){
-   if(!next||errors.length)return;
+   if(!next||errors.length){setReview(true);return;}
    const removed=existing&&c&&all.filter(o=>o.facadeId===c.id&&!panes.some(p=>p.id===o.id));
    if(removed?.length&&!window.confirm('После перестроения будут удалены прежние секции ('+removed.length+'). Применить новую схему?'))return;
    history.current={past:[],future:[]};original.current=draft;
@@ -196,6 +238,7 @@ function Editor({project,report,wall,dirty,go,apply,target,applied,setApplied}){
    <div className="ws-tools">
     <b>Изнутри · мм</b>
     <div className="ws-fill"/>
+    <button onClick={checkCut} aria-label="Проверить раскрой стены и фронтона">Раскрой</button>
     <button disabled={!history.current.past.length} onClick={()=>back()} aria-label="Отменить правку"><Undo2 size={17}/></button>
     <button disabled={!history.current.future.length} onClick={()=>back(true)} aria-label="Повторить правку"><Redo2 size={17}/></button>
     <button aria-label="Увеличить остекление" aria-pressed={zoom} onClick={()=>setZoom(!zoom)}>{zoom?<Minimize2 size={17}/>:<Maximize2 size={17}/>}</button>
@@ -205,7 +248,20 @@ function Editor({project,report,wall,dirty,go,apply,target,applied,setApplied}){
    <Costs preview={preview} config={c}/>
   </section>
   <aside className="ws-panel">
-   <div className="ws-scroll" ref={scroll}>
+   {review&&<section className="ws-scroll ws-checks">
+     <div className="ws-line"><strong>{errors.length?'Нужно исправить · '+errors.length:'Геометрия · ошибок нет'}</strong>
+       <button aria-label="Закрыть проверку" onClick={()=>setReview(false)}><X size={16}/></button></div>
+     {cut?.preview===preview&&<div role="status" className="ws-cut-result">
+       <b>{cut.notes.length?'Раскрой требует проверки':(cut.hasGable?'Стена и фронтон':'Стена')+' · раскрой без блокировок'}</b>
+       {cut.notes.map((note,i)=><p className="ws-warning" key={i}>{note}</p>)}
+       {cut.notes.length>0&&c&&<button onClick={()=>jump({target:'inset'})}>Проверить отступ от кровли</button>}
+     </div>}
+     {errors.length>0&&<><small>Выберите ошибку для перехода к настройке. Красным отмечены проблемные участки.</small>
+       <FacadeIssueList issues={preview.issues} onSelect={jump}/></>}
+     {preview.warnings.length>0&&<><strong>Не мешают применить · {preview.warnings.length}</strong>
+       {preview.warnings.map((w,i)=><p className="ws-warning" key={i}>{w}</p>)}</>}
+   </section>}
+   <div className="ws-scroll" ref={scroll} style={review?{display:'none'}:undefined}>
     <div className="ws-line"><strong>Остекление</strong>
      <button onClick={()=>go({wallId:wall.id,mode:'window'})}><Plus size={15}/>Новое окно</button>
     </div>
@@ -224,17 +280,29 @@ function Editor({project,report,wall,dirty,go,apply,target,applied,setApplied}){
      <button onClick={()=>setBox({height:box.height+box.sill,sill:0})}>До пола</button>
      {saved&&<button onClick={()=>go({wallId:wall.id,mode:'window',copy:box.id})}><Copy size={14}/>Повторить</button>}
     </div></>:<>
+    <details id="ws-range" tabIndex={-1}>
+      <summary>Свободные участки · {ranges.length}</summary>
+      <p>От начала стены, мм. При выборе подгоняются ширина и число пролётов. Проёмы на плане сохраняются.</p>
+      {ranges.map(([a,b])=>{
+        const fitted=fitRange(c,[a,b]);
+        return <button key={a} className="ws-segment" disabled={!fitted} onClick={()=>setRange([a,b])}>
+          <span>{Math.round(a)} – {Math.round(b)}</span>
+          <b>{Math.floor(b-a)} мм · {fitted?(fitted.posts.length-1)+' пр.':'мало места'}</b>
+        </button>;
+      })}
+      {!ranges.some(v=>fitRange(c,v))&&<p>Нет места даже на один пролёт. Выберите другую стену или измените проёмы на плане.</p>}
+    </details>
     <div className="ws-grid">
      <Field id="width" name="Ширина по осям" value={span} min={postGap(c)*(c.posts.length-1)} max={wall.width-c.plies*c.boardWidthMm} set={v=>{
        const start=clamp(c.posts[0]+(span-v)/2,c.plies*c.boardWidthMm/2,wall.width-c.plies*c.boardWidthMm/2-v);
-       patch({posts:c.posts.map(x=>start+(x-c.posts[0])*v/span)});
+       patch({posts:span>0?c.posts.map(x=>start+(x-c.posts[0])*v/span):splitAxes(start,start+v,c.posts.length-1)});
      }}/>
      {c.fullHeight?<Field id="height" name="Верх балки" min={300} value={c.horizontalHeadMm||Math.round(facadeHeight(env.shape,c.posts[0]))} set={horizontalHeadMm=>patch({horizontalHeadMm})}/>:
       <Field id="bar" name="Ось перемычки" min={100} value={c.transomMm} set={v=>patch(moveFacadeTransom(c,'main',v))}/>}
      <Field id="sill" name="Низ изделий" value={c.sillMm} set={sillMm=>patch({sillMm})}/>
      <Field id="gap" name="Зазор монтажа" value={c.clearanceMm} step={5} max={300} set={clearanceMm=>patch({clearanceMm})}/>
     </div>
-    <div className="ws-line"><b>Пролёты</b><span>{c.posts.length-1} по ширине</span></div>
+    <div className="ws-line"><b>Пролёты</b><span>По осям от {postGap(c)-1} мм</span></div>
     <div className="ws-pills">{[1,2,3,4,5].map(n=><button key={n} aria-pressed={n===c.posts.length-1} disabled={n*postGap(c)>span} onClick={()=>patch(redistribute(c,splitAxes(c.posts[0],c.posts.at(-1),n)))}>{n}</button>)}
      <button disabled={c.posts.length>=12||span<postGap(c)*c.posts.length} onClick={()=>patch(redistribute(c,splitAxes(c.posts[0],c.posts.at(-1),c.posts.length)))}>＋</button>
     </div>
@@ -247,13 +315,14 @@ function Editor({project,report,wall,dirty,go,apply,target,applied,setApplied}){
      <button onClick={()=>patch({posts:splitAxes(c.posts[0],c.posts.at(-1),c.posts.length-1)})}>Поровну</button>
     </div>
     {Object.values(c.windowOverrides||{}).some(v=>['xMm','sillMm','widthMm','heightMm'].some(k=>v?.[k]!=null))&&
-     <button onClick={()=>patch(resetFacadePanePositions(structuredClone(c)))}>Подогнать размеры и положение окон по каркасу</button>}
+     <button id="ws-fit" onClick={()=>patch(resetFacadePanePositions(structuredClone(c)))}>Подогнать размеры и положение окон по каркасу</button>}
     <div className="ws-grid"><label>Стойка<select value={axisIndex} onChange={e=>setAxis(Number(e.target.value))}>{c.posts.map((_,i)=><option key={i} value={i}>С{i+1}</option>)}</select></label>
      <Field id="axis" name="Ось от края" value={c.posts[axisIndex]} set={adjustPost} step={10}/>
     </div>
     <input aria-label="Переместить стойку" type="range" min={0} max={wall.width} value={c.posts[axisIndex]} disabled={draft.mirror&&axisIndex*2===c.posts.length-1} onChange={e=>adjustPost(Number(e.target.value))}/>
     </>}
-    {product&&<><div className="ws-line ws-border"><b>{c?('Изделие '+(panes.indexOf(active)+1)+' из '+panes.length):'Створки'}</b>
+    {product&&preview.issues.some(v=>v.key===active.key&&v.target==='pane')&&<button onClick={()=>editProduct(active,{sectionAxis:'vertical',sections:(product.sections.length?product.sections:[sash('fixed',0)]).map(s=>({...s,widthMm:null,ratio:1})),quantity:Math.max(1,Math.round(Number(product.quantity)||1))})}>Выровнять секции по ширине изделия</button>}
+    {product&&<><div className="ws-line ws-border" id="ws-pane" tabIndex={-1}><b>{c?('Изделие '+(panes.indexOf(active)+1)+' из '+panes.length):'Створки'}</b>
      {c&&<div className="ws-pills">{[-1,1].map(v=><button key={v} aria-label={v===1?'Следующее изделие':'Предыдущее изделие'} onClick={()=>choose(panes[(panes.indexOf(active)+v+panes.length)%panes.length])}>{v===1?<ChevronRight size={16}/>:<ChevronLeft size={16}/>}</button>)}</div>}
     </div>
     <div className="ws-pills">{[1,2,3,4].map(n=><button key={n} aria-pressed={product.sections.length===n} onClick={()=>{
@@ -274,8 +343,8 @@ function Editor({project,report,wall,dirty,go,apply,target,applied,setApplied}){
     {product.geometryPriceReview&&<button onClick={()=>advancedCommit(copy=>{confirmWindowPrice(copy,product.id);return copy;})}>Подтвердить цену</button>}
     {c&&<button onClick={repeatSettings}><Copy size={15}/>Скопировать настройки по ряду</button>}
     </>}
-    {c&&<details><summary>Каркас, перемычки и опоры</summary>
-      <FacadeParameters project={project} config={c} layout={preview.layout||{members:[],windows:[]}} envelope={env} patch={v=>change({config:{...c,...v},mode:(v.fullHeight??c.fullHeight)?'panorama':'facade'})}/>
+    {c&&<details ref={advanced}><summary>Каркас, перемычки и опоры</summary>
+      <FacadeParameters focusRequest={request} project={project} config={c} layout={preview.layout||{members:[],windows:[]}} envelope={env} patch={v=>change({config:{...c,...v},mode:(v.fullHeight??c.fullHeight)?'panorama':'facade'})}/>
     </details>}
     {product&&<details open={showAdvanced} onToggle={e=>advance(e.currentTarget.open)}><summary>Комплектация, цена и документы</summary>
       {showAdvanced&&<WindowConfigurator key={active.id} embedded workbench focusOpeningId={active.id} studio={{project:next,commit:advancedCommit,facade:!!c}}/>}
@@ -283,9 +352,15 @@ function Editor({project,report,wall,dirty,go,apply,target,applied,setApplied}){
     {preview.warnings.length>0&&<details><summary>Проверить узлы · {preview.warnings.length}</summary>{preview.warnings.map(w=><p key={w}>{w}</p>)}</details>}
    </div>
    <footer>
-    <div aria-live="polite" className={errors.length||message?'ws-notice':''}>{message||errors[0]||(applied?'Применено · изменения в проекте':dirty.current?'Предпросмотр изменений':saved?'Текущие параметры':'Новый вариант · предпросмотр')}</div>
+    <div aria-live="polite" className="ws-state">
+     {errors.length?<button className="ws-errors" aria-expanded={review} onClick={()=>setReview(!review)}>
+       <b>{review?'К настройкам':'Ошибок · '+errors.length+' — показать все'}</b>
+       <span>{review?'‹':'›'}</span></button>:
+       <><span>{message||(applied?'Применено · изменения в проекте':dirty.current?'Предпросмотр изменений':saved?'Текущие параметры':'Новый вариант · предпросмотр')}</span>
+       {!!preview.warnings.length&&<button className="ws-warnings" aria-expanded={review} onClick={()=>setReview(!review)}>{review?'Назад':'Проверить · '+preview.warnings.length}</button>}</>}
+    </div>
     <div className="ws-pills">
-      <button onClick={()=>{change(original.current);dirty.current=false;flash();}}>Сбросить правки</button>
+      <button onClick={()=>{update(original.current);record();dirty.current=false;setApplied(false);notify("");setReview(false);flash();}}>Сбросить правки</button>
       <button className="ws-apply" disabled={errors.length>0||!active} onClick={save}><Check size={16}/>Применить</button>
     </div>
    </footer>

@@ -35,28 +35,53 @@ export function createFacade(envelope,floor=1){
   };
 }
 export function facadeLayout(config,envelope){
-  const stations=(config.posts||[]).map((x,i)=>({x:Number(x),key:config.postRefs?.[i]||`post-${i}`})).sort((a,b)=>a.x-b.x);
+  const stations=(config.posts||[]).map((x,i)=>({x:Number(x),index:i,key:config.postRefs?.[i]||`post-${i}`})).sort((a,b)=>a.x-b.x);
   const errors=[],warnings=[],posts=stations.map(s=>s.x),width=envelope.wall.width;
   const bw=Number(config.boardWidthMm),depth=Number(config.boardDepthMm),plies=Number(config.plies),postWidth=bw*plies,clearance=Number(config.clearanceMm),sill=Number(config.sillMm),transom=Number(config.transomMm),inset=Number(config.headInsetMm);
-  if(config.sourceKey!==envelope.key&&!(envelope.legacyRoofDatumKey&&config.sourceKey===envelope.legacyRoofDatumKey))errors.push('Контур стены или кровли изменился. Обновите контур фасада и проверьте размеры.');
-  if(![bw,depth,plies,clearance,sill,transom,inset,...posts].every(finite)||bw<20||depth<50||bw>500||depth>1000||!Number.isInteger(plies)||plies<1||plies>8||clearance<0||sill<0||transom<=sill||inset<depth/2||posts.length<2||posts.length>12){errors.push('Проверьте размеры, пакет досок и число стоек (2–12).');return {errors,warnings,windows:[],members:[],shape:envelope.shape};}
-  if(posts[0]<postWidth/2||posts.at(-1)>width-postWidth/2||posts.some((x,i)=>i&&x-posts[i-1]<postWidth+2*clearance+150))errors.push('Стойки или межстоечные проёмы не помещаются на фасаде.');
+  const issues=[];
+  function issue(text,target,meta={}){
+    errors.push(text);issues.push({text,target,...meta});
+  }
+  const mm=n=>Math.round(n*10)/10+' мм';
+  if(config.sourceKey!==envelope.key&&!(envelope.legacyRoofDatumKey&&config.sourceKey===envelope.legacyRoofDatumKey))
+    issue('Контур стены или кровли изменился. Обновите контур фасада и проверьте размеры.','contour');
+  const checks=[
+    [bw,20,500,'Толщина доски','boardWidth'],[depth,50,500,'Ширина доски','boardDepth'],
+    [plies,1,8,'Досок в пакете','plies'],[clearance,0,Infinity,'Монтажный зазор','gap'],
+    [sill,0,Infinity,'Низ изделий','sill'],[inset,depth/2,Infinity,'Отступ от кровли','inset']
+  ];
+  for(const [value,min,max,label,target] of checks){
+    if(!finite(value)||value<min||value>max||target==='plies'&&!Number.isInteger(value)){
+      const limit=target==='plies'?'целое число от 1 до 8':max===Infinity?'от '+mm(min):'от '+min+' до '+mm(max);
+      issue(label+' — '+(Number.isFinite(value)?value:'не задано')+'. Укажите '+limit+'.',target);
+    }
+  }
+  if(!config.fullHeight&&(!finite(transom)||transom<=sill))
+    issue('Ось перемычки должна быть выше низа изделий ('+mm(sill)+'). Поднимите перемычку или опустите низ.','bar');
+  if(posts.length<2||posts.length>12||!posts.every(finite))issue('Укажите от 2 до 12 стоек с числовыми координатами.','posts');
+  const edge=postWidth/2,gap=postWidth+2*clearance+150;
+  const index=i=>stations[i].index;
+  posts.forEach((x,i)=>{
+    if(x<edge||x>width-edge)issue('Стойка С'+(index(i)+1)+' выходит за стену. Ось '+mm(x)+', допустимо от '+mm(edge)+' до '+mm(width-edge)+'.','axis',{index:index(i),x});
+    if(i&&x-posts[i-1]<gap)issue('Пролёт '+i+'. Стойки С'+(index(i-1)+1)+' и С'+(index(i)+1)+' — '+mm(x-posts[i-1])+'. Для пакета '+mm(postWidth)+', двух зазоров по '+mm(clearance)+' и окна от 150 мм нужно '+mm(gap)+' между осями. Раздвиньте стойки или уменьшите число пролётов.','axis',{index:index(i),x,from:posts[i-1],to:x});
+  });
+  if(issues.some(v=>!['contour','axis'].includes(v.target)))return {errors,issues,warnings,windows:[],members:[],shape:envelope.shape};
   if(!config.nodeRef?.trim())warnings.push('Рабочие узлы и крепёж не заданы. Несущая способность пакета досок не подтверждена.');
   if(!config.foundationRef?.trim())warnings.push('Укажите основание стоек: путь нагрузки до фундамента не заполнен.');
   const horizontal=config.fullHeight&&Number(config.horizontalHeadMm)>0;
   const topAt=x=>horizontal?Number(config.horizontalHeadMm):facadeHeight(envelope.shape,x);
   if(horizontal&&[...posts,...envelope.shape.flat(2).map(p=>p[0]).filter(x=>x>=posts[0]&&x<=posts.at(-1))].some(x=>topAt(x)>facadeHeight(envelope.shape,x)+.5))
-    errors.push('Уменьшите высоту панорамы. Верхняя балка выходит за кровлю.');
+    issue('Уменьшите высоту панорамы. Верхняя балка выходит за кровлю. Максимальная отметка на этом участке — '+mm(Math.min(...[...posts,...envelope.shape.flat(2).map(p=>p[0]).filter(x=>x>=posts[0]&&x<=posts.at(-1))].map(x=>facadeHeight(envelope.shape,x))))+'.','height');
   const windows=[],members=[];
   posts.forEach((x,i)=>{
     const top=facadeHeight(envelope.shape,x)-inset;
-    if(!config.autoClip&&top<=transom+depth/2)errors.push(`Стойка ${i+1}: верхняя часть фасада ниже перемычки.`);
+    if(!config.fullHeight&&!config.autoClip&&top<=transom+depth/2)errors.push(`Стойка ${i+1}: верхняя часть фасада ниже перемычки.`);
     members.push({key:stations[i].key,name:`Стойка ${i+1}`,type:'post',a:[x,0],b:[x,config.fullHeight?topAt(x):Math.max(1,top,config.autoClip?transom+depth/2:0)],profile:`${postWidth}×${depth}`,cutWidth:postWidth});
   });
   for(let i=0;i<posts.length-1;i++){
     const left=posts[i],right=posts[i+1],x=left+postWidth/2+clearance,w=right-left-postWidth-2*clearance;
     // An overlapping pair is an editable invalid draft, never a polygon to clip.
-    if(w<=0){errors.push(`Пролёт ${i+1}: стойки пересекаются; раздвиньте их.`);continue;}
+    if(w<=0)continue;
     const headerKey=`header-${stations[i].key}-${stations[i+1].key}`,bayTransom=Number(config.transomOverrides?.[headerKey]??transom);
     if(!config.fullHeight)members.push({key:`header-${stations[i].key}-${stations[i+1].key}`,name:`Перемычка ${i+1}`,type:'beam',a:[left,bayTransom],b:[right,bayTransom],profile:`${postWidth}×${depth}`,cutWidth:depth,startKey:stations[i].key,endKey:stations[i+1].key});
     // Roof shape is independent of the number of full-height posts.
@@ -77,7 +102,13 @@ export function facadeLayout(config,envelope){
       const extras=(Array.isArray(config.transoms)?config.transoms:[]).filter(t=>!t.fromPost||stations.findIndex(s=>s.key===t.fromPost)<=i&&stations.findIndex(s=>s.key===t.toPost)>i).slice(0,24);
       const bars=[...(!config.fullHeight?[{id:'main',zMm:bayTransom}]:[]),...extras].sort((a,b)=>a.zMm-b.zMm);
       for(const t of extras)members.push({key:`transom-${t.id}-${stations[i].key}-${stations[i+1].key}`,transomId:t.id,name:'Горизонтальная перемычка',type:'beam',a:[left,Number(t.zMm)],b:[right,Number(t.zMm)],profile:`${postWidth}×${depth}`,cutWidth:depth,startKey:stations[i].key,endKey:stations[i+1].key});
-      if(bars.some((t,j)=>!finite(t.zMm)||Number(t.zMm)<=sill+depth/2+clearance||j&&t.zMm-bars[j-1].zMm<depth+2*clearance+100))errors.push(`Пролёт ${i+1}: перемычки расположены слишком близко или ниже подоконника.`);
+      bars.forEach((t,j)=>{
+        const min=j?Number(bars[j-1].zMm)+depth+2*clearance+100:sill+depth/2+clearance;
+        if(!finite(t.zMm)||(j?t.zMm<min:t.zMm<=min)){
+          const extra=(config.transoms||[]).findIndex(v=>v.id===t.id);
+          issue('Пролёт '+(i+1)+'. '+(extra<0?'Основная перемычка':'Перемычка №'+(extra+1))+' на '+mm(t.zMm)+'. Поднимите ось '+(j?'минимум до ':'выше ')+mm(min)+(j?' или сместите нижнюю перемычку.':'.'),extra<0?'bar':'extraBar',{index:extra,from:left,to:right});
+        }
+      });
       const topXs=[x,...breaks.filter(v=>v>x&&v<x+w),x+w],top=Math.max(...topXs.map(capBottom)),under=[[[x,sill],[x+w,sill],...topXs.slice().reverse().map(v=>[v,Math.max(sill,capBottom(v)-clearance)])]];
       const limits=[{id:'sill',zMm:sill-depth/2-clearance},...bars,{id:'roof',zMm:top+depth/2+clearance}];
       for(let j=0;j<limits.length-1;j++){
@@ -128,7 +159,12 @@ export function facadeLayout(config,envelope){
   for(let i=members.length-1;i>=0;i--)if(config.memberOverrides?.[members[i].key]?.exclude)members.splice(i,1);
   for(const member of members){const v=config.memberOverrides?.[member.key]||{},base=Number(envelope.wall.baseZMm)||0;if(Number.isFinite(v.z1))member.a=[member.a[0],v.z1-base];if(Number.isFinite(v.z2))member.b=[member.b[0],v.z2-base];}
   for(const win of windows){const shape=openingPolygon({facadeId:config.id,width:win.width,height:win.height,outline:win.outline},1,win.x,win.y);if(shapeArea(clipping.difference(shape,envelope.shape))>1)errors.push(`${win.key}: окно выходит за контур.`);}
-  return {errors:[...new Set(errors)],warnings,windows,members,shape:envelope.shape};
+  for(const text of errors){
+    if(issues.some(v=>v.text===text))continue;
+    const pane=windows.findIndex(w=>text.startsWith(w.key+':'));
+    issues.push(pane<0?{text,target:'bar'}:{text:text.replace(windows[pane].key,'Изделие №'+(pane+1))+' Проверьте ручные размеры или подгоните окна по каркасу.',target:'fit',key:windows[pane].key});
+  }
+  return {errors:[...new Set(errors)],issues,warnings,windows,members,shape:envelope.shape};
 }
 export function facadeMemberShapes(config,layout){
   return layout.members.filter(member=>[...member.a,...member.b,member.cutWidth].every(Number.isFinite)&&Math.hypot(member.b[0]-member.a[0],member.b[1]-member.a[1])>.001).map(member=>{
@@ -148,7 +184,7 @@ export function resetFacadePanePositions(config){
 }
 export function removeFacadePost(config,index){
  if(config.posts.length<=2)throw new Error('Сохраните две крайние стойки.');
- return {...resetFacadePanePositions(structuredClone(config)),posts:config.posts.filter((_,i)=>i!==index),postRefs:config.postRefs.filter((_,i)=>i!==index)};
+ return {...resetFacadePanePositions(structuredClone(config)),posts:config.posts.filter((_,i)=>i!==index),postRefs:config.posts.map((_,i)=>config.postRefs?.[i]||'post-'+i).filter((_,i)=>i!==index)};
 }
 export function moveFacadeTransom(config,key,zMm){
  if(!Number.isFinite(zMm))throw new Error('Задайте отметку перемычки.');

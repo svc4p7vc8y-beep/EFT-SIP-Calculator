@@ -49,13 +49,28 @@ export function changeSplit(product,i,value){
   widths[i]=clamp(value,.05,.95)*sum;widths[i+1]=sum-widths[i];
   return product.sections.map((s,j)=>({...s,widthMm:null,ratio:widths[j]}));
 }
-export function freeRange(wall,openings){
-  let end=0,best=[0,0];
-  for(const o of [...openings,{x:wall.width,width:0}].sort((a,b)=>a.x-b.x)){
-    if(o.x-end>best[1]-best[0])best=[end,o.x];
+export function freeRanges(wall,openings){
+  let end=0;
+  const ranges=[];
+  const sorted=[...openings].sort((a,b)=>a.x-b.x);
+  for(const o of [...sorted,{x:wall.width,width:0}]){
+    const stop=Math.min(wall.width,o.x);
+    if(stop>end)ranges.push([end,stop]);
     end=Math.max(end,o.x+o.width);
   }
-  return best;
+  return ranges;
+}
+export function freeRange(wall,openings){
+  return freeRanges(wall,openings).reduce((best,p)=>p[1]-p[0]>best[1]-best[0]?p:best,[0,0]);
+}
+export function fitRange(c,[a,b],desired=c.posts.at(-1)-c.posts[0],count=c.posts.length-1,center=(a+b)/2){
+  const edge=Number(c.plies)*Number(c.boardWidthMm)/2;
+  const room=b-a-2*edge,gap=postGap(c);
+  if(!(room>=gap)||!Number.isFinite(desired)||!(gap>0))return null;
+  const n=Math.max(1,Math.min(count,Math.floor(room/gap)));
+  const span=clamp(desired,n*gap,room);
+  const x=clamp(center-span/2,a+edge,b-edge-span);
+  return redistribute(c,splitAxes(x,x+span,n));
 }
 export function studioDraft(project,env,mode,id,partitions=[]){
   const wall=env.wall,plan=floorOf(project,wall.floor),all=elevationOpenings(project,wall);
@@ -75,9 +90,13 @@ export function studioDraft(project,env,mode,id,partitions=[]){
     const span=Math.min(mode==='facade'?5400:3600,Math.max(400,b-a-700));
     const at=peakOf(env)[0];
     const center=mode==='facade'&&at>a+span/2+150&&at<b-span/2-150?at:mid;
-    config=redistribute(config,splitAxes(center-span/2,center+span/2,mode==='facade'?4:3));
+    // Prefer fewer bays over glazing at the geometric minimum in narrow gaps.
+    const preferred=Math.max(1,Math.floor(span/(postGap(config)+250)));
+    config=fitRange(config,[a,b],span,Math.min(preferred,mode==='facade'?4:3),center)||redistribute(config,[mid-postGap(config)/2,mid+postGap(config)/2]);
+    // On a level wall the cap is located by its centreline. Leave no thin strip above it.
+    if(peakOf(env)[1]<=wall.height+1)config.headInsetMm=config.boardDepthMm/2;
     config.sillMm=config.clearanceMm;
-    config.transomMm=Math.min(2150,Math.max(450,Math.round(wall.height-350)));
+    config.transomMm=Math.min(2150,Math.max(450,Math.round(wall.height-(peakOf(env)[1]>wall.height+1?350:500))));
     config.name=mode==='facade'?'Витражный фасад':'Панорама';
   }
   if(mode==='panorama'&&!config.fullHeight)config={...fullHeightFacade(config),horizontalHeadMm:Math.round(wall.height)};
@@ -107,42 +126,65 @@ function placeWindow(next,wall,all,box,draft){
 const overlaps=(a,b)=>Math.min(a.x+a.width,b.x+b.width)-Math.max(a.x,b.x)>.5;
 export function studioPreview(project,env,draft){
   const {config,box}=draft,wall=env.wall,all=elevationOpenings(project,wall);
-  let layout=null,panes=[],next,conflicts=[],errors=[],warnings=[];
+  let layout=null,panes=[],next,conflicts=[],warnings=[];
+  const issues=[];
+  const issue=(text,target,meta={})=>issues.push({text,target,...meta});
+  const mm=n=>Math.round(n*10)/10+' мм';
   try{
     if(config){
       layout=facadeLayout(config,env);
-      warnings=layout.warnings;
-      if(layout.errors.length)throw Error(layout.errors.join(' '));
-      if(!layout.windows.length)throw Error('Нет остекления. Проверьте высоту и отступы.');
+      warnings=[...layout.warnings];
+      issues.push(...layout.issues);
+      if(!layout.windows.length&&!layout.errors.length)issue('Нет остекления. Включите ряд окон и проверьте высоту, зазоры и положение перемычки.','rows');
       const edge=config.boardWidthMm*config.plies/2;
       const span={x:Math.min(...config.posts)-edge,width:Math.max(...config.posts)-Math.min(...config.posts)+2*edge};
       conflicts=all.filter(o=>o.facadeId!==config.id&&overlaps(span,o));
-      next=applyFacade(project,config,env);
-      const plan=floorOf(next,wall.floor),source=floorOf(project,wall.floor);
-      panes=layout.windows.map(w=>{
-        const id='facade:'+config.id+':'+w.key,product=next.windowProducts.find(p=>p.openingId===id);
-        const old=source.openings.find(o=>o.id===id),opening=plan.openings.find(o=>o.id===id);
-        if(old)for(const k of ['include','includeInEstimate','subtractFromSip'])if(k in old)opening[k]=old[k];
-        return {...w,id,product};
+      const extras=(config.extras||[]).filter((v,index)=>{
+        const catalog=(v.kind==='labor'?project.priceLab:project.priceMat).some(r=>r.id===v.catalogId);
+        const qty=Number.isFinite(Number(v.qty))&&Number(v.qty)>0;
+        if(!catalog)issue('Крепёж и монтаж, строка '+(index+1)+'. Выберите позицию из прайса или уберите пустую строку.','catalog',{index});
+        if(!qty)issue('Крепёж и монтаж, строка '+(index+1)+'. Укажите количество больше нуля.','qty',{index});
+        return catalog&&qty;
       });
-      const memberIds=new Set(layout.members.map(m=>m.key));
-      if(config.links?.some(l=>l.memberKey&&!memberIds.has(l.memberKey)))throw Error('Проверьте привязку опор кровли к изменённым стойкам.');
+      if(!layout.errors.length){
+        // Incomplete price rows must not prevent inspecting the glass. Never commit this partial draft.
+        next=applyFacade(project,{...config,extras},env);
+        const plan=floorOf(next,wall.floor),source=floorOf(project,wall.floor);
+        panes=layout.windows.map(w=>{
+          const id='facade:'+config.id+':'+w.key,product=next.windowProducts.find(p=>p.openingId===id);
+          const old=source.openings.find(o=>o.id===id),opening=plan.openings.find(o=>o.id===id);
+          if(old)for(const k of ['include','includeInEstimate','subtractFromSip'])if(k in old)opening[k]=old[k];
+          return {...w,id,product};
+        });
+        const memberIds=new Set(layout.members.map(m=>m.key));
+        config.links?.forEach((l,index)=>{
+          if(l.memberKey&&!memberIds.has(l.memberKey))issue('Связь №'+(index+1)+'. Стойка или балка больше не входит в фасад. Переназначьте опору или удалите связь.','link',{index});
+        });
+      }
     }else{
       next=structuredClone(project);
       panes=[placeWindow(next,wall,all,box,draft)];
-      if(box.x<-.5||box.sill<0||box.width<100||box.height<100||box.x+box.width>wall.width+.5||box.sill+box.height>wall.height+.5)errors.push('Проём выходит за границы стены.');
+      if(box.x<-.5)issue('Проём выступает за начало стены на '+mm(-box.x)+'. Увеличьте отступ.','left');
+      if(box.width<100||box.width>wall.width+.5)issue('Ширина проёма должна быть от 100 до '+mm(wall.width)+'.','width');
+      else if(box.x+box.width>wall.width+.5)issue('Проём выходит за границы стены на '+mm(box.x+box.width-wall.width)+'. Уменьшите отступ до '+mm(wall.width-box.width)+'.','left');
+      if(box.sill<0)issue('Низ проёма ниже пола. Укажите не меньше 0 мм.','sill');
+      if(box.height<100||box.height>wall.height+.5)issue('Высота проёма должна быть от 100 до '+mm(wall.height)+'.','height');
+      else if(box.sill+box.height>wall.height+.5)issue('Верх проёма выше стены на '+mm(box.sill+box.height-wall.height)+'. Опустите низ до '+mm(wall.height-box.height)+' или уменьшите высоту.','sill');
       conflicts=all.filter(o=>o.id!==box.id&&overlaps(box,o)&&Math.min(o.sill+o.height,box.sill+box.height)>Math.max(o.sill,box.sill)+.5);
     }
-    if(conflicts.length)errors.push('Пересечение с проёмами ('+conflicts.length+'). Сместите или уменьшите остекление.');
-    for(const pane of panes){
-      if(pane.product.sections?.some(s=>s.openingMode?.startsWith('door_'))&&pane.y>100)warnings=[...warnings,'Дверная створка выше пола. Проверьте отметку низа.'];
-      const error=validateWindow(pane.product)[0];
-      if(error)throw Error(error);
-      if(sectionWidths(pane.product).some(x=>!(x>0)))throw Error('Проверьте ширину секций.');
-    }
     if(next&&draft.presets)next.windowPresets=draft.presets;
-  }catch(e){errors.push(e.message);}
-  return {next,layout,panes,errors,warnings,conflicts};
+  }catch(e){issue(e.message,config?'posts':'width');}
+  for(const o of conflicts){
+    const label=o.type==='door'?'дверью':o.type==='window'?'окном':'проёмом';
+    issue('Пересечение с '+label+' №'+(all.indexOf(o)+1)+' на участке '+mm(o.x)+' – '+mm(o.x+o.width)+' от начала стены. '+(config?'Выберите свободный участок или сместите стойки.':'Измените отступ или отметку низа.'),config?'range':'left',{from:o.x,to:o.x+o.width});
+  }
+  for(const [i,pane] of panes.entries()){
+    const p=pane.product,location='Изделие №'+(i+1)+' · '+mm(pane.width)+' × '+mm(pane.height)+'. ';
+    if(p.sections?.some(s=>s.openingMode?.startsWith('door_'))&&pane.y>100)warnings.push(location+'Дверная створка выше пола. Проверьте отметку низа.');
+    for(const text of validateWindow(p))issue(location+text,'pane',{key:pane.key});
+    if(sectionWidths(p).some(x=>!(x>0)))issue(location+'Проверьте ширину секций.','pane',{key:pane.key});
+  }
+  return {next,layout,panes,errors:issues.map(v=>v.text),issues,warnings,conflicts};
 }
 export function studioCost(lines,panes,config,project){
   const frame=new Set(project.settings.productionCutting.roofSupports.filter(m=>config&&m.facadeId===config.id).map(m=>'production-support-'+m.id));

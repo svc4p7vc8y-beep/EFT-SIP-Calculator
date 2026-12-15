@@ -1,0 +1,16 @@
+.facade-review{display:grid;gap:8px;min-width:0}
+.facade-review>button,.ws-shell .facade-review>button{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:9px;align-items:start;border:1px solid #e6b5a8;border-radius:9px;background:#fff7f3;color:#783b28;padding:10px;text-align:left;font:inherit;font-size:13px;line-height:1.45;white-space:normal;overflow-wrap:anywhere;height:auto}
+.facade-review strong{background:#a43723;color:white;min-width:21px;line-height:21px;text-align:center;border-radius:50%}
+.facade-review>button:hover,.ws-shell .facade-review>button:hover{border-color:#a43723;background:#fff0e8}
+.facade-review button span:last-child{font-size:20px;line-height:1}
+.ws-shell .ws-state{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.ws-shell .ws-state .ws-errors{display:flex;align-items:center;justify-content:space-between;width:100%;background:#fff1ed;border-color:#e6aa98;color:#9b2b15;padding:5px 10px;font-size:13px}
+.ws-shell .ws-state .ws-warnings{color:#845012;background:#fff9ed;border-color:#e4c38b;flex:none;padding:4px 7px}
+.ws-shell .ws-scroll.ws-checks{flex:1;min-height:0}
+.ws-shell .ws-panel footer{flex:none}
+.ws-scroll .ws-warning,.ws-scroll #ws-range p{font-size:13px;margin:0;line-height:1.5}
+.ws-scroll .ws-warning{padding:10px 12px;border-left:3px solid #e4c38b;background:#fff9ed}
+.ws-shell .ws-segment{display:flex;width:100%;justify-content:space-between;gap:4px;margin-top:6px;align-items:center;font-size:13px}
+.ws-shell .ws-scroll :is(input,button,details,select,div):focus,.facade-parameters [data-facade]:focus{outline:2px solid #568539;outline-offset:1px}
+.ws-checks .ws-line{position:sticky;top:-1px;background:white;padding:4px 0}
+.ws-shell .ws-errors[aria-expanded=true]{background:white}

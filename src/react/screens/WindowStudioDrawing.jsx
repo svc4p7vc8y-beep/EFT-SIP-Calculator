@@ -10,7 +10,8 @@ export default function StudioDrawing({env,context,openings,draft,preview,active
  const svg=useRef(),drag=useRef(),[snap,setSnap]=useState(null),[scale,setScale]=useState(.08);
  const {config:c,box}=draft,{layout,panes,conflicts}=preview,W=env.wall.width,H=Math.max(...env.shape.flat(2).map(p=>p[1]));
  const minX=c?Math.min(...c.posts):box.x,maxX=c?Math.max(...c.posts):box.x+box.width;
- const lo=zoom&&box?box.sill:0,hi=zoom&&box?box.sill+box.height:zoom&&c?.fullHeight&&c.horizontalHeadMm?c.horizontalHeadMm:H;
+ const localTop=zoom&&c?Math.max(facadeHeight(env.shape,minX),facadeHeight(env.shape,maxX),...env.shape.flat(2).filter(p=>p[0]>minX&&p[0]<maxX).map(p=>p[1])):0;
+ const lo=zoom&&box?box.sill:0,hi=zoom&&box?box.sill+box.height:zoom&&c?.fullHeight&&c.horizontalHeadMm?c.horizontalHeadMm:localTop||H;
  const fit=zoom?Math.max(1200,maxX-minX):W,left=zoom?(minX+maxX-fit)/2:0,pad=Math.max(fit,hi-lo)*.115;
  const view=drag.current?.view||[left-pad,-hi-pad,fit+2*pad,hi-lo+2*pad].join(' ');
  useLayoutEffect(()=>{
@@ -73,6 +74,7 @@ export default function StudioDrawing({env,context,openings,draft,preview,active
    {context.partitions.map(p=><path key={p.id} d={`M${p.x} 0V${p.height}`} stroke="#b0a68f" strokeWidth={Math.max(3*unit,p.thickness)} strokeDasharray={8*unit} opacity=".63"><title>{p.label}</title></path>)}
    {openings.filter(o=>o.id!==box?.id&&(!c||o.facadeId!==c.id)).map(o=><rect key={o.id} x={o.x} y={o.sill} width={o.width} height={o.height} fill={conflicts.includes(o)||conflicts.some(i=>i.id===o.id)?'#ffd9cb':'#e1ebeb'} stroke="#728b90" strokeWidth={unit}/>)}
    {c&&layout&&facadeMemberShapes(c,layout).map(m=><path key={m.key} d={form([m.shape])} fill="#d8bc8a" stroke="#9c8053" strokeWidth={unit}/>)}
+   {!panes.length&&layout?.windows.map(p=><path key={p.key} transform={`translate(${p.x} ${p.y})`} d={'M'+p.outline.map(pt=>pt.join(',')).join('L')+'Z'} fill="#c4e1e4" stroke="#57828a" strokeDasharray={6*unit} strokeWidth={unit}/>)}
    {panes.map(p=>{
      const product=p.product,horizontal=product.sectionAxis==='horizontal',widths=sectionWidths(product),h=Math.max(...windowGeometry(product).vertices.map(v=>v[1])),w=Number(product.widthMm||product.baseWidthMm);
      const path='M'+windowGeometry(product).vertices.map(pt=>pt.join(',')).join('L')+'Z';
@@ -91,6 +93,18 @@ export default function StudioDrawing({env,context,openings,draft,preview,active
        })}
      </g>;
    })}
+   <g pointerEvents="none" stroke="#bc3924" fill="#d832201e" strokeWidth={2*unit}>
+    {preview.issues.map((v,i)=>{
+      const pane=panes.find(p=>p.key===v.key)||layout?.windows.find(p=>p.key===v.key);
+      if(pane)return <rect key={i} x={pane.x} y={pane.y} width={pane.width} height={pane.height}/>;
+      if(v.from!=null||v.x!=null){
+        const x=v.from??v.x,width=Math.max(4*unit,(v.to??x)-x);
+        return <rect key={i} x={x} y={0} width={width} height={env.wall.height}/>;
+      }
+      if(box)return <rect key={i} x={box.x} y={box.sill} width={box.width} height={box.height}/>;
+      return null;
+    })}
+   </g>
    {c&&layout?.members.filter(m=>m.key.startsWith('header-')||m.transomId).map(m=>handle((m.a[0]+m.b[0])/2,m.a[1],'beam',m.key,m.key))}
    {c&&c.posts.map((x,i)=>handle(x,Math.min(facadeHeight(env.shape,x),c.fullHeight?c.horizontalHeadMm||H:c.transomMm)*.5,'post',i,'p'+i))}
    {snap&&<path d={snap.axis==='x'?`M${snap.value} 0V${H}`:`M0 ${snap.value}H${W}`} stroke="#dd7529" strokeWidth={unit*1.7} strokeDasharray={unit*6} pointerEvents="none"/>}
