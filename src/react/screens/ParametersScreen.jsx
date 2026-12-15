@@ -138,7 +138,7 @@ function AutoLink({ label, checked, onChange, hint }) {
   );
 }
 
-export default function PlanParameters({ estimatePreview, suppliedCalculation = null, activeSection = '', navigationKey, onSectionChange, editingPartitions = false, partitionPlanControls = null, roofPlanControls = null, productionPlanControls = null }) {
+export default function PlanParameters({ openStudio, studioFloor = 1, estimatePreview, suppliedCalculation = null, activeSection = '', navigationKey, onSectionChange, editingPartitions = false, partitionPlanControls = null, roofPlanControls = null, productionPlanControls = null }) {
   const [focusedOpeningId, setFocusedOpeningId] = useState('');
   const { project, commit, checkpoint,undo,redo,canUndo,canRedo } = useProject();
   const [presetOpen, setPresetOpen] = useState(false);
@@ -1442,6 +1442,11 @@ export default function PlanParameters({ estimatePreview, suppliedCalculation = 
             {(!serviceEnabled('windows') || !serviceEnabled('doors')) && scopeLink(
               (!serviceEnabled('windows') && !serviceEnabled('doors') ? 'Окна и двери' : serviceEnabled('windows') ? 'Двери и ворота' : 'Окна') +
               ' исключены из сметы. Проёмы остаются на плане.')}
+            {openStudio&&<button type="button" className="button primary" onClick={()=>{
+              const windows=floorOpenings.filter(({opening})=>opening.type==='window'&&opening.outer!==false);
+              const row=windows.find(({opening})=>opening.id===focusedOpeningId)||windows.find(({floor})=>floor===studioFloor);
+              openStudio(row?{openingId:row.opening.id,initialFloor:row.floor}:{});
+            }}><PanelsTopLeft size={19}/>Конструктор окон и фасадов</button>}
             {floorOpenings.length ? (
               <div className="parameter-opening-list">
                 <OpeningMiniPlan plans={floorPlans} selectedId={currentOpening?.id} onSelect={opening => {

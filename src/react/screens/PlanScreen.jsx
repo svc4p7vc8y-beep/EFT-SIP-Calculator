@@ -159,6 +159,7 @@ import { useProject } from "../state/ProjectContext.jsx";
 import { useTeam } from "../cloud/TeamContext.jsx";
 import { releasePlanLinkedQuantityOverrides } from "../state/estimate-edits.js";
 const StructuralPlanLayer=lazy(()=>import('./StructuralPlanLayer.jsx'));
+const WindowStudio=lazy(()=>import('./WindowStudio.jsx'));
 const StructuralWallEditor=lazy(()=>import('./StructuralWallEditor.jsx'));
 const PlanFullscreen3D=lazy(()=>import('./PlanFullscreen3D.jsx'));
 const EstimatePrintScreen=lazy(()=>import('./EstimateScreen.jsx'));
@@ -3592,7 +3593,7 @@ function DoorOrientationControls({ opening, onChange }) {
   );
 }
 
-function Inspector({ plan, selected, commitPlan, issues, setSelected, mainRoof = {}, roofFootprint, onNavigate, activeFloor = 1, partitionDefaults = {} }) {
+function Inspector({ openStudio, plan, selected, commitPlan, issues, setSelected, mainRoof = {}, roofFootprint, onNavigate, activeFloor = 1, partitionDefaults = {} }) {
   const { project, commit } = useProject();
   const get = (key) =>
     (plan[key] || []).find((item) => item.id === selected?.id);
@@ -4127,6 +4128,7 @@ function Inspector({ plan, selected, commitPlan, issues, setSelected, mainRoof =
               ? "Гаражные ворота"
               : "Дверь"}
         </h3>
+        {openStudio&&opening.type==='window'&&opening.outer!==false&&<button type="button" className="button primary" onClick={()=>openStudio({openingId:opening.id,initialFloor:activeFloor})}>Конструктор окон и фасадов</button>}
         <button type="button" className="button secondary" onClick={()=>commitPlan(next=>{const item=next.openings.find(o=>o.id===opening.id);if(item)Object.assign(item,projectOpeningToWall(item,{x:item.x,y:item.y},next,{lockDoorType:true,endInset:(Number(next.wallThickness)||.174)+(Number(project.settings.productionCutting.minPanelWidthMm)||250)/1000}));})}>Привязать проём к ближайшей стене</button>
         <p className="inspector-note">Учитывается угол стены и заданная минимальная ширина детали SIP. Ширина и высота проёма сохраняются.</p>
         <div className="form-grid">
@@ -5335,6 +5337,7 @@ export default function PlanScreen({ openSections, onNavigate, planCommand, onPl
       else setSelected({type:'houseContour',id:'house'});
     } catch { /* A stale or malformed navigation hint must not modify the plan. */ }
   },[]);
+  const [studio,setStudio]=useState(null);
   const [frameWall,setFrameWall]=useState(null);
   const [frameTool,setFrameTool]=useState("select");
   const [frameSelection,setFrameSelection]=useState(null);
@@ -6927,6 +6930,7 @@ export default function PlanScreen({ openSections, onNavigate, planCommand, onPl
             <div className="plan-right-house">
               <Suspense fallback={<p role="status" className="plan-3d-loading">Загружаю параметры дома…</p>}>
                 <ParametersPanel
+                  studioFloor={activeFloor} openStudio={options=>setStudio({initialFloor:activeFloor,...options})}
                   editingPartitions={tool === 'bearingWall'}
                   navigationKey={parameterNavigationKey}
                   activeSection={parameterSection}
@@ -7016,7 +7020,7 @@ export default function PlanScreen({ openSections, onNavigate, planCommand, onPl
               onClear={clearFoundationLayout}
             />
           ) : (
-            <Inspector partitionDefaults={project.settings.sip}
+            <Inspector partitionDefaults={project.settings.sip} openStudio={setStudio}
               plan={plan}
               activeFloor={activeFloor}
               onNavigate={onNavigate}
@@ -7080,6 +7084,7 @@ export default function PlanScreen({ openSections, onNavigate, planCommand, onPl
           tone={issues.length ? "danger" : ""}
         />
       </div>
+      {studio&&createPortal(<Suspense fallback={<p role="status">Загружаю конструктор окон…</p>}><WindowStudio key={activeTabId} {...studio} close={()=>setStudio(null)}/></Suspense>,document.fullscreenElement||document.body)}
       {frameWall!==null?createPortal(<Suspense fallback={<p>Загружаю каркас…</p>}><StructuralWallEditor key={`${activeFloor}:${frameWall}`} floor={activeFloor} wallId={frameWall} initialTool={frameTool} onClose={()=>setFrameWall(null)}/></Suspense>,document.body):null}
       {quickEstimateOpen?createPortal(<Suspense fallback={<p role="status">Загружаю смету…</p>}><PlanEstimateDialog project={project} calculation={projectCalculation} onClose={()=>setQuickEstimateOpen(false)}/></Suspense>,document.fullscreenElement||document.body):null}
       {directEstimatePrint ? <Suspense fallback={null}><div className="plan-estimate-print-host"><EstimatePrintScreen directPrint onDirectPrintDone={finishEstimatePrint} /></div></Suspense> : null}

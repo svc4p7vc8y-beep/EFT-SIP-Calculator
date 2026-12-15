@@ -1,0 +1,294 @@
+import {useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
+import {X,Undo2,Redo2,Check,Copy,Plus,ChevronLeft,ChevronRight,Maximize2,Minimize2} from 'lucide-react';
+import {useProject} from '../state/ProjectContext.jsx';
+import {calculateProject} from '../calculations/estimate-engine.js';
+import {calculateProductionCutting} from '../calculations/production-cutting.js';
+import {facadeEnvelope,facadeHeight,resetFacadePanePositions,moveFacadeTransom} from '../calculations/facade-design.js';
+import {wallFacade,elevationOpenings} from '../calculations/elevation-workbench.js';
+import {elevationContext} from '../calculations/elevation-context.js';
+import {windowGeometry,windowPrice,sectionWidths} from '../state/window-products.js';
+import {confirmWindowPrice} from '../state/window-price-confirmation.js';
+import {fitWindowChoice} from '../state/window-choice.js';
+import {clamp,floorOf,studioDraft,studioPreview,studioCost,postGap,splitAxes,redistribute,movePost,ridgeDoor,sash,changeSplit} from '../calculations/window-studio.js';
+import WindowChoices from '../components/WindowChoices.jsx';
+import WindowConfigurator from './WindowConfigurator.jsx';
+import FacadeParameters from './FacadeParameters.jsx';
+import StudioDrawing from './WindowStudioDrawing.jsx';
+import './structural-wall-editor.css';
+import './window-studio.css';
+
+const money=n=>Math.round(n).toLocaleString('ru-RU')+' ₽';
+const modes=[['window','Окно','M10 5H38V31H10Z M24 5V31 M24 6L37 18L24 30'],['panorama','Панорама','M2 5H46V31H2Z M17 5V31 M31 5V31'],['facade','Витраж','M2 13L24 2L46 13V32H2Z M2 18H46 M16 6V32 M32 6V32 M24 2V18']];
+const openingNames={fixed:'Глухая',turn_left:'Левая',turn_right:'Правая',tilt:'Откидная',tilt_turn_left:'П/О левая',tilt_turn_right:'П/О правая',door_left:'Дверь Л',door_right:'Дверь П',bottom_hinged_transom:'Фрамуга'};
+function Field({id,name,value,set,min=0,max=50000,step=50}){
+ const [typing,type]=useState(null);
+ const update=v=>{type(null);if(Number.isFinite(v)&&v!==value)set(clamp(v,min,max));};
+ return <div className="ws-number"><label htmlFor={'ws-'+id}>{name}</label><div>
+  <button aria-label={'Уменьшить '+name} disabled={value<=min} onClick={()=>update(value-step)}>−</button>
+  <input id={'ws-'+id} inputMode="decimal" type="number" step={step} value={typing??Math.round(value*10)/10} onChange={e=>type(e.target.value)} onKeyDown={e=>{if(e.key==='Enter')e.currentTarget.blur();}} onBlur={e=>update(e.target.valueAsNumber)}/>
+  <button aria-label={'Увеличить '+name} disabled={value>=max} onClick={()=>update(value+step)}>+</button>
+ </div></div>;
+}
+function Costs({preview,config}){
+ const [result,show]=useState(null);
+ useEffect(()=>{
+   if(!preview.next||preview.errors.length)return;
+   const timer=setTimeout(()=>{
+     try{const p=preview.next;show({preview,...studioCost(calculateProject(p).lines,preview.panes,config,p)});}
+     catch(error){show({preview,error:error.message});}
+   },240);
+   return ()=>clearTimeout(timer);
+ },[preview,config]);
+ if(preview.errors.length)return <div className="ws-totals">Расчёт после исправления геометрии</div>;
+ if(result?.preview!==preview||result.error)return <div className="ws-totals">{result?.preview===preview?result.error:'Пересчёт…'}</div>;
+ return <div className="ws-totals" aria-live="polite">
+   <div>В смете {result.included} из {result.count}<b>{result.area.toFixed(2)} м²</b></div>
+   <div>Остекление<b>{money(result.windows)}</b></div>
+   {config&&<div>Каркас<b>{money(result.frame)}</b></div>}
+   <div>Монтаж<b>{money(result.installation)}</b></div>
+   {!!result.extras&&<div>Дополнения<b>{money(result.extras)}</b></div>}
+   <div>Всего ориентир<b>{result.pending?'Уточните цену':money(result.windows+result.frame+result.installation+result.extras)}</b></div>
+ </div>;
+}
+
+function WallMap({walls,wall,select}){
+ const points=walls.flatMap(w=>[w.planStart,w.planEnd]),xs=points.map(p=>p[0]),ys=points.map(p=>p[1]),w=Math.max(...xs)-Math.min(...xs),h=Math.max(...ys)-Math.min(...ys),p=Math.max(w,h)/9;
+ return <svg aria-label="Выбор стены на плане" viewBox={[Math.min(...xs)-p,Math.min(...ys)-p,w+2*p,h+2*p].join(' ')}>
+   {walls.map(s=><line key={s.id} x1={s.planStart[0]} y1={s.planStart[1]} x2={s.planEnd[0]} y2={s.planEnd[1]} stroke={s===wall?'#42822c':'#a1aea5'} strokeWidth={p*.65} onClick={()=>select(s)}><title>{s.name}</title></line>)}
+ </svg>;
+}
+export default function WindowStudio({openingId,initialFloor=1,close}){
+ const {project,commit}=useProject(),dialog=useRef();
+ const source=useMemo(()=>{
+   try{
+     const report=calculateProductionCutting(project,calculateProject(project));
+     const walls=report.surfaces.filter(s=>s.exterior&&s.planStart&&s.planEnd&&s.width>0);
+     return {report,walls};
+   }catch(error){return {walls:[],error:error.message};}
+ },[project]);
+ const [target,pickTarget]=useState(()=>({id:openingId,floor:initialFloor}));
+ const {walls,report}=source;
+ const wall=walls.find(w=>w.id===target.wallId)||walls.find(w=>target.id&&elevationOpenings(project,w).some(o=>o.id===target.id))||walls.find(w=>w.floor===target.floor)||walls[0];
+ const [applied,setApplied]=useState(false);
+ const dirty=useRef(false);
+ const leave=()=>!dirty.current||window.confirm('Выйти без применения изменений остекления?');
+ const exit=()=>{if(leave())close();};
+ const go=t=>{if(!leave())return;dirty.current=false;setApplied(false);pickTarget({...t,nonce:crypto.randomUUID()});};
+ useLayoutEffect(()=>{const el=dialog.current;el.showModal();return ()=>el.close();},[]);
+ return <dialog ref={dialog} className="ws-shell" aria-label="Конструктор окон и фасадов" onCancel={e=>{e.preventDefault();exit();}} onKeyDown={e=>e.stopPropagation()}>
+   <header className="ws-top"><strong>Окна и фасады</strong>
+    {wall&&<><WallMap wall={wall} walls={walls.filter(s=>s.floor===wall.floor)} select={s=>go({wallId:s.id})}/>
+    <select aria-label="Стена остекления" value={wall.id} onChange={e=>go({wallId:e.target.value})}>{walls.map(w=><option key={w.id} value={w.id}>{w.floor} этаж · {w.name||w.id} · {Math.round(w.width)} мм</option>)}</select></>}
+    <button onClick={exit} className="ws-exit" aria-label="Закрыть конструктор"><X size={19}/></button>
+   </header>
+   {wall?<Editor key={wall.id+'-'+(target.id||'')+'-'+(target.mode||'')+'-'+(target.copy||'')+(target.nonce||'')} {...{project,wall,report,dirty,go,target,applied,setApplied}}
+    apply={(next,id)=>{dirty.current=false;commit(()=>next);pickTarget({wallId:wall.id,id,nonce:crypto.randomUUID()});setApplied(true);}}/>:<p role="alert">{source.error||'Нарисуйте наружный контур дома на плане.'}</p>}
+ </dialog>;
+}
+
+function Editor({project,report,wall,dirty,go,apply,target,applied,setApplied}){
+ const env=useMemo(()=>facadeEnvelope(report,wall.id),[report,wall]);
+ const context=useMemo(()=>elevationContext(project,report,wall),[project,report,wall]);
+ const all=useMemo(()=>elevationOpenings(project,wall),[project,wall]);
+ const existing=wallFacade(project,wall);
+ const current=all.find(o=>o.id===target.id);
+ const mode=target.mode||((current?.facadeId||(!current&&existing))?(existing?.fullHeight?'panorama':'facade'):'window');
+ const [draft,update]=useState(()=>{
+   const d=studioDraft(project,env,mode,target.id,context.partitions);
+   if(target.copy&&d.box){
+     const old=project.windowProducts.find(p=>p.openingId===target.copy);
+     const box=all.find(o=>o.id===target.copy);
+     if(old&&box){
+       d.product={...structuredClone(old),id:crypto.randomUUID(),openingId:d.box.id,mark:old.mark+' · копия',quantity:1};
+       d.box={...d.box,x:Math.round(d.box.x+(d.box.width-box.width)/2),width:box.width,height:box.height,sill:box.sill};
+     }
+   }
+   return d;
+ });
+ const [paneKey,selectKey]=useState(current?.facadeWindowKey||''),[leaf,selectLeaf]=useState(0),[zoom,setZoom]=useState(()=>window.innerWidth<=1024);
+ const [message,notify]=useState(''),[axis,setAxis]=useState(1),[showAdvanced,advance]=useState(false);
+ const history=useRef({past:[],future:[]}),scroll=useRef(),original=useRef(draft);
+ const preview=useMemo(()=>studioPreview(project,env,draft),[project,env,draft]);
+ const {config:c,box}=draft,{panes,errors,next}=preview;
+ const active=panes.find(p=>p.key===paneKey)||panes[0],product=active?.product;
+ const section=Math.min(leaf,(product?.sections?.length||1)-1);
+ const saved=!!(box?all.some(o=>o.id===box.id):existing);
+ const prices=product&&windowPrice(product,project.windowTariffs,project.priceMat);
+ const choose=(p,i=0)=>{selectKey(p.key);selectLeaf(i);if(c){const j=c.posts.findIndex(x=>x>p.x);setAxis(clamp(j,0,c.posts.length-1));}};
+ const record=()=>{const h=history.current;h.past=[...h.past.slice(-39),draft];h.future=[];};
+ function change(patch,continuous=false){
+   if(!continuous)record();
+   dirty.current=true;setApplied(false);notify('');update({...draft,...patch});
+ }
+ function back(redo=false){
+   const {past,future}=history.current,from=redo?future:past,to=redo?past:future;
+   if(from.length){to.push(draft);const d=from.pop();dirty.current=d!==original.current;update(d);notify('');setApplied(false);}
+ }
+ function patch(config){change({config:{...c,...config}});}
+ function setBox(p){change({box:{...box,...p},product:product||draft.product});}
+ function editProduct(pane,changes,continuous=false){
+   const item={...pane.product,...changes};
+   if(changes.sections&&item.price?.mode==='manual')item.geometryPriceReview=true;
+   const fitted=changes.sections&&!['manual','parametric'].includes(item.price?.mode)?fitWindowChoice(next,item):item;
+   if(!c)return change({product:fitted},continuous);
+   const windowOverrides={...c.windowOverrides,[pane.key]:{...c.windowOverrides?.[pane.key],productTemplate:fitted}};
+   change({config:{...c,windowOverrides}},continuous);
+ }
+ function advancedCommit(fn){
+   try{
+     const copy=structuredClone(next),edited=fn(copy)||copy;
+     const item=edited.windowProducts.find(p=>p.openingId===active.id);
+     if(!item)return;
+     if(item.id!==active.product.id)item.quantity=1;
+     const presets=edited.windowPresets;
+     if(c)change({config:{...c,windowOverrides:{...c.windowOverrides,[active.key]:{...c.windowOverrides?.[active.key],productTemplate:item}}},presets});
+     else{
+       const raw=floorOf(edited,wall.floor).openings.find(o=>o.id===active.id);
+       change({product:item,presets,box:{...box,width:raw.width*1000,height:raw.height*1000}});
+     }
+   }catch(e){notify(e.message);}
+ }
+ const axisIndex=c?Math.min(axis,c.posts.length-1):0;
+ const focusField=id=>{
+   if(id.startsWith('axis-')){setAxis(Number(id.slice(5)));id='axis';}
+   requestAnimationFrame(()=>{const el=scroll.current?.querySelector('#ws-'+id);el?.focus();el?.select();});
+ };
+ const adjustPost=v=>change({config:movePost(c,axisIndex,v,wall.width,draft.mirror)});
+ const flash=()=>{scroll.current?.scrollTo({top:0,behavior:'smooth'});};
+ function door(){
+   try{
+     const config=ridgeDoor(c,env),key='lower-1';
+     const view=studioPreview(project,env,{...draft,config}),center=view.panes.find(p=>p.key===key);
+     if(!center)throw Error(view.errors[0]||'Проверьте отметку перемычки.');
+     const template={...center.product,sectionAxis:'vertical',sections:[sash('door_left',0),sash('door_right',1)]};
+     config.windowOverrides={...config.windowOverrides,[key]:{productTemplate:fitWindowChoice(view.next,template)}};
+     change({config,mirror:true});choose(center);
+   }catch(e){notify(e.message);}
+ }
+ function save(){
+   if(!next||errors.length)return;
+   const removed=existing&&c&&all.filter(o=>o.facadeId===c.id&&!panes.some(p=>p.id===o.id));
+   if(removed?.length&&!window.confirm('После перестроения будут удалены прежние секции ('+removed.length+'). Применить новую схему?'))return;
+   history.current={past:[],future:[]};original.current=draft;
+   apply(next,active.id);
+ }
+
+ const span=c?c.posts.at(-1)-c.posts[0]:0;
+ const divisions=product?sectionWidths(product):[],j=Math.min(section,divisions.length-2);
+ function repeatSettings(){
+   if(!product||!c)return;
+   const overrides={...c.windowOverrides};
+   const related=panes.filter(p=>p.key!==active.key&&p.product.shape===product.shape&&Math.abs(p.y-active.y)<1);
+   for(const p of related){
+     const sections=product.sections.map((s,i)=>({...s,ratio:divisions[i],widthMm:null}));
+     const item={...p.product,sections,sectionAxis:product.sectionAxis,profile:product.profile,glazing:product.glazing};
+     if(item.price?.mode==='manual')item.geometryPriceReview=true;
+     overrides[p.key]={...overrides[p.key],productTemplate:fitWindowChoice(next,item)};
+   }
+   if(related.length)patch({windowOverrides:overrides});
+   notify('Скопировано в другие изделия того же ряда и формы — '+related.length);
+ }
+ return <div className="ws-main" onKeyDown={e=>{
+   if(e.target.closest('input,select,textarea'))return;
+   if((e.ctrlKey||e.metaKey)&&['z','y'].includes(e.key.toLowerCase())){e.preventDefault();back(e.shiftKey||e.key.toLowerCase()==='y');}
+ }}>
+  <section className="ws-work">
+   <div className="ws-tools">
+    <b>Изнутри · мм</b>
+    <div className="ws-fill"/>
+    <button disabled={!history.current.past.length} onClick={()=>back()} aria-label="Отменить правку"><Undo2 size={17}/></button>
+    <button disabled={!history.current.future.length} onClick={()=>back(true)} aria-label="Повторить правку"><Redo2 size={17}/></button>
+    <button aria-label="Увеличить остекление" aria-pressed={zoom} onClick={()=>setZoom(!zoom)}>{zoom?<Minimize2 size={17}/>:<Maximize2 size={17}/>}</button>
+   </div>
+   <StudioDrawing {...{env,context,draft,preview,active,choose,section,change,focusField,zoom}} openings={all} productChange={editProduct} startDrag={record} endDrag={old=>{if(old)update(old);}}/>
+   <div className="ws-key"><span><i/>Выбрано</span><span>┆ Перегородка</span><span>⊙ Потяните за ручку</span></div>
+   <Costs preview={preview} config={c}/>
+  </section>
+  <aside className="ws-panel">
+   <div className="ws-scroll" ref={scroll}>
+    <div className="ws-line"><strong>Остекление</strong>
+     <button onClick={()=>go({wallId:wall.id,mode:'window'})}><Plus size={15}/>Новое окно</button>
+    </div>
+    <div className="ws-modes">{modes.map(([id,label,path])=><button key={id} aria-pressed={draft.mode===id} onClick={()=>{if(draft.mode!==id)go({wallId:wall.id,mode:id});}}>
+     <svg viewBox="0 0 48 35"><path d={path} stroke="currentColor" strokeWidth="1.8" fill="#def0f1" strokeLinejoin="round"/></svg>{label}
+    </button>)}</div>
+    {all.some(o=>o.type==='window'&&!o.facadeId)&&<div className="ws-pills">{all.filter(o=>o.type==='window'&&!o.facadeId).map((o,i)=><button key={o.id} aria-pressed={box?.id===o.id} onClick={()=>go({wallId:wall.id,id:o.id})}>ОК-{i+1} · {Math.round(o.width)}×{Math.round(o.height)}</button>)}</div>}
+    {box?<><div className="ws-grid">
+      <Field id="width" name="Ширина проёма" min={100} value={box.width} set={width=>setBox({width})}/>
+      <Field id="height" name="Высота проёма" min={100} value={box.height} set={height=>setBox({height})}/>
+      <Field id="left" name="От начала стены" value={box.x} set={x=>setBox({x})}/>
+      <Field id="sill" name="От пола" value={box.sill} set={sill=>setBox({sill})}/>
+    </div>
+    <div className="ws-pills">
+     <button onClick={()=>setBox({x:(wall.width-box.width)/2})}>По центру</button>
+     <button onClick={()=>setBox({height:box.height+box.sill,sill:0})}>До пола</button>
+     {saved&&<button onClick={()=>go({wallId:wall.id,mode:'window',copy:box.id})}><Copy size={14}/>Повторить</button>}
+    </div></>:<>
+    <div className="ws-grid">
+     <Field id="width" name="Ширина по осям" value={span} min={postGap(c)*(c.posts.length-1)} max={wall.width-c.plies*c.boardWidthMm} set={v=>{
+       const start=clamp(c.posts[0]+(span-v)/2,c.plies*c.boardWidthMm/2,wall.width-c.plies*c.boardWidthMm/2-v);
+       patch({posts:c.posts.map(x=>start+(x-c.posts[0])*v/span)});
+     }}/>
+     {c.fullHeight?<Field id="height" name="Верх балки" min={300} value={c.horizontalHeadMm||Math.round(facadeHeight(env.shape,c.posts[0]))} set={horizontalHeadMm=>patch({horizontalHeadMm})}/>:
+      <Field id="bar" name="Ось перемычки" min={100} value={c.transomMm} set={v=>patch(moveFacadeTransom(c,'main',v))}/>}
+     <Field id="sill" name="Низ изделий" value={c.sillMm} set={sillMm=>patch({sillMm})}/>
+     <Field id="gap" name="Зазор монтажа" value={c.clearanceMm} step={5} max={300} set={clearanceMm=>patch({clearanceMm})}/>
+    </div>
+    <div className="ws-line"><b>Пролёты</b><span>{c.posts.length-1} по ширине</span></div>
+    <div className="ws-pills">{[1,2,3,4,5].map(n=><button key={n} aria-pressed={n===c.posts.length-1} disabled={n*postGap(c)>span} onClick={()=>patch(redistribute(c,splitAxes(c.posts[0],c.posts.at(-1),n)))}>{n}</button>)}
+     <button disabled={c.posts.length>=12||span<postGap(c)*c.posts.length} onClick={()=>patch(redistribute(c,splitAxes(c.posts[0],c.posts.at(-1),c.posts.length)))}>＋</button>
+    </div>
+    <div className="ws-pills">
+     {!c.fullHeight&&<button onClick={door}>Дверь под коньком</button>}
+     <button aria-pressed={draft.mirror} onClick={()=>{
+       const p=c.posts,last=p.length-1;
+       change({mirror:!draft.mirror,config:draft.mirror?c:{...c,posts:p.map((v,i)=>(v+p[0]+p[last]-p[last-i])/2)}});
+     }}>Симметрия</button>
+     <button onClick={()=>patch({posts:splitAxes(c.posts[0],c.posts.at(-1),c.posts.length-1)})}>Поровну</button>
+    </div>
+    {Object.values(c.windowOverrides||{}).some(v=>['xMm','sillMm','widthMm','heightMm'].some(k=>v?.[k]!=null))&&
+     <button onClick={()=>patch(resetFacadePanePositions(structuredClone(c)))}>Подогнать размеры и положение окон по каркасу</button>}
+    <div className="ws-grid"><label>Стойка<select value={axisIndex} onChange={e=>setAxis(Number(e.target.value))}>{c.posts.map((_,i)=><option key={i} value={i}>С{i+1}</option>)}</select></label>
+     <Field id="axis" name="Ось от края" value={c.posts[axisIndex]} set={adjustPost} step={10}/>
+    </div>
+    <input aria-label="Переместить стойку" type="range" min={0} max={wall.width} value={c.posts[axisIndex]} disabled={draft.mirror&&axisIndex*2===c.posts.length-1} onChange={e=>adjustPost(Number(e.target.value))}/>
+    </>}
+    {product&&<><div className="ws-line ws-border"><b>{c?('Изделие '+(panes.indexOf(active)+1)+' из '+panes.length):'Створки'}</b>
+     {c&&<div className="ws-pills">{[-1,1].map(v=><button key={v} aria-label={v===1?'Следующее изделие':'Предыдущее изделие'} onClick={()=>choose(panes[(panes.indexOf(active)+v+panes.length)%panes.length])}>{v===1?<ChevronRight size={16}/>:<ChevronLeft size={16}/>}</button>)}</div>}
+    </div>
+    <div className="ws-pills">{[1,2,3,4].map(n=><button key={n} aria-pressed={product.sections.length===n} onClick={()=>{
+      if(product.sections.length===n)return;
+      editProduct(active,{sections:Array.from({length:n},(_,i)=>({...product.sections[i]||sash('fixed',i),widthMm:null,ratio:1}))});selectLeaf(0);
+    }}>{n===1?'Без деления':n}</button>)}</div>
+    {divisions.length>1&&<>
+     <div className="ws-pills">{divisions.map((w,i)=><button key={i} aria-pressed={i===section} onClick={()=>selectLeaf(i)}>№{i+1} · {Math.round(w)}</button>)}</div>
+     <input type="range" aria-label="Доля секции" min="5" max="95" value={Math.round(100*divisions[j]/(divisions[j]+divisions[j+1]))||50} onChange={e=>editProduct(active,{sections:changeSplit(product,j,Number(e.target.value)/100)})}/>
+    </>}
+    <WindowChoices aria-label="Тип открывания" value={product.sections[section]?.openingMode} onChange={e=>{
+     const mode=e.target.value;
+     editProduct(active,{sections:product.sections.map((s,i)=>i===section?{...s,...sash(mode,i),ratio:s.ratio,widthMm:s.widthMm}:s)});
+    }}>{Object.entries(openingNames).map(([value,label])=><option key={value} value={value} disabled={value.startsWith('door')&&active.y>Math.max(50,c?.clearanceMm||0)}>{label}</option>)}</WindowChoices>
+    <div className="ws-info">{Math.round(active.width)} × {Math.round(active.height)} мм · {windowGeometry(product).areaM2.toFixed(2)} м² · {prices.unitRub==null?'Цена по запросу':money(prices.unitRub)}
+      <small>{prices.label}</small>
+    </div>
+    {product.geometryPriceReview&&<button onClick={()=>advancedCommit(copy=>{confirmWindowPrice(copy,product.id);return copy;})}>Подтвердить цену</button>}
+    {c&&<button onClick={repeatSettings}><Copy size={15}/>Скопировать настройки по ряду</button>}
+    </>}
+    {c&&<details><summary>Каркас, перемычки и опоры</summary>
+      <FacadeParameters project={project} config={c} layout={preview.layout||{members:[],windows:[]}} envelope={env} patch={v=>change({config:{...c,...v},mode:(v.fullHeight??c.fullHeight)?'panorama':'facade'})}/>
+    </details>}
+    {product&&<details open={showAdvanced} onToggle={e=>advance(e.currentTarget.open)}><summary>Комплектация, цена и документы</summary>
+      {showAdvanced&&<WindowConfigurator key={active.id} embedded workbench focusOpeningId={active.id} studio={{project:next,commit:advancedCommit,facade:!!c}}/>}
+    </details>}
+    {preview.warnings.length>0&&<details><summary>Проверить узлы · {preview.warnings.length}</summary>{preview.warnings.map(w=><p key={w}>{w}</p>)}</details>}
+   </div>
+   <footer>
+    <div aria-live="polite" className={errors.length||message?'ws-notice':''}>{message||errors[0]||(applied?'Применено · изменения в проекте':dirty.current?'Предпросмотр изменений':saved?'Текущие параметры':'Новый вариант · предпросмотр')}</div>
+    <div className="ws-pills">
+      <button onClick={()=>{change(original.current);dirty.current=false;flash();}}>Сбросить правки</button>
+      <button className="ws-apply" disabled={errors.length>0||!active} onClick={save}><Check size={16}/>Применить</button>
+    </div>
+   </footer>
+  </aside>
+ </div>;
+}
