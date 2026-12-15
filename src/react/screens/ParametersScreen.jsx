@@ -1,3 +1,4 @@
+import BlockInstallation from '../components/BlockInstallation.jsx';
 import { SawIcon } from "../components/navigation-icons.jsx";
 import ParameterBrowser, { ParameterGroup } from '../components/ParameterBrowser.jsx';
 import { ArrowLeftRight, Blocks, Grid3X3, Cable, Columns3, Droplets, Fan, FileText, Hammer, Layers, PaintRoller, Printer, Ruler, Settings2, Snowflake, Thermometer, Triangle, Zap } from 'lucide-react';
@@ -326,6 +327,7 @@ export default function PlanParameters({ estimatePreview, suppliedCalculation = 
     </div>
   );
   const {services} = project;
+  const concreteBlocks = project.settings.piles.pileType === 'concreteBlock';
   const concreteBaseAvailable = !services.foundation && (services.sipFloor || services.sipWalls);
   const scopeLink = message => <div className="parameter-context">
     <span>{message}</span>
@@ -398,7 +400,7 @@ export default function PlanParameters({ estimatePreview, suppliedCalculation = 
       note: project.services.foundation
         ? project.settings.piles.pileType === 'slab'
           ? `${formatNumber(calculation.foundation.slab?.areaM2 || 0)} м² · ${formatNumber(calculation.foundation.slab?.concreteOrderM3 || 0, 3)} м³ бетона`
-          : `${calculation.foundation.totalPiles} свай · ${calculation.foundation.boardCount} досок`
+          : `${calculation.foundation.totalBlocks ?? calculation.foundation.totalPiles} ${concreteBlocks ? 'бл.' : 'свай'} · ${calculation.foundation.boardCount} досок`
         : concreteBaseAvailable ? "Готовое основание" : "отключено",
     },
     {
@@ -696,7 +698,7 @@ export default function PlanParameters({ estimatePreview, suppliedCalculation = 
             title="Фундамент"
             description={project.settings.piles.pileType === 'slab'
               ? 'Контур плиты следует за наружным контуром дома; объёмы основания и отмостки считаются отдельно.'
-              : 'Шаг свай и сечение обвязки; ряды и линии рисуются на плане.'}
+              : concreteBlocks ? 'Размеры, монтаж блоков и обвязка. Точки опор задаются на плане.' : 'Шаг свай и сечение обвязки; ряды и линии рисуются на плане.'}
           >
             {!services.foundation && scopeLink(concreteBaseAvailable
               ? 'Фундамент исключён из сметы. Обвязка по готовому бетону настраивается отдельно.'
@@ -735,7 +737,9 @@ export default function PlanParameters({ estimatePreview, suppliedCalculation = 
               {fields([{ path: 'settings.piles.screwPileVariant', label: 'Комплект винтовой сваи', type: 'select', options: [...SCREW_PILE_KITS, {value:'legacy',label:'Старая схема · раздельный расчёт'}] }])}
               <p className="inspector-note">Комплект включает сваю, монтаж, оголовок и пескобетон. Разбивка осей фундамента остаётся отдельной позицией по числу свай.</p>
             </> : null}
-            {project.settings.piles.pileType === 'concreteBlock' ? <div className="parameter-subgroup"><strong>Габариты бетонного блока · подтвердить по проекту</strong>{fields([
+            {project.settings.piles.pileType === 'concreteBlock' ? <div className="parameter-subgroup"><strong>Фундаментный блок</strong>
+              <BlockInstallation project={project} calculation={calculation} onRowsChange={value => write('settings.piles.blocksPerSupport', value)} onChange={value => write('settings.piles.blockInstallation', value)} />
+              {fields([
               { path: 'settings.piles.blockDimensions.widthMm', label: 'Ширина блока', suffix: 'мм', min: 1, step: 1 },
               { path: 'settings.piles.blockDimensions.lengthMm', label: 'Длина блока', suffix: 'мм', min: 1, step: 1 },
               { path: 'settings.piles.blockDimensions.heightMm', label: 'Высота блока', suffix: 'мм', min: 1, step: 1 },
@@ -743,7 +747,7 @@ export default function PlanParameters({ estimatePreview, suppliedCalculation = 
             {fields([
               {
                 path: "settings.piles.spacing",
-                label: "Предельный шаг свай",
+                label: concreteBlocks ? "Предельный шаг блоков" : "Предельный шаг свай",
                 suffix: "м",
                 min: 0.5,
               },
@@ -779,7 +783,7 @@ export default function PlanParameters({ estimatePreview, suppliedCalculation = 
                 hint: "Расчётная модель обвязки сейчас использует доску 6 м",
               },
             ])}
-            <ParameterGroup title="Автоматическая схема свай" icon={Grid3X3}>
+            <ParameterGroup title={concreteBlocks ? "Автоматическая схема блоков" : "Автоматическая схема свай"} icon={Grid3X3}>
               <p className="inspector-note">Эти настройки применяются к геометрии после команды «Перестроить» в инструменте свай. Сохранённые точки сами не перемещаются.</p>{fields([
                 { path: 'settings.piles.autoLayoutMode', label: 'Расположение', type: 'select', options: [
                   { value: 'nodes', label: 'По узлам стен' }, { value: 'uniform', label: 'Равномерная сетка' }, { value: 'contour', label: 'По контуру' },
@@ -788,13 +792,13 @@ export default function PlanParameters({ estimatePreview, suppliedCalculation = 
               ])}
                 <Toggle label="Опоры под внутренними стенами" checked={project.settings.piles.autoIncludeInteriorWalls !== false} onChange={value => write('settings.piles.autoIncludeInteriorWalls', value)} />
                 <Toggle label="Учитывать террасы и крыльца" checked={project.settings.piles.includePlatforms !== false} onChange={value => write('settings.piles.includePlatforms', value)} />
-                <Toggle label="Обвязка следует за свайными рядами" checked={project.settings.piles.autoSyncBinding !== false} onChange={value => write('settings.piles.autoSyncBinding', value)} />
+                <Toggle label={concreteBlocks ? "Обвязка следует за блоками" : "Обвязка следует за свайными рядами"} checked={project.settings.piles.autoSyncBinding !== false} onChange={value => write('settings.piles.autoSyncBinding', value)} />
             </ParameterGroup>
 
             <div className="parameter-readouts">
               <div className="readout">
-                <span>Сваи</span>
-                <strong>{calculation.foundation.totalPiles} шт</strong>
+                <span>{concreteBlocks ? 'Блоки' : 'Сваи'}</span>
+                <strong>{calculation.foundation.totalBlocks ?? calculation.foundation.totalPiles} шт</strong>
               </div>
               <div className="readout">
                 <span>Обвязка</span>

@@ -6,6 +6,7 @@
   --cream: #fff2dc;
   --amber: #ffbd62;
   --gutter: 2.7vw;
+  --bar-height: clamp(74px, 9.5vh, 115px);
   --serif: "Times New Roman", serif;
   --glow: #ffa42e;
 }
@@ -319,7 +320,7 @@
   align-items: center;
 }
 .river-hero header {
-  height: clamp(74px, 9.5vh, 115px);
+  height: var(--bar-height);
   position: relative;
   z-index: 5;
   gap: 2.2vw;
@@ -527,15 +528,60 @@
   gap: 6px;
   min-width: 13vw;
 }
-.river-hero .river-winter,
+.river-hero .river-winter {
+  position: absolute;
+  z-index: 3;
+  top: calc(var(--bar-height) + 14px);
+  right: var(--gutter);
+  width: 11.6em;
+  aspect-ratio: 202 / 78;
+  padding-top: 0.72em;
+  justify-content: center;
+  gap: 0.38em;
+  color: #075fb4;
+  font: 700 clamp(14px, 1.2vw, 21px)/1 Arial, sans-serif;
+  white-space: nowrap;
+  pointer-events: none;
+  user-select: none;
+  --fall: clamp(74px, 14vh, 155px);
+}
+.river-hero .winter-cloud {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+  filter: drop-shadow(0 5px 12px #08265040);
+}
+.river-hero .river-winter > .lucide {
+  font-size: 1.25em;
+  color: #187dd5;
+}
+.river-hero .winter-snow {
+  position: absolute;
+  inset: 87% 0 auto;
+  color: #effaff;
+  z-index: -2;
+}
+.river-hero .winter-snow svg {
+  position: absolute;
+  top: 0;
+  opacity: 0;
+  stroke-width: 2;
+  animation: river-snowfall linear infinite;
+}
+@keyframes river-snowfall {
+  0% { transform: translateY(-55%) rotate(0); }
+  15% { opacity: 0.96; }
+  48% { transform: translate(var(--drift), calc(var(--fall) * 0.45)) rotate(65deg); }
+  65% { opacity: 0.78; }
+  100% { transform: translate(0, var(--fall)) rotate(132deg); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .river-hero .winter-snow { display: none; }
+}
 .river-hero .river-repeat {
   gap: 0.65em;
-}
-.river-hero .river-winter svg {
-  font-size: 1.22em;
-  stroke-width: 1.3;
-}
-.river-hero .river-repeat {
   font-size: clamp(13px, 0.94vw, 18px);
   padding: 4px 0;
 }
@@ -608,13 +654,18 @@
 @media (max-aspect-ratio: 6/5), (max-width: 740px) and (orientation: portrait) {
   .river-hero {
     --gutter: 5vw;
+    --bar-height: clamp(64px, 8.5svh, 92px);
   }
   .river-hero {
     min-height: 665px;
   }
   .river-hero header {
-    height: clamp(64px, 8.5svh, 92px);
     gap: 2vw;
+  }
+  .river-hero .river-winter {
+    font-size: clamp(12px, 1.9vw, 16px);
+    top: calc(var(--bar-height) + 6px);
+    --fall: 46px;
   }
   .river-hero nav {
     display: none;
@@ -758,10 +809,14 @@
 @media (max-height: 560px) and (orientation: landscape) {
   .river-hero {
     min-height: 340px;
+    --bar-height: max(46px, 15svh);
+  }
+  .river-hero .river-winter {
+    top: calc(var(--bar-height) + 5px);
+    font-size: 11px;
+    --fall: 44px;
   }
   .river-hero header {
-    height: 15svh;
-    min-height: 46px;
     font-size: 12px;
   }
   .river-hero .brand img {
@@ -842,7 +897,7 @@
 }
 @media (max-aspect-ratio: 6/5) {
   .river-hero .copy {
-    top: 12%;
+    top: max(14%, calc(var(--bar-height) + 80px));
     left: 2%;
   }
 }
@@ -978,12 +1033,14 @@
   }
 }
 @media (max-width: 520px) {
+  .river-hero {
+    --bar-height: 90px;
+  }
   .river-hero header {
     display: grid;
     grid-template-columns: auto 1fr 44px;
     grid-template-rows: 44px 44px;
     gap: 0;
-    height: 90px;
   }
   .river-hero .brand,
   .river-hero .river-burger {
@@ -1010,6 +1067,16 @@
     width: clamp(68px, 20vw, 88px);
   }
   .river-hero .copy {
-    top: max(106px, 12%);
+    top: max(154px, 16%);
+  }
+  .river-hero .winter-snow {
+    font-size: 0.9em;
+    --fall: 12px;
+  }
+  .river-hero .winter-snow svg:nth-last-child(-n + 3) {
+    --fall: 45px;
+  }
+  .river-hero .winter-snow svg:nth-last-child(3) {
+    margin-left: 9px;
   }
 }

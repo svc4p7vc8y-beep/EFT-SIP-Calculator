@@ -1,3 +1,4 @@
+import { blockDimensions, blockRows } from '../calculations/foundation-block.js';
 import {validDimensions} from '../planner/dimensions-3d.js';
 import {normalizeTechnicalAssignment} from './technical-assignment.js';
 import { exteriorHeight, partitionHeight } from '../../calculations/floor-height.js';
@@ -586,7 +587,9 @@ export function createDefaultProject() {
       piles: {
         pileType: "screw",
         screwPileVariant: "108-2500",
-        blockDimensions: { widthMm: '', lengthMm: '', heightMm: '' },
+        blockDimensions: blockDimensions(),
+        blockInstallation: true,
+        blocksPerSupport: 1,
         spacing: 2.5,
         autoLayoutMode: "uniform",
         layoutReference: "outer",
@@ -1087,6 +1090,9 @@ export function migrateProject(raw) {
       ...(raw.settings || {}),
       piles: {
         ...base.settings.piles, autoLayoutMode: 'nodes', ...(raw.settings?.piles || {}),
+        blockDimensions: blockDimensions(raw.settings?.piles?.blockDimensions),
+        blocksPerSupport: blockRows(raw.settings?.piles?.blocksPerSupport),
+        blockInstallation: raw.settings?.piles?.blockInstallation !== false,
         screwPileVariant: ['legacy', '108-2500', '89-3000', '89-2500', '76-2500'].includes(raw.settings?.piles?.screwPileVariant)
           ? raw.settings.piles.screwPileVariant : (!Number.isFinite(savedVersion) || savedVersion < 235) ? 'legacy' : '108-2500',
         concreteBase: { ...base.settings.piles.concreteBase, ...(raw.settings?.piles?.concreteBase || {}) },

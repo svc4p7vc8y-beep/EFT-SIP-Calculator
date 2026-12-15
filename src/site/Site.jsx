@@ -1,5 +1,5 @@
 import {views,interior} from './project-views.js';
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import {
   ArrowDown,
   ArrowRight,
@@ -415,6 +415,19 @@ export default function Site() {
     if (project) setSelection(project.name);
   }, []);
   const [maxChatUrl, setMaxChatUrl] = useState("");
+  const lastMaxClick = useRef(0);
+  function reportMaxClick() {
+    if (!["eftsip.ru", "www.eftsip.ru"].includes(location.hostname)) return;
+    const now = Date.now();
+    if (now - lastMaxClick.current < 60000) return;
+    lastMaxClick.current = now;
+    // Let the browser open MAX immediately, even if CRM is unavailable.
+    fetch("https://crm.eftsip.ru/api/api.php?action=connectors.max.click", {
+      method: "POST", credentials: "omit", keepalive: true, referrerPolicy: "origin",
+    }).then(response => {
+      if (!response.ok) lastMaxClick.current = 0;
+    }).catch(() => { lastMaxClick.current = 0; });
+  }
   useEffect(() => {
     const controller = new AbortController();
     fetch("https://crm.eftsip.ru/api/api.php?action=connectors.max.public", { signal: controller.signal, credentials: "omit" })
@@ -612,7 +625,9 @@ export default function Site() {
         />
         <Locations />
       </main>
-      {maxChatUrl && <a className="max-chat-entry" href={maxChatUrl} target="_blank" rel="noopener noreferrer" aria-label="Написать ЭФТ в MAX"><MessageCircle size={23} aria-hidden="true"/><span><strong>Напишите в MAX</strong><small>Ответим в чате</small></span></a>}
+      {maxChatUrl && <a className="max-chat-entry" href={maxChatUrl} onClick={reportMaxClick}
+        onAuxClick={event => { if (event.button === 1) reportMaxClick(); }}
+        target="_blank" rel="noopener noreferrer" aria-label="Написать ЭФТ в MAX"><MessageCircle size={23} aria-hidden="true"/><span><strong>Напишите в MAX</strong><small>Ответим в чате</small></span></a>}
       <footer className="site-footer">
         <div>
           <a className="wordmark" href="#" aria-label="ЭФТ — наверх">

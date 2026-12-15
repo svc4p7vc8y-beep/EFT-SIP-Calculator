@@ -8,7 +8,6 @@ on:
       - 'src/site/**'
       - 'src/questionnaire/**'
       - 'src/shared/team-api.js'
-      - 'server/beget-api/**'
       - 'public/site-assets/**'
       - 'public/icons/**'
       - 'index.html'
@@ -20,6 +19,9 @@ on:
       - 'tests/price-catalog.integration.php'
       - 'tests/site-visits.integration.php'
       - '.github/workflows/beget-site.yml'
+      - 'scripts/deploy-beget.sh'
+      - 'scripts/beget-receiver.py'
+      - 'tests/beget-receiver.py'
 
 permissions:
   contents: read
@@ -30,6 +32,7 @@ concurrency:
 
 jobs:
   build-and-deploy:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     services:
@@ -42,6 +45,9 @@ jobs:
         options: --health-cmd="mysqladmin ping --silent" --health-interval=10s --health-timeout=5s --health-retries=10
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -52,12 +58,11 @@ jobs:
         run: npm test
       - name: Build public website
         run: npm run build:public
-      - name: Add server API and lint PHP
+      - name: Lint PHP
         run: |
           sudo apt-get update
           sudo apt-get install --yes php-cli php-mysql php-mbstring
           find server/beget-api -name '*.php' -print0 | xargs -0 -n1 php -l
-          cp -R server/beget-api dist-public/api
           test ! -e dist-public/react.html
           test ! -e dist-public/legacy-v45.html
       - name: Test transactional price catalog on isolated MySQL
@@ -68,43 +73,21 @@ jobs:
         run: |
           php tests/price-catalog.integration.php
           php tests/site-visits.integration.php
-      - name: Validate deployment secrets
+      - name: Test deployment restrictions
+        run: python3 tests/beget-receiver.py
+      - name: Transfer site with restricted SSH key
+        id: transfer
         env:
-          HOST: ${{ secrets.BEGET_SSH_HOST }}
-          USER: ${{ secrets.BEGET_SITE_SSH_USER }}
-          PASSWORD: ${{ secrets.BEGET_SITE_SSH_PASSWORD }}
-          KNOWN_HOSTS: ${{ secrets.BEGET_SSH_KNOWN_HOSTS }}
-          DEPLOY_PATH: ${{ secrets.BEGET_SITE_DEPLOY_PATH }}
-        run: |
-          : "${HOST:?Missing BEGET_SSH_HOST}"
-          : "${USER:?Missing BEGET_SITE_SSH_USER}"
-          : "${PASSWORD:?Missing BEGET_SITE_SSH_PASSWORD}"
-          : "${KNOWN_HOSTS:?Missing BEGET_SSH_KNOWN_HOSTS}"
-          : "${DEPLOY_PATH:?Missing BEGET_SITE_DEPLOY_PATH}"
-          [[ "$DEPLOY_PATH" = "." || "$DEPLOY_PATH" =~ ^/[A-Za-z0-9._/-]*$ ]]
-      - name: Configure SSH
-        env:
-          KNOWN_HOSTS: ${{ secrets.BEGET_SSH_KNOWN_HOSTS }}
-        run: |
-          install -d -m 700 ~/.ssh
-          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
-          chmod 600 ~/.ssh/known_hosts
-          sudo apt-get install --yes sshpass
-      - name: Upload without deleting server files
-        env:
-          HOST: ${{ secrets.BEGET_SSH_HOST }}
-          USER: ${{ secrets.BEGET_SITE_SSH_USER }}
-          SSHPASS: ${{ secrets.BEGET_SITE_SSH_PASSWORD }}
-          DEPLOY_PATH: ${{ secrets.BEGET_SITE_DEPLOY_PATH }}
-        run: |
-          sshpass -e rsync -az --checksum --omit-dir-times --no-perms --no-owner --no-group \
-            --exclude='/.htaccess' --exclude='/.htpasswd' --exclude='/api/config.local.php' \
-            -e "ssh -p 22 -o PreferredAuthentications=password -o PubkeyAuthentication=no -o StrictHostKeyChecking=yes" \
-            dist-public/ "${USER}@${HOST}:${DEPLOY_PATH%/}/"
+          DEPLOY_ACCOUNT: ${{ secrets.BEGET_DEPLOY_ACCOUNT }}
+          DEPLOY_KEY: ${{ secrets.BEGET_WEB_DEPLOY_KEY }}
+          BEFORE_SHA: ${{ github.event.before }}
+        run: bash scripts/deploy-beget.sh site
       - name: Verify public pages
+        if: steps.transfer.outputs.dry_run != 'true'
         run: |
           test "$(curl -Lso /dev/null -w '%{http_code}' --max-time 30 https://eftsip.ru/)" = "200"
           test "$(curl -Lso /dev/null -w '%{http_code}' --max-time 30 https://eftsip.ru/EFT_client_questionnaire.html)" = "200"
-          curl --fail --silent --show-error --max-time 30 https://eftsip.ru/ | grep -q '<h1'
+          curl --fail --silent --show-error --max-time 30 https://eftsip.ru/ -o "$RUNNER_TEMP/home.html"
+          grep -q '<h1' "$RUNNER_TEMP/home.html"
           curl --fail --silent --show-error --max-time 30 https://eftsip.ru/robots.txt | grep -q 'Sitemap: https://eftsip.ru/sitemap.xml'
           curl --fail --silent --show-error --max-time 30 https://eftsip.ru/sitemap.xml | grep -q '<loc>https://eftsip.ru/</loc>'

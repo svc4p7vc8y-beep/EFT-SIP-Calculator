@@ -71,7 +71,7 @@ import {
   Fence,
   HousePlus,
   Layers3,
-  ListTree,
+  SlidersHorizontal,
   Maximize2,
   MoreHorizontal,
   MessageSquareText,
@@ -6751,6 +6751,14 @@ export default function PlanScreen({ openSections, onNavigate, planCommand, onPl
             onClick={()=>{setIsPlanFullscreen(true);choosePair(['model','plan']);}}><img alt="ЭФТ" src="./icons/eft-logo.png"/></button>}
         {mobileDesk && !pair && <div className="eft-plan-shortcuts">
           <button type="button" aria-label="Разделы" onClick={openSections}><SectionsIcon size={27}/></button>
+          <button type="button" className="eft-parameters-shortcut"
+            aria-label={showFullscreenInspector ? 'Скрыть параметры' : 'Показать параметры'}
+            aria-expanded={showFullscreenInspector}
+            onClick={() => {
+              setFloatingModel(false);
+              if (!showFullscreenInspector) setInspectorTab('house');
+              setShowFullscreenInspector(value => !value);
+            }}><SlidersHorizontal size={25}/></button>
           <button type="button" aria-label="Посмотреть смету поверх плана" onClick={()=>setQuickEstimateOpen(true)}><EstimateIcon size={27}/></button>
         </div>}
         {pair && <PlanDivider pair={pair} setPair={choosePair}
@@ -6817,7 +6825,7 @@ export default function PlanScreen({ openSections, onNavigate, planCommand, onPl
             </button>
             </div>
             <div className="canvas-view-actions">
-            {isPhone&&<button title={showFullscreenInspector?'Скрыть параметры':'Показать параметры'} aria-label={showFullscreenInspector?'Скрыть параметры':'Показать параметры'} onClick={()=>{if(pair)revealCompanion("parameters");else {setFloatingModel(false);setShowFullscreenInspector(v=>!v);}}}><ListTree/></button>}
+            {isPhone&&(!mobileDesk||pair)&&<button title={showFullscreenInspector?'Скрыть параметры':'Показать параметры'} aria-label={showFullscreenInspector?'Скрыть параметры':'Показать параметры'} onClick={()=>{if(pair)revealCompanion("parameters");else {setFloatingModel(false);setShowFullscreenInspector(v=>!v);}}}><SlidersHorizontal/></button>}
             <button
               title={isPlanFullscreen ? "Свернуть поле плана" : "Развернуть поле плана на весь экран"}
               aria-label={isPlanFullscreen ? "Свернуть поле плана" : "Развернуть поле плана на весь экран"}
@@ -7061,7 +7069,7 @@ export default function PlanScreen({ openSections, onNavigate, planCommand, onPl
           label="Наружные стены"
           value={`${formatNumber(metrics.exteriorWallNetArea)} м²`}
         />
-        <Stat label="Сваи · основание дома" value={`${foundation.totalPiles} шт`} />
+        <Stat label={foundation.totalBlocks != null ? "Блоки · основание дома" : "Сваи · основание дома"} value={`${foundation.totalBlocks ?? foundation.totalPiles} шт`} />
         <Stat
           label="Обвязка · основание дома"
           value={`${formatNumber(foundation.bindingLength)} м · ${foundation.boardCount} досок × 6 м`}

@@ -1,3 +1,4 @@
+import { foundationBlock } from './foundation-block.js';
 import { formatMoney, formatNumber } from '../utils/format.js';
 import { EXTERIOR_TYPES } from './exterior-model.js';
 import { isInteriorDoor } from './opening-types.js';
@@ -54,7 +55,8 @@ export function scopeDescription(key, project, calculation, lineCount, lines) {
   );
 
   if (key === 'foundation') return project.services.foundation ? (() => {
-    const blockLine = lines.find(line => line.id === 'foundation:concrete-blocks');
+    const block = foundationBlock(project.settings.piles, foundation.totalPiles);
+    const blockLine = lines.find(line => line.id === 'foundation:' + block.key);
     const concretePileLine = lines.find(line => line.id === 'foundation:concrete-piles');
     const screwPileLine = lines.find(line => line.id === 'foundation:piles');
     const support = blockLine
@@ -64,7 +66,7 @@ export function scopeDescription(key, project, calculation, lineCount, lines) {
         : screwPileLine
           ? pluralRu(screwPileLine.qty, 'свая', 'сваи', 'свай')
           : 'опоры исключены из текущей сметы';
-    const supportDetails = blockLine ? 'Бетонные блоки с монтажом'
+    const supportDetails = blockLine ? `Бетонные блоки ${block.size} ${block.installation} · ${block.layout}`
       : concretePileLine ? 'Железобетонные сваи с оголовками и установкой'
         : screwPileLine ? screwPileLine.catalogId?.startsWith('MAT-PILE-KIT-')
           ? 'Винтовые сваи с установкой, оголовками и пескобетоном; разбивка осей отдельно'
