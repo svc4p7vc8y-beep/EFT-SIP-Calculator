@@ -18,6 +18,8 @@ on:
       - 'package-lock.json'
       - '.github/workflows/beget.yml'
       - 'scripts/deploy-beget.sh'
+      - 'scripts/beget-receiver.py'
+      - 'tests/beget-receiver.py'
 
 permissions:
   contents: read
@@ -71,6 +73,8 @@ jobs:
           grep -q 'React-калькулятор СИП-домов' dist/index.html
           node --input-type=module -e "import {writeFileSync} from 'node:fs'; import {APP_VERSION} from './src/react/data/app-version.js'; writeFileSync('dist/build-info.json', JSON.stringify({revision:process.env.GITHUB_SHA,version:APP_VERSION})+'\n');"
 
+      - name: Test deployment restrictions
+        run: python3 tests/beget-receiver.py
       - name: Transfer calculator with restricted SSH key
         id: transfer
         env:

@@ -8,6 +8,8 @@ on:
       - 'server/beget-api/**'
       - '.github/workflows/beget-api-migrate.yml'
       - 'scripts/deploy-beget.sh'
+      - 'scripts/beget-receiver.py'
+      - 'tests/beget-receiver.py'
       - 'tests/price-catalog.integration.php'
       - 'tests/site-visits.integration.php'
 
@@ -49,6 +51,8 @@ jobs:
         run: |
           php tests/price-catalog.integration.php
           php tests/site-visits.integration.php
+      - name: Test deployment restrictions
+        run: python3 tests/beget-receiver.py
       - name: Transfer api with restricted SSH key
         id: transfer
         env:

@@ -20,6 +20,8 @@ on:
       - 'tests/site-visits.integration.php'
       - '.github/workflows/beget-site.yml'
       - 'scripts/deploy-beget.sh'
+      - 'scripts/beget-receiver.py'
+      - 'tests/beget-receiver.py'
 
 permissions:
   contents: read
@@ -71,6 +73,8 @@ jobs:
         run: |
           php tests/price-catalog.integration.php
           php tests/site-visits.integration.php
+      - name: Test deployment restrictions
+        run: python3 tests/beget-receiver.py
       - name: Transfer site with restricted SSH key
         id: transfer
         env:

@@ -22,13 +22,13 @@ test('production Beget transfers use pinned public-key SSH and the assigned dire
   assert.match(script, /PreferredAuthentications=publickey/);
   assert.match(script, /BatchMode=yes/);
   assert.doesNotMatch(script, /--delete|ssh-keyscan/);
-  assert.ok(script.includes("--exclude='*.local.php'"));
-  assert.ok(script.includes('source=server/beget-api/ target=./api/'));
-  assert.ok(script.includes("--exclude='/api/'"));
+  assert.ok(script.includes("'*.local.php'"));
+  assert.ok(script.includes('source=server/beget-api/'));
+  assert.ok(script.includes("'api/*'"));
 });
 
 test('configuration checks do not apply migrations and the calculator checks the deployed SHA', () => {
-  assert.ok(script.includes('options+=(--dry-run)'));
+  assert.ok(script.includes('mode=check'));
   assert.ok(read('.github/workflows/beget-api-migrate.yml').includes("if: steps.transfer.outputs.dry_run != 'true'"));
   assert.match(read('.github/workflows/beget.yml'), /deployed.revision!==expected.revision/);
 });
