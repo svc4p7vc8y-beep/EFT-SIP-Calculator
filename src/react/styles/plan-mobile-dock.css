@@ -45,13 +45,15 @@
   .eft-split-logo {position:absolute;left:0;z-index:10;top:0;width:46px;height:46px;border:none;background:none;padding:0;cursor:pointer}
   .eft-split-logo img {width:100%;height:100%;object-fit:contain}
   .mobile-fullscreen-host .plan-screen-v2 .planner-shell.is-fullscreen:not([data-dual]) .planner-tools {
-    margin-bottom:calc(119px + env(safe-area-inset-bottom))!important;height:auto!important;min-height:0!important;
+    margin-bottom:calc(168px + env(safe-area-inset-bottom))!important;height:auto!important;min-height:0!important;
     padding-bottom:4px!important;border-radius:10px!important;border:1px solid #ceddca!important;
     background:var(--panel,#fff)!important;align-self:stretch!important;
   }
   .mobile-fullscreen-host .planner-tools-scroll {flex:1 1 0;min-height:0;overscroll-behavior:contain;scrollbar-width:none}
   .eft-plan-shortcuts {position:absolute;bottom:calc(5px + env(safe-area-inset-bottom));left:2px;display:grid;gap:5px;z-index:29}
   .eft-plan-shortcuts button {display:grid;place-items:center;width:43px;height:64px;background:var(--panel,#fff);color:#194430;border:1px solid #97b29b;border-radius:10px;padding:0}
+  .eft-plan-shortcuts .eft-parameters-shortcut {height:44px}
+  .eft-plan-shortcuts .eft-parameters-shortcut[aria-expanded=true] {color:#25591c;background:#e8f5df;border-color:#579445}
   .eft-plan-shortcuts button:last-child {height:44px;border-color:#447c26;background:#518a2e;color:white}
   :is(#root,.mobile-fullscreen-host) .plan-screen-v2 .planner-shell:not([data-dual])>.planner-inspector {top:88px!important}
 

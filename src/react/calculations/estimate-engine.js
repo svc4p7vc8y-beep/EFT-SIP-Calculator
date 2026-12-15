@@ -1,3 +1,4 @@
+import { foundationBlock } from './foundation-block.js';
 import {ceilingOpenings} from './ceiling-openings.js';
 import {referenceWindowInstallation,explicitWindowInstallation} from './window-installation.js';
 import {interfloorVoids} from './interfloor-voids.js';
@@ -1074,6 +1075,7 @@ function foundationSection(project, index, inputs) {
   const count = foundation.totalPiles;
   const concretePiles = project.settings.piles?.pileType === 'reinforcedConcrete';
   const blocks = project.settings.piles?.pileType === 'concreteBlock';
+  const block = blocks && foundationBlock(project.settings.piles);
   const installedPackage = concretePiles || blocks;
   const pileKit = installedPackage ? null : screwPileKit(project.settings.piles?.screwPileVariant);
   const legacyScrewPiles = !installedPackage && !pileKit;
@@ -1085,8 +1087,8 @@ function foundationSection(project, index, inputs) {
     foundation,
     lines: compact([
       blocks ? makeLine(index, 'foundation', 'Блок фундаментный бетонный', count, {
-        key: 'concrete-blocks', catalogId: 'MAT-FOUNDATION-BLOCK', exactQuantity: true,
-        name: 'Блок фундаментный бетонный · с монтажом',
+        key: block.key, catalogId: block.catalogId, exactQuantity: true,
+        name: `Блок фундаментный бетонный ${block.size} · ${block.installation}`,
       }) : concretePiles ? makeLine(index, 'foundation', 'Свая железобетонная забивная (С30.15)', count, {
         key: 'concrete-piles', catalogId: 'MAT-JB-C30-15', exactQuantity: true,
         name: 'Свая железобетонная забивная (С30.15) · с оголовком и установкой',

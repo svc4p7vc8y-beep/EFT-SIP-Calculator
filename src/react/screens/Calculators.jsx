@@ -1,3 +1,4 @@
+import BlockInstallation from '../components/BlockInstallation.jsx';
 import {LATH_OVERHANG_FIELDS} from '../calculations/roof-lath-overhang.js';
 import PlatformBuildControls from './PlatformBuildControls.jsx';
 import {roofPanelThickness} from '../calculations/roof-panel-settings.js';
@@ -1272,7 +1273,13 @@ export default function Calculators({ type, onNavigate }) {
                 <SelectField label="Комплект винтовой сваи" value={project.settings.piles.screwPileVariant||'legacy'} options={[...SCREW_PILE_KITS,{value:'legacy',label:'Старая схема · отдельные материалы и монтаж'}]} onChange={value=>setSetting('piles','screwPileVariant',value)}/>
                 <p className="inspector-note">{screwPileKit(project.settings.piles.screwPileVariant)?.label || 'Старая схема'}: комплект включает сваю, установку, оголовок и пескобетон. Разбивка осей фундамента считается отдельно по количеству свай.</p>
               </>:null}
-              {project.settings.piles.pileType==='concreteBlock'?<div className="inspector-note"><p>{formatNumber(project.priceMat.find(item=>item.id==='MAT-FOUNDATION-BLOCK')?.price||0)} ₽/шт. с монтажом. Обвязка отдельно; крепление и отсечная гидроизоляция — по узлу проекта. Габариты блока не согласованы:</p>{[['widthMm','Ширина блока'],['lengthMm','Длина блока'],['heightMm','Высота блока']].map(([key,label])=><NumberField key={key} label={`${label}, мм`} value={project.settings.piles.blockDimensions?.[key]??''} min={1} max={10000} onChange={value=>setSetting('piles','blockDimensions',{...project.settings.piles.blockDimensions,[key]:value})}/>)}</div>:null}
+              {project.settings.piles.pileType === 'concreteBlock' && <div className="parameter-subgroup">
+                <BlockInstallation project={project} calculation={calculation} onChange={value => setSetting('piles', 'blockInstallation', value)} />
+                {[['widthMm','Ширина блока'],['lengthMm','Длина блока'],['heightMm','Высота блока']].map(([key,label]) =>
+                  <NumberField key={key} label={label} suffix="мм" step={1} value={project.settings.piles.blockDimensions[key]} min={1} max={10000}
+                    onChange={value => setSetting('piles','blockDimensions',{...project.settings.piles.blockDimensions,[key]:value})}/>)}
+                <p className="inspector-note">Крепление и отсечная гидроизоляция — по узлу проекта.</p>
+              </div>}
               {project.settings.piles.pileType==='reinforcedConcrete'?<p className="inspector-note">Сечение 150×150 мм, длина 3 м. Цена в прайсе — {formatNumber(project.priceMat.find(item=>item.id==='MAT-JB-C30-15')?.price||0)} ₽/шт. с оголовком 200×200 с ушками, работой и установкой. Повторный монтаж не начисляется; обвязка отдельно. Длина и несущая способность подтверждаются по грунтам и проекту.</p>:null}
               <label>Конструкция обвязки<select value={project.settings.piles.bindingType||'boards'} onChange={e=>setSetting('piles','bindingType',e.target.value)}><option value="boards">Пакет досок · по умолчанию 3×50×150</option><option value="timber">Цельный брус 150×150</option></select></label>
               <NumberField
