@@ -2,6 +2,7 @@ import React from "react";
 import { createRoot, hydrateRoot } from "react-dom/client";
 import Site from "./Site.jsx";
 import "./site.css";
+import "./escrow.css";
 import "./hero-intro.css";
 
 const root = document.getElementById("root");
