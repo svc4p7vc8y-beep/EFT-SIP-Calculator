@@ -227,3 +227,10 @@
   #panels .material-image-spec { top: 12px; right: auto; left: 12px; }
   #panels .material-image-index { bottom: 12px; left: 12px; }
 }
+
+#new-plans .house-image.plan-preview .st-sheet, #new-plans .house-image.plan-preview .st-sheet svg {display:block;width:100%;height:100%}
+#new-plans .house-image.plan-preview {background:#23312a;padding:56px 14px 12px}
+#new-plans .house-image.interior-preview {background:#faf9f6;padding:46px 6px 8px}
+#new-plans .house-image.interior-preview img {object-fit:contain; transform:none}
+#new-plans .house-image.plan-preview .view-label {display:none}
+#new-plans {scroll-margin-top:28px}

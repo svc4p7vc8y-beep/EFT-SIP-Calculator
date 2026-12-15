@@ -1,3 +1,4 @@
+import { albumPlans } from './album.js';
 import { houses } from '../data.js';
 import { interior } from '../project-views.js';
 import { library, startPlan } from './library.js';
@@ -36,11 +37,12 @@ export function estimatePlans() {
     });
   return [
     ...original.filter((p) => p.project),
+    ...albumPlans,
     ...newPlans,
     ...concepts.filter((p) => p.source === 'Новые'),
     ...concepts.filter((p) => p.source === 'Базовые'),
     ...extras,
-  ].map((p) => ({
+  ].map((p) => p.album ? p : ({
     ...p,
     id: p.project?.id || p.id || 'sketch-' + p.number,
     front: p.project?.image || 'studio/front-' + p.number + '.webp',
@@ -50,6 +52,7 @@ export function estimatePlans() {
 
 // Always resize from the original, so successive changes never accumulate rounding or refitting.
 export function sizedPlan(base, w, d, height = base.height) {
+  if (base.album) throw Error('Размеры для этих домов уточняет специалист.');
   for (const [key, n] of Object.entries({ length: w, width: d, ...(!base.diagram && { height }) })) {
     const { min, max } = limits[key];
     if (!Number.isFinite(n) || n < min || n > max)

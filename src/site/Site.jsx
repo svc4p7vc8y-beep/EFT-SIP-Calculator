@@ -1,3 +1,4 @@
+import { albumPlans } from './studio/album.js';
 import {views,interior} from './project-views.js';
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import {
@@ -22,6 +23,7 @@ import { trackLeadSubmission } from "./analytics.js";
 
 import "./studio/launcher.css";
 
+const AlbumSheet = lazy(() => import("./studio/AlbumDrawing.jsx"));
 const CatalogPlan = lazy(() => import("./studio/CatalogPlan.jsx"));
 const Studio = lazy(() => import("./studio/Studio.jsx"));
 const ProjectDialog = lazy(() => import("./ProjectDialog.jsx"));
@@ -47,8 +49,17 @@ function projectCountLabel(count) {
   return `${count} ${noun} в подборке`;
 }
 
+const albumCategory = {
+  id: 'new-plans', number: '3D', eyebrow: 'Новая коллекция', title: 'Планировки домов',
+  accent: 'От студии до двух этажей.',
+  description: '28 эскизов с мебелью от 37 до 184 м². Откройте дом, чтобы посмотреть каждый этаж и указать свои размеры для расчёта.',
+  projects: albumPlans.map(p => ({...p, name: '№ ' + p.number + ' · ' + p.title, mood: p.heading,
+    image: p.front, interior: p.inside, meta: ['≈ ' + p.area + ' м²', p.levelsLabel, p.bedrooms], description: p.desc})),
+};
+const collections = [projectCategories[0], albumCategory, ...projectCategories.slice(1)];
+
 function ProjectCard({ project, onOpen, index = 0 }) {
-  const [view, setView] = useState(0);
+  const [view, setView] = useState(project.album ? 1 : 0);
   const hasQuote = Number.isFinite(project.kitPrice) && Number.isFinite(project.assembledPrice);
   const hasPrice = typeof project.price === 'number' && Number.isFinite(project.price) && project.price > 0;
   const priceLabel = hasQuote
@@ -56,7 +67,7 @@ function ProjectCard({ project, onOpen, index = 0 }) {
     : hasPrice ? `${projectPriceFormat.format(project.price)} ₽` : 'Узнать цену';
   return (
     <div className="house-card-shell">
-    {(project.planImage || project.scheme) && <div className="card-views" role="group" aria-label={`Вид проекта ${project.name}`}>
+    {(project.album || project.planImage || project.scheme) && <div className="card-views" role="group" aria-label={`Вид проекта ${project.name}`}>
       {views.map((label, i) => <button key={label} aria-pressed={view === i}
         onClick={() => setView(i)}>{label}</button>)}
     </div>}
@@ -68,8 +79,8 @@ function ProjectCard({ project, onOpen, index = 0 }) {
       onFocus={() => import("./ProjectDialog.jsx")}
       onClick={() => onOpen({...project, initialView:view})}
     >
-      <div style={{ viewTransitionName: `photo-${project.id}` }} className={view === 2 ? "house-image plan-preview" : view === 1 ? "house-image interior-preview" : "house-image"}>
-        {view === 2 ? project.scheme ? <img src={asset(project.scheme)} alt={"Зонирование · "+project.name}/> : <Suspense fallback={null}><CatalogPlan house={project} compact /></Suspense> :
+      <div style={{ viewTransitionName: `photo-${project.id}` }} className={view === 2 ? "house-image plan-preview" : view === 1 || project.album ? "house-image interior-preview" : "house-image"}>
+        {view === 2 ? project.album ? <Suspense fallback={null}><AlbumSheet plan={project} floor={0} show={{names:true, furniture:true, terrace:true}} /></Suspense> : project.scheme ? <img src={asset(project.scheme)} alt={"Зонирование · "+project.name}/> : <Suspense fallback={null}><CatalogPlan house={project} compact /></Suspense> :
           <img loading="lazy" src={asset(view === 1 ? interior(project) : project.image)} alt={`${views[view]} · ${project.name}`} />}
         <span className="view-label">
           {project.scheme?"Пример зонирования":"Фасад и планировка"}
@@ -110,9 +121,9 @@ function ProjectCard({ project, onOpen, index = 0 }) {
         </div>
       )}
     </button>
-    <a className="house-page-link" href={`/projects/${encodeURIComponent(project.id)}.html`}>
+    {project.album ? <a className="house-page-link" href={`?plan=${project.id}#house-estimate`}>План и размеры <ArrowUpRight size={16}/></a> : <a className="house-page-link" href={`/projects/${encodeURIComponent(project.id)}.html`}>
       Страница проекта <ArrowUpRight size={16} aria-hidden="true" />
-    </a>
+    </a>}
     </div>
   );
 }
@@ -140,7 +151,7 @@ function PriceComparison({ projects }) {
 }
 
 function ProjectCollection({ category, expanded, onOpen, onToggle }) {
-  const visibleCount = category.id === 'projects' ? 3 : 2;
+  const visibleCount = category.id === 'projects' || category === albumCategory ? 3 : 2;
   const firstProjects = category.projects.slice(0, visibleCount);
   const moreProjects = category.projects.slice(visibleCount);
   const extraId = `${category.id}-more`;
@@ -189,7 +200,7 @@ function ProjectCollection({ category, expanded, onOpen, onToggle }) {
         inert={!expanded}
       >
         <div className="houses-grid extra-houses-grid">
-          {moreProjects.map((project, index) => (
+          {(expanded || category !== albumCategory) && moreProjects.map((project, index) => (
             <ProjectCard
               key={project.id}
               project={project}
@@ -351,7 +362,7 @@ function Contact({ cart, selection, setSelection, estimateSummary, setEstimateSu
             </p>
           )}
           {(house||estimateSummary)&&<div className="layout-consent">
-            <small>{estimateSummary?'Прикреплён ваш вариант планировки':'Прикреплён базовый план'} · {estimateSummary?.plan.title || house?.name}</small>
+            <small>{estimateSummary?.plan?.album?'Для расчёта выбран эскиз':estimateSummary?'Прикреплён ваш вариант планировки':'Прикреплён базовый план'} · {estimateSummary?.plan.title || house?.name}</small>
             <label><input type="checkbox" name="consent" required />Согласен на обработку имени и телефона для связи по заявке и передачу планировки специалисту ЭФТ.</label>
           </div>}
           <button className="btn primary" type="submit" disabled={submission.status === "sending"}>
@@ -399,9 +410,9 @@ export default function Site() {
     observer.observe(document.getElementById("house-estimate"));
     return () => observer.disconnect();
   }, []);
-  function openStudio(project = null) {
+  function openStudio(project = null, view = 1) {
     setActiveProject(null);
-    setStudioRequest({ project });
+    setStudioRequest({ project, view });
   }
   useEffect(()=>{
     const fromLink=()=>{if(location.hash==='#house-estimate')openStudio(new URLSearchParams(location.search).get('plan'));};
@@ -538,15 +549,15 @@ export default function Site() {
         <section id="house-estimate" className="section project-collection projects-section">
           <h2>Расчёт стоимости СИП-дома</h2>
           {studioLoaded || studioRequest ? <Suspense fallback={studioPlaceholder}>
-            <Studio request={studioRequest} onDiscuss={(summary,plan)=>discuss(plan.title,{summary,plan})}/>
+            <Studio request={studioRequest} onDiscuss={(summary,plan)=>discuss(plan.album ? 'Дом № ' + plan.number + ' · ' + plan.title : plan.title,{summary,plan})}/>
           </Suspense> : studioPlaceholder}
         </section>
-        {projectCategories.map((category) => (
+        {collections.map((category) => (
           <ProjectCollection
             key={category.id}
             category={category}
             expanded={expandedCategory === category.id}
-            onOpen={setActiveProject}
+            onOpen={item => item.album ? openStudio(item.id,item.initialView) : setActiveProject(item)}
             onToggle={toggleCategory}
           />
         ))}

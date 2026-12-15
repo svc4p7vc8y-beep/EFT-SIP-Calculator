@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, ChevronRight, Check, RotateCcw } from 'lucide-react';
+import { albumSummary } from './album.js';
 import { labels } from './furnished.js';
 import { fmt } from './edit.js';
 import { quoteInput } from './model.js';
@@ -180,6 +181,7 @@ function Quote({ plan, onDiscuss, quote }) {
 
 const groups = {
   Все: 'Все',
+  Альбом: 'Новые дома 3D',
   'Дома ЭФТ': 'Дома ЭФТ',
   Бани: 'Бани',
   Подборка: 'Новые проекты',
@@ -190,6 +192,8 @@ const groups = {
 export default function Studio({ request, onDiscuss }) {
   const templates = useMemo(estimatePlans, []);
   const details = useRef();
+  const [wishes, setWishes] = useState({});
+  const [initialView, setInitialView] = useState(1);
   const [chosen, select] = useState(null);
   const [variants, setVariants] = useState({});
   const [filter, setFilter] = useState('Все');
@@ -199,7 +203,8 @@ export default function Studio({ request, onDiscuss }) {
   const plan = chosen && (variants[chosen.number] || chosen);
   const quote = useQuote(plan, !!plan && !plan.diagram);
   const filtered = templates.filter((t) => filter === 'Все' || t.source === filter);
-  function activate(t) {
+  function activate(t, view = 1) {
+    setInitialView(view);
     select(t);
     setExpanded(false);
     notify('');
@@ -207,10 +212,11 @@ export default function Studio({ request, onDiscuss }) {
   useEffect(() => {
     if (!request) return;
     const target = templates.find((t) => t.id === request.project);
-    setFilter('Все');
-    if (target) activate(target);
+    setFilter(target?.album ? 'Альбом' : 'Все');
+    if (target) activate(target, request.view);
+    if (target?.album) setExpanded(true);
     const frame = requestAnimationFrame(() =>
-      document.getElementById('house-estimate')?.scrollIntoView({ block: 'start', behavior: 'instant' }),
+      (document.getElementById(target?.album ? 'plan-details' : 'house-estimate') || document.getElementById('house-estimate'))?.scrollIntoView({ block: 'start', behavior: 'instant' }),
     );
     return () => cancelAnimationFrame(frame);
   }, [request, templates]);
@@ -291,7 +297,7 @@ export default function Studio({ request, onDiscuss }) {
         <>
           <div className="st-summary">
             <div className="st-picked-title">
-              <small>{plan.diagram ? 'Пример зонирования' : 'Предварительная стоимость'}</small>
+              <small>{plan.album ? 'Эскиз № ' + plan.number + ' · ' + plan.levelsLabel : plan.diagram ? 'Пример зонирования' : 'Предварительная стоимость'}</small>
               <strong>
                 {plan.title} · {fmt(plan.area, 1)} м²
               </strong>
@@ -327,11 +333,11 @@ export default function Studio({ request, onDiscuss }) {
                 type="button"
                 className="send-layout"
                 disabled={!ready}
-                onClick={() => sendLayout(plan, quote, onDiscuss)}
+                onClick={() => plan.album ? onDiscuss(albumSummary(plan, wishes[plan.id]), plan) : sendLayout(plan, quote, onDiscuss)}
               >
-                {plan.diagram ? 'Передать размеры специалисту ↗' : 'Отправить план специалисту ↗'}
+                {plan.album ? 'Запросить расчёт ↗' : plan.diagram ? 'Передать размеры специалисту ↗' : 'Отправить план специалисту ↗'}
               </button>
-              {plan.diagram
+              {plan.album ? plan.heading : plan.diagram
                 ? plan.project.planNote
                 : 'По эскизу, без террасы, крыльца, мебели, доставки и отделки.'}
               {!plan.diagram && plan.project && ' Комплектация в каталоге может отличаться.'}
@@ -346,8 +352,22 @@ export default function Studio({ request, onDiscuss }) {
               aria-label="План и размеры"
               ref={details}
             >
-              <PlanView plan={plan} show={show} setShow={setShow} key={plan.number} />
-              <aside className="st-side">
+              <PlanView plan={plan} show={show} setShow={setShow} key={plan.number + '-' + initialView} initialView={initialView} />
+              {plan.album ? (
+                <aside className="st-side st-album-side">
+                  <div><strong>{plan.heading}</strong><p>{plan.desc}</p></div>
+                  <div className="st-metrics"><span>{plan.levelsLabel} · {plan.bedrooms}</span><b>≈ {plan.area} м²</b></div>
+                  <div className="st-fields"><label>Пожелания по размерам, м
+                    <input maxLength={100} placeholder="Например, 12 × 9" value={wishes[plan.id] || ''}
+                      onChange={e => setWishes({...wishes, [plan.id]:e.target.value})} />
+                  </label></div>
+                  <div className="st-quote">
+                    <strong>Индивидуальный расчёт</strong>
+                    <p>Уточним размеры, проёмы и комплектацию. Подготовим две цены — за домокомплект и за домокомплект со сборкой.</p>
+                    <button className="st-action" onClick={() => onDiscuss(albumSummary(plan, wishes[plan.id]), plan)}>Запросить расчёт <ChevronRight /></button>
+                  </div>
+                </aside>
+              ) : <aside className="st-side">
                 <div className="st-settings">
                   <div className="st-section">
                     <b>Изменить размеры</b>
@@ -400,7 +420,7 @@ export default function Studio({ request, onDiscuss }) {
                 ) : (
                   <Quote plan={plan} onDiscuss={onDiscuss} quote={quote} />
                 )}
-              </aside>
+              </aside>}
             </div>
           )}
         </>
