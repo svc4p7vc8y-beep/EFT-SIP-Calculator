@@ -1,5 +1,7 @@
 import { isClientLineIncluded } from '../../calculations/client-estimate.js';
 import { MATERIAL_LABELS } from '../../calculations/finish-scene.js';
+import { panelMaterialKey } from '../../screens/surface-key.js';
+import { surfaceSizes } from '../../screens/surface-patterns.js';
 import { ShapeUtils, Vector2 } from 'three';
 import { beamFrame } from '../../calculations/beam-frame.js';
 import { productionScene } from '../../calculations/production-scene.js';
@@ -68,6 +70,7 @@ export function showcaseModel(project, calculation, adjusted=calculation) {
   const visualEstimate={...report.visualEstimate,lines};
   const scene=productionScene({...report,visualEstimate},project,{includeFinishes:true});
   const cladding=new Set();
+  const surfaces=new Map(report.surfaces.map(s=>[s.id,s]));
   const roofFinish=scene.panels.some(item=>item.layer==='roofCover'&&!item.id.includes(':roof-end:'));
   let approximate=false;
   const meshes=[];
@@ -79,14 +82,15 @@ export function showcaseModel(project, calculation, adjusted=calculation) {
       ['roof','walls','ceiling','gables','partitions'].includes(item.layer));
     const surface=isBeam && item.layer!=='drains' ? 'wood' : material(item);
     const mesh=[surface,Number(top)+2*Number(skin),geo.vertices,geo.faces];
-    const key=Object.hasOwn(MATERIAL_LABELS,item.materialKey) ? item.materialKey : null;
+    const assigned=isBeam ? (item.layer==='drains'?'steel':'timber') : panelMaterialKey(item,surfaces);
+    const key=Object.hasOwn(surfaceSizes,assigned)?assigned:null;
     if(item.layer==='facadeFinish'&&key) {
       cladding.add(key);
       if(item.visualNote?.includes('долям'))approximate=true;
-      mesh.push(key);
-    } else if(item.layer==='walls'&&!item.timber&&!isBeam)mesh.push('osb');
-    else if(item.layer==='roofCover'&&key)mesh.push(key);
-    else if(item.layer==='windBarrier'||item.layer==='facadeInsulation')mesh.push(key||'wind');
+    }
+    if(key)mesh.push(key);
+    if(item.layer==='roofCover'&&item.id.includes(':roof-end:'))mesh.push('gable');
+    else if(item.layer==='facadeFinish'&&item.placement?.layer==='gables')mesh.push('gable');
     meshes.push(mesh);
   };
   for (const item of [...scene.panels,...scene.previews]) {

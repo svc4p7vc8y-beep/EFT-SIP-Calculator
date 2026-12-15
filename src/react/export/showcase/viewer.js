@@ -1,6 +1,6 @@
 // Both cameras use the same geometry and depth buffer, including in browsers without WebGL.
 function readTexture(photo,divisor=1) {
-  const width=Math.ceil(photo.naturalWidth/divisor),height=Math.ceil(photo.naturalHeight/divisor);
+  const width=Math.ceil((photo.naturalWidth||photo.width)/divisor),height=Math.ceil((photo.naturalHeight||photo.height)/divisor);
   const c=document.createElement('canvas');
   c.width=width;c.height=height;
   const ctx=c.getContext('2d');
@@ -11,12 +11,12 @@ function readTexture(photo,divisor=1) {
 function makeRenderer(canvas,model) {
   const ctx=canvas.getContext('2d',{alpha:true});
   const min=[Infinity,Infinity,Infinity], max=[-Infinity,-Infinity,-Infinity];
-  const meshes=model.meshes.map(([material,flags,points,indices,finish])=>{
+  const meshes=model.meshes.map(([material,flags,points,indices,finish,zone])=>{
     for(let i=0;i<points.length;i++){
       const n=i%3;
       min[n]=Math.min(min[n],points[i]);max[n]=Math.max(max[n],points[i]);
     }
-    return {material,flags,points,indices,finish,projected:new Float32Array(points.length)};
+    return {material,flags,points,indices,finish,zone,projected:new Float32Array(points.length)};
   });
   const center=min.map((v,i)=>(v+max[i])/2);
   const W=max[0]-min[0],D=max[1]-min[1],H=max[2]-min[2];
@@ -24,6 +24,49 @@ function makeRenderer(canvas,model) {
   const palette={wall:[225,188,144],wood:[188,138,88],roof:[73,82,89],glass:[96,134,148],
     frame:[52,57,58],door:[132,82,48],floor:[236,213,183],inside:[246,231,211],
     deck:[204,152,99],stone:[139,138,131]};
+  // Derive colour zones from the exterior walls, never from the camera angle,
+  // terrace overhang or the projected screen coordinates.
+  const wallMin=[Infinity,Infinity,Infinity],wallMax=[-Infinity,-Infinity,-Infinity];
+  let entrance=null;
+  for(const m of meshes){
+    if(m.material!=='wall'&&m.material!=='door')continue;
+    const p=m.points;
+    if(m.material==='door'){
+      if(!entrance) {
+        entrance=[0,0,0];
+        for(let j=0;j<p.length;j++)entrance[j%3]+=p[j]*3/p.length;
+      }
+    } else if(m.zone!=='gable') {
+      for(let j=0;j<p.length;j++){
+        const axis=j%3;
+        wallMin[axis]=Math.min(wallMin[axis],p[j]);
+        wallMax[axis]=Math.max(wallMax[axis],p[j]);
+      }
+    }
+  }
+  const span=wallMax.map((end,i)=>Math.max(1,end-wallMin[i]));
+  function facadeChoice(choice,face,x,y,z,acrossX) {
+    if(!choice.secondary)return choice.primary;
+    const axis=acrossX?0:1,pos=axis===0?x:y;
+    const u=(pos-wallMin[axis])/span[axis],h=(z-wallMin[2])/span[2];
+    let accent=false;
+    switch(choice.layout){
+      case 'ends': accent=acrossX;break;
+      case 'wings': accent=u<.21||u>.79;break;
+      case 'base': accent=h<.34;break;
+      case 'upper': accent=h>.53;break;
+      case 'band': accent=h>.29&&h<.84;break;
+      case 'entry': {
+        const target=entrance?(entrance[axis]-wallMin[axis])/span[axis]:.5;
+        const onEntry=entrance&&Math.abs((acrossX?y:x)-entrance[1-axis])<550;
+        accent=Math.abs(u-(onEntry?target:.5))<.165;
+        break;
+      }
+      case 'gable': accent=face.zone==='gable'||h>.86;break;
+      case 'corner': accent=acrossX?u>.69:u<.31;break;
+    }
+    return accent?choice.secondary:choice.primary;
+  }
   const basis=(a,b)=>{
     const x=Math.sin(a),y=Math.cos(a),s=Math.sin(b),c=Math.cos(b);
     return [y,-x,0,x*s,y*s,-c,x*c,y*c,s];
@@ -58,7 +101,7 @@ function makeRenderer(canvas,model) {
       const u=p[b]-p[a],v=p[b+1]-p[a+1],w=p[b+2]-p[a+2];
       const e=p[c]-p[a],f=p[c+1]-p[a+1],g=p[c+2]-p[a+2];
       const x=v*g-w*f,y=w*e-u*g,z=u*f-v*e,mag=Math.hypot(x,y,z)||1;
-      faces.push({panel,top:mesh.flags&1,finish:mesh.finish,nx:x/mag,ny:y/mag,nz:z/mag,material,rgb:palette[material]});
+      faces.push({panel,zone:mesh.zone,top:mesh.flags&1,finish:mesh.finish,nx:x/mag,ny:y/mag,nz:z/mag,material,rgb:palette[material]});
     }
   }
 
@@ -115,12 +158,9 @@ function makeRenderer(canvas,model) {
     return lit/9;
   }
   const fract=x=>x-Math.floor(x);
-  // Integrate a narrow groove over a pixel footprint, so sub-pixel cladding
-  // joints and folds do not flicker as the angle of view changes.
-  function band(u,halfWidth,footprint) {
-    return Math.max(0,Math.min(1,(halfWidth+footprint*.5-Math.abs(u))/footprint,2*halfWidth/footprint));
-  }
   return function draw(yaw,pitch,zoom,mode,moving,landscape,finish,day,overhead) {
+    const choice=mode===0&&finish!=='project'?currentChoice():null;
+    const used=Object.create(null);
     const box=canvas.getBoundingClientRect();
     if(!box.width||!box.height)return;
     const ratio=Math.min(moving?1:2,Math.sqrt((moving?225000:2650000)/(box.width*box.height)));
@@ -221,11 +261,12 @@ function makeRenderer(canvas,model) {
         const side=nx*(zx-X*invCamera)+ny*(zy-Y*invCamera)+nz*(zz-Z*invCamera)>0?1:-1;
         const direct=Math.max(0,(nx*sun[6]+ny*sun[7]+nz*sun[8])*side);
         const light=direct?lightAt(X,Y,Z,!moving):0;
-        let lum=.765+.11*nz*side+.38*direct*light;
-        const along=Math.abs(nx)>Math.abs(ny)?Y:X;
-        const cladding=mat==='wall'||face.finish==='mineral'||face.finish==='wind';
-        const facade=mode===0&&cladding ? (finish==='project'?face.finish:finish) : null;
-        if(landscape||facade) {
+        const acrossX=Math.abs(nx)<Math.abs(ny);
+        const along=acrossX?X:Y;
+        const worldX=X+center[0],worldY=Y+center[1],worldZ=Z+center[2];
+        const cladding=mat==='wall'||face.zone==='gable'||face.finish==='mineral'||face.finish==='wind'&&mat!=='roof';
+        const key=choice&&cladding ? facadeChoice(choice,face,worldX,worldY,worldZ,acrossX) : face.finish;
+        {
           // The reflection samples the same trees as the background, using the
           // reflected viewing ray rather than a decal attached to the window.
           const up=nz*side, vertical=Math.abs(nz)<.13;
@@ -243,7 +284,7 @@ function makeRenderer(canvas,model) {
             const shade=(tex[leaf]+tex[leaf+4]+tex[leaf-4]+tex[leaf+tw*4]+tex[leaf-tw*4])/950;
             if(shade<1)level*=1-.28*directSun*(1-shade);
           }
-          if(mat==='glass') {
+          if(landscape&&mat==='glass') {
             const rx=zx-X*invCamera,ry=zy-Y*invCamera;
             const U=Math.atan2(Math.abs(nx)>.5 ? -rx : rx,Math.abs(ny)>.5 ? -ry : ry);
             const tx=fract(U*.42+.47);
@@ -257,91 +298,53 @@ function makeRenderer(canvas,model) {
             g=tex[t+1]*fresnel*(day ? .97 : .83)+60*glowLight+9;
             b=tex[t+2]*fresnel*(day?1.11:.85)+23*glowLight+(day?22:10);
             level=.94+.18*light;
-          } else if(mat==='roof'&&!vertical) {
-            const pitchMm=face.finish==='c21'?105:face.finish==='st15'?250:368;
-            const seam=fract(along/pitchMm+.5)-.5;
-            const fp=1/(scale*pitchMm*Math.max(.17,incidence));
-            const sheen=1-Math.min(1,incidence);
-            const rib=Math.max(0,Math.min(1,(.53-fp)*3));
-            level*=.91+rib*(-.53*band(seam,.086,fp)+.52*band(seam-.137,.048,fp));
-            if(face.finish==='metalTile'||face.finish==='shingle'){
-              const row=fract((Math.abs(nx)>Math.abs(ny)?X:Y)/330)-.5;
-              level*=1-.41*band(row,.039,fp*.6);
-            }
-            const sky=up>0?(day?68:51)*sheen:0;
-            r=32+sky;g=41+sky;b=51+sky;
-          } else if(mat==='frame'||mat==='stone'||(mat==='roof'&&vertical)) {
-            r=38;g=40;b=43;
-            if(mat==='roof'){
-              r=61;g=64;b=68;
-              const fp=1/(scale*150*Math.max(.18,incidence));
-              level*=1-.51*band(fract(along/150+.5)-.5,.054,fp);
-            }
-            if(mat==='stone')level*=1.3;
           } else {
-            const deck=mat==='deck'||mat==='floor'&&!vertical;
-            const base=vertical&&mat==='floor';
-            const facing=Math.max(.12,incidence);
-            const horizontal=base||facade==='wood';
-            const u=vertical?(horizontal?Z:along):Y;
-            const v=vertical?(horizontal?along:Z):X;
-            const mip=Math.max(0,Math.min(5,Math.round(Math.log2(.39/(scale*Math.sqrt(facing))))));
-            const map=cedar[mip];
-            if(map) {
-              const tu=fract(u/3260)*(map.width-1),tv=fract(.5-v/3630)*(map.height-1);
-              const i=4*((tu|0)+(tv|0)*map.width);
-              const p=map.pixels,weight=fract(tu);
-              // Interpolate across the grain where the narrow seams run.
-              r=(p[i]+weight*(p[i+4]-p[i]))*.85+21;
-              g=(p[i+1]+weight*(p[i+5]-p[i+1]))*.86+25;
-              b=(p[i+2]+weight*(p[i+6]-p[i+2]))*.91+27;
-              level*=1.07;
-            } else {r=175;g=118;b=73}
-            if(mat==='door'){r*=.58;g*=.54;b*=.56}
-            else if(deck){r*=1.04;g*=1.08;b*=1.16}
-            else if(base){r*=.5;g*=.58;b*=.67}
-            if(mat==='wood'&&face.top){r=50;g=50;b=48}
-            if(facade) {
-              const grain=.24*r+.63*g+.13*b;
-              const footprint=1/(scale*facing);
-              const h=Z+center[2];
-              const s=along+(Math.abs(nx)>Math.abs(ny)?center[1]:center[0]);
-              if(facade==='osb'){
-                // Bare panel faces, with joints at the physical panel edges.
-                const chips=fract(Math.sin(Math.floor(s/21)*79+Math.floor(h/10)*53)*2893);
-                const tone=chips*24+grain*.11;
-                r=189+tone;g=150+tone;b=94+tone;
-                if(face.panel){
-                  const {ux,uy,lo,hi,low,high}=face.panel;
-                  const u=X*ux+Y*uy;
-                  const distance=Math.min(u-lo,hi-u,Z-low,high-Z);
-                  level*=1-.5*Math.max(0,1-distance/Math.max(8,footprint*.92));
-                }
-              } else if(facade==='mineral'||facade==='wind'){
-                r=facade==='wind'?178:200;g=181;b=facade==='wind'?179:116;
-              } else if(facade==='graphite'){
-                r=grain*.32;g=grain*.34;b=grain*.36;
-              } else if(facade==='ash'){
-                r=grain*.78+98;g=grain*.77+85;b=grain*.74+63;
-              } else if(facade==='siding'){
-                const f=fract(h/204);
-                r=225;g=227;b=220;
-                level*=.9+.15*f-.35*band(f-.05,.037,footprint/204);
-              } else if(facade==='c21'||facade==='st15'){
-                const step=facade==='c21'?105:250,fp=footprint/step;
-                const f=fract(s/step)-.5;
-                r=70;g=82;b=89;
-                level*=1-.5*band(f,.09,fp)+.4*band(f-.14,.05,fp);
-              } else if(facade==='brick'||facade==='bitumen'){
-                const bit=facade==='bitumen',course=bit?100:83,length=bit?333:260;
-                const row=Math.floor(h/course),col=s/length+.5*(row&1);
-                const shade=fract(Math.sin(row*23+Math.floor(col)*12.74)*457);
-                const joint=Math.max(band(fract(h/course+.5)-.5,.05,footprint/course),band(fract(col+.5)-.5,.014,footprint/length));
-                const mortar=bit?43:192;
-                r=(1-joint)*(bit?86+31*shade:136+52*shade)+joint*mortar;
-                g=(1-joint)*(bit?74+23*shade:65+36*shade)+joint*mortar;
-                b=(1-joint)*(bit?64+22*shade:43+26*shade)+joint*mortar;
+            const texel=key&&(used[key]??=materialMap(key));
+            if(texel){
+              // A metre has the same scale on all adjacent panels. On a roof,
+              // measure down the slope instead of using the horizontal run.
+              let u=worldX,v=worldY;
+              if(vertical){
+                u=(Math.abs(nx)>.999||Math.abs(ny)>.999)?(acrossX?worldX:worldY):side*(ny*worldX-nx*worldY);
+                v=-worldZ;
+              } else if(Math.abs(nz)<.999){
+                const len=Math.hypot(nx,ny);
+                u=(ny*worldX-nx*worldY)/len;
+                v=(nx*nz*worldX+ny*nz*worldY)/len-len*worldZ;
               }
+              if(mat==='deck'){u=worldY;v=worldX}
+              if(key==='timber'&&vertical&&Math.abs(nz)<.05&&mat==='wood'){u=-worldZ;v=along}
+              // Prefilter high-frequency ridges more strongly at grazing angles.
+              const density=texel.density/(scale*Math.sqrt(Math.max(.07,incidence)));
+              const bias=texel.metal||mat==='deck' ? .9 : 0;
+              const lod=Math.min(texel.maps.length-1,Math.max(0,Math.round(Math.log2(density)+bias)));
+              const m=texel.maps[lod];
+              const tx=fract(u/texel.width)*m.width,ty=fract(v/texel.height)*m.height;
+              const x0=tx|0,y0=ty|0,sx=tx-x0,sy=ty-y0;
+              const i00=4*(x0+y0*m.width),dx=x0===m.width-1?4*(1-m.width):4;
+              const dy=y0===m.height-1?4*m.width*(1-m.height):4*m.width;
+              const i10=i00+dx,i01=i00+dy,i11=i01+dx;
+              const a=(1-sx)*(1-sy),bb=sx*(1-sy),c=(1-sx)*sy,d=sx*sy,p=m.pixels;
+              r=p[i00]*a+p[i10]*bb+p[i01]*c+p[i11]*d;
+              g=p[i00+1]*a+p[i10+1]*bb+p[i01+1]*c+p[i11+1]*d;
+              b=p[i00+2]*a+p[i10+2]*bb+p[i01+2]*c+p[i11+2]*d;
+              if(texel.metal){
+                const sheen=1-Math.min(1,incidence);
+                const sky=up>0?(day?35:26)*sheen:7*sheen;
+                r+=sky;g+=sky*1.06;b+=sky*1.19;
+              }
+              if(face.panel&&(key==='osb'||key==='csp')){
+                const {ux,uy,lo,hi,low,high}=face.panel,q=X*ux+Y*uy;
+                const distance=Math.min(q-lo,hi-q,Z-low,high-Z);
+                level*=1-.5*Math.max(0,1-distance/Math.max(8,1/(scale*Math.max(.14,incidence))));
+              }
+              if(choice&&face.top&&key==='timber'){r*=.24;g*=.28;b*=.36}
+              if(choice&&mat==='floor'&&vertical){r*=.36;g*=.4;b*=.46}
+              if(mat==='door')level*=.68;
+              if(mat==='roof'&&!vertical)level*=.92;
+            }else{
+              [r,g,b]=rgb;
+              if(mat==='glass')level=.61+.48*fract(worldZ/3100);
             }
           }
           if(!moving) {
@@ -354,32 +357,7 @@ function makeRenderer(canvas,model) {
           pixels[idx+1]=g*level+3;
           pixels[idx+2]=b*level*(day?1.06-.07*directSun:1.1-.26*directSun)+5;
           pixels[idx+3]=255;
-          continue;
         }
-        if(mat==='wall'||mat==='deck'||mat==='wood'||mat==='door'||mat==='floor') {
-          const key=mat==='deck'?X:Math.abs(nz)>.8?Y:along;
-          const grain=key/(mat==='deck'?145:128);
-          const joints=fract(grain);
-          const noise=fract(Math.sin(Math.floor(grain)*31.233)*4538);
-          lum*=.965+.075*noise+.018*Math.sin(.28*key+Math.sin(Z*.002));
-          if(joints<.046 && mat!=='wood')lum*=.78;
-          if(mat==='wall'&&Z<floorZ+650)lum*=.92;
-        } else if(mat==='roof') {
-          const seam=fract((Math.abs(nx)>Math.abs(ny)?Y:X)/340);
-          lum*=seam<.052?.66:seam<.1?1.31:1+.07*Math.sin(seam*3.14);
-        } else if(mat==='glass') {
-          const height=fract((Z+center[2])/3100);
-          const reflection=fract(.00028*along+.00009*Z+.16*yaw);
-          lum=.54+.76*height+.055*Math.sin(.0009*along+.0016*Z);
-          if(reflection>.48&&reflection<.64)lum+=.13;
-          if(reflection>.66&&reflection<.70)lum+=.07;
-        }
-        if(!moving) {
-          const r=Math.max(1,Math.round(ratio*1.35));
-          const near=depth[i]+110;
-          if(depth[i-r]>near||depth[i+r]>near||depth[i-width*r]>near||depth[i+width*r]>near)lum*=.83;
-        }
-        pixels[idx]=rgb[0]*lum;pixels[idx+1]=rgb[1]*lum;pixels[idx+2]=rgb[2]*lum;pixels[idx+3]=255;
       }
     }
     ctx.putImageData(img,0,0);
@@ -454,30 +432,116 @@ const draw=makeRenderer(canvas,data.model);
 let mode=0,zoom=1,pitch=.117,yaw=.94,spinning=false,plan=false,frame=0,last=0;
 let landscape=null,outdoor=true,finish='cedar',day=false,overhead=false;
 const stage=$('.stage');
-const samples=[
-  ['cedar','Кедр','#a96b40'],['ash','Светлое дерево','#d7bd97'],
-  ['graphite','Графит','#424649'],['siding','Сайдинг','#e2e4de'],
-  ['brick','Кирпичные панели','#984f35'],['c21','Профлист','#607480']
+// Render small previews and the house from the same source textures.
+const atlas=$('#atlas'),woodMap=$('#cedar');
+const textures=new Map();
+function materialMap(key){
+  if(!Object.hasOwn(surfaceSizes,key))return null;
+  if(textures.has(key))return textures.get(key);
+  const photo=key==='cedar'&&woodMap.naturalWidth?woodMap:surfacePattern(key,atlas);
+  const [width,height]=photo===woodMap?[3260,3630]:surfaceSizes[key];
+  const maps=[1,2,4,8,16,32,64].map(divisor=>readTexture(photo,divisor));
+  const metal=['st15','c21','metalTile','steel','zinc','copper','roller','sectional'].includes(key);
+  const entry={width,height,maps,metal,density:maps[0].width/width};
+  if(textures.size>=22)textures.delete(textures.keys().next().value);
+  textures.set(key,entry);
+  return entry;
+}
+const collections=[
+  [
+    ['siding','Сайдинг'],['wood','Имитация бруса'],['brick','Под кирпич'],
+    ['bitumen','Битумная плитка'],['c21','Профлист С-21'],['st15','Профлист ST-15']
+  ],
+  [
+    ['cedar','Кедр'],['ash','Ясень'],['graphite','Графит'],['walnut','Орех'],
+    ['slats','Рейки'],['sage','Шалфей'],['plaster','Штукатурка'],['fiber','Фиброцемент'],
+    ['travertine','Травертин'],['zinc','Фальц'],['copper','Медь'],['clinker','Клинкер']
+  ],
+  [
+    ['graphite','Графит и кедр','cedar','entry'],['plaster','Белый и рейки','slats','wings'],
+    ['brick','Кирпич и фальц','zinc','upper'],['ash','Ясень и камень','limestone','base'],
+    ['zinc','Фальц и орех','walnut','ends'],['sage','Шалфей и дуб','wood','corner'],
+    ['travertine','Камень и графит','graphite','band'],['fiber','Панели и медь','copper','corner'],
+    ['plaster','Белый и клинкер','clinker','base'],['cedar','Кедр и металл','st15','gable'],
+    ['graphiteBrick','Тёмный кирпич и рейки','slats','wings'],['concrete','Бетон и дерево','cedar','entry']
+  ]
 ];
+const layouts=[['entry','У входа'],['ends','Разные стены'],['corner','Угол'],['upper','Верх'],['base','Низ'],['wings','По краям'],['band','Полоса'],['gable','Фронтон и верх']];
+const finishes=[...collections[0],...collections[1],['limestone','Известняк'],['graphiteBrick','Тёмный кирпич'],['concrete','Бетон']];
 const projectFacade=data.model.facade?.join(', ')||'Без финишной облицовки';
 const projectCaption=projectFacade+(data.model.approximate?' · границы зон условные':'');
-const finishName=()=>samples.find(([key])=>key===finish)?.[1]||'По проекту';
-function selectFinish(value) {
-  finish=value;
-  const original=value==='project';
+let groupIndex=1,activeIndex=-1,chosen=null;
+const currentChoice=()=>chosen;
+function changeChoice(primary,title,secondary,layout){
+  chosen={primary,secondary,layout};
+  finish=primary;
+  const original=primary==='project';
   $('#asBuilt').setAttribute('aria-pressed',String(original));
-  choose('#samples button',samples.findIndex(([key])=>key===value));
-  set('#selected',original?'Фасад по смете':finishName());
-  set('#finishNote',original ? projectCaption+'. Оттенки условные.' : finishName()+' · примерка без изменения сметы');
+  choose('#samples button',activeIndex);
+  set('#finishNote',original?projectCaption+'. Оттенки условные.':title+' · примерка без изменения сметы');
   queue();
 }
-for(const [key,label,color] of samples){
-  const button=add($('#samples'),'button','');
-  button.title=label;button.setAttribute('aria-label',label);
-  button.style.setProperty('--sample',color);
-  add(button,'i','');button.onclick=()=>selectFinish(key);
+function pick(index){
+  activeIndex=index;
+  choose('#collections button',groupIndex);
+  changeChoice(...collections[groupIndex][index]);
 }
-$('#asBuilt').onclick=()=>selectFinish('project');
+function drawSamples(){
+  const box=$('#samples');
+  box.replaceChildren();
+  if(groupIndex===3)return;
+  for(const [index,[key,title,accent]] of collections[groupIndex].entries()){
+    const button=add(box,'button','');
+    button.title=title;button.setAttribute('aria-label',title);
+    button.setAttribute('aria-pressed',String(index===activeIndex));
+    const swatch=add(button,'canvas','');
+    swatch.width=160;swatch.height=84;
+    const ctx=swatch.getContext('2d');
+    const face=k=>k==='cedar'&&woodMap.naturalWidth?woodMap:surfacePattern(k,atlas);
+    ctx.drawImage(face(key),0,0,160,125);
+    if(accent){
+      ctx.beginPath();ctx.moveTo(96,0);ctx.lineTo(160,0);ctx.lineTo(160,84);ctx.lineTo(64,84);ctx.clip();
+      ctx.drawImage(face(accent),55,0,116,100);
+    }
+    add(button,'span',title);
+    button.onclick=()=>pick(index);
+  }
+}
+function customChoice(){
+  const a=$('#primary'),b=$('#secondary');
+  if(a.value===b.value)b.value=a.value==='cedar'?'graphite':'cedar';
+  changeChoice(a.value,a.selectedOptions[0].text+' + '+b.selectedOptions[0].text,b.value,$('#layout').value);
+}
+for(const [id,values,initial] of [['primary',finishes,'graphite'],['secondary',finishes,'cedar'],['layout',layouts,'entry']]){
+  const node=$('#'+id);
+  for(const [key,label] of values)add(node,'option',label).value=key;
+  node.value=initial;
+  node.onchange=()=>{
+    if(id==='secondary'&&node.value===$('#primary').value)$('#primary').value=node.value==='graphite'?'cedar':'graphite';
+    customChoice();
+  };
+}
+function showCollection(index){
+  groupIndex=index;
+  activeIndex=-1;
+  choose('#collections button',index);
+  $('#custom').hidden=index!==3;
+  $('#samples').hidden=index===3;
+  drawSamples();
+}
+all('#collections button').forEach((el,i)=>el.onclick=()=>{
+  showCollection(i);
+  if(i===3)customChoice();else pick(0);
+});
+$('#asBuilt').onclick=()=>{
+  activeIndex=-1;
+  choose('#collections button',-1);
+  changeChoice('project');
+};
+atlas.onload=()=>{textures.clear();drawSamples();queue()};
+woodMap.onload=()=>{textures.delete('cedar');drawSamples();queue()};
+if(atlas.dataset.src)atlas.src=atlas.dataset.src;
+if(woodMap.dataset.src)woodMap.src=woodMap.dataset.src;
 row(facts,'Фасад по смете',projectCaption);
 if(data.model.filtered)note('#spec','В клиентской смете отключена часть позиций. Несущие конструкции показаны для ориентира.');
 const dayPhoto=$('#day');
@@ -494,13 +558,6 @@ $('#above').onclick=()=>{
   updateScene();spin(false);
 };
 const photo=$('#clearing');
-const woodMap=$('#cedar');
-let cedar=[];
-woodMap.onload=()=>{
-  // Prefilter the small planks for moving, distant and grazing views.
-  cedar=[1,2,4,8,16,32].map(k=>readTexture(woodMap,k));queue();
-};
-if(woodMap.dataset.src)woodMap.src=woodMap.dataset.src;
 const setting=$('#setting');
 function updateScene() {
   const active=mode===0&&!plan&&!!landscape;
@@ -649,4 +706,5 @@ all('.tabs button').forEach((button,index)=>button.onclick=()=>{
   if(innerWidth<=860)scene.scrollIntoView({block:'start'});
 });
 updateScene();
-selectFinish(data.demo?'cedar':'project');
+showCollection(data.demo?2:0);
+if(data.demo)pick(0);else $('#asBuilt').click();

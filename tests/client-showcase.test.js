@@ -1,4 +1,7 @@
 import test from 'node:test';
+import { Script } from 'node:vm';
+import { surfaceSizes } from '../src/react/screens/surface-patterns.js';
+import { MATERIAL_LABELS } from '../src/react/calculations/finish-scene.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createDefaultProject, createUpperFloorPlan } from '../src/react/state/project-model.js';
@@ -60,13 +63,34 @@ test('Окружение и материал фасада встраиваютс
   const timber = asData('cedar.webp');
   const template = source('template.html');
   const day = asData('day.webp');
-  const html = clientHtml({}, template, source('viewer.js'), photo, timber, day);
+  const atlas = asData('../../screens/surface-atlas.webp');
+  const patterns = source('../../screens/surface-patterns.js');
+  const html = clientHtml({}, template, source('viewer.js'), photo, timber, day, atlas, patterns);
+  assert.ok(html.includes('data-src="'+atlas+'"'));
+  assert.doesNotThrow(() => new Script(html.split('<script>')[1].split('</script>')[0]));
   assert.ok(html.includes('data-src="'+day+'"'));
   assert.ok(html.includes('data-src="'+photo+'"'));
   assert.ok(html.includes('data-src="'+timber+'"'));
-  assert.equal((html.match(/data:image\/webp;base64,/g)||[]).length, 3);
+  assert.equal((html.match(/data:image\/webp;base64,/g)||[]).length, 4);
   const unsafe = clientHtml({}, template, '', 'https://example.org/photo.webp', '" onload="alert(1)');
-  assert.doesNotMatch(unsafe, /example\.org|onload=|\/\*(?:CEDAR|CLEARING|DAY)\*\//);
+  assert.doesNotMatch(unsafe, /example\.org|onload=|\/\*(?:CEDAR|CLEARING|DAY|ATLAS|PATTERNS)\*\//);
+});
+
+test('Все материалы визуальной сметы имеют текстуру и размер повторения', () => {
+  for (const key of Object.keys(MATERIAL_LABELS)) {
+    assert.ok(surfaceSizes[key]?.every(n => Number.isFinite(n) && n > 0), key);
+  }
+  const project = createDefaultProject();
+  project.services.externalFinish = true;
+  project.services.internalFinish = true;
+  project.settings.external.cladding = 'metal-st15';
+  const before = JSON.stringify(project);
+  const calculation = calculateProject(project);
+  const model = clientProposal(project,calculation,{prices:false}).model;
+  const keys = new Set(model.meshes.map(mesh => mesh[4]).filter(Boolean));
+  for (const key of ['st15','osb','timber','deck','c21']) assert.ok(keys.has(key), key);
+  for (const key of keys) assert.ok(Object.hasOwn(surfaceSizes,key), key);
+  assert.equal(JSON.stringify(project), before);
 });
 
 test('Фасад по проекту учитывает отключённую отделку, материал и исключения из сметы', () => {

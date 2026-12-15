@@ -1,3 +1,5 @@
+import atlas from '../../screens/surface-atlas.webp?inline';
+import patterns from '../../screens/surface-patterns.js?raw';
 import daylight from './day.webp?inline';
 import cedar from './cedar.webp?inline';
 import clearing from './clearing.webp?inline';
@@ -7,7 +9,7 @@ import { clientHtml, clientProposal } from './proposal.js';
 
 export function downloadClientProposal(project,calculation,options) {
   const snapshot=clientProposal(project,calculation,options);
-  const html=clientHtml(snapshot,template,viewer,clearing,cedar,daylight);
+  const html=clientHtml(snapshot,template,viewer,clearing,cedar,daylight,atlas,patterns);
   const blob=new Blob([html],{type:'text/html;charset=utf-8'});
   const url=URL.createObjectURL(blob);
   const link=document.createElement('a');

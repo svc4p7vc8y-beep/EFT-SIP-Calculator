@@ -131,38 +131,55 @@ footer p{font-size:12px;color:#d4e4d7;margin-top:5px}
 #lighting button{padding:0 12px;font-size:14px;gap:5px;min-height:35px;border-radius:22px}
 #lighting svg{width:17px;height:17px}
 #lighting [aria-pressed=true],#above[aria-pressed=true],#asBuilt[aria-pressed=true]{background:var(--green);color:white}
-#finishes{background:#fff;padding:13px 4% 11px;border-top:1px solid var(--line);border-right:1px solid var(--line)}
-.palette-row,#samples{display:flex;align-items:center;gap:9px}
-.palette-row{gap:18px}
-#asBuilt{border:1px solid #61806b;min-height:41px;padding:0 16px;border-radius:25px;color:var(--green);font-weight:bold;white-space:nowrap;font-size:14px}
-#samples button{height:40px;width:40px;border-radius:50%;padding:3px}
-#samples i{display:block;width:100%;height:100%;border-radius:50%;background:var(--sample);border:1px solid #20261e25;box-shadow:inset 0 1px 4px #1112}
+#finishes{background:#fff;padding:10px 3% 9px;border:1px solid var(--line);border-left:0;border-bottom:0}
+.palette-row,#collections{display:flex;align-items:center;gap:7px}
+.palette-row{justify-content:space-between;margin-bottom:8px}
+#collections{gap:0;background:#f0f3ef;border-radius:10px;padding:3px}
+#collections button,#asBuilt{font-size:14px;font-weight:500;min-height:32px;padding:0 14px;white-space:nowrap;border-radius:8px}
+#collections button[aria-pressed=true]{background:#fff;color:var(--green);box-shadow:0 1px 5px #163a232b;font-weight:600}
+#asBuilt{border:1px solid #799582;min-height:37px;color:var(--green)}
+#samples{display:grid;gap:6px;grid-template-columns:repeat(6,minmax(0,1fr))}
+#samples button{display:block;position:relative;min-width:0;overflow:hidden;border-radius:8px;text-align:left}
+#samples canvas{display:block;width:100%;height:clamp(44px,5.6vh,68px)}
+#samples span{position:absolute;inset:0;display:flex;align-items:end;padding:5px 6px;color:white;font:500 12px/1.1 Arial;text-shadow:0 1px 4px #000;background:linear-gradient(transparent 4%,#111e18cd)}
 #samples button:is([aria-pressed=true],:hover){box-shadow:0 0 0 2px var(--green)}
-#selected{font:19px var(--serif)}
-#finishNote{margin-top:7px;font-size:13px;color:var(--muted)}
+#samples button[aria-pressed=true]::after{content:"✓";position:absolute;top:3px;right:3px;font:700 12px/17px Arial;width:17px;text-align:center;border-radius:50%;color:#fff;background:var(--green)}
+#finishNote{margin-top:7px;font-size:13px;line-height:1.25;color:var(--muted)}
+#custom{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+#custom label{min-width:0;font-size:12px;color:#526254}
+#custom select{width:100%;margin-top:3px;display:block;border:1px solid #bbcbbf;background:white;color:#193824;border-radius:7px;height:38px;font:14px Arial;padding:0 4px}
 @media(max-width:860px),(max-height:580px){.stage:not(.expanded) .scene{flex:none}.stage:not(.expanded) .scene:has(#map:not([hidden])){min-height:400px}}
 @container(max-width:740px){
  #setting span,#spin span{display:none}
  #setting,.scene-top #spin{padding:0;width:40px;height:40px;background:#fffef8f0;border-radius:50%}
  #setting svg,#spin svg{display:block;width:23px;height:23px}
- .palette-row{gap:10px}#samples{gap:6px}#selected{display:none}
+ #collections button,#asBuilt{font-size:13px;padding:0 8px}
+ #samples span{font-size:11px;padding:4px}
 }
 @container(max-width:510px){
  .stage .scene-top{left:3%;right:3%;gap:5px}
  #setting,.scene-top #spin,.scene-top .circle{width:35px;height:35px}
  #lighting button{min-height:31px;font-size:13px;padding:0 9px}
  #lighting svg{display:none}
- #finishes{padding:11px 4% 10px}#asBuilt{padding:0 11px;font-size:13px;min-height:38px}
- #samples{flex:1;justify-content:space-between;gap:3px}#samples button{height:35px;width:35px}
- #finishNote{font-size:12px}
+ #finishes{padding:9px 3%}#finishNote{font-size:12px}
+ #collections button,#asBuilt{font-size:12px;padding:0 6px}
+ #collections{flex:1;justify-content:space-between}
+ #samples{gap:5px}
+ #samples canvas{height:38px}
+ #samples span{display:none}
+ #custom select{font-size:12px}
 }
 @container(max-width:355px){
- #samples button{width:30px;height:30px}
- #asBuilt{padding:0 7px;font-size:12px}
+ #collections button,#asBuilt{font-size:11px;padding:0 4px}
  #lighting button{padding:0 6px}
  .stage .scene-top{gap:3px}
 }
-@media print{.stage,.stage.expanded{display:block;position:relative;container-type:normal}#finishes{border:none}.palette-row{display:none}}
+@media print{.stage,.stage.expanded{display:block;position:relative;container-type:normal}#finishes{border:none}.palette-row,#samples,#custom{display:none}}
+@media(max-height:690px) and (min-width:861px){
+ #samples canvas{height:35px}#samples span{font-size:11px}#finishes{padding-top:6px;padding-bottom:6px}
+ .scene .hint{display:none}
+}
+@media(max-height:520px){.stage.expanded .hint{display:none}.stage.expanded .scene-top{top:6px}.stage.expanded .controls{bottom:6px}}
 </style>
 </head>
 <body>
@@ -201,8 +218,15 @@ footer p{font-size:12px;color:#d4e4d7;margin-top:5px}
  <div id="finishes">
   <div class="palette-row">
    <button id="asBuilt" aria-pressed="false">По проекту</button>
-   <div id="samples" role="group" aria-label="Примерка отделки фасада"></div>
-   <strong id="selected"></strong>
+   <div id="collections" role="group" aria-label="Варианты отделки">
+    <button>Прайс</button><button>Дизайн</button><button>Комби</button><button>Свой</button>
+   </div>
+  </div>
+  <div id="samples" role="group" aria-label="Примерка отделки фасада"></div>
+  <div id="custom" hidden>
+   <label>Основа<select id="primary"></select></label>
+   <label>Акцент<select id="secondary"></select></label>
+   <label>Расположение<select id="layout"></select></label>
   </div>
   <div id="finishNote" role="status"></div>
  </div>
@@ -218,9 +242,11 @@ footer p{font-size:12px;color:#d4e4d7;margin-top:5px}
   <footer><div class="total"></div><p></p></footer>
  </aside>
 </main>
+<img id="atlas" hidden alt="" data-src="/*ATLAS*/">
 <img id="day" hidden alt="" data-src="/*DAY*/">
 <img id="cedar" hidden alt="" data-src="/*CEDAR*/">
 <img id="clearing" hidden alt="" data-src="/*CLEARING*/">
 <script type="application/json" id="snapshot">/*DATA*/</script>
-<script>/*VIEWER*/</script>
+<script>/*PATTERNS*/
+ /*VIEWER*/</script>
 </body></html>
