@@ -6,7 +6,7 @@ export const albumPlans = homes.map((p) => ({
   source: 'Альбом',
   album: true,
   diagram: true,
-  front: 'studio/album/' + p.number + '-front.webp',
+  front: 'studio/album/' + p.number + '-exterior.webp',
   inside: 'studio/album/' + p.number + '.webp',
   levelsLabel: p.loft ? '1 этаж с антресолью' : p.levelCount === 2 ? '2 этажа' : '1 этаж',
   bedrooms: ['Студия', '1 спальня', '2 спальни', '3 спальни', '4 спальни'][p.beds],

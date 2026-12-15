@@ -87,8 +87,6 @@
 
 :root, body, #main, .panels-section, .site-footer {background:#202622;color:var(--linen)}
 #main, .site-footer {--muted:#bdc9bd;--line:#4c584e}
-#escrow.section {width:100%;max-width:none;padding:0;margin:0}
-#escrow .escrow-card {width:100%;max-width:none;margin:0;border-radius:0;padding:clamp(28px,4vw,64px) var(--gutter)}
 .project-collection .house-card-shell, .technology-section .technology-details,
 .locations-section .location-card, .panels-section :is(.material-stage,.panel-selector,.cart),
 .contact-section, .project-dialog, .project-dialog .dialog-top {background:#2a342e;color:var(--linen);border-color:#47564a}

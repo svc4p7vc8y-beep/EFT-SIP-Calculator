@@ -57,6 +57,8 @@ test('28 new sketches include all levels and request individual pricing without 
   assert.equal(album.reduce((n,p)=>n+p.levelCount,0),36);
   assert.equal(album.filter(p=>p.levelCount===2 && !p.loft).length,7);
   for(const p of album){
+    assert.match(p.title, /^[А-ЯЁ][а-яё]+$/u);
+    assert.equal(plans.filter(plan => plan.title === p.title).length, 1);
     assert.ok(p.diagram);
     assert.throws(()=>sizedPlan(p,9,8));
     const summary=albumSummary(p,'12 × 9');
