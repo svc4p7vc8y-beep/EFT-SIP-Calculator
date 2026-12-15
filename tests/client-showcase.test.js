@@ -59,12 +59,37 @@ test('Окружение и материал фасада встраиваютс
   const photo = asData('clearing.webp');
   const timber = asData('cedar.webp');
   const template = source('template.html');
-  const html = clientHtml({}, template, source('viewer.js'), photo, timber);
+  const day = asData('day.webp');
+  const html = clientHtml({}, template, source('viewer.js'), photo, timber, day);
+  assert.ok(html.includes('data-src="'+day+'"'));
   assert.ok(html.includes('data-src="'+photo+'"'));
   assert.ok(html.includes('data-src="'+timber+'"'));
-  assert.equal((html.match(/data:image\/webp;base64,/g)||[]).length, 2);
+  assert.equal((html.match(/data:image\/webp;base64,/g)||[]).length, 3);
   const unsafe = clientHtml({}, template, '', 'https://example.org/photo.webp', '" onload="alert(1)');
-  assert.doesNotMatch(unsafe, /example\.org|onload=|\/\*(?:CEDAR|CLEARING)\*\//);
+  assert.doesNotMatch(unsafe, /example\.org|onload=|\/\*(?:CEDAR|CLEARING|DAY)\*\//);
+});
+
+test('Фасад по проекту учитывает отключённую отделку, материал и исключения из сметы', () => {
+  const project = createDefaultProject();
+  const snapshot = () => clientProposal(project, calculateProject(project), {prices:false}).model;
+  const bare = snapshot();
+  assert.deepEqual(bare.facade, []);
+  assert.ok(bare.meshes.some(m => m[4] === 'osb'));
+  project.services.externalFinish = true;
+  project.settings.external.cladding = 'brick';
+  project.settings.print.maximumCompact = true;
+  const withFinish = snapshot();
+  assert.deepEqual(withFinish.facade, ['Фасадные панели под кирпич']);
+  assert.ok(withFinish.meshes.some(m => m[4] === 'brick'));
+  project.settings.print.excludedEstimateLayers = ['external|material'];
+  const excluded = snapshot();
+  assert.deepEqual(excluded.facade, []);
+  assert.ok(!excluded.meshes.some(m => m[4] === 'brick'));
+  project.settings.print.excludedEstimateLayers = [];
+  project.settings.external.cladding = 'combined';
+  const mixed = snapshot();
+  assert.equal(mixed.facade.length, 2);
+  assert.ok(mixed.approximate);
 });
 
 test('Презентация различает этажи и отклоняет незавершённый контур', () => {

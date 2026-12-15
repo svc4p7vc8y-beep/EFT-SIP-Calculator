@@ -121,6 +121,48 @@ footer p{font-size:12px;color:#d4e4d7;margin-top:5px}
 .scene.outdoor .hint{z-index:1}
 @media(max-width:520px){#setting{padding:0 9px;font-size:13px;min-height:36px;gap:3px}.outdoor #spin{padding:3px 9px}.scene-top{gap:6px}#setting svg{display:none}}
 @media(max-width:365px){#spin svg{display:none}}
+.stage{min-width:0;min-height:0;display:flex;flex-direction:column;container-type:inline-size}
+.stage .scene{flex:1;min-height:0}
+.stage.expanded{position:fixed;inset:0;z-index:10;display:flex;background:white}
+.stage.expanded .scene.expanded{position:relative;inset:auto;height:auto}
+.stage .scene-top{gap:9px}
+#above,#lighting{display:flex;border-radius:30px;background:#fffffff2;box-shadow:0 2px 8px #14251821;padding:3px}
+#above{height:40px;padding:0 15px;border:1px solid #36504066}
+#lighting button{padding:0 12px;font-size:14px;gap:5px;min-height:35px;border-radius:22px}
+#lighting svg{width:17px;height:17px}
+#lighting [aria-pressed=true],#above[aria-pressed=true],#asBuilt[aria-pressed=true]{background:var(--green);color:white}
+#finishes{background:#fff;padding:13px 4% 11px;border-top:1px solid var(--line);border-right:1px solid var(--line)}
+.palette-row,#samples{display:flex;align-items:center;gap:9px}
+.palette-row{gap:18px}
+#asBuilt{border:1px solid #61806b;min-height:41px;padding:0 16px;border-radius:25px;color:var(--green);font-weight:bold;white-space:nowrap;font-size:14px}
+#samples button{height:40px;width:40px;border-radius:50%;padding:3px}
+#samples i{display:block;width:100%;height:100%;border-radius:50%;background:var(--sample);border:1px solid #20261e25;box-shadow:inset 0 1px 4px #1112}
+#samples button:is([aria-pressed=true],:hover){box-shadow:0 0 0 2px var(--green)}
+#selected{font:19px var(--serif)}
+#finishNote{margin-top:7px;font-size:13px;color:var(--muted)}
+@media(max-width:860px),(max-height:580px){.stage:not(.expanded) .scene{flex:none}.stage:not(.expanded) .scene:has(#map:not([hidden])){min-height:400px}}
+@container(max-width:740px){
+ #setting span,#spin span{display:none}
+ #setting,.scene-top #spin{padding:0;width:40px;height:40px;background:#fffef8f0;border-radius:50%}
+ #setting svg,#spin svg{display:block;width:23px;height:23px}
+ .palette-row{gap:10px}#samples{gap:6px}#selected{display:none}
+}
+@container(max-width:510px){
+ .stage .scene-top{left:3%;right:3%;gap:5px}
+ #setting,.scene-top #spin,.scene-top .circle{width:35px;height:35px}
+ #lighting button{min-height:31px;font-size:13px;padding:0 9px}
+ #lighting svg{display:none}
+ #finishes{padding:11px 4% 10px}#asBuilt{padding:0 11px;font-size:13px;min-height:38px}
+ #samples{flex:1;justify-content:space-between;gap:3px}#samples button{height:35px;width:35px}
+ #finishNote{font-size:12px}
+}
+@container(max-width:355px){
+ #samples button{width:30px;height:30px}
+ #asBuilt{padding:0 7px;font-size:12px}
+ #lighting button{padding:0 6px}
+ .stage .scene-top{gap:3px}
+}
+@media print{.stage,.stage.expanded{display:block;position:relative;container-type:normal}#finishes{border:none}.palette-row{display:none}}
 </style>
 </head>
 <body>
@@ -131,9 +173,15 @@ footer p{font-size:12px;color:#d4e4d7;margin-top:5px}
  <button class="print" aria-label="Распечатать текущий вид" title="Распечатать текущий вид"><svg viewBox="0 0 24 24"><path d="M6 8V3h12v5M6 18H3V8h18v10h-3M6 14h12v7H6zM17 11h1"/></svg></button>
 </header>
 <main>
+ <div class="stage">
  <section class="scene" aria-label="Интерактивная модель дома">
   <div class="scene-top">
    <button id="spin" aria-pressed="false" title="Автоматическое вращение"><svg viewBox="0 0 32 32"><path d="M10 10C-2 12 0 25 16 25s18-13 6-15m2-3-4 3 3 4M8 6l4 4-4 4"/></svg><span>Обзор 360°</span></button>
+   <div id="lighting" role="group" aria-label="Освещение">
+    <button type="button" aria-pressed="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>День</button>
+    <button type="button" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M20 14A9 9 0 0 1 10 4a8.8 8.8 0 1 0 10 10Z"/></svg>Вечер</button>
+   </div>
+   <button id="above" hidden aria-pressed="false">Сверху</button>
    <button id="setting" hidden title="Переключить окружение дома"><svg viewBox="0 0 24 24"><path d="M9 2L3 11h3l-4 7h14l-4-7h3L9 2Zm0 16v4m8-16 4 7h-2l3 5h-4"/></svg><span>В студию</span></button>
    <span id="mapTitle" hidden></span>
    <button class="circle" id="home" aria-label="Исходный вид" title="Исходный вид"><svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></svg></button>
@@ -150,6 +198,15 @@ footer p{font-size:12px;color:#d4e4d7;margin-top:5px}
    </div>
   </div>
  </section>
+ <div id="finishes">
+  <div class="palette-row">
+   <button id="asBuilt" aria-pressed="false">По проекту</button>
+   <div id="samples" role="group" aria-label="Примерка отделки фасада"></div>
+   <strong id="selected"></strong>
+  </div>
+  <div id="finishNote" role="status"></div>
+ </div>
+ </div>
  <aside>
   <div class="intro"><div class="kicker"></div><h1></h1><div class="facts"></div></div>
   <nav class="tabs" aria-label="О проекте"><button aria-pressed="true">Параметры</button><button aria-pressed="false">Состав</button><button aria-pressed="false">План</button></nav>
@@ -161,6 +218,7 @@ footer p{font-size:12px;color:#d4e4d7;margin-top:5px}
   <footer><div class="total"></div><p></p></footer>
  </aside>
 </main>
+<img id="day" hidden alt="" data-src="/*DAY*/">
 <img id="cedar" hidden alt="" data-src="/*CEDAR*/">
 <img id="clearing" hidden alt="" data-src="/*CLEARING*/">
 <script type="application/json" id="snapshot">/*DATA*/</script>

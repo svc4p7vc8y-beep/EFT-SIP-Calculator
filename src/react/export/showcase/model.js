@@ -1,3 +1,5 @@
+import { isClientLineIncluded } from '../../calculations/client-estimate.js';
+import { MATERIAL_LABELS } from '../../calculations/finish-scene.js';
 import { ShapeUtils, Vector2 } from 'three';
 import { beamFrame } from '../../calculations/beam-frame.js';
 import { productionScene } from '../../calculations/production-scene.js';
@@ -5,9 +7,9 @@ import { calculateProductionCutting } from '../../calculations/production-cuttin
 
 const overhead = new Set(['roof','roofSurface','platformRoof','sheetCover','roofCover','roofMembrane',
   'roofTimbers','rafters','counterLaths','laths','flashing','ridgeCap','roofEdgeTrim','flatCsp','flatOsb',
-  'waterproofing','drains','parapet','gables','ceiling','ceilingFinish','soffits','mauerlat']);
+  'waterproofing','drains','parapet','gables','ceiling','ceilingFinish','soffit','soffits','mauerlat']);
 const skins = new Set(['roofSurface','sheetCover','roofCover','roofMembrane','roofEdgeTrim','ridgeCap',
-  'facadeFinish','facadeTrim','waterproofing','platformRoof','flatCsp','flashing']);
+  'facadeFinish','facadeInsulation','windBarrier','facadeTrim','waterproofing','platformRoof','flatCsp','flashing']);
 
 function material(item) {
   const {layer}=item;
@@ -57,17 +59,35 @@ function beam(item) {
 }
 
 // No material prices, construction identifiers or user metadata enter the mesh.
-export function showcaseModel(project, calculation) {
+export function showcaseModel(project, calculation, adjusted=calculation) {
   const report=calculateProductionCutting(project,calculation);
-  const scene=productionScene(report,project,{includeFinishes:true});
+  // Use visible, ungrouped client rows. The print layout can merge many materials
+  // into one line, losing the per-wall material links needed by finishScene.
+  const options=project.settings.print||{};
+  const lines=adjusted.sections.flatMap(s=>s.lines.filter(l=>isClientLineIncluded(s,l,options)));
+  const visualEstimate={...report.visualEstimate,lines};
+  const scene=productionScene({...report,visualEstimate},project,{includeFinishes:true});
+  const cladding=new Set();
+  const roofFinish=scene.panels.some(item=>item.layer==='roofCover'&&!item.id.includes(':roof-end:'));
+  let approximate=false;
   const meshes=[];
   const add=(item,geo,isBeam=false)=>{
+    if(item.layer==='roofSurface'&&!roofFinish&&project.settings.roof?.shape!=='flat')return;
     if (!geo?.faces.length || !geo.vertices.every(Number.isFinite)) return;
     const top=overhead.has(item.layer) || item.name==='Мауэрлат';
     const skin=skins.has(item.layer) || (!isBeam && !item.timber &&
       ['roof','walls','ceiling','gables','partitions'].includes(item.layer));
     const surface=isBeam && item.layer!=='drains' ? 'wood' : material(item);
-    meshes.push([surface,Number(top)+2*Number(skin),geo.vertices,geo.faces]);
+    const mesh=[surface,Number(top)+2*Number(skin),geo.vertices,geo.faces];
+    const key=Object.hasOwn(MATERIAL_LABELS,item.materialKey) ? item.materialKey : null;
+    if(item.layer==='facadeFinish'&&key) {
+      cladding.add(key);
+      if(item.visualNote?.includes('долям'))approximate=true;
+      mesh.push(key);
+    } else if(item.layer==='walls'&&!item.timber&&!isBeam)mesh.push('osb');
+    else if(item.layer==='roofCover'&&key)mesh.push(key);
+    else if(item.layer==='windBarrier'||item.layer==='facadeInsulation')mesh.push(key||'wind');
+    meshes.push(mesh);
   };
   for (const item of [...scene.panels,...scene.previews]) {
     if(item.shape?.[0]?.length>=3 && item.placement && item.thickness>0)
@@ -75,7 +95,8 @@ export function showcaseModel(project, calculation) {
   }
   for(const item of scene.beams) add(item,beam(item),true);
   if (!meshes.length) throw new Error('В проекте пока нет объёмной модели.');
-  return {meshes,
+  return {meshes,facade:[...cladding].map(k=>MATERIAL_LABELS[k]),approximate,
+    filtered:!!options.excludedEstimateLayers?.length,
     incomplete:Boolean(scene.missing?.length || scene.previews.length || scene.blockers.length),
     axesOnly:scene.foundation.some(p=>!p.known)};
 }

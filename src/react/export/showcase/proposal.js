@@ -46,7 +46,7 @@ export function clientProposal(project, calculation, {prices=true,date=new Date(
   const groups=buildEstimateParameters(project,adjusted,options);
   const metrics=calculation.metrics;
   const {w,h}=project.plan.house;
-  const model=showcaseModel(project,calculation);
+  const model=showcaseModel(project,calculation,adjusted);
   const floors=metrics.floorPlans.map(floorData);
   const sections=estimate.sections.map(section=>({
     title:short(section.title),
@@ -62,8 +62,9 @@ export function clientProposal(project, calculation, {prices=true,date=new Date(
   };
 }
 
-export function clientHtml(data,template,viewer,clearing='',cedar='') {
+export function clientHtml(data,template,viewer,clearing='',cedar='',daylight='') {
   const json=JSON.stringify(data).replaceAll('<','\\u003c').replaceAll('>','\\u003e').replaceAll('&','\\u0026');
   const image=value=>/^data:image\/webp;base64,[a-zA-Z0-9+/]+=*$/.test(value) ? value : '';
-  return template.replace('/*CLEARING*/',()=>image(clearing)).replace('/*CEDAR*/',()=>image(cedar)).replace('/*VIEWER*/',()=>viewer).replace('/*DATA*/',()=>json);
+  return template.replace('/*CLEARING*/',()=>image(clearing)).replace('/*CEDAR*/',()=>image(cedar))
+    .replace('/*DAY*/',()=>image(daylight)).replace('/*VIEWER*/',()=>viewer).replace('/*DATA*/',()=>json);
 }
