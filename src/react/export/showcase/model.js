@@ -1,0 +1,81 @@
+import { ShapeUtils, Vector2 } from 'three';
+import { beamFrame } from '../../calculations/beam-frame.js';
+import { productionScene } from '../../calculations/production-scene.js';
+import { calculateProductionCutting } from '../../calculations/production-cutting.js';
+
+const overhead = new Set(['roof','roofSurface','platformRoof','sheetCover','roofCover','roofMembrane',
+  'roofTimbers','rafters','counterLaths','laths','flashing','ridgeCap','roofEdgeTrim','flatCsp','flatOsb',
+  'waterproofing','drains','parapet','gables','ceiling','ceilingFinish','soffits','mauerlat']);
+const skins = new Set(['roofSurface','sheetCover','roofCover','roofMembrane','roofEdgeTrim','ridgeCap',
+  'facadeFinish','facadeTrim','waterproofing','platformRoof','flatCsp','flashing']);
+
+function material(item) {
+  const {layer}=item;
+  if (item.windowGlass) return 'glass';
+  if (item.windowFrame || layer==='windows' || item.doorFrame) return 'frame';
+  if (layer==='doors') return item.doorLeaf ? 'door' : 'frame';
+  if (layer==='foundation' || layer==='existingBuilding') return 'stone';
+  if (item.id?.endsWith(':deck')) return 'deck';
+  if (item.timber || layer==='platforms' || layer==='binding') return 'wood';
+  if (layer==='floor' || layer==='ceiling') return 'floor';
+  if (layer==='partitions') return 'inside';
+  if (layer==='walls' || layer==='facadeFinish') return 'wall';
+  if (layer==='gables') return 'wood';
+  if (layer==='facadeTrim' || layer==='drains' || layer==='flashing' || layer==='roofEdgeTrim') return 'frame';
+  return overhead.has(layer) ? 'roof' : 'inside';
+}
+
+function prism(shape, placement, thickness) {
+  const {origin,u,v,normal}=placement;
+  const rings=shape.map(r=>r.map(([x,y])=>new Vector2(x,y)));
+  // Triangulate in the panel's own plane, preserving openings and non-rectangular edges.
+  const triangles=ShapeUtils.triangulateShape(rings[0],rings.slice(1));
+  const points=rings.flat(),n=points.length;
+  const vertices=[-0.5,0.5].flatMap(sign=>points.flatMap(({x,y})=>origin.map((value,i)=>
+    Math.round(value+x*u[i]+y*v[i]+sign*thickness*normal[i]))));
+  const faces=triangles.flatMap(([a,b,c])=>[a,b,c,a+n,c+n,b+n]);
+  let start=0;
+  for (const ring of rings) {
+    for(let i=0;i<ring.length;i++) {
+      const a=start+i,b=start+(i+1)%ring.length;
+      faces.push(a,b,a+n,b,b+n,a+n);
+    }
+    start+=ring.length;
+  }
+  return {vertices,faces};
+}
+
+function beam(item) {
+  const frame=beamFrame(item.a,item.b,item.normal);
+  const sizes=String(item.profile).split(/[×xх]/).map(Number);
+  if (!frame || !sizes.every(n=>n>0)) return null;
+  const [w,h=w]=item.flat ? sizes.reverse() : sizes;
+  const r=frame.length/2, d=h/2;
+  const outline=item.endCutOutline || [[-r,-d],[r,-d],[r,d],[-r,d]];
+  return prism([outline],{origin:item.a.map((a,i)=>(a+item.b[i])/2),
+    u:frame.along,v:frame.depth,normal:frame.across},w);
+}
+
+// No material prices, construction identifiers or user metadata enter the mesh.
+export function showcaseModel(project, calculation) {
+  const report=calculateProductionCutting(project,calculation);
+  const scene=productionScene(report,project,{includeFinishes:true});
+  const meshes=[];
+  const add=(item,geo,isBeam=false)=>{
+    if (!geo?.faces.length || !geo.vertices.every(Number.isFinite)) return;
+    const top=overhead.has(item.layer) || item.name==='Мауэрлат';
+    const skin=skins.has(item.layer) || (!isBeam && !item.timber &&
+      ['roof','walls','ceiling','gables','partitions'].includes(item.layer));
+    const surface=isBeam && item.layer!=='drains' ? 'wood' : material(item);
+    meshes.push([surface,Number(top)+2*Number(skin),geo.vertices,geo.faces]);
+  };
+  for (const item of [...scene.panels,...scene.previews]) {
+    if(item.shape?.[0]?.length>=3 && item.placement && item.thickness>0)
+      add(item,prism(item.shape,item.placement,item.thickness));
+  }
+  for(const item of scene.beams) add(item,beam(item),true);
+  if (!meshes.length) throw new Error('В проекте пока нет объёмной модели.');
+  return {meshes,
+    incomplete:Boolean(scene.missing?.length || scene.previews.length || scene.blockers.length),
+    axesOnly:scene.foundation.some(p=>!p.known)};
+}

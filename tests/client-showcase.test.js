@@ -1,0 +1,65 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createDefaultProject, createUpperFloorPlan } from '../src/react/state/project-model.js';
+import { calculateProject } from '../src/react/calculations/estimate-engine.js';
+import { adjustedEstimateCalculation } from '../src/react/calculations/price-adjustments.js';
+import { buildClientEstimate } from '../src/react/calculations/client-estimate.js';
+import { clientProposal, clientHtml } from '../src/react/export/showcase/proposal.js';
+
+const source = name => readFileSync(new URL('../src/react/export/showcase/'+name, import.meta.url), 'utf8');
+
+test('HTML для клиента сохраняет геометрию, ручные настройки сметы и исходный проект', () => {
+  const project = createDefaultProject();
+  const totals = [];
+  for (const includeLabor of [true, false]) {
+    project.settings.print.includeLabor = includeLabor;
+    const calculation = calculateProject(project);
+    const before = JSON.stringify(project);
+    const estimate = buildClientEstimate(adjustedEstimateCalculation(project, calculation), project.settings.print);
+    const data = clientProposal(project, calculation);
+    assert.equal(JSON.stringify(project), before);
+    assert.equal(data.total, estimate.totals.total);
+    assert.equal(data.labor, includeLabor);
+    assert.ok(Math.abs(data.sections.reduce((sum,s) => sum+s.cost,0)-data.total) < .001);
+    totals.push(data.total);
+    assert.equal(data.floors[0].rooms.length, project.plan.rooms.length);
+    assert.equal(data.area, calculation.metrics.totalFloorArea);
+    assert.ok(data.model.meshes.length > 0);
+    for (const [,flags,points,indices] of data.model.meshes) {
+      assert.ok(flags >= 0 && flags <= 3);
+      assert.equal(points.length % 3, 0);
+      assert.equal(indices.length % 3, 0);
+      assert.ok(points.every(Number.isFinite));
+      assert.ok(indices.every(i => Number.isInteger(i) && i >= 0 && i < points.length/3));
+    }
+  }
+  assert.ok(totals[0] > totals[1]);
+});
+
+test('В презентации без стоимости нет цен, контактных данных и исполняемых полей проекта', () => {
+  const project = createDefaultProject();
+  for (const key of ['customer','address','author','phone','email','projectDescription','projectName'])
+    project.meta[key] = 'PRIVATE_MARKER';
+  const name = '</script><script>alert("room")</script> & $&';
+  project.plan.rooms[0].name = name;
+  const data = clientProposal(project, calculateProject(project), {prices:false,localPrices:true});
+  const html = clientHtml(data, source('template.html'), source('viewer.js'));
+  assert.doesNotMatch(html, /PRIVATE_MARKER|<script>alert|<script[^>]+src=|\/\*VIEWER\*\/|\/\*DATA\*\//);
+  const json = html.split('id="snapshot">')[1].split('</script>')[0];
+  assert.doesNotMatch(json, /"(?:total|cost|price|localPrices|priceMat|catalogId|estimateOverrides)"|₽|руб\./);
+  assert.equal(JSON.parse(json).floors[0].rooms[0].name, name);
+  assert.ok(data.sections.every(s => s.items.every(item => item.length === 3)));
+});
+
+test('Презентация различает этажи и отклоняет незавершённый контур', () => {
+  const project = createDefaultProject();
+  project.meta.floors = 2;
+  project.upperFloors = [createUpperFloorPlan(project.plan)];
+  project.upperFloors[0].house.contourDefined = true;
+  project.services.sipSecondFloor = true;
+  const data = clientProposal(project, calculateProject(project), {prices:false});
+  assert.deepEqual(data.floors.map(f => f.floor), [1,2]);
+  project.plan.house.contourDefined = false;
+  assert.throws(() => clientProposal(project, null), /контур/);
+});
