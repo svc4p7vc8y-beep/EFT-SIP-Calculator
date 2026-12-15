@@ -122,6 +122,54 @@ function TimeRail({ scene, select, playing }) {
   );
 }
 
+// Position, size, cycle, offset and horizontal drift are staggered so the
+// snowfall doesn't restart as a group when the time of day changes.
+const flakes = [
+  [9, 10, 5.2, 1.3, -8],
+  [21, 14, 6.4, 4.5, 10],
+  [33, 8, 4.6, 0.3, 5],
+  [41, 12, 5.8, 3.2, -11],
+  [55, 9, 4.8, 2, 7],
+  [67, 15, 6.1, 0.8, -9],
+  [78, 8, 5.3, 4, 8],
+  [88, 12, 6.7, 3.2, -4],
+];
+
+function WinterCloud() {
+  return (
+    <div className="river-winter">
+      <svg className="winter-cloud" viewBox="0 0 202 78" aria-hidden="true">
+        <defs>
+          <linearGradient id="winter-sky" x2="0" y2="1">
+            <stop offset="40%" stopColor="#fff" />
+            <stop offset="100%" stopColor="#dcedff" />
+          </linearGradient>
+        </defs>
+        <path
+          fill="url(#winter-sky)" stroke="#fff" strokeWidth="2"
+          d="M25 68C-5 68-6 28 23 27C28 12 44 7 59 14C75-5 109-1 120 18C135 4 161 9 170 25C206 20 212 67 178 68Q164 77 147 70Q124 81 105 72Q79 80 61 71Q39 77 25 68Z"
+        />
+      </svg>
+      <Snowflake aria-hidden="true" />
+      Строим зимой
+      <span className="winter-snow" aria-hidden="true">
+        {flakes.map(([left, size, period, offset, drift]) => (
+          <Snowflake
+            key={left}
+            style={{
+              left: `${left}%`,
+              fontSize: `${size / 16}em`,
+              animationDuration: `${period}s`,
+              animationDelay: `-${offset}s`,
+              "--drift": `${drift}px`,
+            }}
+          />
+        ))}
+      </span>
+    </div>
+  );
+}
+
 export default function HeroIntro({ children }) {
   const hero = useRef(null),
     frame = useRef(null),
@@ -387,6 +435,7 @@ export default function HeroIntro({ children }) {
       </div>
       <div className="shade" aria-hidden="true" />
       {children}
+      <WinterCloud />
       <div className="copy">
         <h1 id="welcome-title">
           Домой хочется
@@ -426,10 +475,6 @@ export default function HeroIntro({ children }) {
       <footer>
         <TimeRail scene={scene} select={select} playing={playing} />
         <div className="tools">
-          <span className="river-winter">
-            <Snowflake />
-            Строим зимой
-          </span>
           {canReplay && (
             <button
               type="button"
