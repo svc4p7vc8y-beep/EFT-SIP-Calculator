@@ -1086,9 +1086,9 @@ function foundationSection(project, index, inputs) {
   return {
     foundation,
     lines: compact([
-      blocks ? makeLine(index, 'foundation', 'Блок фундаментный бетонный', count, {
+      blocks ? makeLine(index, 'foundation', 'Блок фундаментный бетонный', foundation.totalBlocks, {
         key: block.key, catalogId: block.catalogId, exactQuantity: true,
-        name: `Блок фундаментный бетонный ${block.size} · ${block.installation}`,
+        name: `Блок фундаментный бетонный ${block.size} · ${block.installation}${block.rows > 1 ? ` · по ${block.rows} шт. на опору` : ""}`,
       }) : concretePiles ? makeLine(index, 'foundation', 'Свая железобетонная забивная (С30.15)', count, {
         key: 'concrete-piles', catalogId: 'MAT-JB-C30-15', exactQuantity: true,
         name: 'Свая железобетонная забивная (С30.15) · с оголовком и установкой',

@@ -25,6 +25,7 @@ export function buildingModel(project,report){
  for(const item of [...scene.panels,...scene.previews])push(item,panelMesh(item),item.preview);
  for(const item of scene.panels.filter(p=>p.referenceOnly&&p.layer==='platformRoof'))issues.push({code:'BUILDING_REFERENCE',message:`${item.id}: кровля площадки показана справочно; реальные слои/толщины и рабочий узел не назначены`,path:'Терраса / Кровля: проектная конструкция'});
  const foundation=scene.foundation;
+ if(foundation.some(p=>p.blockHeightConflict))issues.push({code:'FOUNDATION_GEOMETRY',message:'Ручные отметки опоры расходятся с высотой стопки блоков. Проверьте отметки верха и низа перед выпуском чертежей.',path:'Документация: размеры опор основания'});
  if(project.services.foundation&&!foundation.length)issues.push({code:'FOUNDATION_GEOMETRY',message:'Основание включено, но расположенные опоры отсутствуют: задайте свайное поле/блоки или явно выберите готовое основание',path:'Сваи: расположение опор'});
  if(foundation.some(p=>!p.known))issues.push({code:'FOUNDATION_GEOMETRY',message:'Опоры основания показаны осями: задайте сечение/диаметр и отметки верха и низа для рабочего фасада/разреза',path:'Документация: размеры опор основания'});
  const beamInstances=new Map();

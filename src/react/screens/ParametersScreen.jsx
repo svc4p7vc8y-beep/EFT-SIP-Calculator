@@ -400,7 +400,7 @@ export default function PlanParameters({ estimatePreview, suppliedCalculation = 
       note: project.services.foundation
         ? project.settings.piles.pileType === 'slab'
           ? `${formatNumber(calculation.foundation.slab?.areaM2 || 0)} м² · ${formatNumber(calculation.foundation.slab?.concreteOrderM3 || 0, 3)} м³ бетона`
-          : `${calculation.foundation.totalPiles} ${concreteBlocks ? 'бл.' : 'свай'} · ${calculation.foundation.boardCount} досок`
+          : `${calculation.foundation.totalBlocks ?? calculation.foundation.totalPiles} ${concreteBlocks ? 'бл.' : 'свай'} · ${calculation.foundation.boardCount} досок`
         : concreteBaseAvailable ? "Готовое основание" : "отключено",
     },
     {
@@ -738,7 +738,7 @@ export default function PlanParameters({ estimatePreview, suppliedCalculation = 
               <p className="inspector-note">Комплект включает сваю, монтаж, оголовок и пескобетон. Разбивка осей фундамента остаётся отдельной позицией по числу свай.</p>
             </> : null}
             {project.settings.piles.pileType === 'concreteBlock' ? <div className="parameter-subgroup"><strong>Фундаментный блок</strong>
-              <BlockInstallation project={project} calculation={calculation} onChange={value => write('settings.piles.blockInstallation', value)} />
+              <BlockInstallation project={project} calculation={calculation} onRowsChange={value => write('settings.piles.blocksPerSupport', value)} onChange={value => write('settings.piles.blockInstallation', value)} />
               {fields([
               { path: 'settings.piles.blockDimensions.widthMm', label: 'Ширина блока', suffix: 'мм', min: 1, step: 1 },
               { path: 'settings.piles.blockDimensions.lengthMm', label: 'Длина блока', suffix: 'мм', min: 1, step: 1 },
@@ -798,7 +798,7 @@ export default function PlanParameters({ estimatePreview, suppliedCalculation = 
             <div className="parameter-readouts">
               <div className="readout">
                 <span>{concreteBlocks ? 'Блоки' : 'Сваи'}</span>
-                <strong>{calculation.foundation.totalPiles} шт</strong>
+                <strong>{calculation.foundation.totalBlocks ?? calculation.foundation.totalPiles} шт</strong>
               </div>
               <div className="readout">
                 <span>Обвязка</span>

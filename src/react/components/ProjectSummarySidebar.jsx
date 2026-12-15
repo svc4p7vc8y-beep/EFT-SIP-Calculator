@@ -324,7 +324,7 @@ export default function ProjectSummarySidebar({
         <div className="summary-grid">
           <SummaryValue
             label={project.settings.piles?.pileType === 'concreteBlock' ? 'Всего блоков' : 'Всего свай'}
-            value={`${foundation.totalPiles} шт`}
+            value={`${foundation.totalBlocks ?? foundation.totalPiles} шт`}
           />
           <SummaryValue
             label="Обвязка"

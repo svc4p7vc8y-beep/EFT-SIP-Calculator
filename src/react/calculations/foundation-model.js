@@ -1,3 +1,4 @@
+import { foundationBlock } from './foundation-block.js';
 import {foundationAxisContour,clipAxisCandidate} from './foundation-reference.js';
 import { terraceAttachmentSide } from '../../calculations/terrace-model.js';
 import { boundsOf, houseContourPoints, lineEndpoints, pointInPolygon, unifiedWallSegments } from '../planner/geometry.js';
@@ -311,6 +312,7 @@ export function calculateFoundation(plan, settings = {}) {
     platformBindingLines:platformLines,
     bindingIssues:blocks?points.filter(p=>p.source!=='platform'&&!bindingLines.some(l=>Math.hypot(p.x-l.x1,p.y-l.y1)<.015||Math.hypot(p.x-l.x2,p.y-l.y2)<.015)).map(p=>`Блок (${p.x}; ${p.y}) не связан с обвязкой: задайте проектную линию или выровняйте опоры.`):[],
     totalPiles: points.length,
+    ...(blocks ? { totalBlocks: foundationBlock(settings, points.length).quantity } : {}),
     housePiles,
     platformPiles,
     sharedPiles,

@@ -1,3 +1,5 @@
+import { calculateProductionCutting } from '../src/react/calculations/production-cutting.js';
+import { buildingModel } from '../src/react/calculations/building-model.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -53,4 +55,48 @@ test('old projects keep custom block sizes and prices while missing dimensions r
   assert.equal(block(calculateProject(saved)).price,410);
   saved.settings.piles.pileType = 'screw';
   assert.equal(block(calculateProject(saved)),undefined);
+});
+
+test('multiple block rows keep axes and binding, scale delivery and both prices, and stack under the binding', () => {
+  const p = fixture();
+  const first = calculateProject(p);
+  p.settings.piles.blocksPerSupport = 2;
+  const saved = migrateProject(JSON.parse(JSON.stringify(p)));
+  const c = calculateProject(saved);
+  assert.equal(c.foundation.totalPiles, 4);
+  assert.deepEqual(c.foundation.points, first.foundation.points);
+  assert.deepEqual(c.foundation.bindingLines, first.foundation.bindingLines);
+  assert.equal(c.foundation.totalBlocks, 8);
+  assert.equal(block(c).qty * block(c).price, 12000);
+  const r = calculateProductionCutting(saved,c);
+  assert.equal(r.assembly.piles.length, 4);
+  const m = buildingModel(saved,r);
+  assert.equal(new Set(m.foundation.map(b=>b.id)).size, 8);
+  assert.equal(m.foundation[0].thickness, 200);
+  assert.equal(m.foundation[0].placement.origin[2]-m.foundation[1].placement.origin[2],200);
+  assert.match(JSON.stringify(buildEstimateParameters(saved,c)), /по 2\sшт\. в высоту · 400\sмм/);
+  saved.settings.piles.blockInstallation = false;
+  const supply = calculateProject(saved);
+  assert.equal(block(supply).qty * block(supply).price, 2592);
+  const rows = calculateDeliveryVolume(saved,supply).categories.flatMap(g => g.rows);
+  assert.equal(rows.find(row => row.id === block(supply).id).volume, 0.128);
+  saved.documentation.building.foundation = {topMm:-300,bottomMm:-800};
+  const override = buildingModel(saved,r);
+  assert.equal(override.foundation[0].thickness,500);
+  assert.ok(override.issues.some(i=>i.message.includes('высотой стопки')));
+});
+
+test('shared terrace supports count once per level and other support types ignore block rows', () => {
+  const p = createDefaultProject();
+  delete p.settings.piles.blocksPerSupport;
+  assert.equal(migrateProject(p).settings.piles.blocksPerSupport,1);
+  p.settings.piles.pileType='concreteBlock';
+  p.settings.piles.blocksPerSupport=3;
+  const c=calculateProject(p), f=c.foundation;
+  assert.ok(f.sharedPiles > 0);
+  assert.equal(block(c).qty,(f.housePiles+f.platformPiles-f.sharedPiles)*3);
+  p.settings.piles.pileType='screw';
+  const screw=calculateProject(p);
+  assert.equal(screw.foundation.totalBlocks,undefined);
+  assert.equal(block(screw),undefined);
 });

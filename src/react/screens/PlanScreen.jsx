@@ -7069,7 +7069,7 @@ export default function PlanScreen({ openSections, onNavigate, planCommand, onPl
           label="Наружные стены"
           value={`${formatNumber(metrics.exteriorWallNetArea)} м²`}
         />
-        <Stat label="Сваи · основание дома" value={`${foundation.totalPiles} шт`} />
+        <Stat label={foundation.totalBlocks != null ? "Блоки · основание дома" : "Сваи · основание дома"} value={`${foundation.totalBlocks ?? foundation.totalPiles} шт`} />
         <Stat
           label="Обвязка · основание дома"
           value={`${formatNumber(foundation.bindingLength)} м · ${foundation.boardCount} досок × 6 м`}

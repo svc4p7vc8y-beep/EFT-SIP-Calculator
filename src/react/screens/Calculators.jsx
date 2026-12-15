@@ -1236,20 +1236,20 @@ export default function Calculators({ type, onNavigate }) {
           </Panel> : null}
           {project.services.foundation ? <div className="stats-row">
             <Stat
-              label="Сваи дома"
+              label="Опоры дома"
               value={`${calculation.foundation.housePiles} шт`}
             />
             <Stat
-              label="Сваи пристроек"
+              label="Опоры пристроек"
               value={`${calculation.foundation.platformPiles} шт`}
             />
             <Stat
-              label="Общие сваи"
+              label="Общие опоры"
               value={`${calculation.foundation.sharedPiles} шт`}
               tone="accent"
             />
             <Stat
-              label="Всего уникальных"
+              label="Всего опор"
               value={`${calculation.foundation.totalPiles} шт`}
             />
             <Stat
@@ -1274,7 +1274,7 @@ export default function Calculators({ type, onNavigate }) {
                 <p className="inspector-note">{screwPileKit(project.settings.piles.screwPileVariant)?.label || 'Старая схема'}: комплект включает сваю, установку, оголовок и пескобетон. Разбивка осей фундамента считается отдельно по количеству свай.</p>
               </>:null}
               {project.settings.piles.pileType === 'concreteBlock' && <div className="parameter-subgroup">
-                <BlockInstallation project={project} calculation={calculation} onChange={value => setSetting('piles', 'blockInstallation', value)} />
+                <BlockInstallation project={project} calculation={calculation} onRowsChange={value => setSetting('piles', 'blocksPerSupport', value)} onChange={value => setSetting('piles', 'blockInstallation', value)} />
                 {[['widthMm','Ширина блока'],['lengthMm','Длина блока'],['heightMm','Высота блока']].map(([key,label]) =>
                   <NumberField key={key} label={label} suffix="мм" step={1} value={project.settings.piles.blockDimensions[key]} min={1} max={10000}
                     onChange={value => setSetting('piles','blockDimensions',{...project.settings.piles.blockDimensions,[key]:value})}/>)}

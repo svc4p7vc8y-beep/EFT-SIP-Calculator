@@ -22,13 +22,13 @@ const coverage = lines => join(
 );
 
 function foundationRows(foundation, find, piles) {
-  const block = foundationBlock(piles);
+  const block = foundationBlock(piles, foundation.totalPiles);
   const screw = find('piles'), concrete = find('concrete-piles'), blocks = find(block.key);
   const pile = screw || concrete || blocks;
   const rows = [];
   if (pile) {
     const dimensions = pile.catalogName?.match(/\d+\s*мм\s+\d+(?:[,.]\d+)?\s*м|\d+\s*[хx×]\s*\d+(?:\s*[хx×]\s*\d+)?\s*мм/i);
-    rows.push([screw ? 'Винтовые сваи' : concrete ? 'ЖБ сваи' : 'Блоки', join(pile.qty + ' шт.', blocks ? block.size : dimensions?.[0], blocks && block.installation)]);
+    rows.push([screw ? 'Винтовые сваи' : concrete ? 'ЖБ сваи' : 'Блоки', join(pile.qty + ' шт.', blocks ? block.size : dimensions?.[0], blocks && block.installation, blocks && block.layout)]);
   }
   if (find('slab-concrete')) rows.push(['Плита', join('В25', foundation.slab?.settings?.thicknessMm && foundation.slab.settings.thicknessMm + ' мм', area(foundation.slab?.areaM2))]);
   if (find('concrete-base-beam')) rows.push(['По готовому бетону', 'Брус 100×150 мм']);
