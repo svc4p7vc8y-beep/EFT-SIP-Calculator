@@ -77,10 +77,11 @@ export async function downloadEstimatePdf(source, filename, { save = true } = {}
     y = margin;
     imagePage = false;
   };
-  const render = async node => {
+  const render = async (node, prepare) => {
     sheet.replaceChildren(node);
     // ForeignObject snapshots need explicit SVG paint to keep floor plans white.
     inlineEstimateSvgPaint(sheet);
+    prepare?.(sheet);
     return toCanvas(sheet, { pixelRatio: 1.5, backgroundColor: '#fff', cacheBust: true, skipFonts: true });
   };
   const addCanvas = canvas => {
@@ -176,7 +177,10 @@ export async function downloadEstimatePdf(source, filename, { save = true } = {}
     imagePage = true;
   };
   try {
-    for (const child of source.children) {
+    if(source.querySelector(':scope > .print-title .print-title-project') && source.querySelector(':scope > .commercial-scope')){
+      const {writeEstimateDocument}=await import('./estimate-document-pdf.js');
+      await writeEstimateDocument(pdf,source,render);
+    }else for (const child of source.children) {
       if (child.classList.contains('no-print') || child.classList.contains('estimate-source-ledger')) continue;
       if (child.classList.contains('estimate-images') && child.querySelector('.is-full-page')) {
         let regular = [];

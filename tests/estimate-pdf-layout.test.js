@@ -1,0 +1,67 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { jsPDF } from 'jspdf';
+import { writeEstimateDocument } from '../src/react/export/estimate-document-pdf.js';
+
+const font = suffix => 'data:font/ttf;base64,' + readFileSync(
+  new URL('../node_modules/dejavu-fonts-ttf/ttf/DejaVuSans'+suffix+'.ttf',import.meta.url)
+).toString('base64');
+const fonts = { regular: font(''), bold: font('-Bold') };
+const header = ['Номенклатура','Вид','Ед.','Кол-во','Цена','Сумма'];
+const row = values => ({querySelectorAll:()=>values.map(value=>({
+  cloneNode:()=>({textContent:value,querySelectorAll:()=>[]})
+}))});
+async function print(names){
+  const pdf = new jsPDF({unit:'mm',format:'a4'});
+  const calls = [];
+  const text = pdf.text.bind(pdf);
+  pdf.text = (s,x,y,opt)=>{
+    const w=pdf.getTextWidth(s);
+    const start=opt.align==='right'?x-w:x;
+    assert.ok(start>=10 && start+w<=200 && y<292, 'Content outside margins '+s);
+    calls.push({s,x:start,y,page:pdf.getCurrentPageInfo().pageNumber});
+    return text(s,x,y,opt);
+  };
+  const fields = {
+    h2:{textContent:'СИП-конструкции'},
+    'thead tr':row(header),
+    'tfoot td:first-child':{textContent:'Итого раздела'},
+    'tfoot td:last-child':{textContent:'12 000 ₽'}
+  };
+  const section = {
+    querySelector:sel=>fields[sel],
+    querySelectorAll:()=>names.map(n=>row([n,'Материал','компл.','2','5 100 ₽','10 200 ₽']))
+  };
+  const source = {querySelector:()=>null,children:[{
+    matches:sel=>sel==='.estimate-client-pages',querySelectorAll:()=>[section]
+  }]};
+  await writeEstimateDocument(pdf,source,null,fonts);
+  assert.ok(pdf.output('arraybuffer').byteLength>1000);
+  const count = label=>calls.filter(c=>c.s===label).length;
+  assert.equal(count(header[0]),pdf.getNumberOfPages());
+  for(const label of ['Материал','компл.','5 100 ₽','10 200 ₽'])assert.equal(count(label),names.length);
+  assert.equal(count('Итого раздела'),1);
+  const details=calls.filter(c=>c.x===12&&c.y<281&&c.s!==header[0]&&!c.s.startsWith('СИП-конструкции')&&c.s!=='Итого раздела');
+  const compact=s=>s.replace(/\s+/g,'');
+  assert.equal(compact(details.map(c=>c.s).join('')),compact(names.join('')));
+  for(let i=1;i<details.length;i++){
+    if(details[i].page===details[i-1].page)assert.ok(details[i].y-details[i-1].y>4);
+  }
+  return details;
+}
+
+test('A4 estimate keeps Cyrillic item names, prices, units and section totals across pages',async()=>{
+  const names=Array.from({length:85},(_,i)=>'Позиция №'+i+' — комплект крепежа и сопутствующих материалов 145×45 мм');
+  const printed=await print(names);
+  assert.ok(printed.at(-1).page>2);
+  for(const page of new Set(printed.map(c=>c.page))){
+    assert.match(printed.find(c=>c.page===page).s,/^Позиция/);
+  }
+});
+
+test('Even a multi-page unspaced item breaks between complete lines',async()=>{
+  const printed=await print(['Щ'.repeat(4200)]);
+  assert.equal(printed[0].page,1);
+  assert.ok(printed.at(-1).page>2);
+});

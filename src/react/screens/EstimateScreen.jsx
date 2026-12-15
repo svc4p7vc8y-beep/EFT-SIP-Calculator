@@ -1,3 +1,4 @@
+import '../styles/estimate-paper.css';
 import ClientProposalButton from '../components/ClientProposalButton.jsx';
 import { buildEstimateParameters } from '../calculations/estimate-parameters.js';
 import EstimateProjectFacts from '../components/EstimateProjectFacts.jsx';

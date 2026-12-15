@@ -1,0 +1,35 @@
+/* Browser print / AirPrint. Keep it independent of the screen table and touch controls. */
+@media print {
+  .estimate-screen .print-sheet :is(.print-title,.commercial-scope,.proposal-overview,.estimate-section,.table-wrap,.estimate-footer) {
+    overflow: visible !important; max-height:none !important; height:auto !important;
+  }
+  .estimate-screen .print-sheet :is(.print-brand strong,.print-brand span,.commercial-scope-heading h3,.commercial-scope-item p,.commercial-scope-item small,.kind){
+    display:block;line-height:1.35;white-space:normal;height:auto;max-height:none;overflow-wrap:anywhere;
+  }
+  .estimate-screen .print-sheet .print-brand-contacts {flex-wrap:wrap;gap:2mm}
+  .estimate-screen .print-sheet .commercial-scope-grid {display:block}
+  .estimate-screen .print-sheet .commercial-scope-item {margin-bottom:3mm;padding:3mm}
+  .estimate-screen .print-sheet .estimate-section {break-inside:auto}
+  .estimate-screen .print-sheet .estimate-section h2 {break-after:avoid}
+  .estimate-screen .print-sheet .estimate-preview-table {width:100%;table-layout:fixed;font-size:9pt;border-collapse:collapse}
+  .estimate-screen .print-sheet .estimate-preview-table tr {break-inside:avoid;page-break-inside:avoid}
+  .estimate-screen .print-sheet .estimate-preview-table :is(th,td) {
+    white-space:normal;overflow:visible;overflow-wrap:anywhere;line-height:1.35;
+    height:auto;padding:1.5mm 1mm;vertical-align:top;
+  }
+  .estimate-screen .print-sheet .estimate-preview-table th:nth-child(1){width:40%}
+  .estimate-screen .print-sheet .estimate-preview-table th:nth-child(2){width:13%}
+  .estimate-screen .print-sheet .estimate-preview-table th:nth-child(3){width:9%}
+  .estimate-screen .print-sheet .estimate-preview-table th:nth-child(4){width:9%}
+  .estimate-screen .print-sheet .estimate-preview-table th:nth-child(5){width:14%}
+  .estimate-screen .print-sheet .estimate-preview-table th:nth-child(6){width:15%}
+  .estimate-screen .print-sheet .estimate-preview-table thead {display:table-header-group}
+  .estimate-screen .print-sheet .estimate-preview-table tfoot {display:table-row-group;break-before:avoid}
+  .estimate-screen .print-sheet .estimate-preview-table .kind {font-size:8.5pt;padding:0}
+  .estimate-screen .print-sheet .estimate-section .eft-unit {display:none !important}
+  .estimate-screen .print-sheet .project-summary {display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:4mm}
+  .estimate-screen .print-sheet .project-summary dl>div {display:grid;grid-template-columns:44% minmax(0,1fr);gap:1mm;padding:1mm 0;break-inside:avoid}
+  .estimate-screen .print-sheet .project-summary :is(dt,dd) {font-size:8.5pt;line-height:1.3;white-space:normal;overflow-wrap:anywhere}
+  .estimate-screen .print-sheet .estimate-preview-table th {text-transform:none}
+  .estimate-screen .print-sheet .estimate-totals .stat.accent {background:#edf5ee !important;color:#173a2b !important}
+}
