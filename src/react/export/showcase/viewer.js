@@ -93,7 +93,7 @@ function makeRenderer(canvas,model) {
         lo=Math.min(lo,q);hi=Math.max(hi,q);
         low=Math.min(low,p[j+2]);high=Math.max(high,p[j+2]);
       }
-      panel={ux,uy,lo,hi,low,high};
+      panel={ux,uy,lo,hi,low,high,uv:Array.isArray(mesh.zone)?mesh.zone:null};
     }
     mesh.offset=faces.length;
     for(let j=0;j<idx.length;j+=3) {
@@ -312,11 +312,17 @@ function makeRenderer(canvas,model) {
                 u=(ny*worldX-nx*worldY)/len;
                 v=(nx*nz*worldX+ny*nz*worldY)/len-len*worldZ;
               }
+              if(key==='osb'&&face.panel?.uv) {
+                // Match the board-local wood-chip pattern, including inclined roofs.
+                const t=face.panel.uv,dx=worldX-t[0],dy=worldY-t[1],dz=worldZ-t[2];
+                u=dx*t[3]+dy*t[4]+dz*t[5];
+                v=-(dx*t[6]+dy*t[7]+dz*t[8]);
+              }
               if(mat==='deck'){u=worldY;v=worldX}
               if(key==='timber'&&vertical&&Math.abs(nz)<.05&&mat==='wood'){u=-worldZ;v=along}
               // Prefilter high-frequency ridges more strongly at grazing angles.
               const density=texel.density/(scale*Math.sqrt(Math.max(.07,incidence)));
-              const bias=texel.metal||mat==='deck' ? .9 : 0;
+              const bias=texel.metal||mat==='deck' ? .9 : key==='osb' ? -.55 : 0;
               const lod=Math.min(texel.maps.length-1,Math.max(0,Math.round(Math.log2(density)+bias)));
               const m=texel.maps[lod];
               const tx=fract(u/texel.width)*m.width,ty=fract(v/texel.height)*m.height;
@@ -333,7 +339,7 @@ function makeRenderer(canvas,model) {
                 const sky=up>0?(day?35:26)*sheen:7*sheen;
                 r+=sky;g+=sky*1.06;b+=sky*1.19;
               }
-              if(face.panel&&(key==='osb'||key==='csp')){
+              if(face.panel&&vertical&&(key==='osb'||key==='csp')){
                 const {ux,uy,lo,hi,low,high}=face.panel,q=X*ux+Y*uy;
                 const distance=Math.min(q-lo,hi-q,Z-low,high-Z);
                 level*=1-.5*Math.max(0,1-distance/Math.max(8,1/(scale*Math.max(.14,incidence))));
@@ -706,5 +712,5 @@ all('.tabs button').forEach((button,index)=>button.onclick=()=>{
   if(innerWidth<=860)scene.scrollIntoView({block:'start'});
 });
 updateScene();
-showCollection(data.demo?2:0);
-if(data.demo)pick(0);else $('#asBuilt').click();
+showCollection(0);
+$('#asBuilt').click();

@@ -7,6 +7,11 @@ require __DIR__ . '/site-visits.php';
 
 eft_origin_headers();
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') { http_response_code(204); exit; }
+if (($_GET['action'] ?? '')==='proposal.open') {
+    require __DIR__.'/client-proposals.php';
+    eft_require_allowed_origin();
+    eft_proposal_action(eft_db(),'proposal.open',$_SERVER['REQUEST_METHOD']);
+}
 eft_start_session();
 
 $action = (string)($_GET['action'] ?? 'session');
@@ -220,6 +225,13 @@ $user = eft_user();
 if (!in_array($method, ['GET'], true)) eft_csrf();
 if (!in_array($method, ['GET'], true) && $user['role'] === 'viewer') {
     eft_json(['ok' => false, 'code' => 'forbidden', 'message' => 'Роль «Просмотр» не может изменять данные.'], 403);
+}
+
+if (in_array($action,['proposal.create','proposal.list','proposal.revoke'],true)) {
+    require __DIR__.'/client-proposals.php';
+    eft_require_allowed_origin();
+    eft_require_role(['admin','manager','estimator']);
+    eft_proposal_action($pdo,$action,$method,(int)$user['id']);
 }
 
 if ($action === 'logout' && $method === 'POST') {

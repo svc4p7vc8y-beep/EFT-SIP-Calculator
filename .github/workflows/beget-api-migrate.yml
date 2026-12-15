@@ -12,6 +12,7 @@ on:
       - 'tests/beget-receiver.py'
       - 'tests/price-catalog.integration.php'
       - 'tests/site-visits.integration.php'
+      - 'tests/client-proposals.integration.php'
 
 permissions:
   contents: read
@@ -51,6 +52,7 @@ jobs:
         run: |
           php tests/price-catalog.integration.php
           php tests/site-visits.integration.php
+          php tests/client-proposals.integration.php
       - name: Test deployment restrictions
         run: python3 tests/beget-receiver.py
       - name: Transfer api with restricted SSH key

@@ -98,7 +98,17 @@ test('Фасад по проекту учитывает отключённую �
   const snapshot = () => clientProposal(project, calculateProject(project), {prices:false}).model;
   const bare = snapshot();
   assert.deepEqual(bare.facade, []);
-  assert.ok(bare.meshes.some(m => m[4] === 'osb'));
+  const boards = bare.meshes.filter(m => m[4] === 'osb');
+  assert.ok(boards.length);
+  for (const board of boards) {
+    const axes = board[5];
+    assert.equal(axes.length, 9);
+    assert.ok(axes.every(Number.isFinite));
+    const u = axes.slice(3,6), v = axes.slice(6);
+    assert.ok(Math.abs(Math.hypot(...u) - 1) < 1e-6);
+    assert.ok(Math.abs(Math.hypot(...v) - 1) < 1e-6);
+    assert.ok(Math.abs(u.reduce((sum, value, i) => sum + value * v[i], 0)) < 1e-6);
+  }
   project.services.externalFinish = true;
   project.settings.external.cladding = 'brick';
   project.settings.print.maximumCompact = true;

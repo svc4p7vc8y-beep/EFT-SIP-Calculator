@@ -24,6 +24,7 @@
     "lucide-react": "^1.31.0",
     "pdfjs-dist": "^6.4.299",
     "polygon-clipping": "^0.15.7",
+    "qrcode-generator": "^2.0.4",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
     "three": "^0.186.1"

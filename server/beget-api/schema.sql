@@ -1,3 +1,17 @@
+CREATE TABLE IF NOT EXISTS eft_client_proposals (
+  share_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  owner_id BIGINT UNSIGNED NOT NULL,
+  project_number VARCHAR(400) NOT NULL,
+  show_prices TINYINT(1) NOT NULL,
+  created_ts BIGINT UNSIGNED NOT NULL,
+  expires_ts BIGINT UNSIGNED NOT NULL DEFAULT 0,
+  open_count BIGINT UNSIGNED NOT NULL DEFAULT 0,
+  snapshot LONGTEXT NOT NULL,
+  PRIMARY KEY (share_id),
+  KEY idx_proposals_owner (owner_id, created_ts),
+  KEY idx_proposals_expiry (expires_ts)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS eft_users (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   username VARCHAR(80) NOT NULL,
