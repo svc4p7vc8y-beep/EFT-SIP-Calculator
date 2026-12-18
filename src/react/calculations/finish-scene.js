@@ -29,7 +29,7 @@ export function finishScene(report,project,placements,{beams=[],links=[]}={}){
   if(ext && (s.exterior&&p.layer==='walls'||gable)){
    // Inherit only the parent wall's base material. Finite painted regions
    // do not extend above the wall. Keep the actual gable cuts and glazing.
-   if(gable&&ext.gableFinish==='none')continue;
+   if(gable && (!project.services.externalFinish || ext.gableFinish==='none'))continue;
    if(gable&&ext.gableFinish==='roof'){
     const face=move(p,Number(s.thickness)/2+6);
     add(s.id+':roof-end','roofCover',s.geometry,face,8,roofTexture(project.settings.roof.covering),

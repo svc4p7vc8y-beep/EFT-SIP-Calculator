@@ -1705,7 +1705,7 @@ function roofSection(project, metrics, index, inputs, footprint) {
   const mainCoverPurchaseArea = includeCovering
     ? mainCoverArea * (1 + roof.wastePercent / 100)
     : 0;
-  const gableFinish = gableFinishMode(project,inputs.links);
+  const gableFinish = gableFinishMode(project, inputs.links);
   const coveredEnds = gableFinish==='roof' ? (tieredGables ? tieredGables.exteriorArea : mainGableArea) : 0;
   const mainGablePurchaseArea = coveredEnds * (1 + roof.wastePercent / 100);
   const mainConstructionArea = includeCovering ? mainCoverArea + coveredEnds : 0;
@@ -1821,7 +1821,7 @@ function roofSection(project, metrics, index, inputs, footprint) {
       const coldGable = result.gableType === "cold" ? result.gableArea : 0;
       const warmSlope = result.mode === "warm" ? result.netArea : 0;
       const warmGable = result.gableType === "sip" ? result.gableArea : 0;
-      const constructionArea = result.netArea + result.gableArea;
+      const constructionArea = result.netArea + (gableFinish === 'roof' ? result.gableArea : 0);
       const slopeSip = calculateSipRoofCutting(warmSlope, {
         panelArea: inputs.formulas.panelArea,
         panelWidth: inputs.formulas.panelWidth,
@@ -2095,7 +2095,7 @@ function roofSection(project, metrics, index, inputs, footprint) {
           index,
           "roof",
           covering.material,
-          result.purchaseArea + result.gablePurchaseArea,
+          result.purchaseArea + (gableFinish === 'roof' ? result.gablePurchaseArea : 0),
           {
             key: `${key}-cover`,
             unit: "м²",
@@ -3615,7 +3615,6 @@ export function calculateProject(project, { nodeTypeRules = {}, stockCandidate =
   const terrace = terraceSection(project, index, inputs, roof, foundation);
   const openings = openingSection(project, index);
   const engineering = engineeringSection(project, index, inputs, metrics);
-  const finishes = finishSections(project, index, inputs, metrics);
   let ends=[], envelope;
   if(roof.gableFinish==='facade'||(project.services.externalFinish && project.settings.external.assemblyVersion!==0 && project.settings.external.trimAuto && project.settings.external.trimsEnabled && roof.mainRoofShape==='gable' && inputs.links.externalFinishFromPlan)){
     try {
@@ -3629,8 +3628,32 @@ export function calculateProject(project, { nodeTypeRules = {}, stockCandidate =
       roof.gableFinishWarning='Не удалось рассчитать отделку фронтонов. Проверьте раскрой. '+error.message;
     }
   }
+  if (roof.gableFinish === 'facade') {
+    // Tiered ends may not have an automatic wall link. Keep manual areas and exclude the inner step.
+    if (roof.tieredGables) {
+      const linked = new Map(ends.map(end => [end.id, end]));
+      ends = roof.tieredGables.zones.flatMap(zone => {
+        const id = `ФР-${zone.key}`;
+        if (zone.internal || !zone.area || project.settings.productionCutting.excludedGables?.includes(id)) return [];
+        return [linked.get(id) || { id, area: zone.area }];
+      });
+    }
+    // Shared roofs already have their exterior ends in the cutting envelope.
+    for (const { platform, result } of roof.terraceRoofs) {
+      if (result.netArea > 0 && result.gableArea > 0 && platform.roof?.mode !== 'shared') {
+        ends.push({ id: `platform-${platform.id}-gable`, area: result.gableArea });
+      }
+    }
+  }
   let exterior = calculateExterior(project, metrics, roof, inputs.external,ends);
-  if(envelope && exterior.settings.trimAuto && exterior.settings.trimsEnabled && exterior.area>0){
+  // Legacy manual totals already describe the complete facade. Only extend linked quantities.
+  if (project.settings.external.assemblyVersion === 0 && inputs.links.externalFinishFromPlan && exterior.gableArea > 0) {
+    for (const key of ['facadeArea', 'windArea', 'metalArea', 'insulationArea']) {
+      inputs.external[key] += exterior.gableArea;
+    }
+  }
+  const finishes = finishSections(project, index, inputs, metrics);
+  if(envelope && exterior.settings.assemblyVersion !== 0 && exterior.settings.trimAuto && exterior.settings.trimsEnabled && exterior.area>0){
     // Use the pre-reserve dimensions of distinct physical runs. Reapply the
     // normal pack sizes, project waste and labour rates only once.
     const {report,placements,beams,links}=envelope;

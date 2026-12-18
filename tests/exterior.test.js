@@ -12,6 +12,8 @@ function projectFor(area = 100) {
   p.services.externalFinish = true;
   p.settings.links.externalFinishFromPlan = false;
   p.settings.external.facadeArea = area;
+  // These fixtures specify an exact wall-only area, independent of the default house.
+  if (area > 0) p.settings.external.gableFinishMode = 'none';
   p.settings.external.reserve = 10;
   return p;
 }

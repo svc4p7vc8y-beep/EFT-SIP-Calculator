@@ -77,10 +77,13 @@ export function exteriorGeometry(project, metrics, roof = {}) {
 }
 // The roof and facade share one owner for the external gable skin.
 export function gableFinishMode(project, links) {
-  const s=project.settings.external;
-  if (!project.services.externalFinish || s.assemblyVersion===0 || project.settings.roof.shape!=='gable') return 'roof';
-  if (['facade','none','roof'].includes(s.gableFinishMode)) return s.gableFinishMode;
-  return s.layoutMode==='walls'||links.externalFinishFromPlan?'facade':'roof';
+  const { gableFinishMode: mode, layoutMode, facadeArea } = project.settings.external;
+  if (!project.services.externalFinish || mode === 'none') return 'none';
+  // Zero manual area also allows an estimate for soffits or lighting alone.
+  if (mode !== 'roof' && mode !== 'facade' && layoutMode !== 'walls' &&
+      !links.externalFinishFromPlan && !n(facadeArea)) return 'none';
+  // Roofing is an explicit cladding choice, never a fallback for disabled walls.
+  return mode === 'roof' ? 'roof' : 'facade';
 }
 
 export function calculateExterior(project, metrics, roof = {}, linked = {}, ends = [], measured = {}) {

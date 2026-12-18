@@ -71,6 +71,58 @@ test('gable cladding uses the net cutting surfaces once and has an explicit off 
  assert.ok(qty(roof.c,'roof:cover')>qty(c,'roof:cover'));
  assert.equal(qty(roof.c,'external:metal'),qty(off.c,'external:metal'));
 });
+test('disabled exterior suppresses every saved gable finish without removing the structural ends',()=>{
+ const p=cabin();
+ p.settings.roof.gableType='sip';
+ const base=draw(p);
+ assert.ok(base.items.some(i=>i.id.startsWith('finish:ФР-')&&i.layer==='facadeFinish'));
+ assert.ok(qty(base.c,'roof:gable-sip-panel')>0);
+ p.services.externalFinish=false;
+ for(const mode of ['auto','facade','roof','none']){
+  p.settings.external.gableFinishMode=mode;
+  const saved=migrateProject(JSON.parse(JSON.stringify(p)));
+  const {c,items}=draw(saved);
+  assert.equal(saved.settings.external.gableFinishMode,mode);
+  assert.equal(c.roof.gableFinish,'none');
+  assert.equal(c.exterior.gableArea,0);
+  assert.ok(!items.some(i=>i.id.startsWith('finish:ФР-')));
+  assert.ok(!c.lines.some(l=>l.section==='external'));
+  for(const id of ['roof:cover','roof:cover-work','roof:roof-screws','roof:membrane','roof:gable-sip-panel']){
+   assert.equal(qty(c,id),qty(base.c,id),mode+' '+id);
+  }
+ }
+});
+test('auto gable cladding follows the facade even with manual wall area',()=>{
+ const p=cabin();
+ p.settings.links.externalFinishFromPlan=false;
+ p.settings.external.facadeArea=12;
+ const {c,items}=draw(p);
+ assert.equal(c.roof.gableFinish,'facade');
+ assert.ok(c.exterior.gableArea>0);
+ assert.equal(c.exterior.area,12+c.exterior.gableArea);
+ assert.ok(!items.some(i=>i.id.includes(':roof-end')));
+ p.settings.external.assemblyVersion=0;
+ assert.equal(qty(calculateProject(p),'external:facade-work'),12);
+ p.settings.links.externalFinishFromPlan=true;
+ const legacy=calculateProject(p);
+ assert.equal(legacy.inputs.external.facadeArea,legacy.exterior.area);
+});
+test('separate terrace gable and only exterior tiered ends join the facade once',()=>{
+ const p=cabin();
+ p.settings.roof.shape='tiered';
+ p.services.terrace=true;
+ p.plan.platforms=[{id:'T',kind:'terrace',x:1,y:3,w:4,h:2,roof:{mode:'cold',shape:'gable'}}];
+ const c=calculateProject(p),t=c.roof.terraceRoofs[0].result;
+ assert.ok(t.gableArea>0 && c.roof.tieredGables.internalArea>0);
+ assert.ok(Math.abs(c.exterior.gableArea-c.roof.tieredGables.exteriorArea-t.gableArea)<.001);
+ p.services.externalFinish=false;
+ const off=calculateProject(p);
+ assert.equal(off.exterior.gableArea,0);
+ for(const result of [c,off]){
+  assert.equal(qty(result,'roof:platform-T-cover'),t.purchaseArea);
+  assert.equal(qty(result,'roof:platform-T-cover-work'),t.netArea);
+ }
+});
 test('per-wall gable allowance follows assigned ends and exclusions',()=>{
  const p=cabin();
  Object.assign(p.settings.external,{layoutMode:'walls',wallFinishes:{'Э1-С2':{material:'metal-st15',regions:[]}}});

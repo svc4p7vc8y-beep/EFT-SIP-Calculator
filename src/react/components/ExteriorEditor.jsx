@@ -40,11 +40,13 @@ export function ExteriorEditor({ project, calculation, commit,undo,redo,canUndo,
       {s.cladding === 'combined' ? <div className="form-grid">{EXTERIOR_TYPES.map(type=><NumberField key={type.value} label={type.label} value={s.shares[type.value]} suffix="%" min={0} max={100} step={1} onChange={value=>set('shares',{...s.shares,[type.value]:value})}/>)}</div> : null}
       </>}
       {s.layoutMode==='walls'?number('reserve','Запас материалов','%',1):null}
-      {calculation.roof.gableFinish && calculation.roof.mainRoofShape==='gable' && <>
-        <SelectField label="Отделка фронтонов" value={s.gableFinishMode}
-          options={[{value:'auto',label:'Авто · по стенам или кровле'},{value:'facade',label:'Как у фасада'},{value:'roof',label:'Как у кровли'},{value:'none',label:'Без отделки'}]}
+      {calculation.roof.gableFinish && (calculation.roof.mainRoofShape==='gable' || calculation.roof.gableArea>0) && <>
+        <SelectField label="Отделка фронтонов" value={s.gableFinishMode} disabled={!project.services.externalFinish}
+          options={[{value:'auto',label:'Авто · по стенам'},{value:'facade',label:'Как у фасада'},{value:'roof',label:'Как у кровли'},{value:'none',label:'Без отделки'}]}
           onChange={value=>set('gableFinishMode',value)}/>
-        <p className="exterior-note">{calculation.roof.gableFinish==='facade'
+        <p className="exterior-note">{!project.services.externalFinish
+          ? 'Чтобы облицевать фронтоны, включите наружную отделку.'
+          :calculation.roof.gableFinish==='facade'
           ? 'По контуру раскроя без проёмов. Стены '+result.wallArea.toFixed(2)+' м² + фронтоны '+result.gableArea.toFixed(2)+' м². В кровле эта отделка не дублируется.'
           :calculation.roof.gableFinish==='roof'?'Покрытие фронтонов учитывается вместе с покрытием кровли.':'Облицовка исключена. Конструкция фронтонов сохранена.'}</p>
       </>}

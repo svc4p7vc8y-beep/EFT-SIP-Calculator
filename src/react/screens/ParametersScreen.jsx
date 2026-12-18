@@ -1331,6 +1331,9 @@ export default function PlanParameters({ openStudio, studioFloor = 1, estimatePr
             )}
             {(project.settings.roof.shape === "gable" || (project.settings.roof.shape === "flat" && project.settings.roof.flatSlopeMode === "structural")) && (
               <ParameterGroup title="Фронтоны и торцы" icon={HousePlus}>
+                {project.settings.roof.shape === 'gable' && <p className="inspector-note">
+                  Здесь выбирается конструкция фронтонов. Облицовка настраивается в разделе «Внешняя отделка».
+                </p>}
                 {fields([
                   {
                     path: "settings.roof.gableType",
