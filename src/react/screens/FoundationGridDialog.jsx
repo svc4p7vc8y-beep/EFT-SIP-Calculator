@@ -6,6 +6,7 @@ import {fieldDraft,fieldGrid,foundationProposal,diagnoseField,editSingleSupport,
 import {bindingPackageWidthMm} from '../calculations/foundation-reference.js';
 import {calculateFoundation,connectedBinding} from '../calculations/foundation-model.js';
 import './foundation-grid.css';
+import FoundationDistribution from './FoundationDistribution.jsx';
 import PileDimensions from './PileDimensions.jsx';
 import {pointId,changeDistance} from '../planner/foundation-distances.js';
 
@@ -186,10 +187,11 @@ function Diagram({plan,foundation,checks,grid,highlight,settings,onTap,selected,
  </>;
 }
 
-export default function FoundationGridDialog({project,kind,onApply,onClose,onClear,onSelect}){
+export default function FoundationGridDialog({project,kind,onApply,onClose,onClear,onSelect,initialPair}){
  const ref=useRef(null), {plan,settings:{piles}}=project;
  const [mode,setMode]=useState(kind==='binding'?'binding':'field'),[draft,set]=useState(()=>fieldDraft(project));
  const [editing,setEditing]=useState(false);
+ const [distribution,distribute]=useState(initialPair?{initial:initialPair}:null);
  const [keep,setKeep]=useState(true),[existing,setExisting]=useState(false);
  const [manual,edit]=useState(()=>customGrid(project)),[target,setTarget]=useState(kind);
  const [rowId,select]=useState('');
@@ -240,13 +242,15 @@ export default function FoundationGridDialog({project,kind,onApply,onClose,onCle
  const longRuns=mode==='binding' ? f.bindingLines.filter(l=>l.auto&&l.id?.startsWith('binding-centres-')&&
    Math.hypot(l.x2-l.x1,l.y2-l.y1)>(l.x1===l.x2?draft.autoRowSpacing:draft.spacing)+.001) : [];
  return <dialog className="foundation-workbench" ref={ref} onCancel={onClose} onKeyDown={e=>e.stopPropagation()} aria-label="Сваи и обвязка">
-  <header><h2>Сваи и обвязка</h2><button onClick={onClose} aria-label="Закрыть без изменений"><X/></button></header>
-  {editing?<SupportEditor base={shown} onBack={()=>setEditing(false)} onApply={onApply}/>:<>
+  <header><h2>{distribution?'Равный шаг':'Сваи и обвязка'}</h2><button onClick={onClose} aria-label="Закрыть без изменений"><X/></button></header>
+  {distribution?<FoundationDistribution base={distribution.base||current} project={project} initial={distribution.initial}
+    onApply={onApply} onBack={()=>initialPair?onClose():distribute(null)}/>:editing?<SupportEditor base={shown} onBack={()=>setEditing(false)} onApply={onApply}/>:<>
   <nav>{modes.map(([id,title,Icon])=><button key={id} aria-pressed={id===mode} onClick={()=>changeMode(id)}><Icon/>{title}</button>)}</nav>
   <div className="fw-body">
    <section className="fw-diagram">
     {mode!=='rows'&&<div className="fw-segments">{['Сейчас','После применения'].map((s,i)=><button key={s} aria-pressed={existing===!i} disabled={i===1&&!!proposal.error} onClick={()=>setExisting(!i)}>{s}</button>)}</div>}
     <Diagram {...shown} highlight={rows.find(r=>r.id===rowId)}/>
+    {piles.pileType!=='slab'&&<button className="fw-edit-points" onClick={()=>distribute({base:shown,initial:mode==='rows'&&rowId&&target==='piles'?[{type:'pileRow',id:rowId}]:[]})}>Равный шаг между сваями или рядами</button>}
     {piles.pileType!=='slab'&&mode!=='rows'&&!proposal.error&&<button className="fw-edit-points" onClick={()=>setEditing(true)}><Settings2/>{blocks?'Расставить блоки на схеме':'Расставить сваи на схеме'}</button>}
     <div className="fw-totals" aria-live="polite">{[[blocks?'Опоры / блоки':'Опоры',blocks?f.totalPiles+' / '+f.totalBlocks:f.totalPiles],['Обвязка',fmt(f.bindingLength)+' м'],[f.bindingType==='timber'?'Брус 6 м':'Доска 6 м',f.boardCount+' шт.'],['Закупка',fmt(f.boardVolume,3)+' м³']].map(([label,value])=><div key={label}><small>{label}</small><strong>{value}</strong></div>)}</div>
     {longRuns.length>0&&<p className="fw-alert">Длиннее заданного шага — {longRuns.length}. Самый длинный пролёт {fmt(Math.max(...longRuns.map(l=>Math.hypot(l.x2-l.x1,l.y2-l.y1))))} м. Проверьте расположение опор.</p>}
