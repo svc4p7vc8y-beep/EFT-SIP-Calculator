@@ -12,6 +12,8 @@ import {repeatedWindowOpening,addRepeatedWindow} from '../state/repeat-window.js
 import PlatformBuildControls from './PlatformBuildControls.jsx';
 import {addPlanOpening} from '../state/add-plan-opening.js';
 import {PLAN_VIEW,adaptivePlanView,svgPan,beginPlanPinch,movePlanPinch} from '../planner/mobile-viewport.js';
+import PileDimensions from './PileDimensions.jsx';
+import {changeDistance,selectedSupport} from '../planner/foundation-distances.js';
 import {fieldAxis,foundationGrid,moveFoundationRow,moveFoundationPile} from '../planner/foundation-editing.js';
 import {addRailing,railingSelection,removeRailing,moveRailing,addStairRailing} from '../planner/railing-editing.js';
 import {projectRailingLayouts} from '../calculations/platform-railings.js';
@@ -320,7 +322,7 @@ function previewPlan(source, gesture) {
   if(gesture.kind==='platformStairs'){const item=plan.platforms.find(p=>p.id===gesture.id);if(item){const s=platformStairPlacement(item), old=s.offset, result=movePlatformStairs(item,{x:s.x+dx,y:s.y+dy},[],0);item.stairOffset=result.offset;for(const run of item.railings||[])if(run.stairAttached)for(const key of ['a','b'])run[key][s.vertical?1:0]+=result.offset-old;}return plan;}
   if(gesture.type==='railing')return moveRailing(plan,gesture.id,dx,dy,gesture.kind==='railingEndpoint'?gesture.index:undefined,end);
   if(gesture.kind==='freePile'){const [x,y]=gesture.id.split(':').map(Number);moveFoundationPile(plan,{x,y},end,gesture.pileSettings);return plan;}
-  if(['pileRow','bindingLine'].includes(gesture.type)&&gesture.kind==='move')return moveFoundationRow(plan,gesture.id,dx,dy,gesture.type==='pileRow'?'pileRows':'bindingLines');
+  if(['pileRow','bindingLine'].includes(gesture.type)&&gesture.kind==='move')return moveFoundationRow(plan,gesture.id,dx,dy,gesture.type==='pileRow'?'pileRows':'bindingLines',gesture.pileSettings);
   const itemFor = (key) => plan[key].find((item) => item.id === gesture.id);
   if(gesture.kind==='gapEndpoint'){
     const gap=itemFor('wallGaps');
@@ -415,7 +417,7 @@ function previewPlan(source, gesture) {
       );
   } else if (gesture.type === "pile") {
     const item = itemFor("piles");
-    Object.assign(item, snapPoint(end, axes));
+    moveFoundationPile(plan,item,end,gesture.pileSettings);
   } else if (gesture.type === "gap") {
     const item = itemFor("wallGaps");
     const segment = nearestSegment(end, allOpeningSegments(plan));
@@ -1470,6 +1472,9 @@ function PlanCanvas({
     return () => svg.removeEventListener("wheel", handleWheel);
   }, [wheelZoomEnabled, viewportZoom, plan.zoom, onViewportZoom]);
   const shownPlan = useMemo(() => previewPlan(plan, gesture), [plan, gesture]);
+  const pileSelection = gesture?.kind==='freePile'&&shownPlan.piles.some(p=>p.id==='moved-pile-'+gesture.id)
+    ? {type:'pile',id:'moved-pile-'+gesture.id} : selected;
+  const showPileDistances=activeLayer==='piles'&&visibleLayers.piles&&tool==='select'&&['pile','derivedPile','pileRow'].includes(pileSelection?.type);
   const shownIssues = useMemo(() => planIssues(shownPlan), [shownPlan]);
   const warningScale=view.width/(svgRef.current?.getBoundingClientRect().width||view.width);
   const openingConflicts = shownIssues.filter(issue => issue.type === 'opening-overlap');
@@ -1552,6 +1557,19 @@ function PlanCanvas({
   const resolvePlanPoint = (event) => {
     const raw = rawPlanPoint(event);
     const current = gestureRef.current;
+    if(current?.pilePointer){
+      const {origin,start,points}=current.pilePointer;
+      const tolerance=(event.pointerType==='touch'?6:4)*warningScale/layout.scale;
+      const result={};
+      for(const axis of ['x','y']){
+        const delta=raw[axis]-start[axis];
+        const value=origin[axis]+delta;
+        const nearest=points.reduce((best,p)=>Math.abs(p[axis]-value)<Math.abs(best-value)?p[axis]:best,Infinity);
+        result[axis]=roundCoord(!event.altKey&&Math.abs(delta)<tolerance?origin[axis]:
+          !event.altKey&&Math.abs(nearest-value)<tolerance?nearest:value);
+      }
+      return {point:result,snap:null};
+    }
     if(current?.kind==='platformStairs'){const platform=plan.platforms.find(p=>p.id===current.id);if(platform){const s=platformStairPlacement(platform),points=railingLayouts.filter(l=>l.platform.id===platform.id).flatMap(l=>[...(l.roofPosts||[]),...l.posts]).map(p=>({x:p.a[0]/1000,y:p.a[1]/1000}));const target={x:s.x+raw.x-current.start.x,y:s.y+raw.y-current.start.y},r=movePlatformStairs(platform,target,points,Math.min(.2,14/layout.scale));const axis=s.vertical?'y':'x',point={...raw,[axis]:current.start[axis]+r.offset-s.offset};return {point,snap:r.snapped?{kind:'point',displayPoint:{...target,[axis]:s[axis]+r.offset-s.offset}}:null};}}
     if(['roof','frame'].includes(activeLayer)&&(current?.type==='roofSupport'||['roofAxis','roofBeam','roofTruss','roofPost','frameBeam'].includes(tool))){
       const config=normalizeRoofEditor(roofEditor),excluded=[...(current?.ids||[current?.id])];
@@ -1635,8 +1653,8 @@ function PlanCanvas({
       ...value,
       pointerId: event.pointerId,
       clientStart: {x:event.clientX,y:event.clientY},
-      start: value.type==='roofSupport'?rawPlanPoint(event):toPlan(event),
-      end: value.type==='roofSupport'?rawPlanPoint(event):toPlan(event),
+      start: value.pilePointer?.origin??(value.type==='roofSupport'?rawPlanPoint(event):toPlan(event)),
+      end: value.pilePointer?.origin??(value.type==='roofSupport'?rawPlanPoint(event):toPlan(event)),
     });
   };
   const deleteObject = (type, id) =>
@@ -1719,6 +1737,12 @@ function PlanCanvas({
       selectExisting({type,id,ids});begin(event,{kind:extra.kind||'move',type,id,ids,index:extra.index});return;
     }
     if (tool !== "select") return;
+    if(activeLayer==='piles'&&['pile','derivedPile','pileRow'].includes(type)&&!extra.index&&extra.kind!=='endpoint'){
+      selectExisting({type,id});
+      const start=rawPlanPoint(event),origin=selectedSupport(plan,{type,id})||start;
+      begin(event,{kind:extra.kind||'move',type,id,pileSettings,pilePointer:{origin,start,points:foundation.points}});
+      return;
+    }
     if(type==='room'&&plan.layoutMode==='walls'){
       event.stopPropagation();selectExisting({type,id});return;
     }
@@ -1795,6 +1819,7 @@ function PlanCanvas({
     }
   };
   const pointerDownCapture = (event) => {
+    if(event.target.closest?.('.pile-dimensions,.pile-distance-dialog'))return;
     // The framing overlay owns its own selection/drag gesture. Do not leave
     // its captured touch pointers in the room editor's pinch state.
     if(event.target.closest?.('.structural-plan-layer')&&event.pointerType!=='touch')return;
@@ -2296,7 +2321,7 @@ function PlanCanvas({
     <svg
       ref={svgRef}
       style={{'--wall-depth':outerWallWidth,'--partition-depth':partitionWidth}}
-      className={`plan-svg${visibleLayers.frame?" structural-plan-active":""} tool-${tool}${middlePanEnabled ? " viewport-pan-enabled" : ""}${isViewportPanning ? " is-viewport-panning" : ""}`}
+      className={`plan-svg${activeLayer==="piles"||activeLayer==="binding"?" foundation-active":""}${visibleLayers.frame?" structural-plan-active":""} tool-${tool}${middlePanEnabled ? " viewport-pan-enabled" : ""}${isViewportPanning ? " is-viewport-panning" : ""}`}
       viewBox={`0 0 ${view.width} ${view.height}`}
       role="img"
       aria-label="Редактор плана дома"
@@ -2808,8 +2833,9 @@ function PlanCanvas({
       {visibleLayers.piles && shownPlan.showPiles !== false
         ? (shownPlan.pileRows || []).map((row) => {
             const q = line(row);
-            const selectedNow =
-              selected?.type === "pileRow" && selected.id === row.id;
+            const selectedNow = selected?.type === "pileRow" && selected.id === row.id;
+            const rowAxis=selected?.type==='pileRow'&&fieldAxis(shownPlan,row);
+            const sameAxis=rowAxis&&rowAxis===fieldAxis(shownPlan,shownPlan.pileRows.find(r=>r.id===selected.id));
             const spacing =
               Math.hypot(row.x2 - row.x1, row.y2 - row.y1) /
               Math.max(1, (row.count || 2) - 1);
@@ -2821,7 +2847,7 @@ function PlanCanvas({
                 onPointerDown={(event) => objectDown(event, "pileRow", row.id)}
               >
                 <line
-                  className={`pile-guide axis-${alignment.state} ${selectedNow ? "selected" : ""}`}
+                  className={`pile-guide axis-${alignment.state} ${selectedNow || sameAxis ? "selected" : ""}`}
                   x1={q.a.x}
                   y1={q.a.y}
                   x2={q.b.x}
@@ -2834,7 +2860,7 @@ function PlanCanvas({
                   x2={q.b.x}
                   y2={q.b.y}
                 />
-                {activeLayer==="piles" && (selectedNow || Math.hypot(q.a.x-q.b.x,q.a.y-q.b.y)>86) && <text
+                {activeLayer==="piles" && !showPileDistances && (selectedNow || Math.hypot(q.a.x-q.b.x,q.a.y-q.b.y)>86) && <text
                   className={`pile-spacing-text axis-${alignment.state}`}
                   style={{ fontSize: technicalTextSize }}
                   x={(q.a.x + q.b.x) / 2}
@@ -2995,7 +3021,7 @@ function PlanCanvas({
             );
           })
         : null}
-      {houseDefined && visibleLayers.plan && shownPlan.showDimensions !== false ? (
+      {houseDefined && !showPileDistances && visibleLayers.plan && shownPlan.showDimensions !== false ? (
         <g
           className={`outer-dimensions ${selected?.type === "outerDimensions" ? "selected" : ""}`}
           style={{ fontSize: dimensionTextSize }}
@@ -3240,11 +3266,20 @@ function PlanCanvas({
         return <circle key={`plan-issue-${i}`} cx={q.x} cy={q.y} r="10" stroke="#b91c1c" strokeWidth="3" fill="#fee2e2" fillOpacity=".5" pointerEvents="none"><title>{issue.message}</title></circle>;
       }) : null}
       {visibleLayers.plan&&floorKey===1?<RailingPlanLayer layouts={railingLayouts} p={p} selected={selected} onPointerDown={objectDown}/>:null}
-      {['piles','binding'].includes(activeLayer)?<FoundationGridLayer plan={shownPlan} p={p}/>:null}
+      {!showPileDistances&&['piles','binding'].includes(activeLayer)?<FoundationGridLayer plan={shownPlan} p={p}/>:null}
       {visibleLayers.frame&&frameProject?<Suspense fallback={null}><g pointerEvents={activeLayer==='frame'&&tool!=='frameBeam'?undefined:'none'}><StructuralPlanLayer project={frameProject} floor={floorKey} p={p} onOpen={onOpenFrame} selected={frameSelection} onSelect={onSelectFrame} onMessage={onFrameMessage}/></g></Suspense>:null}
       {visibleLayers.frame?<RoofSupportPlanLayer groups={roofSupportGroups.filter(g=>g.members.some(m=>m.editorLayer==='frame'))} selected={selected} gesture={gesture} config={roofEditor} active={activeLayer==='frame'} p={p} objectDown={objectDown} scale={layout.scale}/>:null}
       {visibleLayers.plan?(shownPlan.platforms||[]).map(platform=>(<TerraceStairs key={platform.id} interactive={activeLayer==='plan'&&tool==='select'} platform={platform} p={p} selected={selected?.id===platform.id&&selected?.part==='stairs'} onPointerDown={event=>{if(activeLayer!=='plan'||tool!=='select')return;selectExisting({type:'platform',id:platform.id,part:'stairs'});begin(event,{kind:'platformStairs',type:'platform',id:platform.id});}} />)):null}
       <g ref={setLabelLayer} className="plan-label-foreground" opacity={["piles","binding"].includes(activeLayer) ? .22 : 1} pointerEvents={["piles","binding"].includes(activeLayer)?"none":undefined} visibility={shownPlan.showLabels===false?"hidden":undefined}/>
+      {showPileDistances&&<PileDimensions plan={shownPlan} foundation={foundation} selection={pileSelection}
+        project={p} scale={warningScale} rotation={viewportRotation}
+        onChange={(measure,mm)=>{
+          const result=changeDistance(plan,pileSettings,pileSelection,measure,mm);
+          if(result.plan!==plan){
+            commitPlan(next=>Object.assign(next,result.plan));
+            setSelected(result.selection);
+          }
+        }}/>}
       </g>
       {visibleLayers.plan && openingConflicts.length ? <foreignObject className="desktop-plan-warning" x="12" y={view.height - 148} width="650" height="140">
         <div xmlns="http://www.w3.org/1999/xhtml" role="alert" className="plan-collision-warning" onPointerDown={event => event.stopPropagation()}>
@@ -3683,7 +3718,7 @@ function Inspector({ openStudio, plan, selected, commitPlan, issues, setSelected
           </strong>
         </div>
         <p className="inspector-note">Любую сваю можно перетащить отдельно в любом направлении. Ряд перемещается за линию; концы ряда — за квадратные ручки. Ручное положение сохраняется.</p>
-        <div className="form-grid">{['x','y'].map(axis=><NumberField key={axis} label={`Свая ${axis.toUpperCase()}`} value={axis==='x'?x:y} suffix="м" step={.01} onChange={value=>{const target={x,y,[axis]:value},preview=structuredClone(plan),id=moveFoundationPile(preview,{x,y},target);if(id){commitPlan(next=>{moveFoundationPile(next,{x,y},target);});setSelected({type:'pile',id});}}}/>)}</div>
+        <div className="form-grid">{['x','y'].map(axis=><NumberField key={axis} label={`Свая ${axis.toUpperCase()}`} value={axis==='x'?x:y} suffix="м" step={.01} onChange={value=>{const target={x,y,[axis]:value},preview=structuredClone(plan),id=moveFoundationPile(preview,{x,y},target,project.settings.piles);if(id){commitPlan(next=>{moveFoundationPile(next,{x,y},target,project.settings.piles);});setSelected({type:'pile',id});}}}/>)}</div>
         <button
           className="button danger-button"
           onClick={() => {
@@ -4303,7 +4338,7 @@ function Inspector({ openStudio, plan, selected, commitPlan, issues, setSelected
             }
           />
         </Field>
-        <div className="form-grid">{['x','y'].filter(axis=>!fieldAxis(plan,pileRow)||pileRow[axis+'1']===pileRow[axis+'2']).map(axis=><NumberField key={axis} label={`Положение ряда ${axis.toUpperCase()}`} value={axis==='x'?pileRow.x1:pileRow.y1} suffix="м" step={.01} onChange={value=>commitPlan(next=>moveFoundationRow(next,pileRow.id,axis==='x'?value-pileRow.x1:0,axis==='y'?value-pileRow.y1:0))}/>)}</div>
+        <div className="form-grid">{['x','y'].filter(axis=>!fieldAxis(plan,pileRow)||pileRow[axis+'1']===pileRow[axis+'2']).map(axis=><NumberField key={axis} label={`Положение ряда ${axis.toUpperCase()}`} value={axis==='x'?pileRow.x1:pileRow.y1} suffix="м" step={.01} onChange={value=>commitPlan(next=>moveFoundationRow(next,pileRow.id,axis==='x'?value-pileRow.x1:0,axis==='y'?value-pileRow.y1:0,'pileRows',project.settings.piles))}/>)}</div>
         <div className="form-grid">
           <NumberField
             label="Количество свай"
@@ -4489,9 +4524,7 @@ function Inspector({ openStudio, plan, selected, commitPlan, issues, setSelected
             value={pile.x}
             suffix="м"
             onChange={(value) =>
-              update("piles", (item) => {
-                item.x = value;
-              })
+              commitPlan(next=>moveFoundationPile(next,pile,{...pile,x:value},project.settings.piles))
             }
           />
           <NumberField
@@ -4499,9 +4532,7 @@ function Inspector({ openStudio, plan, selected, commitPlan, issues, setSelected
             value={pile.y}
             suffix="м"
             onChange={(value) =>
-              update("piles", (item) => {
-                item.y = value;
-              })
+              commitPlan(next=>moveFoundationPile(next,pile,{...pile,y:value},project.settings.piles))
             }
           />
         </div>
@@ -6186,7 +6217,8 @@ export default function PlanScreen({ openSections, onNavigate, planCommand, onPl
               y: roundCoord((next.outerDimensionOffset?.y || 0) + dy),
             };
           } else if(selected.type==='railing')moveRailing(next,selected.id,dx,dy);
-          else if(['pileRow','bindingLine'].includes(selected.type))moveFoundationRow(next,selected.id,dx,dy,selected.type==='pileRow'?'pileRows':'bindingLines');
+          else if(['pileRow','bindingLine'].includes(selected.type))moveFoundationRow(next,selected.id,dx,dy,selected.type==='pileRow'?'pileRows':'bindingLines',project.settings.piles);
+          else if(selected.type==='pile'){const item=next.piles.find(p=>p.id===selected.id);if(item)moveFoundationPile(next,item,{x:item.x+dx,y:item.y+dy},project.settings.piles);}
           else nudgePlanSelection(next, selected, dx, dy);
         });
       }

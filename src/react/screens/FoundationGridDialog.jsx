@@ -6,6 +6,8 @@ import {fieldDraft,fieldGrid,foundationProposal,diagnoseField,editSingleSupport,
 import {bindingPackageWidthMm} from '../calculations/foundation-reference.js';
 import {calculateFoundation,connectedBinding} from '../calculations/foundation-model.js';
 import './foundation-grid.css';
+import PileDimensions from './PileDimensions.jsx';
+import {pointId,changeDistance} from '../planner/foundation-distances.js';
 
 const fmt=(n,d=2)=>Number(n).toLocaleString('ru-RU',{maximumFractionDigits:d});
 const mm=n=>fmt(n*1000,0);
@@ -31,6 +33,7 @@ function customGrid(project){
 
 const mmNumber=n=>Math.round(n*1000);
 function SupportEditor({base,onApply,onBack}){
+ const [ghost,preview]=useState(null);
  const [steps,setSteps]=useState([base]), [selected,pick]=useState(null);
  const [adding,add]=useState(false),[snap,toggle]=useState(true),[message,tell]=useState('');
  const [xy,input]=useState({x:'',y:''});
@@ -54,8 +57,29 @@ function SupportEditor({base,onApply,onBack}){
    if(!adding&&!selected){tell('Сначала выберите опору или нажмите «Добавить».');return;}
    change(selected,snap?supportSnap(f,point,radius):point);
  };
+ const drag=(origin,destination,radius,done)=>{
+   if(!destination){preview(null);return;}
+   const target=snap?supportSnap(f,destination,radius):destination;
+   try{
+     const result=editSingleSupport(snapshot,origin,target);
+     const moved=result.foundation.points.find(p=>Math.hypot(p.x-target.x,p.y-target.y)<.002);
+     if(done){preview(null);setSteps([...steps,result]);choose(moved);}
+     else preview({result,moved});
+   }catch(error){if(done){preview(null);tell(error.message);}}
+ };
+ const resize=(measure,value)=>{
+   const result=changeDistance(snapshot.plan,snapshot.settings,selection,measure,value);
+   if(result.plan===snapshot.plan)return;
+   const foundation=calculateFoundation(result.plan,snapshot.settings);
+   setSteps([...steps,{...snapshot,plan:result.plan,foundation,checks:diagnoseField(foundation)}]);
+   const moved=result.plan.piles.find(p=>p.id===result.selection.id);
+   choose(foundation.points.find(p=>pointId(p)===pointId(moved)));
+ };
+ const point=ghost?.moved||selected;
+ const shown=ghost?.result||snapshot;
+ const selection=point&&(point.id?{type:'pile',id:point.id}:{type:'derivedPile',id:pointId(point)});
  const invalid=xy.x===''||xy.y==='';
- const {loose,ends}=snapshot.checks;
+ const {loose,ends}=shown.checks;
  return <>
   <nav>
    <button aria-pressed={!adding} onClick={()=>{add(false);choose(null)}}>Выбрать</button>
@@ -65,11 +89,11 @@ function SupportEditor({base,onApply,onBack}){
   </nav>
   <div className="fw-body fw-support-editor">
    <section className="fw-diagram">
-    <strong aria-live="polite">Опоры · {f.totalPiles} шт. {blocks&&' · Блоки '+f.totalBlocks+' шт.'} · Обвязка {fmt(f.bindingLength)} м</strong>
-    <Diagram {...snapshot} onTap={tap} selected={selected}/>
+    <strong aria-live="polite">Опоры · {f.totalPiles} шт. {blocks&&' · Блоки '+f.totalBlocks+' шт.'} · Обвязка {fmt(shown.foundation.bindingLength)} м</strong>
+    <Diagram {...shown} onTap={tap} selected={point} selection={selection} onDrag={adding?null:drag} onDistance={resize}/>
    </section>
    <section className="fw-options">
-    <b>{adding?'Укажите точку для новой опоры':selected?'Укажите новое место или задайте координаты':'Нажмите на опору, чтобы переместить или убрать её'}</b>
+    <b>{adding?'Укажите точку для новой опоры':selected?'Нажмите на размер в мм или перетащите опору':'Нажмите на опору, чтобы переместить или убрать её'}</b>
     {(adding||selected)&&<>
      <div className="fw-fields">{['x','y'].map(axis=><Field key={axis} label={axis.toUpperCase()+', мм'} value={xy[axis]} onChange={v=>input({...xy,[axis]:v})}/>)}</div>
      <button disabled={invalid} onClick={()=>change(selected,{x:xy.x/1000,y:xy.y/1000})}>{adding?'Поставить по координатам':'Переместить по координатам'}</button>
@@ -77,7 +101,7 @@ function SupportEditor({base,onApply,onBack}){
     <Flag value={snap} onChange={toggle}>Привязка к обвязке, узлам и серединам пролётов</Flag>
     <small>Координаты от начала плана. X растёт вправо, Y вниз. При вводе чисел привязка не применяется.</small>
     {(loose.length+ends.length)>0&&<p className="fw-alert">Вне обвязки — {loose.length}. Концов без опоры — {ends.length}. Проверьте красные отметки.</p>}
-    {!blocks&&<small>Отдельные сваи можно перемещать независимо от обвязки. Для новой обвязки после применения откройте «Обвязка» → «По центрам свай».</small>}
+    {!blocks&&<small>Автоматическая обвязка следует за опорами. Ручные линии сохраняют своё положение.</small>}
    </section>
   </div>
   {message&&<div className="fw-alert" role="alert">{message}</div>}
@@ -88,7 +112,27 @@ function SupportEditor({base,onApply,onBack}){
  </>;
 }
 
-function Diagram({plan,foundation,checks,grid,highlight,settings,onTap,selected}){
+function Diagram({plan,foundation,checks,grid,highlight,settings,onTap,selected,selection,onDrag,onDistance}){
+ const dragState=useRef(null),ignoreClick=useRef(false),svgRef=useRef(null);
+ const [scale,setScale]=useState(1);
+ useEffect(()=>{
+   if(!onTap)return;
+   const observer=new ResizeObserver(()=>{
+     const m=svgRef.current?.getScreenCTM();
+     if(m?.a)setScale(1/Math.abs(m.a));
+   });
+   observer.observe(svgRef.current);
+   return ()=>observer.disconnect();
+ },[!!onTap]);
+ const dragTo=(e,done)=>{
+   const d=dragState.current;
+   if(!d||d.id!==e.pointerId)return;
+   if(!d.moving&&Math.hypot(e.clientX-d.x,e.clientY-d.y)<5){if(done)dragState.current=null;return;}
+   d.moving=true;
+   const target={x:d.from.x+(e.clientX-d.x)/d.zoom,y:d.from.y+(e.clientY-d.y)/d.zoom};
+   onDrag(d.from,target,9/d.zoom,done);
+   if(done){ignoreClick.current=true;dragState.current=null;}
+ };
  const house=houseContourPoints(plan);
  const lines=[...foundation.bindingLines,...foundation.platformBindingLines].filter(l=>l.include!==false);
  const pts=foundation.points;
@@ -101,7 +145,22 @@ function Diagram({plan,foundation,checks,grid,highlight,settings,onTap,selected}
   stroke={l.group==='platform'?'#b36b22':'#739357'} strokeWidth={Math.max(2,Math.min(k*bindingPackageWidthMm(settings)/1000,7))}/>;
  const gap=Math.min(onTap?6:4.6,Math.max(2,50/Math.sqrt(pts.length||1)));
  return <>
- <svg viewBox={onTap?[220-box.w*k/2,148-box.h*k/2,box.w*k+80,box.h*k+80].join(' '):'0 0 520 358'} onClick={onTap?e=>{
+ <svg ref={svgRef} style={onTap?{touchAction:'none'}:undefined}
+  onPointerDown={e=>{
+   ignoreClick.current=false;
+   if(!onDrag||!e.isPrimary||e.button!==0||e.target.closest('.pile-dimensions'))return;
+   const m=e.currentTarget.getScreenCTM();
+   const loc=new DOMPoint(e.clientX,e.clientY).matrixTransform(m.inverse());
+   const dist=p=>Math.hypot(X(p.x)-loc.x,Y(p.y)-loc.y);
+   const from=pts.reduce((a,p)=>!a||dist(p)<dist(a)?p:a,null);
+   if(!from||dist(from)*m.a>14)return;
+   e.currentTarget.setPointerCapture(e.pointerId);
+   dragState.current={from,id:e.pointerId,x:e.clientX,y:e.clientY,zoom:m.a*k};
+  }}
+  onPointerMove={e=>dragTo(e,false)} onPointerUp={e=>dragTo(e,true)}
+  onPointerCancel={()=>{if(dragState.current){dragState.current=null;onDrag(null,null);}}}
+  viewBox={onTap?[195-box.w*k/2,123-box.h*k/2,box.w*k+130,box.h*k+130].join(' '):'0 0 520 358'} onClick={onTap?e=>{
+    if(ignoreClick.current){ignoreClick.current=false;return;}
     const svg=e.currentTarget,matrix=svg.getScreenCTM();
     if(!matrix)return;
     const point=new DOMPoint(e.clientX,e.clientY).matrixTransform(matrix.inverse());
@@ -117,10 +176,11 @@ function Diagram({plan,foundation,checks,grid,highlight,settings,onTap,selected}
    {pts.map((p,i)=><circle key={i} cx={X(p.x)} cy={Y(p.y)} r={gap} fill={p.source==='platform'?'#ad5b16':'#173f32'} stroke="white" strokeWidth="1"><title>{mm(p.x)} × {mm(p.y)} мм</title></circle>)}
    {[...checks.ends,...checks.loose].map((p,i)=><circle key={i} cx={X(p.x)} cy={Y(p.y)} r={gap+3} stroke="#d23d21" strokeWidth="2" fill="none"/>)}
    {selected&&<circle cx={X(selected.x)} cy={Y(selected.y)} r={gap+6} fill="none" stroke="#197ad2" strokeWidth={3}/>}
-   {ab&&<g fill="#173f32" fontSize="14" fontWeight="700" textAnchor="middle">
+   {ab&&!selection&&<g fill="#173f32" fontSize="14" fontWeight="700" textAnchor="middle">
     <text x={X(ab.x+ab.w/2)} y={Y(ab.y)-15}>{mm(ab.w)} мм</text>
     <text transform={'translate('+(X(ab.x)-15)+' '+Y(ab.y+ab.h/2)+') rotate(-90)'}>{mm(ab.h)} мм</text>
    </g>}
+   {selection&&<PileDimensions plan={plan} foundation={foundation} selection={selection} project={(x,y)=>({x:X(x),y:Y(y)})} scale={scale} onChange={onDistance}/>}
  </svg>
  <div className="fw-legend"><span>● Опоры</span><span>━ Обвязка</span>{lines.some(l=>l.group==='platform')&&<span>━ Пристройки</span>}<span>Размеры по осям дома</span></div>
  </>;

@@ -305,6 +305,33 @@ export function generateAutoPileRows(plan, spacing = 2.5, options = {}) {
   return splitAtFoundationNodes(['wallAxes','floorEdges'].includes(options.reference)?candidates.flatMap(c=>clipAxisCandidate(c,contour)):candidates).map((candidate) => createRow(candidate.id, candidate.name, candidate.a, candidate.b));
 }
 
+// Store the original grid node on a detached support. Recompute spans from
+// that node on each preview, without cumulatively stretching the source rows.
+function followSupports(lines,points,settings){
+  const shifted=points.filter(p=>p.bindingOrigin);
+  if(!shifted.length)return lines;
+  const distance=(p,q)=>Math.hypot(p.x-q.x,p.y-q.y);
+  const base=p=>p.bindingOrigin||p;
+  return lines.flatMap(line=>{
+    if(!line.auto || (settings.autoSyncBinding===false&&!line.id?.startsWith('binding-centres-')))return [line];
+    const a={x:line.x1,y:line.y1},b={x:line.x2,y:line.y2};
+    const onLine=p=>pointOnSegment(base(p),a,b,.002);
+    if(!shifted.some(onLine))return [line];
+    const nodes=points.filter(onLine).sort((p,q)=>distance(base(p),a)-distance(base(q),a));
+    if(distance(base(nodes[0]),a)>.002)nodes.unshift(a);
+    if(distance(base(nodes.at(-1)),b)>.002)nodes.push(b);
+    const path=[];
+    for(const p of nodes){
+      if(path.length&&distance(p,path.at(-1))<.001)continue;
+      if(path.length>=2&&pointOnSegment(path.at(-1),path.at(-2),p,.0005))path.pop();
+      path.push(p);
+    }
+    return path.slice(1).map((p,i)=>({...line,
+      id:path.length===2?line.id:line.id+'-joint-'+i,
+      x1:round(path[i].x,3),y1:round(path[i].y,3),x2:round(p.x,3),y2:round(p.y,3)}));
+  });
+}
+
 export function calculateFoundation(plan, settings = {}) {
   if (settings.pileType === 'slab') return {
     foundationType: 'slab', points: [], bindingLines: [], platformBindingLines: [], bindingIssues: [],
@@ -315,16 +342,18 @@ export function calculateFoundation(plan, settings = {}) {
   };
   const spacing = Math.max(0.5, Number(settings.spacing) || 2.5);
   const houseRows = (plan.pileRows || []).filter((row) => row.group !== 'platform');
-  const housePoints = uniquePoints([houseRows.flatMap(pileRowPoints).concat((plan.piles || []).filter(p=>p.foundationSource!=='platform').map((pile) => ({ ...pile, source: 'house' })))], 0.05);
+  const exclusions = plan.excludedPiles || [];
+  const isExcluded = point=>!point.bindingOrigin&&exclusions.some(e=>Math.hypot(e.x-point.x,e.y-point.y)<=.015);
+  // Suppress the old node before merging nearby supports, even for a 1 mm edit.
+  const housePoints = uniquePoints([houseRows.flatMap(pileRowPoints).filter(p=>!isExcluded(p)).concat((plan.piles || []).filter(p=>p.foundationSource!=='platform').map((pile) => ({ ...pile, source: 'house' })))], 0.05);
   const platforms = settings.includePlatforms === false ? [] : (plan.platforms || []).filter((platform) => platform.include !== false && platform.foundation?.mode !== 'none');
   const platformPoints = [...platforms.flatMap((platform) => platformRows(plan,platform,settings,spacing,'foundation').flatMap(pileRowPoints)),...(settings.includePlatforms===false?[]:(plan.piles||[]).filter(p=>p.foundationSource==='platform'))];
   // Опора террасы/крыльца рядом с домовой опорой считается общей, даже если геометрически точки не совпали идеально.
   // Это убирает бессмысленные дубли свай вдоль примыкания площадки к дому.
   const sharedReuseDistance = Math.max(0.18, Math.min(0.6, Number(settings.sharedPileReuseDistance) || spacing * 0.2));
-  const exclusions = plan.excludedPiles || [];
-  const isExcluded = (point) => exclusions.some((excluded) => Math.hypot(excluded.x - point.x, excluded.y - point.y) <= 0.015);
   const points = housePoints.filter((point) => !isExcluded(point)).map((point) => ({ ...point }));
   platformPoints.forEach((point) => {
+    if(isExcluded(point))return;
     const nearbyHouse = points.find((candidate) => (candidate.source === 'house' || candidate.source === 'shared') && Math.hypot(candidate.x - point.x, candidate.y - point.y) <= sharedReuseDistance);
     if (nearbyHouse) { nearbyHouse.source = 'shared'; return; }
     const nearbyPlatform = points.find((candidate) => candidate.source === 'platform' && Math.hypot(candidate.x - point.x, candidate.y - point.y) <= 0.05);
@@ -339,10 +368,10 @@ export function calculateFoundation(plan, settings = {}) {
   const automaticBlocks=blocks&&settings.autoSyncBinding!==false;
   const bindingLines = automaticBlocks
     ? bindingLinesFromBlockPoints(points).filter(l=>[.1,.25,.5,.75,.9].every(t=>inFootprint({x:l.x1+(l.x2-l.x1)*t,y:l.y1+(l.y2-l.y1)*t})))
-    : Array.isArray(plan.bindingLines) ? plan.bindingLines : bindingLinesFromPileRows(houseRows);
+    : followSupports(Array.isArray(plan.bindingLines) ? plan.bindingLines : bindingLinesFromPileRows(houseRows),points,settings);
   const lineLength=line=>Math.hypot(line.x2-line.x1,line.y2-line.y1);
   const houseBindingLength = bindingLines.filter((line) => line.include !== false&&line.group!=='platform').reduce((sum, line) => sum + lineLength(line), 0);
-  const platformLines = automaticBlocks ? [] : platformBindingLines(plan, settings);
+  const platformLines = automaticBlocks ? [] : followSupports(platformBindingLines(plan,settings),points,settings);
   const platformBinding = bindingLines.filter(l=>l.include!==false&&l.group==='platform').reduce((s,l)=>s+lineLength(l),0)+platformLines.reduce((sum,line)=>sum+lineLength(line),0);
   const bindingLength = houseBindingLength + platformBinding;
   const bindingType=settings.bindingType==='timber'?'timber':'boards';

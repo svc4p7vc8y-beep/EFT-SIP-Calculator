@@ -64,7 +64,7 @@ test('manual lines survive, no duplicate length with reversed or partially overl
  assert.deepEqual(foundationProposal(p,{...fieldDraft(p),autoSyncBinding:false}).plan.bindingLines,[manual]);
 });
 
-test('adding and removing manual rows updates only linked binding, a free pile raises a diagnostic',()=>{
+test('adding and removing manual rows updates linked binding and both runs follow a displaced corner',()=>{
  const p=example();
  const a=foundationProposal(p,{...fieldDraft(p),autoLayoutMode:'contour'});
  const state=commit(createProjectWorkspace(apply(p,a)),next=>{
@@ -76,9 +76,8 @@ test('adding and removing manual rows updates only linked binding, a free pile r
    moveFoundationPile(next.plan,{x:.075,y:.075},{x:.6,y:.8},next.settings.piles);return next;
  });
  const f=calc(current(after));
- assert.equal(f.bindingLength,27.4);
- assert.equal(diagnoseField(f).loose.length,1);
- assert.equal(diagnoseField(f).ends.length,1);
+ assert.equal(f.bindingLength,26.39);
+ assert.deepEqual(diagnoseField(f),{ends:[],loose:[]});
 });
 
 test('binding from standalone pile centres does not jump across a recess',()=>{
@@ -117,7 +116,7 @@ test('support editor adds, moves and restores an automatic support without chang
  const original=a.foundation.points[0];
  const d=editSingleSupport(c,original,{x:.5,y:.6});
  assert.equal(d.foundation.totalPiles,15);
- assert.equal(d.checks.loose.length,1);
+ assert.deepEqual(d.checks,{ends:[],loose:[]});
  const e=editSingleSupport(d,{x:.5,y:.6},original);
  assert.equal(e.foundation.totalPiles,15);
  assert.deepEqual(e.plan.excludedPiles,[]);

@@ -1,6 +1,6 @@
 import {boundsOf,houseContourPoints} from './geometry.js';
 import {foundationAxisContour,bindingPackageWidthMm,clipAxisCandidate} from '../calculations/foundation-reference.js';
-import {calculateFoundation,connectedBinding,generateAutoPileRows,bindingLinesFromBlockPoints} from '../calculations/foundation-model.js';
+import {pileRowPoints,calculateFoundation,connectedBinding,generateAutoPileRows,bindingLinesFromBlockPoints} from '../calculations/foundation-model.js';
 
 const mm = value => Math.round(value*1000);
 const segmentKey = row => [[mm(row.x1),mm(row.y1)],[mm(row.x2),mm(row.y2)]].map(p=>p.join(',')).sort().join(':');
@@ -165,11 +165,13 @@ export function supportSnap(foundation,point,radius){
 export function editSingleSupport(snapshot,from,to){
   const {plan,settings}=snapshot;
   const next={...plan,piles:[...(plan.piles||[])],excludedPiles:[...(plan.excludedPiles||[])]};
+  const owner=from&&next.pileRows.find(r=>pileRowPoints(r).some(p=>distance(p,from)<.002));
+  const attached=owner?{detachedFromRowId:owner.id}:{};
   const manual=from&&next.piles.find(p=>distance(p,from)<.015);
   if(from){
     if(manual)next.piles=next.piles.filter(p=>p!==manual);
     if(!manual||calculateFoundation(next,settings).points.some(p=>distance(p,from)<.015)){
-      next.excludedPiles.push({x:from.x,y:from.y});
+      next.excludedPiles.push({x:from.x,y:from.y,...attached});
     }
   }
   if(to){
@@ -180,7 +182,7 @@ export function editSingleSupport(snapshot,from,to){
     }
     next.excludedPiles=next.excludedPiles.filter(p=>distance(p,target)>.015);
     if(!calculateFoundation(next,settings).points.some(p=>distance(p,target)<.015)){
-      next.piles.push({id:crypto.randomUUID(),source:'manual',foundationSource:from?.source==='platform'?'platform':'house',...manual,...target});
+      next.piles.push({id:crypto.randomUUID(),source:'manual',foundationSource:from?.source==='platform'?'platform':'house',...attached,...manual,...(from?{bindingOrigin:manual?.bindingOrigin||{x:from.x,y:from.y}}:{}),...target});
     }
   }
   const foundation=calculateFoundation(next,settings);
