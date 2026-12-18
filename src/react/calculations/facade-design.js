@@ -30,7 +30,7 @@ export function facadeHeight(shape,x){
 export function createFacade(envelope,floor=1){
   const {wall}=envelope,inset=Math.min(400,wall.width/8),width=wall.width;
   return {id:crypto.randomUUID(),name:'Витражный фасад',floor,wallId:wall.id,sourceKey:envelope.key,anchor:[wall.planStart,wall.planEnd],widthMm:width,
-    posts:[inset,width/2,width-inset],postRefs:['post-0','post-1','post-2'],sillMm:300,transomMm:Math.round(envelope.mauerlatMm??wall.height),headInsetMm:100,clearanceMm:30,autoClip:true,transoms:[],
+    posts:[inset,width/2,width-inset],postRefs:['post-0','post-1','post-2'],sillMm:300,transomMm:Math.round(envelope.mauerlatMm??wall.height),extendEdgePosts:true,headInsetMm:100,clearanceMm:30,autoClip:true,transoms:[],
     lower:true,upper:true,boardWidthMm:50,boardDepthMm:150,plies:3,nodeRef:'',foundationRef:'',catalogId:'',memberOverrides:{},windowOverrides:{},extras:[],links:[],
   };
 }
@@ -151,13 +151,27 @@ export function facadeLayout(config,envelope){
   for(const win of windows){
     const v=config.windowOverrides?.[win.key]||{},oldW=win.width,oldH=win.height,w=Number(v.widthMm)||oldW,h=Number(v.heightMm)||oldH;
     if(w<100||h<100||w>30000||h>30000){errors.push(`${win.key}: проверьте размеры окна.`);continue;}
+    const pocket=v.restrictToBay?win.outline.map(([x,y])=>[x+win.x,y+win.y]):null;
     win.outline=win.outline.map(([x,y])=>[x*w/oldW,y*h/oldH]);win.roughOutline=win.roughOutline.map(([x,y])=>[x*(w+2*clearance)/(oldW+2*clearance),y*(h+2*clearance)/(oldH+2*clearance)]);
     win.width=w;win.height=h;win.leftHeight*=h/oldH;win.rightHeight*=h/oldH;
     if(Number.isFinite(v.xMm))win.x=v.xMm;if(Number.isFinite(v.sillMm))win.y=v.sillMm;
+    if(pocket&&shapeArea(clipping.difference([win.outline.map(([x,y])=>[win.x+x,win.y+y])],[pocket]))>1)
+      errors.push(win.key+': окно выходит за границы пролёта. Проверьте отступы под скатом.');
   }
   if(config.autoClip||config.transoms?.length)for(const win of windows){const expanded=expandFacadeRing(win.outline,clearance).map(p=>p.map(n=>Math.round(n*1000)/1000)),xs=expanded.map(p=>p[0]),ys=expanded.map(p=>p[1]),left=Math.min(...xs),bottom=Math.min(...ys);win.roughBounds={left,bottom,width:Math.max(...xs)-left,height:Math.max(...ys)-bottom};win.roughOutline=expanded.map(([x,y])=>[x-left,y-bottom]);}
   for(let i=members.length-1;i>=0;i--)if(config.memberOverrides?.[members[i].key]?.exclude)members.splice(i,1);
   for(const member of members){const v=config.memberOverrides?.[member.key]||{},base=Number(envelope.wall.baseZMm)||0;if(Number.isFinite(v.z1))member.a=[member.a[0],v.z1-base];if(Number.isFinite(v.z2))member.b=[member.b[0],v.z2-base];}
+  // A straight cap stops on the post axis. Reserve the corner with a real longer post,
+  // so the cut, visible frame and estimate all use the same endpoint.
+  if(config.extendEdgePosts===true&&!config.fullHeight){
+    for(const station of [stations[0],stations.at(-1)]){
+      const post=members.find(m=>m.key===station?.key&&m.type==='post');
+      if(!post||Number.isFinite(config.memberOverrides?.[post.key]?.z2))continue;
+      const cap=members.find(m=>m.key.startsWith('cap-')&&(m.startKey===post.key||m.endKey===post.key));
+      if(!cap||Math.abs(cap.a[1]-cap.b[1])>.001||Math.abs(cap.a[1]-post.b[1])>.001)continue;
+      post.b[1]=Math.min(facadeHeight(envelope.shape,station.x),cap.a[1]+cap.cutWidth/2);
+    }
+  }
   for(const win of windows){const shape=openingPolygon({facadeId:config.id,width:win.width,height:win.height,outline:win.outline},1,win.x,win.y);if(shapeArea(clipping.difference(shape,envelope.shape))>1)errors.push(`${win.key}: окно выходит за контур.`);}
   for(const text of errors){
     if(issues.some(v=>v.text===text))continue;

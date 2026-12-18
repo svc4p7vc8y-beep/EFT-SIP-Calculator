@@ -28,6 +28,10 @@ export function ExteriorEditor({ project, calculation, commit,undo,redo,canUndo,
       <div className="form-grid">{[['facadeArea','Фасад'],['windArea','Ветрозащита'],['insulationArea','Утепление'],['metalArea','Профлист'],['soffitArea','Подшива']].map(([key,label])=><NumberField key={key} label={label} value={calculation.inputs.external[key]} suffix="м²" onChange={value=>commit(next=>{Object.assign(next.settings.external,calculation.inputs.external,{[key]:value});next.settings.links.externalFinishFromPlan=false;return next;})}/>)}</div>
       <SelectField label="Профлист фасада" value={s.legacyMetalType} options={[{value:'metal',label:'С-21'},{value:'metal-st15',label:'ST-15'}]} onChange={value=>set('legacyMetalType',value)}/>
     </> : <>
+      <div className="form-grid">
+        {(s.cladding==='siding'||s.cladding==='combined'||s.layoutMode==='walls')&&<SelectField label="Сайдинг в 3D" value={s.sidingTone} options={[{value:'light',label:'Светлый'},{value:'dark',label:'Графит'}]} onChange={v=>set('sidingTone',v)}/>}
+        {s.trimsEnabled&&<SelectField label="Наличники в 3D" value={s.openingTone} options={[{value:'auto',label:'По материалу'},{value:'light',label:'Белые'},{value:'dark',label:'Графит'}]} onChange={v=>set('openingTone',v)}/>}
+      </div>
       <SelectField label="Назначение отделки" value={s.layoutMode} options={[{value:'global',label:'Общая площадь / доли материалов'},{value:'walls',label:'По стенам и участкам фасада'}]} onChange={value=>commit(next=>{next.settings.external.layoutMode=value;return next;})}/>
       <p className="exterior-note">В режиме участков площадь и доли материалов берутся с размеченных стен. Неназначенные поверхности не включаются в отделку. Настройки общей площади сохранены отдельно.</p>
       {s.layoutMode==='walls'?<Suspense fallback={<p>Загружаю редактор отделки…</p>}><FacadeFinishEditor project={project} result={result} commit={commit} undo={undo} redo={redo} canUndo={canUndo} canRedo={canRedo}/></Suspense>:<><div className="form-grid">

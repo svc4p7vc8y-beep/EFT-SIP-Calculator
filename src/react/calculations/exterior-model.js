@@ -8,7 +8,7 @@ export const EXTERIOR_TYPES = [
 ];
 export const DEFAULT_EXTERIOR = {
   layoutMode:'global',wallFinishes:{},gableFinishMode:'auto',
-  assemblyVersion: 1, cladding: 'siding', shares: { siding: 50, wood: 50, metal: 0, 'metal-st15': 0, brick: 0, bitumen: 0 },
+  sidingTone: 'light', openingTone: 'auto', assemblyVersion: 1, cladding: 'siding', shares: { siding: 50, wood: 50, metal: 0, 'metal-st15': 0, brick: 0, bitumen: 0 },
   legacyMetalType: 'metal',
   reserve: 10, insulationEnabled: true, windEnabled: true, counterEnabled: true, crossBattens: 'auto',
   insulationSpacing: 0.6, battenSpacing: 0.4, membraneRollArea: 70, insulationPackageVolume: 0.3,

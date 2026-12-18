@@ -1,3 +1,5 @@
+import {openingPolygon} from '../../calculations/opening-shape.js';
+import {insetWindowRing} from './window-frame-geometry.js';
 import {exteriorDetails} from './exterior-details.js';
 import {roofCoverCenterOffset} from './roof-display-clearance.js';
 import {EXTERIOR_TYPES} from './exterior-model.js';
@@ -120,7 +122,10 @@ export function finishScene(report,project,placements,{beams=[],links=[]}={}){
    add(`${wall.id}:plinth`,'plinthFinish',[rectangle(0,-height,wall.width,-10)],move(p,Number(wall.thickness)/2+25),12,settings.plinthMaterial==='brick'?'brick':settings.plinthMaterial==='metal-st15'?'st15':'c21',find(l=>l.id==='external:plinth-cover'));
   }
  }
- return result.concat(exteriorDetails(report,result,rows,gableWalls,placements));
+ const details=exteriorDetails(report,result,rows,gableWalls,placements);
+ const all=result.concat(details,windowCasings(report,result,ext,rows));
+ if(ext?.settings.sidingTone==='dark')for(const item of all)if(item.materialKey==='siding'&&['facadeFinish','facadeTrim'].includes(item.layer))item.visualColor='#454e56';
+ return all;
 }
 
 // The saved estimate uses the filtered original opening index. Keep this link read-only.
@@ -130,4 +135,31 @@ export function openingVisualLinks(project){
   const product=(project.windowProducts||[]).find(p=>p.openingId===opening.id),index=included.indexOf(opening);
   return {opening,estimateIds:opening.includeInEstimate===false?[]:product?[`openings:window-product-${product.id}`]:index>=0?[`openings:opening-${index}`]:[]};
  });
+}
+
+// Intersect the visual casing with the actual cladding, including wall-specific regions.
+function windowCasings(report,finishes,ext,rows){
+ if(!ext?.settings.trimsEnabled||!ext.trim?.openingTrimLength)return [];
+ const ids=rows.filter(l=>l.id.endsWith('-openingTrimLength')).map(l=>l.id);
+ if(!ids.length)return [];
+ const result=[],walls=new Map(report.surfaces.map(s=>[s.id,s]));
+ for(const panel of finishes){
+   if(panel.layer!=='facadeFinish')continue;
+   const s=walls.get(panel.id.split(':')[1]);
+   if(!s?.planStart)continue;
+   const p=panel.placement;
+   const dx=p.u.reduce((n,v,i)=>n+v*(p.origin[i]-(s.planStart[i]??0)),0);
+   const tone=ext.settings.openingTone;
+   const visualColor=tone==='dark'?'#343c40':tone==='light'?'#ffffff':({wood:'#996f43',st15:'#3b464b',c21:'#3b464b',bitumen:'#594740'}[panel.materialKey]||'#f3f1ec');
+   for(const o of s.openings||[]){
+     if(o.gap||!['window','door'].includes(o.type)||!(o.width>0&&o.height>0))continue;
+     const inner=openingPolygon({...o,width:o.width/1000,height:o.height/1000},1000,o.x-dx,o.sill);
+     const outer=insetWindowRing(inner[0],-65);
+     if(!outer.length)continue;
+     const band=clipping.intersection(clipping.difference([outer],inner),[panel.shape]);
+     band.forEach((shape,i)=>result.push({id:panel.id+':casing:'+o.id+':'+i,layer:'facadeTrim',shape,
+       placement:move(p,panel.thickness/2+3),thickness:4,visualColor,estimateIds:ids,visualName:'Обрамление проёма',visualNote:'Цвет и ширина профиля показаны условно.'}));
+   }
+ }
+ return result;
 }

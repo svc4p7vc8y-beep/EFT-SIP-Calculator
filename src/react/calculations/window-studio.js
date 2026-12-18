@@ -43,6 +43,32 @@ export function sash(mode,i){
   return {id:'section-'+(i+1),ratio:1,openingMode:mode,hardwareSystem:mode==='fixed'?null:WINDOW_REFERENCE.items[0].hardware,
     handleSide:mode==='fixed'?null:mode.endsWith('_left')?'right':'left'};
 }
+export function setSectionSize(product,index,value){
+ const widths=sectionWidths(product);
+ if(widths.length<2||!(index in widths)||!Number.isFinite(value))return product.sections;
+ const neighbour=index===widths.length-1?index-1:index+1;
+ const span=widths[index]+widths[neighbour];
+ if(value<=0||value>=span)throw Error('Укажите размер больше нуля и меньше '+Number(span.toFixed(2))+' мм. Изменится соседняя секция №'+(neighbour+1)+'.');
+ widths[index]=value;widths[neighbour]=span-value;
+ return product.sections.map((s,i)=>({...s,widthMm:null,ratio:widths[i]}));
+}
+export function deleteStudioWindow(project,floor,id){
+ const next=structuredClone(project),plan=floorOf(next,floor);
+ const item=plan.openings.find(o=>o.id===id&&o.type==='window'&&!o.facadeId);
+ if(!item)throw Error('Выберите отдельное окно на этой стене.');
+ plan.openings=plan.openings.filter(o=>o!==item);
+ next.windowProducts=next.windowProducts.filter(p=>p.openingId!==id);
+ if(next.settings.lastPlacedWindowId===id)delete next.settings.lastPlacedWindowId;
+ return next;
+}
+export function snapWindowHeight(box,sill,openings,top,tolerance){
+ const limit=top-box.height;
+ const candidates=openings.filter(o=>o.id!==box.id&&o.type==='window')
+  .flatMap(o=>[{sill:o.sill,guide:o.sill},{sill:o.sill+o.height-box.height,guide:o.sill+o.height}])
+  .filter(v=>v.sill>=0&&v.sill<=limit&&Math.abs(v.sill-sill)<=tolerance)
+  .sort((a,b)=>Math.abs(a.sill-sill)-Math.abs(b.sill-sill));
+ return candidates[0]||{sill:clamp(Math.round(sill/5)*5,0,limit)};
+}
 export function changeSplit(product,i,value){
   const widths=sectionWidths(product),sum=widths[i]+widths[i+1];
   if(!(sum>0))return product.sections;
@@ -72,17 +98,25 @@ export function fitRange(c,[a,b],desired=c.posts.at(-1)-c.posts[0],count=c.posts
   const x=clamp(center-span/2,a+edge,b-edge-span);
   return redistribute(c,splitAxes(x,x+span,n));
 }
+// Navigating the drawing must not start a second window on a populated wall.
+export function studioOpening(all,target,existing){
+ const explicit=all.find(o=>o.id===target.id);
+ if(explicit||target.mode||target.copy||existing)return explicit;
+ return all.find(o=>o.type==='window'&&!o.facadeId);
+}
 export function studioDraft(project,env,mode,id,partitions=[]){
   const wall=env.wall,plan=floorOf(project,wall.floor),all=elevationOpenings(project,wall);
   const existing=wallFacade(project,wall),raw=plan.openings.find(o=>o.id===id&&o.type==='window');
-  const reserved=mode==='window'?partitions.map(p=>({x:p.x-p.thickness/2,width:p.thickness})):[];
+  const single=mode==='window'||mode==='wide';
+  const reserved=single?partitions.map(p=>({x:p.x-p.thickness/2,width:p.thickness})):[];
   const [a,b]=freeRange(wall,[...all,...reserved]),mid=(a+b)/2;
-  if(mode==='window'){
+  if(single){
     const o=raw&&!raw.facadeId&&all.find(i=>i.id===raw.id);
-    const width=Math.min(1500,Math.max(300,b-a-500));
+    const wide=mode==='wide';
+    const width=Math.min(wide?3000:1500,Math.max(300,b-a-500));
     const box=o?{id:o.id,x:o.x,sill:Number(o.sill),width:o.width,height:o.height}:
-      {id:crypto.randomUUID(),x:Math.round(mid-width/2),width,height:Math.min(1400,Math.max(300,wall.height-1000)),sill:800};
-    return {box,mode,product:project.windowProducts.find(p=>p.openingId===box.id)||null};
+      {id:crypto.randomUUID(),x:Math.round(mid-width/2),width,height:wide?Math.max(300,wall.height-300):Math.min(1400,Math.max(300,wall.height-1000)),sill:wide?0:800};
+    return {box,mode:'window',product:project.windowProducts.find(p=>p.openingId===box.id)||null};
   }
   let config=existing?structuredClone(existing):createFacade(env,wall.floor);
   if(existing)config.postRefs=config.posts.map((_,i)=>config.postRefs?.[i]||'post-'+i);

@@ -1,12 +1,12 @@
-import {useRef,useState,useLayoutEffect} from 'react';
+import {useId,useRef,useState,useLayoutEffect} from 'react';
 import WindowConstruction from '../components/WindowConstruction.jsx';
 import {sectionWidths,windowGeometry} from '../state/window-products.js';
 import {facadeMemberShapes,facadeHeight,moveFacadeRow} from '../calculations/facade-design.js';
-import {clamp,movePost,changeSplit} from '../calculations/window-studio.js';
+import {clamp,snapWindowHeight,movePost,changeSplit} from '../calculations/window-studio.js';
 
 const form=shape=>shape.map(p=>p.map(r=>'M'+r.map(v=>v.join(',')).join('L')+'Z').join('')).join('');
 const mm=v=>Math.round(v).toLocaleString('ru-RU');
-export default function StudioDrawing({env,context,openings,draft,preview,active,section,choose,change,productChange,startDrag,endDrag,focusField,zoom}){
+export default function StudioDrawing({env,context,openings,draft,preview,active,section,choose,selectOpening,change,productChange,startDrag,endDrag,focusField,zoom,project,outside,idle}){
  const svg=useRef(),drag=useRef(),[snap,setSnap]=useState(null),[scale,setScale]=useState(.08);
  const {config:c,box}=draft,{layout,panes,conflicts}=preview,W=env.wall.width,H=Math.max(...env.shape.flat(2).map(p=>p[1]));
  const minX=c?Math.min(...c.posts):box.x,maxX=c?Math.max(...c.posts):box.x+box.width;
@@ -46,7 +46,9 @@ export default function StudioDrawing({env,context,openings,draft,preview,active
      change({config:moveFacadeRow(a,d.item,clamp(value,Number(a.sillMm)+a.boardDepthMm/2+Number(a.clearanceMm)+105,H-100),env)},true);
    }else if(d.kind==='box'){
      const offset=nearest(b.x+x-d.from[0],anchors.flatMap(t=>[t,t-b.width,t-b.width/2]),'x');
-     change({box:{...b,x:clamp(offset,0,W-b.width),sill:clamp(Math.round((b.sill+z-d.from[1])/5)*5,0,env.wall.height-b.height)}},true);
+     const {sill,guide}=snapWindowHeight(b,b.sill+z-d.from[1],openings,env.wall.height,Math.min(100,8*unit));
+     if(guide!=null)setSnap({axis:'z',value:guide});
+     change({box:{...b,x:clamp(offset,0,W-b.width),sill}},true);
    }else{
      const {pane,j,length,from,horizontal}=d.item;
      const at=horizontal?pane.y+pane.height-z:x-pane.x;
@@ -67,19 +69,40 @@ export default function StudioDrawing({env,context,openings,draft,preview,active
      <path d={vertical?`M${x} ${z-rad/2}v${rad}`:`M${x-rad/2} ${z}h${rad}`} stroke="#438035" strokeWidth={2*unit}/>
    </g>;
  }
+ const pattern=useId().replaceAll(':','');
+ const ext=project.settings.external||{},cladding=project.services.externalFinish&&(ext.layoutMode==='walls'?ext.wallFinishes?.[env.wall.id]?.material:ext.cladding);
+ const tint=({siding:ext.sidingTone==='dark'?'#424b51':'#f1f0e7',wood:'#d0aa79',metal:'#515c61','metal-st15':'#495559',brick:'#b98268',bitumen:'#67544b'})[cladding];
+ const casing=outside&&tint&&ext.trimsEnabled?(ext.openingTone==='dark'?'#31373b':ext.openingTone==='light'?'#fff':tint):null;
  const axes=c?[...c.posts].sort((a,b)=>a-b):[box.x,box.x+box.width];
- return <svg ref={svg} className="ws-elevation" viewBox={view} aria-label="Развёртка стены изнутри" onPointerMove={move} onPointerUp={finish} onPointerCancel={e=>finish(e,true)} onLostPointerCapture={finish}>
-  <g transform="scale(1 -1)">
-   <path d={form(env.shape)} fill="#f6f5eb" stroke="#98a590" strokeWidth={1.3*unit}/>
-   {context.partitions.map(p=><path key={p.id} d={`M${p.x} 0V${p.height}`} stroke="#b0a68f" strokeWidth={Math.max(3*unit,p.thickness)} strokeDasharray={8*unit} opacity=".63"><title>{p.label}</title></path>)}
-   {openings.filter(o=>o.id!==box?.id&&(!c||o.facadeId!==c.id)).map(o=><rect key={o.id} x={o.x} y={o.sill} width={o.width} height={o.height} fill={conflicts.includes(o)||conflicts.some(i=>i.id===o.id)?'#ffd9cb':'#e1ebeb'} stroke="#728b90" strokeWidth={unit}/>)}
+ return <svg ref={svg} className="ws-elevation" viewBox={view} aria-label={outside?'Вид фасада снаружи':'Развёртка стены изнутри'} onPointerMove={move} onPointerUp={finish} onPointerCancel={e=>finish(e,true)} onLostPointerCapture={finish}>
+  <g transform={outside?'translate('+W+' 0) scale(-1 -1)':'scale(1 -1)'}>
+   {outside&&tint&&<defs><pattern id={pattern} width="155" height="155" patternUnits="userSpaceOnUse">
+    <rect width="155" height="155" fill={tint}/><path d={cladding.startsWith('metal')?'M0 0V155':'M0 0H155'} stroke="#101e2d" opacity=".24" strokeWidth={8}/>
+   </pattern></defs>}
+   <path d={form(env.shape)} fill={outside?(tint?'url(#'+pattern+')':'#e6e0d5'):'#f6f5eb'} stroke="#98a590" strokeWidth={1.3*unit}/>
+   {!outside&&context.partitions.map(p=><path key={p.id} d={`M${p.x} 0V${p.height}`} stroke="#b0a68f" strokeWidth={Math.max(3*unit,p.thickness)} strokeDasharray={8*unit} opacity=".63"><title>{p.label}</title></path>)}
+   {openings.filter(o=>idle||o.id!==box?.id&&(!c||o.facadeId!==c.id)).map(o=>{
+     const product=project.windowProducts.find(p=>p.openingId===o.id);
+     const g=product?.installationGaps;
+     return <g key={o.id}>
+     {product&&<g transform={'translate('+(o.x+Number(g?.leftMm||0))+' '+(o.sill+Number(g?.bottomMm||0))+')'} pointerEvents="none">
+     {casing&&<path d={'M'+windowGeometry(product).vertices.map(pt=>pt.join(',')).join('L')+'Z'} fill="none" stroke={casing} strokeWidth={130}/>}
+     <WindowConstruction product={product}/></g>}
+     <rect {...(o.type==='window'?{
+      role:'button',tabIndex:0,'aria-label':'Выбрать окно '+mm(o.width)+' × '+mm(o.height)+' мм, отступ '+mm(o.x)+' мм',
+      style:{cursor:'pointer'},onClick:()=>selectOpening(o.id),
+      onKeyDown:e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();selectOpening(o.id);}}
+    }:{})} x={o.x} y={o.sill} width={o.width} height={o.height} fill={conflicts.includes(o)||conflicts.some(i=>i.id===o.id)?'#ffd9cb':product?'transparent':'#e1ebeb'} stroke={product?'transparent':'#728b90'} strokeWidth={unit}/></g>})}
+   {!idle&&<>
    {c&&layout&&facadeMemberShapes(c,layout).map(m=><path key={m.key} d={form([m.shape])} fill="#d8bc8a" stroke="#9c8053" strokeWidth={unit}/>)}
    {!panes.length&&layout?.windows.map(p=><path key={p.key} transform={`translate(${p.x} ${p.y})`} d={'M'+p.outline.map(pt=>pt.join(',')).join('L')+'Z'} fill="#c4e1e4" stroke="#57828a" strokeDasharray={6*unit} strokeWidth={unit}/>)}
    {panes.map(p=>{
      const product=p.product,horizontal=product.sectionAxis==='horizontal',widths=sectionWidths(product),h=Math.max(...windowGeometry(product).vertices.map(v=>v[1])),w=Number(product.widthMm||product.baseWidthMm);
      const path='M'+windowGeometry(product).vertices.map(pt=>pt.join(',')).join('L')+'Z';
      return <g key={p.id} transform={`translate(${p.x} ${p.y})`}>
-       <WindowConstruction product={product} selected={active?.id===p.id}/>
+       {casing&&<path d={path} fill="none" stroke={casing} strokeWidth={130}/>}
+       <WindowConstruction product={product} selected={!outside&&active?.id===p.id}/>
+       {!outside&&<>
        <path d={path} data-pane={p.key} stroke={active?.id===p.id?'#468932':'#356572'} strokeWidth={unit*(active?.id===p.id?2.5:1)} fill={active?.id===p.id?'#64be5523':'transparent'} style={{cursor:box?'move':'pointer'}}
          onPointerDown={e=>{
            const [x,z]=pt(e),pos=horizontal?p.y+h-z:x-p.x;
@@ -91,8 +114,10 @@ export default function StudioDrawing({env,context,openings,draft,preview,active
          return <g key={j}>{j===section&&<rect pointerEvents="none" fill="#428f4122" x={horizontal?0:offset} y={horizontal?h-at:0} width={horizontal?w:length} height={horizontal?length:h}/>}
            {j<widths.length-1&&handle(horizontal?w/2:at,horizontal?h-at:h*.39,'split',{pane:p,j,length:length+widths[j+1],from:offset,horizontal},j)}</g>;
        })}
+       </>}
      </g>;
    })}
+   {!outside&&<>
    <g pointerEvents="none" stroke="#bc3924" fill="#d832201e" strokeWidth={2*unit}>
     {preview.issues.map((v,i)=>{
       const pane=panes.find(p=>p.key===v.key)||layout?.windows.find(p=>p.key===v.key);
@@ -116,6 +141,8 @@ export default function StudioDrawing({env,context,openings,draft,preview,active
    </g>)}
    {box&&text(box.x+box.width+16*unit,box.sill+box.height/2,mm(box.height),'height',-90)}
    {c&&!c.fullHeight&&text(maxX+22*unit,c.transomMm/2,mm(c.transomMm),'bar',-90)}
+   </>}
+   </>}
   </g>
  </svg>;
 }

@@ -6,6 +6,7 @@ import {toggleLayerGroup} from '../planner/plan-layer-visibility.js';
 import '../styles/model-layers.css';
 
 const groups=[
+  ['Этажи · без крыши и фундамента',Layers,['storey1','storey2','storey3']],
   ['Фундамент',toolIcons.pile,['foundation','binding','plinthFinish']],
   ['Стены и проёмы',navIcons.plan,['walls','partitions','gables','windows','doors','existingBuilding']],
   ['Перекрытия',PanelTop,['floor','interfloor','ceiling']],

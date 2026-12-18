@@ -11,7 +11,22 @@
 .ws-shell .ws-top,.ws-shell .ws-tools,.ws-line,.ws-key,.ws-pills{display:flex;align-items:center;gap:8px}
 .ws-shell .ws-top{padding:9px 16px;border-bottom:1px solid var(--ws-edge);font-size:14px;flex:none}
 .ws-top strong{font-size:18px;margin-right:10px}
-.ws-top>svg{width:60px;height:42px;cursor:pointer}
+.ws-top button.ws-map{padding:2px 6px;flex:none}
+.ws-map svg{width:52px;height:36px}
+.ws-modal{border:1px solid var(--ws-edge);border-radius:14px;color:var(--ws-ink);width:min(540px,94vw);max-height:88dvh;overflow:auto}
+.ws-modal::backdrop{background:#15251f62}
+.ws-modal .ws-line{margin-bottom:12px;justify-content:space-between}
+.ws-modal>svg{display:block;width:100%;height:min(45dvh,450px)}
+.ws-modal g[role=button]{cursor:pointer}
+.ws-modal g:hover circle,.ws-modal g:focus circle{fill:var(--ws-green)}
+.ws-shell button.ws-delete{color:#972c20;border-color:#e6b7b7}
+.ws-leaf-sizes{display:grid;gap:6px;grid-template-columns:repeat(auto-fit,minmax(72px,1fr))}
+.ws-leaf-size{display:grid;gap:3px;font-size:12px}
+.ws-leaf-size input{width:100%}
+.ws-shell .ws-leaf-size[data-selected=true] input:not([type]){background:#edf6e7;border-color:var(--ws-green)}
+.ws-leaf-size small{color:#972c20}
+.ws-pane-settings .ws-grid{margin:10px 0}
+@media(max-width:480px){.ws-shell .ws-tools button{padding:4px}.ws-shell .ws-tools{gap:4px}}
 .ws-top select{max-width:55%;text-overflow:ellipsis}
 .ws-shell .ws-exit{margin-left:auto;color:#924835;width:38px}
 .ws-main{display:grid;grid-template-columns:minmax(0,1fr) clamp(345px,31vw,435px);flex:1;min-height:0}

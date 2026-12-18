@@ -3,13 +3,13 @@ import {X,Undo2,Redo2,Check,Copy,Plus,ChevronLeft,ChevronRight,Maximize2,Minimiz
 import {useProject} from '../state/ProjectContext.jsx';
 import {calculateProject} from '../calculations/estimate-engine.js';
 import {calculateProductionCutting} from '../calculations/production-cutting.js';
-import {facadeEnvelope,facadeHeight,resetFacadePanePositions,moveFacadeTransom} from '../calculations/facade-design.js';
+import {facadeEnvelope,facadeHeight,facadeLayout,removeFacade,resetFacadePanePositions,moveFacadeTransom} from '../calculations/facade-design.js';
 import {wallFacade,elevationOpenings} from '../calculations/elevation-workbench.js';
 import {elevationContext} from '../calculations/elevation-context.js';
 import {windowGeometry,windowPrice,sectionWidths} from '../state/window-products.js';
 import {confirmWindowPrice} from '../state/window-price-confirmation.js';
 import {fitWindowChoice} from '../state/window-choice.js';
-import {clamp,floorOf,studioDraft,studioPreview,studioCost,postGap,freeRanges,fitRange,splitAxes,redistribute,movePost,ridgeDoor,sash,changeSplit} from '../calculations/window-studio.js';
+import {clamp,floorOf,studioOpening,studioDraft,studioPreview,studioCost,postGap,freeRanges,fitRange,splitAxes,redistribute,movePost,ridgeDoor,sash,changeSplit,setSectionSize,deleteStudioWindow} from '../calculations/window-studio.js';
 import WindowChoices from '../components/WindowChoices.jsx';
 import WindowConfigurator from './WindowConfigurator.jsx';
 import FacadeParameters,{FacadeIssueList} from './FacadeParameters.jsx';
@@ -28,6 +28,23 @@ function Field({id,name,value,set,min=0,max=50000,step=50}){
   <input id={'ws-'+id} inputMode="decimal" type="number" step={step} value={typing??Math.round(value*10)/10} onChange={e=>type(e.target.value)} onKeyDown={e=>{if(e.key==='Enter')e.currentTarget.blur();}} onBlur={e=>update(e.target.valueAsNumber)}/>
   <button aria-label={'Увеличить '+name} disabled={value>=max} onClick={()=>update(value+step)}>+</button>
  </div></div>;
+}
+function LeafSize({value,index,onCommit,onSelect,horizontal,selected}){
+ const [text,type]=useState(null),[error,warn]=useState('');
+ const label=(horizontal?'Высота':'Ширина')+' секции №'+(index+1)+', мм';
+ return <label className="ws-leaf-size" data-selected={selected}><span>№{index+1}</span>
+   <input aria-label={label} title={label} inputMode="decimal" value={text??Number(value.toFixed(1))}
+     onFocus={e=>{onSelect();e.target.select();}} onClick={e=>e.target.select()}
+     onChange={e=>{type(e.target.value);warn('');}}
+     onKeyDown={e=>{if(e.key==='Enter')e.currentTarget.blur();if(e.key==='Escape'){e.preventDefault();type(null);warn('');}}}
+     onBlur={()=>{
+       if(text==null)return;
+       type(null);
+       try{onCommit(Number(text.replace(',','.')));warn('');}
+       catch(e){warn(e.message);}
+     }}/>
+   {error&&<small role="alert">{error}</small>}
+ </label>;
 }
 function Costs({preview,config}){
  const [result,show]=useState(null);
@@ -51,11 +68,35 @@ function Costs({preview,config}){
  </div>;
 }
 
+function Modal({title,close,children}){
+ const ref=useRef();
+ useLayoutEffect(()=>{const el=ref.current;el.showModal();return ()=>el.close();},[]);
+ return <dialog className="ws-modal" ref={ref} aria-label={title} onCancel={e=>{e.stopPropagation();e.preventDefault();close();}}>
+  <div className="ws-line"><strong>{title}</strong><button aria-label="Закрыть" onClick={close}><X size={18}/></button></div>
+  {children}
+ </dialog>;
+}
 function WallMap({walls,wall,select}){
- const points=walls.flatMap(w=>[w.planStart,w.planEnd]),xs=points.map(p=>p[0]),ys=points.map(p=>p[1]),w=Math.max(...xs)-Math.min(...xs),h=Math.max(...ys)-Math.min(...ys),p=Math.max(w,h)/9;
- return <svg aria-label="Выбор стены на плане" viewBox={[Math.min(...xs)-p,Math.min(...ys)-p,w+2*p,h+2*p].join(' ')}>
-   {walls.map(s=><line key={s.id} x1={s.planStart[0]} y1={s.planStart[1]} x2={s.planEnd[0]} y2={s.planEnd[1]} stroke={s===wall?'#42822c':'#a1aea5'} strokeWidth={p*.65} onClick={()=>select(s)}><title>{s.name}</title></line>)}
+ const [floor,setFloor]=useState(null),current=walls.filter(s=>s.floor===(floor||wall.floor));
+ const points=current.flatMap(w=>[w.planStart,w.planEnd]),xs=points.map(p=>p[0]),ys=points.map(p=>p[1]),w=Math.max(...xs)-Math.min(...xs),h=Math.max(...ys)-Math.min(...ys),p=Math.max(w,h)/9;
+ const choose=s=>{setFloor(null);if(s.id!==wall.id)select(s);};
+ const plan=large=><svg aria-hidden={!large} viewBox={[Math.min(...xs)-p,Math.min(...ys)-p,w+2*p,h+2*p].join(' ')}>
+  {current.map((s,i)=>{
+   const [x,y]=s.planStart,[a,b]=s.planEnd,color=s===wall?'#42822c':'#556c60';
+   return <g key={s.id} {...(large?{role:'button',tabIndex:0,'aria-label':s.name||s.id,onClick:()=>choose(s),onKeyDown:e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();choose(s);}}}:{})}>
+    <line x1={x} y1={y} x2={a} y2={b} stroke={color} strokeWidth={p*(large?.14:.66)}/>
+    {large&&<><line x1={x} y1={y} x2={a} y2={b} stroke="transparent" strokeWidth={p*.85}/>
+     <circle cx={(x+a)/2} cy={(y+b)/2} r={p*.37} fill={color}/>
+     <text x={(x+a)/2} y={(y+b)/2+p*.115} textAnchor="middle" fill="white" fontSize={p*.34}>{i+1}</text></>}
+   </g>;
+  })}
  </svg>;
+ return <><button className="ws-map" aria-label="Выбор стены на плане" onClick={()=>setFloor(wall.floor)}>{plan(false)}</button>
+ {floor&&<Modal title="Выберите стену на плане" close={()=>setFloor(null)}>
+   <div className="ws-pills">{[...new Set(walls.map(s=>s.floor))].map(n=><button key={n} aria-pressed={floor===n} onClick={()=>setFloor(n)}>{n} этаж</button>)}</div>
+   {plan(true)}
+   <div className="ws-pills">{current.map((s,i)=><button key={s.id} aria-pressed={wall===s} onClick={()=>choose(s)}>{i+1} · {Math.round(s.width)} мм</button>)}</div>
+ </Modal>}</>;
 }
 export default function WindowStudio({openingId,initialFloor=1,close}){
  const {project,commit}=useProject(),dialog=useRef();
@@ -71,35 +112,41 @@ export default function WindowStudio({openingId,initialFloor=1,close}){
  const wall=walls.find(w=>w.id===target.wallId)||walls.find(w=>target.id&&elevationOpenings(project,w).some(o=>o.id===target.id))||walls.find(w=>w.floor===target.floor)||walls[0];
  const [applied,setApplied]=useState(false);
  const dirty=useRef(false);
- const leave=()=>!dirty.current||window.confirm('Выйти без применения изменений остекления?');
- const exit=()=>{if(leave())close();};
- const go=t=>{if(!leave())return;dirty.current=false;setApplied(false);pickTarget({...t,nonce:crypto.randomUUID()});};
+ const saver=useRef(),[pending,ask]=useState(null),[clip,copyPane]=useState(null);
+ const proceed=t=>{dirty.current=false;ask(null);if(t.exit){close();return;}setApplied(false);pickTarget({...t,nonce:crypto.randomUUID()});};
+ const go=t=>{if(dirty.current)ask(t);else proceed(t);};
+ const exit=()=>go({exit:true});
  useLayoutEffect(()=>{const el=dialog.current;el.showModal();return ()=>el.close();},[]);
  return <dialog ref={dialog} className="ws-shell" aria-label="Конструктор окон и фасадов" onCancel={e=>{e.preventDefault();exit();}} onKeyDown={e=>e.stopPropagation()}>
    <header className="ws-top"><strong>Окна и фасады</strong>
-    {wall&&<><WallMap wall={wall} walls={walls.filter(s=>s.floor===wall.floor)} select={s=>go({wallId:s.id})}/>
+    {wall&&<><WallMap wall={wall} walls={walls} select={s=>go({wallId:s.id})}/>
     <select aria-label="Стена остекления" value={wall.id} onChange={e=>go({wallId:e.target.value})}>{walls.map(w=><option key={w.id} value={w.id}>{w.floor} этаж · {w.name||w.id} · {Math.round(w.width)} мм</option>)}</select></>}
     <button onClick={exit} className="ws-exit" aria-label="Закрыть конструктор"><X size={19}/></button>
    </header>
-   {wall?<Editor key={wall.id+'-'+(target.id||'')+'-'+(target.mode||'')+'-'+(target.copy||'')+(target.nonce||'')} {...{project,wall,report,dirty,go,target,applied,setApplied}}
+   {wall?<Editor key={wall.id+'-'+(target.id||'')+'-'+(target.mode||'')+(target.nonce||'')} {...{project,wall,report,dirty,go,target,applied,setApplied,saver,clip,copyPane}}
     apply={(next,id)=>{dirty.current=false;commit(()=>next);pickTarget({wallId:wall.id,id,nonce:crypto.randomUUID()});setApplied(true);}}/>:<p role="alert">{source.error||'Нарисуйте наружный контур дома на плане.'}</p>}
+   {pending&&<Modal title="Есть неприменённые изменения" close={()=>ask(null)}>
+     <p>Сохранить изменения остекления в проекте перед переходом?</p>
+     <div className="ws-pills"><button className="ws-apply" onClick={()=>{ask(null);if(saver.current())proceed(pending);}}>Применить изменения</button>
+     <button onClick={()=>proceed(pending)}>Без сохранения</button><button onClick={()=>ask(null)}>Остаться</button></div>
+   </Modal>}
  </dialog>;
 }
 
-function Editor({project,report,wall,dirty,go,apply,target,applied,setApplied}){
+function Editor({project,report,wall,dirty,go,apply,target,applied,setApplied,saver,clip,copyPane}){
  const env=useMemo(()=>facadeEnvelope(report,wall.id),[report,wall]);
  const context=useMemo(()=>elevationContext(project,report,wall),[project,report,wall]);
  const all=useMemo(()=>elevationOpenings(project,wall),[project,wall]);
  const existing=wallFacade(project,wall);
- const current=all.find(o=>o.id===target.id);
+ const current=studioOpening(all,target,existing);
+ const idle=!!target.idle||(!target.mode&&!current&&!existing&&!!target.wallId);
  const mode=target.mode||((current?.facadeId||(!current&&existing))?(existing?.fullHeight?'panorama':'facade'):'window');
  const [draft,update]=useState(()=>{
-   const d=studioDraft(project,env,mode,target.id,context.partitions);
+   const d=studioDraft(project,env,mode,current?.id,context.partitions);
    if(target.copy&&d.box){
-     const old=project.windowProducts.find(p=>p.openingId===target.copy);
-     const box=all.find(o=>o.id===target.copy);
+     const {product:old,box}=target.copy;
      if(old&&box){
-       d.product={...structuredClone(old),id:crypto.randomUUID(),openingId:d.box.id,mark:old.mark+' · копия',quantity:1};
+       d.product={...structuredClone(old),id:crypto.randomUUID(),openingId:d.box.id,mark:(old.mark||'Окно')+' · копия',quantity:1};
        d.box={...d.box,x:Math.round(d.box.x+(d.box.width-box.width)/2),width:box.width,height:box.height,sill:box.sill};
      }
    }
@@ -108,7 +155,7 @@ function Editor({project,report,wall,dirty,go,apply,target,applied,setApplied}){
  const [paneKey,selectKey]=useState(current?.facadeWindowKey||''),[leaf,selectLeaf]=useState(0),[zoom,setZoom]=useState(()=>window.innerWidth<=1024);
  const [message,notify]=useState(''),[axis,setAxis]=useState(1),[showAdvanced,advance]=useState(false);
  const history=useRef({past:[],future:[]}),scroll=useRef(),original=useRef(draft);
- const preview=useMemo(()=>studioPreview(project,env,draft),[project,env,draft]);
+ const preview=useMemo(()=>idle?{panes:[],conflicts:[],issues:[],errors:[],warnings:[]}:studioPreview(project,env,draft),[project,env,draft,idle]);
  const {config:c,box}=draft,{panes,errors,next}=preview;
  const active=panes.find(p=>p.key===paneKey)||panes[0],product=active?.product;
  const section=Math.min(leaf,(product?.sections?.length||1)-1);
@@ -208,13 +255,28 @@ function Editor({project,report,wall,dirty,go,apply,target,applied,setApplied}){
    }catch(e){notify(e.message);}
  }
  function save(){
-   if(!next||errors.length){setReview(true);return;}
+   if(!next||!active||errors.length){setReview(true);return;}
    const removed=existing&&c&&all.filter(o=>o.facadeId===c.id&&!panes.some(p=>p.id===o.id));
    if(removed?.length&&!window.confirm('После перестроения будут удалены прежние секции ('+removed.length+'). Применить новую схему?'))return;
    history.current={past:[],future:[]};original.current=draft;
-   apply(next,active.id);
+   apply(next,active.id);return true;
  }
 
+ useLayoutEffect(()=>{saver.current=save;});
+ function discard(){
+   if(!saved){dirty.current=false;go({wallId:wall.id,idle:true});return;}
+   if(!window.confirm(c?'Удалить весь фасад вместе с его каркасом и окнами?':'Удалить окно из плана и сметы?'))return;
+   apply(c?removeFacade(project,c.id,wall.floor):deleteStudioWindow(project,wall.floor,box.id));
+ }
+ function panePatch(key,patchValue){
+   const overrides={...c.windowOverrides},v={...overrides[key]};
+   if(patchValue)Object.assign(v,patchValue,'enabled' in patchValue?{}:{restrictToBay:true});
+   else for(const k of ['xMm','widthMm','sillMm','heightMm'])delete v[k];
+   overrides[key]=v;patch({windowOverrides:overrides});
+ }
+ const base=useMemo(()=>c&&active&&facadeLayout(resetFacadePanePositions(structuredClone(c)),env).windows.find(p=>p.key===active.key),[c,active,env]);
+ const disabled=Object.keys(c?.windowOverrides||{}).filter(key=>c.windowOverrides[key]?.enabled===false);
+ const [outside,showOutside]=useState(false);
  const span=c?c.posts.at(-1)-c.posts[0]:0;
  const divisions=product?sectionWidths(product):[],j=Math.min(section,divisions.length-2);
  function repeatSettings(){
@@ -236,16 +298,16 @@ function Editor({project,report,wall,dirty,go,apply,target,applied,setApplied}){
  }}>
   <section className="ws-work">
    <div className="ws-tools">
-    <b>Изнутри · мм</b>
+    <button aria-pressed={outside} onClick={()=>showOutside(!outside)}>{outside?'Изнутри':'Фасад'}</button>
     <div className="ws-fill"/>
-    <button onClick={checkCut} aria-label="Проверить раскрой стены и фронтона">Раскрой</button>
+    <button disabled={idle} onClick={checkCut} aria-label="Проверить раскрой стены и фронтона">Раскрой</button>
     <button disabled={!history.current.past.length} onClick={()=>back()} aria-label="Отменить правку"><Undo2 size={17}/></button>
     <button disabled={!history.current.future.length} onClick={()=>back(true)} aria-label="Повторить правку"><Redo2 size={17}/></button>
-    <button aria-label="Увеличить остекление" aria-pressed={zoom} onClick={()=>setZoom(!zoom)}>{zoom?<Minimize2 size={17}/>:<Maximize2 size={17}/>}</button>
+    <button aria-label="Увеличить остекление" disabled={outside||idle} aria-pressed={zoom&&!outside&&!idle} onClick={()=>setZoom(!zoom)}>{zoom?<Minimize2 size={17}/>:<Maximize2 size={17}/>}</button>
    </div>
-   <StudioDrawing {...{env,context,draft,preview,active,choose,section,change,focusField,zoom}} openings={all} productChange={editProduct} startDrag={record} endDrag={old=>{if(old)update(old);}}/>
-   <div className="ws-key"><span><i/>Выбрано</span><span>┆ Перегородка</span><span>⊙ Потяните за ручку</span></div>
-   <Costs preview={preview} config={c}/>
+   <StudioDrawing {...{env,context,draft,preview,active,choose,section,change,focusField,zoom:!idle&&!outside&&zoom,project,outside,idle}} openings={all} selectOpening={id=>go({wallId:wall.id,id})} productChange={editProduct} startDrag={record} endDrag={old=>{if(old){update(old);dirty.current=old!==original.current;history.current.past.pop();}}}/>
+   {outside?<div className="ws-key">Снаружи · для редактирования выберите «Изнутри»</div>:<div className="ws-key"><span><i/>Выбрано</span><span>┆ Перегородка</span><span>⊙ Потяните за ручку</span></div>}
+   {!idle&&<Costs preview={preview} config={c}/>}
   </section>
   <aside className="ws-panel">
    {review&&<section className="ws-scroll ws-checks">
@@ -265,21 +327,30 @@ function Editor({project,report,wall,dirty,go,apply,target,applied,setApplied}){
     <div className="ws-line"><strong>Остекление</strong>
      <button onClick={()=>go({wallId:wall.id,mode:'window'})}><Plus size={15}/>Новое окно</button>
     </div>
-    <div className="ws-modes">{modes.map(([id,label,path])=><button key={id} aria-pressed={draft.mode===id} onClick={()=>{if(draft.mode!==id)go({wallId:wall.id,mode:id});}}>
+    {clip&&<button onClick={()=>go({wallId:wall.id,mode:'window',copy:clip})}>Вставить копию · {Math.round(clip.box.width)} × {Math.round(clip.box.height)}</button>}
+    <div className="ws-modes">{modes.map(([id,label,path])=><button key={id} aria-pressed={!idle&&draft.mode===id} onClick={()=>{if(idle||draft.mode!==id)go({wallId:wall.id,mode:id,id:id==='window'?all.find(o=>o.type==='window'&&!o.facadeId)?.id:undefined});}}>
      <svg viewBox="0 0 48 35"><path d={path} stroke="currentColor" strokeWidth="1.8" fill="#def0f1" strokeLinejoin="round"/></svg>{label}
     </button>)}</div>
-    {all.some(o=>o.type==='window'&&!o.facadeId)&&<div className="ws-pills">{all.filter(o=>o.type==='window'&&!o.facadeId).map((o,i)=><button key={o.id} aria-pressed={box?.id===o.id} onClick={()=>go({wallId:wall.id,id:o.id})}>ОК-{i+1} · {Math.round(o.width)}×{Math.round(o.height)}</button>)}</div>}
+    <button onClick={()=>go({wallId:wall.id,mode:'wide'})}>＋ Панорамное окно без привязки к стойкам</button>
+    {all.some(o=>o.type==='window'&&!o.facadeId)&&<div className="ws-pills">{all.filter(o=>o.type==='window'&&!o.facadeId).map((o,i)=><button key={o.id} aria-pressed={box?.id===o.id} onClick={()=>{if(idle||box?.id!==o.id)go({wallId:wall.id,id:o.id});}}>ОК-{i+1} · {Math.round(o.width)}×{Math.round(o.height)}</button>)}</div>}
+    {idle?<p>Выберите тип остекления или окно на развёртке.</p>:<>
+    <div className="ws-pills">
+     {box&&product&&<button onClick={()=>{copyPane({box,product});notify('Скопировано · выберите стену и нажмите «Вставить копию»');}}><Copy size={15}/>Копировать</button>}
+     <button className="ws-delete" onClick={discard}>{!saved?'Убрать эскиз':box?'Удалить окно':'Удалить фасад'}</button>
+    </div>
     {box?<><div className="ws-grid">
       <Field id="width" name="Ширина проёма" min={100} value={box.width} set={width=>setBox({width})}/>
       <Field id="height" name="Высота проёма" min={100} value={box.height} set={height=>setBox({height})}/>
       <Field id="left" name="От начала стены" value={box.x} set={x=>setBox({x})}/>
       <Field id="sill" name="От пола" value={box.sill} set={sill=>setBox({sill})}/>
+      <Field id="top" name="От верха стены" value={wall.height-box.height-box.sill} max={wall.height-box.height} set={v=>setBox({sill:wall.height-box.height-v})}/>
     </div>
     <div className="ws-pills">
      <button onClick={()=>setBox({x:(wall.width-box.width)/2})}>По центру</button>
      <button onClick={()=>setBox({height:box.height+box.sill,sill:0})}>До пола</button>
-     {saved&&<button onClick={()=>go({wallId:wall.id,mode:'window',copy:box.id})}><Copy size={14}/>Повторить</button>}
+     {saved&&<button disabled={!product} onClick={()=>go({wallId:wall.id,mode:'window',copy:{box,product}})}><Copy size={14}/>Повторить</button>}
     </div></>:<>
+    {!c.fullHeight&&preview.layout?.members.some(m=>m.key.startsWith('cap-')&&Math.abs(m.a[1]-m.b[1])<.001)&&<button aria-pressed={!!c.extendEdgePosts} onClick={()=>patch({extendEdgePosts:!c.extendEdgePosts})}>Довести крайние стойки до верха прямой балки</button>}
     <details id="ws-range" tabIndex={-1}>
       <summary>Свободные участки · {ranges.length}</summary>
       <p>От начала стены, мм. При выборе подгоняются ширина и число пролётов. Проёмы на плане сохраняются.</p>
@@ -321,16 +392,29 @@ function Editor({project,report,wall,dirty,go,apply,target,applied,setApplied}){
     </div>
     <input aria-label="Переместить стойку" type="range" min={0} max={wall.width} value={c.posts[axisIndex]} disabled={draft.mirror&&axisIndex*2===c.posts.length-1} onChange={e=>adjustPost(Number(e.target.value))}/>
     </>}
+    {disabled.map((key,i)=><button key={key} onClick={()=>panePatch(key,{enabled:true})}>Вернуть окно №{i+1} · {key}</button>)}
     {product&&preview.issues.some(v=>v.key===active.key&&v.target==='pane')&&<button onClick={()=>editProduct(active,{sectionAxis:'vertical',sections:(product.sections.length?product.sections:[sash('fixed',0)]).map(s=>({...s,widthMm:null,ratio:1})),quantity:Math.max(1,Math.round(Number(product.quantity)||1))})}>Выровнять секции по ширине изделия</button>}
     {product&&<><div className="ws-line ws-border" id="ws-pane" tabIndex={-1}><b>{c?('Изделие '+(panes.indexOf(active)+1)+' из '+panes.length):'Створки'}</b>
      {c&&<div className="ws-pills">{[-1,1].map(v=><button key={v} aria-label={v===1?'Следующее изделие':'Предыдущее изделие'} onClick={()=>choose(panes[(panes.indexOf(active)+v+panes.length)%panes.length])}>{v===1?<ChevronRight size={16}/>:<ChevronLeft size={16}/>}</button>)}</div>}
     </div>
+    {base&&<details className="ws-pane-settings">
+     <summary>Положение окна в пролёте · мм</summary>
+     <small>Отступы от исходного окна с учётом монтажного зазора. Стойки и перемычки остаются на месте.</small>
+     <div className="ws-grid">
+      <Field id="pane-top" name="Отступ сверху" step={10} value={base.y+base.height-active.y-active.height} max={base.y+base.height-active.y-100} set={n=>panePatch(active.key,{heightMm:base.y+base.height-active.y-n})}/>
+      <Field id="pane-bottom" name="Отступ снизу" step={10} value={active.y-base.y} max={active.y+active.height-base.y-100} set={n=>panePatch(active.key,{sillMm:base.y+n,heightMm:active.y+active.height-base.y-n})}/>
+      <Field id="pane-left" name="Отступ слева" step={10} value={active.x-base.x} max={active.x+active.width-base.x-100} set={n=>panePatch(active.key,{xMm:base.x+n,widthMm:active.x+active.width-base.x-n})}/>
+      <Field id="pane-right" name="Отступ справа" step={10} value={base.x+base.width-active.x-active.width} max={base.x+base.width-active.x-100} set={n=>panePatch(active.key,{widthMm:base.x+base.width-active.x-n})}/>
+     </div>
+     <div className="ws-pills"><button onClick={()=>panePatch(active.key)}>По каркасу</button>
+     <button className="ws-delete" disabled={panes.length<=1} onClick={()=>panePatch(active.key,{enabled:false})}>Убрать это окно</button></div>
+    </details>}
     <div className="ws-pills">{[1,2,3,4].map(n=><button key={n} aria-pressed={product.sections.length===n} onClick={()=>{
       if(product.sections.length===n)return;
       editProduct(active,{sections:Array.from({length:n},(_,i)=>({...product.sections[i]||sash('fixed',i),widthMm:null,ratio:1}))});selectLeaf(0);
     }}>{n===1?'Без деления':n}</button>)}</div>
     {divisions.length>1&&<>
-     <div className="ws-pills">{divisions.map((w,i)=><button key={i} aria-pressed={i===section} onClick={()=>selectLeaf(i)}>№{i+1} · {Math.round(w)}</button>)}</div>
+     <div className="ws-leaf-sizes">{divisions.map((w,i)=><LeafSize key={active.id+i} value={w} index={i} horizontal={product.sectionAxis==='horizontal'} selected={i===section} onSelect={()=>selectLeaf(i)} onCommit={v=>editProduct(active,{sections:setSectionSize(product,i,v)})}/>)}</div>
      <input type="range" aria-label="Доля секции" min="5" max="95" value={Math.round(100*divisions[j]/(divisions[j]+divisions[j+1]))||50} onChange={e=>editProduct(active,{sections:changeSplit(product,j,Number(e.target.value)/100)})}/>
     </>}
     <WindowChoices aria-label="Тип открывания" value={product.sections[section]?.openingMode} onChange={e=>{
@@ -350,8 +434,9 @@ function Editor({project,report,wall,dirty,go,apply,target,applied,setApplied}){
       {showAdvanced&&<WindowConfigurator key={active.id} embedded workbench focusOpeningId={active.id} studio={{project:next,commit:advancedCommit,facade:!!c}}/>}
     </details>}
     {preview.warnings.length>0&&<details><summary>Проверить узлы · {preview.warnings.length}</summary>{preview.warnings.map(w=><p key={w}>{w}</p>)}</details>}
+    </>}
    </div>
-   <footer>
+   {!idle&&<footer>
     <div aria-live="polite" className="ws-state">
      {errors.length?<button className="ws-errors" aria-expanded={review} onClick={()=>setReview(!review)}>
        <b>{review?'К настройкам':'Ошибок · '+errors.length+' — показать все'}</b>
@@ -363,7 +448,7 @@ function Editor({project,report,wall,dirty,go,apply,target,applied,setApplied}){
       <button onClick={()=>{update(original.current);record();dirty.current=false;setApplied(false);notify("");setReview(false);flash();}}>Сбросить правки</button>
       <button className="ws-apply" disabled={errors.length>0||!active} onClick={save}><Check size={16}/>Применить</button>
     </div>
-   </footer>
+   </footer>}
   </aside>
  </div>;
 }
