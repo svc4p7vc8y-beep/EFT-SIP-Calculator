@@ -1,3 +1,4 @@
+import {rebuildField,syncRowBinding} from '../planner/foundation-layout.js';
 import {generateAutoPileRows,bindingLinesWithManual,calculateFoundation} from '../calculations/foundation-model.js';
 import {bindingPackageWidthMm} from '../calculations/foundation-reference.js';
 import {houseContourPoints,boundsOf} from '../planner/geometry.js';
@@ -10,11 +11,16 @@ export function needsBuildingFoundationDatum(project){
 export function fitFoundationToFloor(project) {
   const settings=project.settings.piles;
   if(settings.pileType==='slab')throw new Error('Для плитного фундамента свайная привязка не применяется.');
+  if(settings.fieldLayout===1){
+    settings.layoutReference='floorEdges';
+    rebuildField(project.plan,settings,project.settings.sip.wallThickness);
+  }else{
   const auto=generateAutoPileRows(project.plan,settings.spacing,{mode:settings.autoLayoutMode,rowSpacing:settings.autoRowSpacing,includeInteriorWalls:settings.autoIncludeInteriorWalls,reference:'floorEdges',bindingWidthMm:bindingPackageWidthMm(settings)});
   const previous=new Map((project.plan.pileRows||[]).filter(r=>r.auto).map(r=>[r.id,r]));
   for(const row of auto){const old=previous.get(row.id);if(old&&old.count===row.count&&['x1','y1','x2','y2'].every(k=>Math.abs(old[k]-row[k])<.001))row.pileOffsets=old.pileOffsets;}
   project.plan.pileRows=[...(project.plan.pileRows||[]).filter(r=>!r.auto),...auto];
-  project.plan.bindingLines=bindingLinesWithManual(project.plan,project.plan.pileRows);
+  if(settings.autoSyncBinding!==false)project.plan.bindingLines=bindingLinesWithManual(project.plan,project.plan.pileRows);
+  }
   settings.layoutReference='floorEdges';settings.externalBindingDatum=true;
   settings.buildingEnvelopeDatum=true;settings.pileAxisDatum=false;settings.pileAxisAuto=false;
   delete project.plan.house.pileAxisContour;
@@ -29,7 +35,12 @@ export function foundationFootprint(project) {
 }
 const datumKey=p=>JSON.stringify([p.plan.house,p.settings.piles.bindingType,p.settings.piles.bindingBoardWidthMm,p.settings.piles.bindingBoardHeightMm,p.settings.piles.bindingLayers,p.settings.piles.boardVolumePerMeter,p.settings.piles.spacing,p.settings.piles.autoLayoutMode,p.settings.piles.autoRowSpacing]);
 export function syncFoundationDatum(previous,next){
-  if(next.settings.piles.externalBindingDatum!==true||next.settings.piles.layoutReference!=='floorEdges'||datumKey(previous)===datumKey(next))return next;
+  const s=next.settings.piles;
+  if(s.externalBindingDatum!==true||s.layoutReference!=='floorEdges'||datumKey(previous)===datumKey(next)){
+    if(previous.plan?.pileRows && next.plan?.pileRows && previous.plan?.bindingLines && next.plan?.bindingLines &&
+        JSON.stringify(previous.settings.piles)===JSON.stringify(s))syncRowBinding(previous,next);
+    return next;
+  }
   try{fitFoundationToFloor(next);delete next.settings.piles.datumIssue;}catch(error){next.settings.piles.datumIssue=error.message;}
   return next;
 }

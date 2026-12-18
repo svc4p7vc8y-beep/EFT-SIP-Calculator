@@ -9,11 +9,10 @@ import {formatSavedAt} from '../utils/saved-at.js';
 import {DesktopPlanViews, useDesktopViews} from '../components/DesktopPlanViews.jsx';
 import Production3DWarnings from './Production3DWarnings.jsx';
 import {repeatedWindowOpening,addRepeatedWindow} from '../state/repeat-window.js';
-import {bindingPackageWidthMm} from '../calculations/foundation-reference.js';
 import PlatformBuildControls from './PlatformBuildControls.jsx';
 import {addPlanOpening} from '../state/add-plan-opening.js';
 import {PLAN_VIEW,adaptivePlanView,svgPan,beginPlanPinch,movePlanPinch} from '../planner/mobile-viewport.js';
-import {foundationGrid,createFoundationGrid,moveFoundationRow,moveFoundationPile} from '../planner/foundation-editing.js';
+import {fieldAxis,foundationGrid,moveFoundationRow,moveFoundationPile} from '../planner/foundation-editing.js';
 import {addRailing,railingSelection,removeRailing,moveRailing,addStairRailing} from '../planner/railing-editing.js';
 import {projectRailingLayouts} from '../calculations/platform-railings.js';
 import RailingPlanLayer from '../components/RailingPlanLayer.jsx';
@@ -124,10 +123,7 @@ import {
   resolveTerracePlatform,
 } from "../../calculations/terrace-model.js";
 import {
-  bindingLinesFromPileRows,
   calculateFoundation,
-  generateAutoPileRows,
-  bindingLinesWithManual,
   pileOffsetAlongRow,
   pileRowPoints,
 } from "../calculations/foundation-model.js";
@@ -256,7 +252,7 @@ const TOOLS = [
   ["dimension", "Размер", toolIcons.dimension],
   ["guide", "Временная направляющая", toolIcons.guide],
   ["annotation", "Надпись со стрелкой", toolIcons.annotation],
-  ["foundationGrid", "Сетка / ряды", toolIcons.foundationGrid],
+  ["foundationGrid", "Сваи и обвязка", toolIcons.foundationGrid],
   ["railing", "Ограждение", Fence],
   ["pile", "Отдельная свая", toolIcons.pile],
   ["pileRow", "Ряд свай", toolIcons.pileRow],
@@ -1515,7 +1511,6 @@ function PlanCanvas({
     [shownPlan,pileSettings],
   );
   const railingLayouts=useMemo(()=>frameProject?projectRailingLayouts({...frameProject,plan:shownPlan},platformRoofResults):[],[frameProject,shownPlan,platformRoofResults]);
-  const rowPileSources=useMemo(()=>(shownPlan.pileRows||[]).flatMap(row=>pileRowPoints(row).map((candidate,index)=>({row,index,candidate})).filter(({index})=>index>0&&index<Math.max(2,Math.round(row.count)||2)-1)),[shownPlan.pileRows]);
   const unifiedWalls = useMemo(
     () => unifiedWallSegments(shownPlan),
     [shownPlan],
@@ -2098,7 +2093,7 @@ function PlanCanvas({
             next.pileRows.push({
               ...line,
               name: `Ряд ${next.pileRows.length + 1}`,
-              count: Math.max(2, Math.ceil(distance / 2.5) + 1),
+              count: Math.max(2, Math.ceil(distance / Math.max(.5,Number(pileSettings?.spacing)||2.5)) + 1),
               group: "house",
             });
           if (current.type === "bindingLine")
@@ -2799,39 +2794,17 @@ function PlanCanvas({
             );
           })
         : null}
-      {visibleLayers.piles && shownPlan.showPiles !== false
-        ? foundation.points
-            .filter((point) => !hasManualPileAt(point))
-            .map((point) => {
-              const q = p(point.x, point.y);
-              const id = `${roundCoord(point.x)}:${roundCoord(point.y)}`;
-              return (
-                <circle
-                  key={`derived-${id}`}
-                  className={`pile-point derived-pile ${selected?.type === "derivedPile" && selected.id === id ? "selected" : ""}`}
-                  cx={q.x}
-                  cy={q.y}
-                  r="7"
-                  pointerEvents="none"
-                />
-              );
-            })
-        : null}
-      {visibleLayers.piles && shownPlan.showPiles !== false
-        ? (shownPlan.piles || []).map((pile) => {
-            const q = p(pile.x, pile.y);
-            return (
-              <circle
-                key={pile.id}
-                className={`manual-pile ${selected?.id === pile.id ? "selected" : ""}`}
-                cx={q.x}
-                cy={q.y}
-                r="8"
-                onPointerDown={(event) => objectDown(event, "pile", pile.id)}
-              />
-            );
-          })
-        : null}
+      {['piles','binding'].includes(activeLayer)&&shownPlan.foundationGrid?.enabled&&(()=>{
+        const g=foundationGrid(shownPlan);
+        const guide=(x1,y1,x2,y2,key)=>{
+          const a=p(x1,y1),b=p(x2,y2);
+          return <line key={key} x1={a.x} y1={a.y} x2={b.x} y2={b.y}/>;
+        };
+        return <g pointerEvents="none" stroke="#297fab" strokeWidth="1" strokeDasharray="5 4">
+          {Array.from({length:g.columns+1},(_,i)=>{const x=g.x+g.width*i/g.columns;return guide(x,g.y-.4,x,g.y+g.height+.4,'x'+i);})}
+          {Array.from({length:g.rows+1},(_,i)=>{const y=g.y+g.height*i/g.rows;return guide(g.x-.4,y,g.x+g.width+.4,y,'y'+i);})}
+        </g>;
+      })()}
       {visibleLayers.piles && shownPlan.showPiles !== false
         ? (shownPlan.pileRows || []).map((row) => {
             const q = line(row);
@@ -2861,14 +2834,14 @@ function PlanCanvas({
                   x2={q.b.x}
                   y2={q.b.y}
                 />
-                <text
+                {activeLayer==="piles" && (selectedNow || Math.hypot(q.a.x-q.b.x,q.a.y-q.b.y)>86) && <text
                   className={`pile-spacing-text axis-${alignment.state}`}
                   style={{ fontSize: technicalTextSize }}
                   x={(q.a.x + q.b.x) / 2}
                   y={(q.a.y + q.b.y) / 2 - 9}
                 >
                   шаг {formatNumber(spacing)} м
-                </text>
+                </text>}
                 {selectedNow
                   ? [q.a, q.b].map((point, index) => (
                       <rect
@@ -2905,7 +2878,7 @@ function PlanCanvas({
             return (
               <g
                 key={binding.id}
-                className="planner-object binding-object"
+                className="planner-object binding-object" style={{pointerEvents:activeLayer==="binding"?"auto":"none"}}
                 onPointerDown={(event) =>
                   (shownPlan.bindingLines||[]).some(l=>l.id===binding.id)?objectDown(event, "bindingLine", binding.id):(activeLayer==='binding'&&tool==='select'?(event.stopPropagation(),onMaterializeBinding?.(binding)):undefined)
                 }
@@ -2924,14 +2897,14 @@ function PlanCanvas({
                   x2={q.b.x}
                   y2={q.b.y}
                 />
-                <text
+                {activeLayer==="binding" && (selectedNow || Math.hypot(q.a.x-q.b.x,q.a.y-q.b.y)>86) && <text
                   className="binding-length-text"
                   style={{ fontSize: technicalTextSize }}
                   x={(q.a.x + q.b.x) / 2}
                   y={(q.a.y + q.b.y) / 2 + 14}
                 >
                   {formatNumber(length)} м
-                </text>
+                </text>}
                 {selectedNow
                   ? [q.a, q.b].map((point, index) => (
                       <circle
@@ -3219,9 +3192,41 @@ function PlanCanvas({
           })()
         : null}
       {sourceFocus?.a&&sourceFocus?.b?(()=>{const a=p(sourceFocus.a[0]/1000,sourceFocus.a[1]/1000),b=p(sourceFocus.b[0]/1000,sourceFocus.b[1]/1000);return <g aria-label="Участок из чертежа" pointerEvents="none"><line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="#087a49" strokeWidth="6" strokeDasharray="9 5"/><circle cx={a.x} cy={a.y} r="5" fill="#087a49"/><circle cx={b.x} cy={b.y} r="5" fill="#087a49"/></g>;})():null}
-      {tool==='select'&&visibleLayers.piles&&shownPlan.showPiles!==false?foundation.points.filter(point=>!hasManualPileAt(point)).map(point=>{
+      {visibleLayers.piles && shownPlan.showPiles !== false
+        ? foundation.points
+            .filter((point) => !hasManualPileAt(point))
+            .map((point) => {
+              const q = p(point.x, point.y);
+              const id = `${roundCoord(point.x)}:${roundCoord(point.y)}`;
+              return (
+                <circle
+                  key={`derived-${id}`}
+                  className={`pile-point derived-pile ${selected?.type === "derivedPile" && selected.id === id ? "selected" : ""}`}
+                  cx={q.x}
+                  cy={q.y}
+                  r={activeLayer==="piles"?9:7}
+                  pointerEvents="none"
+                />
+              );
+            })
+        : null}
+      {visibleLayers.piles && shownPlan.showPiles !== false
+        ? (shownPlan.piles || []).map((pile) => {
+            const q = p(pile.x, pile.y);
+            return (
+              <circle
+                key={pile.id}
+                className={`manual-pile ${selected?.id === pile.id ? "selected" : ""}`}
+                cx={q.x}
+                cy={q.y}
+                r={activeLayer==="piles"?10:8} pointerEvents={activeLayer==="piles"?"all":"none"}
+                onPointerDown={(event) => objectDown(event, "pile", pile.id)}
+              />
+            );
+          })
+        : null}
+      {tool==='select'&&activeLayer==='piles'&&visibleLayers.piles&&shownPlan.showPiles!==false?foundation.points.filter(point=>!hasManualPileAt(point)).map(point=>{
         const id=`${roundCoord(point.x)}:${roundCoord(point.y)}`,q=p(point.x,point.y);
-        const source=rowPileSources.find(({candidate})=>Math.hypot(candidate.x-point.x,candidate.y-point.y)<.015);
         return <circle key={`pile-hit-${id}`} className="derived-pile-handle" aria-label={`Выбрать расчётную сваю ${id}`} cx={q.x} cy={q.y} r="11" fill="#fff" fillOpacity="0.001" pointerEvents="all" onPointerDown={event=>objectDown(event,'derivedPile',id,{kind:'freePile'})}/>;
       }):null}
       {selectedPlatform && (visibleLayers.plan || visibleLayers.roof || visibleLayers.piles || visibleLayers.binding) ? <g className="platform-resize-handles">
@@ -3239,7 +3244,7 @@ function PlanCanvas({
       {visibleLayers.frame&&frameProject?<Suspense fallback={null}><g pointerEvents={activeLayer==='frame'&&tool!=='frameBeam'?undefined:'none'}><StructuralPlanLayer project={frameProject} floor={floorKey} p={p} onOpen={onOpenFrame} selected={frameSelection} onSelect={onSelectFrame} onMessage={onFrameMessage}/></g></Suspense>:null}
       {visibleLayers.frame?<RoofSupportPlanLayer groups={roofSupportGroups.filter(g=>g.members.some(m=>m.editorLayer==='frame'))} selected={selected} gesture={gesture} config={roofEditor} active={activeLayer==='frame'} p={p} objectDown={objectDown} scale={layout.scale}/>:null}
       {visibleLayers.plan?(shownPlan.platforms||[]).map(platform=>(<TerraceStairs key={platform.id} interactive={activeLayer==='plan'&&tool==='select'} platform={platform} p={p} selected={selected?.id===platform.id&&selected?.part==='stairs'} onPointerDown={event=>{if(activeLayer!=='plan'||tool!=='select')return;selectExisting({type:'platform',id:platform.id,part:'stairs'});begin(event,{kind:'platformStairs',type:'platform',id:platform.id});}} />)):null}
-      <g ref={setLabelLayer} className="plan-label-foreground" visibility={shownPlan.showLabels===false?"hidden":undefined}/>
+      <g ref={setLabelLayer} className="plan-label-foreground" opacity={["piles","binding"].includes(activeLayer) ? .22 : 1} pointerEvents={["piles","binding"].includes(activeLayer)?"none":undefined} visibility={shownPlan.showLabels===false?"hidden":undefined}/>
       </g>
       {visibleLayers.plan && openingConflicts.length ? <foreignObject className="desktop-plan-warning" x="12" y={view.height - 148} width="650" height="140">
         <div xmlns="http://www.w3.org/1999/xhtml" role="alert" className="plan-collision-warning" onPointerDown={event => event.stopPropagation()}>
@@ -4284,6 +4289,7 @@ function Inspector({ openStudio, plan, selected, commitPlan, issues, setSelected
     return (
       <div className="inspector-form">
         <h3>{pileRow.name}</h3>
+        {fieldAxis(plan,pileRow)&&<small>При перемещении сдвигается весь ряд с поперечной обвязкой. Количество опор задаётся на выбранном участке.</small>}
         <div className={`pile-alignment-status ${alignment.state}`}>
           {alignmentText}
         </div>
@@ -4297,7 +4303,7 @@ function Inspector({ openStudio, plan, selected, commitPlan, issues, setSelected
             }
           />
         </Field>
-        <div className="form-grid">{['x','y'].map(axis=><NumberField key={axis} label={`Положение ряда ${axis.toUpperCase()}`} value={axis==='x'?pileRow.x1:pileRow.y1} suffix="м" step={.01} onChange={value=>commitPlan(next=>moveFoundationRow(next,pileRow.id,axis==='x'?value-pileRow.x1:0,axis==='y'?value-pileRow.y1:0))}/>)}</div>
+        <div className="form-grid">{['x','y'].filter(axis=>!fieldAxis(plan,pileRow)||pileRow[axis+'1']===pileRow[axis+'2']).map(axis=><NumberField key={axis} label={`Положение ряда ${axis.toUpperCase()}`} value={axis==='x'?pileRow.x1:pileRow.y1} suffix="м" step={.01} onChange={value=>commitPlan(next=>moveFoundationRow(next,pileRow.id,axis==='x'?value-pileRow.x1:0,axis==='y'?value-pileRow.y1:0))}/>)}</div>
         <div className="form-grid">
           <NumberField
             label="Количество свай"
@@ -5244,67 +5250,6 @@ function PlanLibraryModal({ entries, syncState, onRefresh, onClose, onOpen, onEd
   );
 }
 
-const DEFAULT_FOUNDATION_DRAFT = {
-  layoutReference: "floorEdges",
-  autoLayoutMode: "uniform",
-  spacing: 2.5,
-  autoRowSpacing: 2.5,
-  autoIncludeInteriorWalls: true,
-  includePlatforms: true,
-  autoSyncBinding: true,
-};
-
-function FoundationSetup({ draft, setDraft, preview, onApply, onReset, onClear, compact = false, wallThicknessMm=174,bindingWidthMm=150 }) {
-  const modes = [
-    ["nodes", "По узлам и стенам", "Опоры в углах, пересечениях и под перегородками"],
-    ["uniform", "Равномерная сетка", "Одинаковый шаг рядов по всей площади дома"],
-    ["contour", "Только по контуру", "Для лёгких построек без внутренних опор"],
-  ];
-  const update = (key, value) => setDraft((current) => ({ ...current, [key]: value }));
-  return (
-    <div className={`foundation-setup ${compact ? "compact" : ""}`}>
-      <div className="foundation-setup-heading">
-        <div><h3>Сваи и обвязка</h3><p>Настройте схему, проверьте результат и примените её к плану.</p></div>
-        <CircleDot />
-      </div>
-      <div className="foundation-mode-list" role="radiogroup" aria-label="Схема автоматических свай">
-        {modes.map(([id, title, description]) => (
-          <button type="button" role="radio" aria-checked={draft.autoLayoutMode === id} className={draft.autoLayoutMode === id ? "active" : ""} key={id} onClick={() => update("autoLayoutMode", id)}>
-            <span className="foundation-mode-mark" />
-            <span><strong>{title}</strong><small>{description}</small></span>
-          </button>
-        ))}
-      </div>
-      <SelectField label="Привязка автоматического основания" value={draft.layoutReference || 'outer'}
-        onChange={value => update('layoutReference', value)}
-        options={[
-          {value:'outer', label:'По наружному контуру · сохранённая схема'},
-          {value:'wallAxes', label:'По осям несущих стен'},
-          {value:'floorEdges', label:'По наружной грани обвязки · пол и стены связаны'},
-        ]} /><p className="foundation-setup-note">Наружный габарит дома сохраняется. Главный контур — наружная грань обвязки. Для привязки пола и стен выберите «По наружной грани обвязки»: оси смещаются внутрь на половину ширины пакета ({bindingWidthMm/2} мм). Режим осей стен использует половину толщины стены ({Number(wallThicknessMm)/2} мм) и может давать другой край. Ручные опоры остаются; их опирание нужно сверить. Применение — кнопкой «Перестроить».</p>
-      <div className="foundation-setting-grid">
-        <NumberField label="Макс. шаг свай" value={draft.spacing} suffix="м" min={0.5} max={6} step={0.1} onChange={(value) => update("spacing", Math.max(0.5, value))} />
-        {draft.autoLayoutMode === "uniform" ? <NumberField label="Шаг между рядами" value={draft.autoRowSpacing} suffix="м" min={0.5} max={6} step={0.1} onChange={(value) => update("autoRowSpacing", Math.max(0.5, value))} /> : null}
-      </div>
-      {draft.autoLayoutMode === "nodes" ? <Toggle label="Опоры под внутренними стенами" checked={draft.autoIncludeInteriorWalls} onChange={(value) => update("autoIncludeInteriorWalls", value)} /> : null}
-      <Toggle label="Учитывать террасы и крыльца" checked={draft.includePlatforms} onChange={(value) => update("includePlatforms", value)} />
-      <Toggle label="Обвязка следует за свайными рядами" checked={draft.autoSyncBinding} onChange={(value) => update("autoSyncBinding", value)} />
-      {preview.error?<p role="alert">{preview.error}</p>:null}<div className="foundation-preview" aria-live="polite">
-        <span><small>Предпросмотр</small><strong>{preview.totalPiles} свай</strong></span>
-        <span><small>Рядов</small><strong>{preview.rowCount}</strong></span>
-        <span><small>Обвязка</small><strong>{formatNumber(preview.bindingLength)} м</strong></span>
-        <span><small>Доска 6 м</small><strong>{preview.boardCount} шт</strong></span>
-      </div>
-      <p className="foundation-setup-note">Ручные ряды сохраняются. Автоматические ряды перестраиваются; общие угловые и пересекающиеся сваи считаются один раз.</p>
-      <div className="foundation-setup-actions">
-        <button className="button primary" type="button" disabled={!!preview.error} onClick={onApply}><Sparkles />Перестроить</button>
-        <button className="button secondary" type="button" onClick={onReset}><RotateCw />Сбросить</button>
-        <button className="button danger" type="button" onClick={onClear}><Trash2 />Очистить всё</button>
-      </div>
-    </div>
-  );
-}
-
 function RoofPlanSelectionInspector({selection,project,commit,roofAxes,calculation}){
  const member=project.settings.productionCutting.roofSupports.find(s=>s.id===selection.id),line=roofAxes.find(l=>l.id===selection.id);
  const update=patch=>commit(next=>{Object.assign(next.settings.productionCutting.roofSupports.find(s=>s.id===member.id),patch);return next;});
@@ -5414,11 +5359,6 @@ export default function PlanScreen({ openSections, onNavigate, planCommand, onPl
   const [showFullscreenInspector,setShowFullscreenInspector]=useState(()=>window.innerWidth>700);
   const inspectorVisible=isPhone?showFullscreenInspector:desktop.visible.includes('parameters');
 
-  const [bindingSetupOpen, setBindingSetupOpen] = useState(false);
-  const [foundationDraft, setFoundationDraft] = useState(() => ({
-    ...DEFAULT_FOUNDATION_DRAFT,
-    ...(project?.settings?.piles || {}),
-  }));
   const [gridVisible, setGridVisible] = useState(true);
   const [sheetMode, setSheetMode] = useState("peek");
   const [transferStatus, setTransferStatus] = useState("");
@@ -5561,25 +5501,7 @@ export default function PlanScreen({ openSections, onNavigate, planCommand, onPl
     }));
     return { adjusted, client: { ...client, sections } };
   }, [project, projectCalculation]);
-  const foundationPreview = useMemo(() => {
-    const manualRows = (project.plan.pileRows || []).filter((row) => !row.auto);
-    let autoRows;try{autoRows = generateAutoPileRows(project.plan, foundationDraft.spacing, {
-      mode: foundationDraft.autoLayoutMode,
-      rowSpacing: foundationDraft.autoRowSpacing,
-      includeInteriorWalls: foundationDraft.autoIncludeInteriorWalls,
-      reference:foundationDraft.layoutReference,wallThicknessMm:project.settings.sip.wallThickness,bindingWidthMm:bindingPackageWidthMm({...project.settings.piles,...foundationDraft}),
-    });}catch(error){return {error:error.message,totalPiles:0,rowCount:0,bindingLength:0,boardCount:0};}
-    const pileRows = [...manualRows, ...autoRows];
-    const previewPlan = {
-      ...project.plan,
-      pileRows,
-      bindingLines: foundationDraft.autoSyncBinding
-        ? bindingLinesWithManual(project.plan,pileRows)
-        : project.plan.bindingLines,
-    };
-    const result = calculateFoundation(previewPlan, { ...project.settings.piles, ...foundationDraft });
-    return { ...result, rowCount: pileRows.length };
-  }, [project.plan, project.settings.piles, project.settings.sip.wallThickness, foundationDraft]);
+
   useEffect(() => {
     if (activeFloor > floorCount) setActiveFloor(floorCount);
   }, [activeFloor, floorCount]);
@@ -5789,9 +5711,9 @@ export default function PlanScreen({ openSections, onNavigate, planCommand, onPl
       roof: "showRoof",
       frame: "showStructuralFrame",
     }[id];
-    commitPlan((next) => {
-      next[field] = value;
-    });
+    if (id==='piles'||id==='binding') {
+      commit(next=>{next.plan[field]=value;return next;});
+    } else commitPlan(next=>{next[field]=value;});
     if (value) setActiveLayer(id);
     else if (activeLayer === id) {
       const fallback = ["plan", "frame", "roof", "binding", "piles"].find(
@@ -6070,40 +5992,6 @@ export default function PlanScreen({ openSections, onNavigate, planCommand, onPl
         setTransferStatus(`Не удалось поделиться планом: ${error.message}`);
     }
   };
-  const applyFoundationLayout = (draft = foundationDraft) => {
-    if (activeFloor !== 1) {
-      setTransferStatus("Свайное поле редактируется на 1 этаже");
-      return;
-    }
-    commit((next) => {
-      next.settings.piles = { ...next.settings.piles, ...draft, externalBindingDatum:draft.layoutReference==='floorEdges' };
-      const manualRows = (next.plan.pileRows || []).filter((row) => !row.auto);
-      const autoRows = generateAutoPileRows(next.plan, draft.spacing, {
-        mode: draft.autoLayoutMode,
-        rowSpacing: draft.autoRowSpacing,
-        includeInteriorWalls: draft.autoIncludeInteriorWalls,
-        reference:draft.layoutReference,wallThicknessMm:next.settings.sip.wallThickness,bindingWidthMm:bindingPackageWidthMm({...next.settings.piles,...draft}),
-      });
-      const previous=new Map((next.plan.pileRows||[]).filter(row=>row.auto).map(row=>[row.id,row]));
-      for(const row of autoRows){const old=previous.get(row.id);if(old&&old.count===row.count&&['x1','y1','x2','y2'].every(key=>Math.abs(old[key]-row[key])<.001))row.pileOffsets=old.pileOffsets;}
-      next.plan.pileRows = [...manualRows, ...autoRows];
-      if (draft.autoSyncBinding)next.plan.bindingLines=bindingLinesWithManual(next.plan,next.plan.pileRows);
-      next.plan.showPiles = true;
-      next.plan.showBinding = true;
-      releasePlanLinkedQuantityOverrides(next);
-      return next;
-    });
-    setFoundationDraft({ ...draft });
-    setBindingSetupOpen(false);
-    setSelected(null);
-    setTool("select");
-    setTransferStatus("Свайное поле и обвязка перестроены по выбранной схеме");
-  };
-  const resetFoundationLayout = () => {
-    const defaults = { ...DEFAULT_FOUNDATION_DRAFT };
-    setFoundationDraft(defaults);
-    applyFoundationLayout(defaults);
-  };
   const clearFoundationLayout = () => {
     if (!window.confirm("Удалить все сваи, свайные ряды, исключения и линии обвязки?")) return;
     commit((next) => {
@@ -6111,24 +5999,44 @@ export default function PlanScreen({ openSections, onNavigate, planCommand, onPl
       next.plan.piles = [];
       next.plan.excludedPiles = [];
       next.plan.bindingLines = [];
-      releasePlanLinkedQuantityOverrides(next);
+      delete next.plan.foundationGrid;
       return next;
     });
-    setBindingSetupOpen(false);
+    setFoundationGridOpen(false);
     setSelected(null);
     setTool("select");
     setTransferStatus("Сваи и обвязка очищены");
   };
   const openFoundationSetup = () => {
-    if (activeFloor !== 1) {
-      setTransferStatus("Сваи и обвязка редактируются на 1 этаже");
-      return;
-    }
-    setFoundationDraft({ ...DEFAULT_FOUNDATION_DRAFT, ...project.settings.piles });
-    setActiveLayer("piles");
-    setSelected(null);
-    setBindingSetupOpen(true);
+    if(activeFloor!==1){setTransferStatus('Основание редактируется на первом этаже.');return;}
+    setFoundationGridOpen(true);
   };
+  const foundationEditor = foundationGridOpen ? <FoundationGridDialog key={activeTabId}
+    project={project} kind={activeLayer==='binding'?'binding':'piles'}
+    onClose={()=>setFoundationGridOpen(false)} onClear={clearFoundationLayout}
+    onApply={({plan:layout,settings})=>{
+      commit(next=>{
+        next.plan=structuredClone(layout);
+        next.settings.piles=structuredClone(settings);
+        return next;
+      });
+      setFoundationGridOpen(false);
+      setActiveLayer(activeLayer==='binding'?'binding':'piles');
+      setPolygonDraft([]);
+      setSelected(null);
+      setTool('select');
+      if(isPhone)setShowFullscreenInspector(false);
+      setTransferStatus('Основание обновлено. Выберите опору или ряд для перемещения.');
+    }}
+    onSelect={item=>{
+      setFoundationGridOpen(false);
+      selectLayer(item.type==='bindingLine'?'binding':'piles');
+      if(isPhone)setShowFullscreenInspector(false);
+      setSelected(item);
+      setTool('select');
+      setInspectorTab('element');
+    }}
+  /> : null;
   const openVisualMode = (mode) => {
     sessionStorage.setItem("eft-visual-mode", mode);
     onNavigate?.("visualization");
@@ -6558,22 +6466,7 @@ export default function PlanScreen({ openSections, onNavigate, planCommand, onPl
           Два пальца: масштаб и перемещение · до 2000%
         </div>
       </div>
-      {foundationGridOpen?<FoundationGridDialog plan={plan} kind={activeLayer==='binding'?'binding':'piles'} onClose={()=>setFoundationGridOpen(false)} onChange={commitPlan} onSelect={setSelected} onCreate={replace=>{commit(next=>{const target=activeFloor===1?next.plan:next.upperFloors[activeFloor-2];createFoundationGrid(target,activeLayer==='binding'?'binding':'piles',replace);if(activeLayer==='binding')next.settings.piles.autoSyncBinding=false;return next;});setTransferStatus('Сетка применена. Сваи и ряды можно выбирать и перемещать отдельно.');}}/>:null}
-      {bindingSetupOpen ? (
-        <section className="mobile-binding-setup">
-          <div className="mobile-sheet-grabber" />
-          <header>
-            <div>
-              <strong>Сваи и обвязка</strong>
-              <small>Единая настройка основания</small>
-            </div>
-            <button type="button" onClick={() => setBindingSetupOpen(false)}>
-              <X />
-            </button>
-          </header>
-          <FoundationSetup bindingWidthMm={bindingPackageWidthMm(project.settings.piles)} wallThicknessMm={project.settings.sip.wallThickness} draft={foundationDraft} setDraft={setFoundationDraft} preview={foundationPreview} onApply={() => applyFoundationLayout()} onReset={resetFoundationLayout} onClear={clearFoundationLayout} compact />
-        </section>
-      ) : null}
+      {foundationEditor}
       {selected?.type==='roofSupport'?<aside className="mobile-roof-editor-panel"><details open><summary>Опора кровли · параметры</summary><Suspense fallback={<p>Загружаю…</p>}><RoofMemberInspector selection={selected} project={project} calculation={projectCalculation} onSelect={setSelected}/></Suspense></details></aside>:<MobileSelectionAdjuster
         plan={plan}
         floorOpening={floorOpening}
@@ -6616,16 +6509,7 @@ export default function PlanScreen({ openSections, onNavigate, planCommand, onPl
           onDeleteForever={deleteLibraryPlanForever}
         />
       ) : null}
-      {foundationGridOpen?<FoundationGridDialog plan={plan} kind={activeLayer==='binding'?'binding':'piles'} onClose={()=>setFoundationGridOpen(false)} onChange={commitPlan} onSelect={setSelected} onCreate={replace=>{commit(next=>{const target=activeFloor===1?next.plan:next.upperFloors[activeFloor-2];createFoundationGrid(target,activeLayer==='binding'?'binding':'piles',replace);if(activeLayer==='binding')next.settings.piles.autoSyncBinding=false;return next;});setTransferStatus('Сетка применена. Сваи и ряды можно выбирать и перемещать отдельно.');}}/>:null}
-      {bindingSetupOpen ? (
-        <section className="foundation-setup-dialog" role="dialog" aria-modal="true" aria-label="Сваи и обвязка">
-          <header>
-            <div><strong>Сваи и обвязка</strong><small>Единая настройка основания</small></div>
-            <button type="button" aria-label="Закрыть настройку основания" onClick={() => setBindingSetupOpen(false)}><X /></button>
-          </header>
-          <FoundationSetup bindingWidthMm={bindingPackageWidthMm(project.settings.piles)} wallThicknessMm={project.settings.sip.wallThickness} draft={foundationDraft} setDraft={setFoundationDraft} preview={foundationPreview} onApply={() => applyFoundationLayout()} onReset={resetFoundationLayout} onClear={clearFoundationLayout} compact />
-        </section>
-      ) : null}
+      {foundationEditor}
       <div className="mobile-plan-commandbar">
         <button type="button" onClick={undo} disabled={!canUndo}>
           <Undo2 />
@@ -6946,7 +6830,7 @@ export default function PlanScreen({ openSections, onNavigate, planCommand, onPl
           <div className="planner-inspector-detail" hidden={inspectorTab !== 'house'}>
             <div className="plan-right-house">
               <Suspense fallback={<p role="status" className="plan-3d-loading">Загружаю параметры дома…</p>}>
-                <ParametersPanel
+                <ParametersPanel onOpenFoundation={openFoundationSetup}
                   studioFloor={activeFloor} openStudio={options=>setStudio({initialFloor:activeFloor,...options})}
                   editingPartitions={tool === 'bearingWall'}
                   navigationKey={parameterNavigationKey}
@@ -7028,14 +6912,7 @@ export default function PlanScreen({ openSections, onNavigate, planCommand, onPl
               commitRoof={commitRoof}
             />
           ) : ["piles", "binding"].includes(activeLayer) && !selected ? (
-            <FoundationSetup bindingWidthMm={bindingPackageWidthMm(project.settings.piles)} wallThicknessMm={project.settings.sip.wallThickness}
-              draft={foundationDraft}
-              setDraft={setFoundationDraft}
-              preview={foundationPreview}
-              onApply={() => applyFoundationLayout()}
-              onReset={resetFoundationLayout}
-              onClear={clearFoundationLayout}
-            />
+            <button type="button" className="button primary" onClick={openFoundationSetup}>Сваи и обвязка</button>
           ) : (
             <Inspector partitionDefaults={project.settings.sip} openStudio={setStudio}
               plan={plan}

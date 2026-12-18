@@ -1,5 +1,5 @@
 import { foundationBlock } from './foundation-block.js';
-import {foundationAxisContour,clipAxisCandidate} from './foundation-reference.js';
+import {foundationAxisContour,clipAxisCandidate,bindingPackageWidthMm} from './foundation-reference.js';
 import { terraceAttachmentSide } from '../../calculations/terrace-model.js';
 import { boundsOf, houseContourPoints, lineEndpoints, pointInPolygon, unifiedWallSegments } from '../planner/geometry.js';
 
@@ -62,12 +62,34 @@ function uniquePoints(groups, tolerance = 0.12) {
 
 // Existing perimeter-minus-attachment rule, now with physical positions.
 // A shared attachment is omitted; a separate binding retains all four sides.
+// A recessed terrace may share two edges with the building. Match each
+// end to the house axes before omitting the portions already on those axes.
+function platformRows(plan, platform, settings, spacing, kind) {
+  const shared = platform[kind]?.mode === 'shared';
+  if (!shared || !settings.alignSharedPlatforms || settings.layoutReference !== 'floorEdges') {
+    return perimeterRows({...platform,foundation:{mode:platform[kind]?.mode}},spacing,plan.house);
+  }
+  const width = bindingPackageWidthMm(settings)/1000;
+  let ring;
+  try { ring = foundationAxisContour(plan,width*1000); }
+  catch { return perimeterRows(platform,spacing,plan.house); }
+  const snap = (axis,value) => {
+    const nearest = ring.reduce((best,p)=>Math.abs(p[axis]-value)<Math.abs(best-value)?p[axis]:best,Infinity);
+    return Math.abs(nearest-value)<=width+.001 ? nearest : value;
+  };
+  const x=snap('x',platform.x),y=snap('y',platform.y);
+  const w=snap('x',platform.x+platform.w)-x,h=snap('y',platform.y+platform.h)-y;
+  if (w<=0 || h<=0) return perimeterRows(platform,spacing,plan.house);
+  const edges=ring.map((a,i)=>({x1:a.x,y1:a.y,x2:ring[(i+1)%ring.length].x,y2:ring[(i+1)%ring.length].y}));
+  return perimeterRows({x,y,w,h},spacing,plan.house).flatMap(line=>
+    uncoveredSegments(line,edges).map((part,i)=>({...part,side:i?line.side+'-'+i:line.side,
+      count: Math.max(2,Math.ceil(Math.hypot(part.x2-part.x1,part.y2-part.y1)/spacing)+1)})));
+}
+
 export function platformBindingLines(plan, settings = {}) {
   if (settings.includePlatforms === false) return [];
   return (plan.platforms || []).filter(p => p.include !== false && p.binding?.mode !== 'none').flatMap(p => {
-    const side = p.binding?.mode === 'shared' ? terraceAttachmentSide(p, plan.house) : null;
-    const attached = {top:'bottom',bottom:'top',left:'right',right:'left'}[side];
-    return perimeterRows({...p,foundation:{mode:'separate'}},2.5,plan.house).filter(r => r.side !== attached).map(r => ({
+    return platformRows(plan,p,settings,2.5,'binding').map(r => ({
       ...r, id:`platform-binding-${p.id}-${r.side}`,name:`${p.kind === 'porch' ? 'Крыльцо' : 'Терраса'} · ${r.side}`,
       platformId:p.id, include:true, auto:true
     })).filter(r=>!(plan.bindingLines||[]).some(l=>l.id===r.id&&l.group==='platform'));
@@ -88,11 +110,37 @@ export function bindingLinesFromPileRows(rows = []) {
   }));
 }
 
-// Connect neighbouring actual block centres on each orthogonal axis. Do not
-// create ghost end supports from excluded row endpoints or triangulate a floor.
+// Keep the original direction and IDs. Cut only collinear overlaps, including
+// reversed manual runs. A crossing alone never shortens a timber.
+export function uncoveredSegments(line,others) {
+  const {x1,y1,x2,y2}=line, length=Math.hypot(x2-x1,y2-y1);
+  if (length<.001) return [];
+  const ux=(x2-x1)/length, uy=(y2-y1)/length;
+  let spans=[[0,length]];
+  for(const other of others){
+    const a=other.x1-x1,b=other.y1-y1,c=other.x2-x1,d=other.y2-y1;
+    if(Math.abs(a*uy-b*ux)>.001 || Math.abs(c*uy-d*ux)>.001) continue;
+    const start=a*ux+b*uy,end=c*ux+d*uy,lo=Math.min(start,end),hi=Math.max(start,end);
+    spans=spans.flatMap(([s,e])=>lo>=e-.001||hi<=s+.001?[[s,e]]:
+      [[s,lo],[hi,e]].filter(([i,j])=>j-i>.001));
+    if(!spans.length)break;
+  }
+  return spans.map(([s,e],i)=>s===0&&e===length?line:{
+    ...line,id:i?line.id+'-part-'+i:line.id,
+    x1:round(x1+s*ux,3),y1:round(y1+s*uy,3),x2:round(x1+e*ux,3),y2:round(y1+e*uy,3)
+  });
+}
+
 export function bindingLinesWithManual(plan,rows){
- const manual=(plan.bindingLines||[]).filter(l=>l.auto===false),generated=bindingLinesFromPileRows(rows);
+ const manual=(plan.bindingLines||[]).filter(l=>l.auto===false);
+ const generated=bindingLinesFromPileRows(rows);
  return [...manual,...generated.filter(l=>!manual.some(m=>['x1','y1','x2','y2'].every(k=>Math.abs(m[k]-l[k])<.001)))];
+}
+
+export function connectedBinding(plan,rows) {
+  const lines=(plan.bindingLines||[]).filter(l=>!l.auto);
+  for (const line of bindingLinesFromPileRows(rows)) lines.push(...uncoveredSegments(line,lines));
+  return lines;
 }
 
 export function bindingLinesFromBlockPoints(points=[]) {
@@ -183,7 +231,7 @@ function splitAtFoundationNodes(candidates = []) {
   });
 }
 
-function gridSegmentsInsideContour(contour, rowSpacing) {
+function gridSegmentsInsideContour(contour, rowSpacing, grid) {
   const bounds = boundsOf(contour);
   const segments = [];
   const addAxis = (axis, fixed, index) => {
@@ -213,8 +261,8 @@ function gridSegmentsInsideContour(contour, rowSpacing) {
       });
     }
   };
-  const verticalIntervals = Math.max(1, Math.ceil(bounds.w / rowSpacing));
-  const horizontalIntervals = Math.max(1, Math.ceil(bounds.h / rowSpacing));
+  const verticalIntervals = grid?.columns || Math.max(1, Math.ceil(bounds.w / rowSpacing));
+  const horizontalIntervals = grid?.rows || Math.max(1, Math.ceil(bounds.h / rowSpacing));
   for (let index = 1; index < verticalIntervals; index += 1) addAxis('v', bounds.x + bounds.w * index / verticalIntervals, index);
   for (let index = 1; index < horizontalIntervals; index += 1) addAxis('h', bounds.y + bounds.h * index / horizontalIntervals, index);
   return segments;
@@ -228,7 +276,7 @@ export function generateAutoPileRows(plan, spacing = 2.5, options = {}) {
     const length = Math.hypot(b.x - a.x, b.y - a.y);
     return {
       id, name, x1: round(a.x, 3), y1: round(a.y, 3), x2: round(b.x, 3), y2: round(b.y, 3),
-      count: Math.max(2, Math.ceil(length / safeSpacing) + 1), group, auto: true
+      count: mode==='uniform' && options.grid ? 2 : Math.max(2, Math.ceil(length / safeSpacing) + 1), group, auto: true
     };
   };
   const contour = ['wallAxes','floorEdges'].includes(options.reference)?foundationAxisContour(plan,options.reference==='floorEdges'?options.bindingWidthMm:options.wallThicknessMm):houseContourPoints(plan);
@@ -241,7 +289,7 @@ export function generateAutoPileRows(plan, spacing = 2.5, options = {}) {
     a: point,
     b: contour[(index + 1) % contour.length]
   }));
-  if (mode === 'uniform') candidates.push(...gridSegmentsInsideContour(contour, rowSpacing));
+  if (mode === 'uniform') candidates.push(...gridSegmentsInsideContour(contour, rowSpacing, options.grid));
   if (mode === 'nodes' && options.includeInteriorWalls !== false) unifiedWallSegments(plan).forEach((segment, index) => {
     const [a, b] = lineEndpoints(segment);
     const midpoint = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
@@ -269,7 +317,7 @@ export function calculateFoundation(plan, settings = {}) {
   const houseRows = (plan.pileRows || []).filter((row) => row.group !== 'platform');
   const housePoints = uniquePoints([houseRows.flatMap(pileRowPoints).concat((plan.piles || []).filter(p=>p.foundationSource!=='platform').map((pile) => ({ ...pile, source: 'house' })))], 0.05);
   const platforms = settings.includePlatforms === false ? [] : (plan.platforms || []).filter((platform) => platform.include !== false && platform.foundation?.mode !== 'none');
-  const platformPoints = [...platforms.flatMap((platform) => perimeterRows(platform, spacing, plan.house).flatMap(pileRowPoints)),...(settings.includePlatforms===false?[]:(plan.piles||[]).filter(p=>p.foundationSource==='platform'))];
+  const platformPoints = [...platforms.flatMap((platform) => platformRows(plan,platform,settings,spacing,'foundation').flatMap(pileRowPoints)),...(settings.includePlatforms===false?[]:(plan.piles||[]).filter(p=>p.foundationSource==='platform'))];
   // Опора террасы/крыльца рядом с домовой опорой считается общей, даже если геометрически точки не совпали идеально.
   // Это убирает бессмысленные дубли свай вдоль примыкания площадки к дому.
   const sharedReuseDistance = Math.max(0.18, Math.min(0.6, Number(settings.sharedPileReuseDistance) || spacing * 0.2));

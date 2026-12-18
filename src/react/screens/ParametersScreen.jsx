@@ -138,7 +138,7 @@ function AutoLink({ label, checked, onChange, hint }) {
   );
 }
 
-export default function PlanParameters({ openStudio, studioFloor = 1, estimatePreview, suppliedCalculation = null, activeSection = '', navigationKey, onSectionChange, editingPartitions = false, partitionPlanControls = null, roofPlanControls = null, productionPlanControls = null }) {
+export default function PlanParameters({ onOpenFoundation, openStudio, studioFloor = 1, estimatePreview, suppliedCalculation = null, activeSection = '', navigationKey, onSectionChange, editingPartitions = false, partitionPlanControls = null, roofPlanControls = null, productionPlanControls = null }) {
   const [focusedOpeningId, setFocusedOpeningId] = useState('');
   const { project, commit, checkpoint,undo,redo,canUndo,canRedo } = useProject();
   const [presetOpen, setPresetOpen] = useState(false);
@@ -733,6 +733,7 @@ export default function PlanParameters({ openStudio, studioFloor = 1, estimatePr
               onChange={(path, value) => write(`settings.foundation.${path}`, value)}
             /> : null}
             {project.settings.piles.pileType !== 'slab' ? <>
+              {onOpenFoundation && studioFloor===1 && <button type="button" className="button primary" onClick={onOpenFoundation}>Сваи и обвязка</button>}
             {project.settings.piles.pileType === 'screw' ? <>
               {fields([{ path: 'settings.piles.screwPileVariant', label: 'Комплект винтовой сваи', type: 'select', options: [...SCREW_PILE_KITS, {value:'legacy',label:'Старая схема · раздельный расчёт'}] }])}
               <p className="inspector-note">Комплект включает сваю, монтаж, оголовок и пескобетон. Разбивка осей фундамента остаётся отдельной позицией по числу свай.</p>
@@ -745,7 +746,7 @@ export default function PlanParameters({ openStudio, studioFloor = 1, estimatePr
               { path: 'settings.piles.blockDimensions.heightMm', label: 'Высота блока', suffix: 'мм', min: 1, step: 1 },
             ])}</div> : null}
             {fields([
-              {
+              !onOpenFoundation && {
                 path: "settings.piles.spacing",
                 label: concreteBlocks ? "Предельный шаг блоков" : "Предельный шаг свай",
                 suffix: "м",
@@ -783,7 +784,7 @@ export default function PlanParameters({ openStudio, studioFloor = 1, estimatePr
                 hint: "Расчётная модель обвязки сейчас использует доску 6 м",
               },
             ])}
-            <ParameterGroup title={concreteBlocks ? "Автоматическая схема блоков" : "Автоматическая схема свай"} icon={Grid3X3}>
+            {onOpenFoundation ? <p className="inspector-note">{studioFloor===1?'Схема, шаг по X и Y, привязка и общие стороны с террасами настраиваются в окне «Сваи и обвязка».':'Для изменения схемы опор перейдите на первый этаж.'}</p> : <ParameterGroup title={concreteBlocks ? "Автоматическая схема блоков" : "Автоматическая схема свай"} icon={Grid3X3}>
               <p className="inspector-note">Эти настройки применяются к геометрии после команды «Перестроить» в инструменте свай. Сохранённые точки сами не перемещаются.</p>{fields([
                 { path: 'settings.piles.autoLayoutMode', label: 'Расположение', type: 'select', options: [
                   { value: 'nodes', label: 'По узлам стен' }, { value: 'uniform', label: 'Равномерная сетка' }, { value: 'contour', label: 'По контуру' },
@@ -793,7 +794,7 @@ export default function PlanParameters({ openStudio, studioFloor = 1, estimatePr
                 <Toggle label="Опоры под внутренними стенами" checked={project.settings.piles.autoIncludeInteriorWalls !== false} onChange={value => write('settings.piles.autoIncludeInteriorWalls', value)} />
                 <Toggle label="Учитывать террасы и крыльца" checked={project.settings.piles.includePlatforms !== false} onChange={value => write('settings.piles.includePlatforms', value)} />
                 <Toggle label={concreteBlocks ? "Обвязка следует за блоками" : "Обвязка следует за свайными рядами"} checked={project.settings.piles.autoSyncBinding !== false} onChange={value => write('settings.piles.autoSyncBinding', value)} />
-            </ParameterGroup>
+            </ParameterGroup>}
 
             <div className="parameter-readouts">
               <div className="readout">

@@ -1,3 +1,74 @@
-.foundation-grid-backdrop{position:fixed;inset:0;background:#173d302f;z-index:2200;display:flex;justify-content:center;align-items:center;padding:16px}.foundation-grid-dialog{width:min(640px,100%);max-height:90dvh;overflow:auto;background:#fff;color:#29463a;border:1px solid #bacdb7;border-radius:14px;padding:18px;box-shadow:0 15px 60px #173d3030}.foundation-grid-dialog header{display:flex;align-items:center;justify-content:space-between;gap:12px}.foundation-grid-dialog h2{font-size:19px;margin:0 0 14px}.foundation-grid-dialog header button{padding:6px 12px;border:1px solid #cbd8c5;background:#f4f8f0;border-radius:7px;font-size:20px}.foundation-grid-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.foundation-grid-fields label{display:grid;gap:4px;font-size:12px}.foundation-grid-fields input{width:100%;min-width:0;padding:9px;border:1px solid #bacdb7;border-radius:8px;background:white;color:#29463a}.foundation-grid-dialog>label{display:flex;align-items:center;gap:7px;margin:12px 0}.foundation-grid-dialog p{font-size:12px;line-height:1.5}.foundation-row-list{display:grid;gap:5px;margin-top:12px;max-height:220px;overflow:auto}.foundation-row-list button{text-align:left;padding:9px;border:1px solid #cbd8c5;background:#f5f9f0;border-radius:7px;color:#29463a;min-height:40px}
-
-.railing-inspector .form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.railing-inspector .form-grid label{display:grid;gap:5px;min-width:0;font-size:12px}.railing-inspector input{width:100%;min-width:0;box-sizing:border-box;padding:9px;border:1px solid #bacdb7;border-radius:8px;background:#fff;color:#29463a}.railing-inspector p{line-height:1.5}.foundation-grid-fields input{box-sizing:border-box}
+.foundation-workbench::backdrop{background:#0e2c2580}
+dialog.foundation-workbench[open]{
+ display:flex;flex-direction:column;position:fixed;inset:0;margin:auto;width:min(990px,97vw);
+ max-width:97vw;max-height:95dvh;padding:0;overflow:hidden;border:1px solid #b8cbb8;
+ border-radius:16px;background:white;color:#203e33;box-shadow:0 16px 72px #12382940;
+ font-size:14px;line-height:1.4;text-align:left
+}
+.foundation-workbench :is(header,nav,footer,.fw-segments){display:flex;gap:6px;align-items:center;flex:none}
+.foundation-workbench :is(header,nav,footer){padding:12px 18px}
+.foundation-workbench header{justify-content:space-between;padding-bottom:0}
+.foundation-workbench h2{font-size:20px;margin:0}
+.foundation-workbench button{
+ display:inline-flex;align-items:center;justify-content:center;gap:6px;font:inherit;font-weight:600;
+ color:#294838;background:#fff;border:1px solid #cbdbca;padding:7px 10px;min-height:39px;border-radius:8px;cursor:pointer
+}
+.foundation-workbench button svg{width:18px;height:18px;flex:none}
+.foundation-workbench button:disabled{opacity:.45;cursor:default}
+.foundation-workbench button:enabled:hover{border-color:#55943a}
+.foundation-workbench button[aria-pressed=true]{background:#e6f3d9;border-color:#649741;color:#315d17}
+.foundation-workbench nav{border-bottom:1px solid #d6e1d4}
+.foundation-workbench nav button,.fw-segments button{flex:1;min-width:0}
+.fw-body{display:grid;grid-template-columns:minmax(0,55fr) minmax(0,45fr);overflow:auto;overscroll-behavior:contain}
+.fw-diagram,.fw-options{min-width:0;display:flex;flex-direction:column;gap:10px;padding:18px}
+.fw-diagram{background:#f6f9f4;border-right:1px solid #d6e1d4}
+.fw-diagram>svg{width:100%;height:clamp(210px,36dvh,345px);display:block}
+.fw-legend{display:flex;align-items:center;gap:9px;flex-wrap:wrap;font-size:12px}
+.fw-legend span:nth-child(2){color:#55783d}
+.fw-legend span:nth-child(3):not(:last-child){color:#a25c16}
+.fw-legend span:last-child{margin-left:auto;color:#5a7264}
+.fw-totals{display:grid;grid-template-columns:repeat(4,1fr);background:white;border-radius:10px;border:1px solid #d6e1d4}
+.fw-totals div{padding:10px 6px;text-align:center}
+.fw-totals div+div{border-left:1px solid #e2eadf}
+.fw-totals strong{display:block;font-size:15px}
+.foundation-workbench small{color:#50695b;font-size:12px;line-height:1.35}
+.fw-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.foundation-workbench .fw-field{display:grid;gap:4px;min-width:0;font-weight:600;font-size:13px}
+.foundation-workbench .fw-field :is(input,select){width:100%;min-width:0;min-height:40px;font:inherit;font-size:15px;color:#173f32;background:white;border:1px solid #adbea8;border-radius:7px;padding:6px}
+.foundation-workbench .fw-flag{display:flex;align-items:center;gap:10px;min-height:32px;cursor:pointer}
+.foundation-workbench .fw-flag input{flex:none;margin:0;width:19px;height:19px;accent-color:#578b2d}
+.fw-rows{display:grid;gap:4px;max-height:330px;overflow:auto}
+.foundation-workbench .fw-rows button{justify-content:space-between;text-align:left}
+.fw-alert{color:#983215;background:#fff3eb;padding:9px 14px;font-size:13px;margin:0}
+.foundation-workbench footer{border-top:1px solid #d6e1d4}
+.foundation-workbench .fw-apply{background:#477d26;color:white;border-color:#477d26}
+.foundation-workbench footer button:nth-child(2){margin-right:auto}
+.foundation-workbench .fw-delete{color:#ac3021}
+@media(max-width:860px){
+ .foundation-workbench button{font-size:13px;padding:6px}
+ .fw-options,.fw-diagram{padding:12px;gap:8px}
+}
+@media(max-width:720px){
+ .fw-body{display:block}
+ .foundation-workbench :is(header,nav,footer){padding:8px;gap:4px}
+ .foundation-workbench header{padding-bottom:0}
+ .foundation-workbench h2{font-size:17px}
+ .foundation-workbench nav button{flex-direction:column;font-size:11px;gap:3px;padding:4px 1px}
+ .fw-diagram{border-right:none;border-bottom:1px solid #d6e1d4}
+ .fw-diagram>svg{height:clamp(145px,24dvh,225px)}
+ .fw-legend{font-size:10px;gap:5px}
+ .fw-totals div{padding:6px 1px}
+ .fw-totals small{font-size:10px}
+ .fw-totals strong{font-size:12px}
+ .foundation-workbench footer button{min-width:36px;font-size:12px;line-height:1.2}
+ .foundation-workbench .fw-field :is(input,select){font-size:16px}
+ .foundation-workbench .fw-flag{min-height:36px}
+}.foundation-workbench .fw-edit-points{background:#fff;color:#305d23;border-color:#8caf79}
+.fw-support-editor .fw-diagram>svg{height:clamp(330px,52dvh,540px);cursor:crosshair;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.fw-support-editor .fw-diagram>strong{text-align:center;font-size:14px}
+.foundation-workbench .fw-support-editor+footer{justify-content:space-between}
+@media(max-width:720px){
+ .fw-support-editor .fw-diagram>svg{height:clamp(265px,42dvh,410px)}
+ .fw-support-editor .fw-diagram>strong{font-size:12px}
+ .foundation-workbench .fw-support-editor+footer button{flex:1}
+}

@@ -2,8 +2,9 @@ import {boundsOf,houseContourPoints,pointInPolygon} from './geometry.js';
 import {pileRowPoints,calculateFoundation} from '../calculations/foundation-model.js';
 const rounded=n=>Math.round(n*1000)/1000;
 export function foundationGrid(plan,value=plan.foundationGrid||{}){
+ const limit=value.automatic?60:30;
  const bounds=boundsOf(houseContourPoints(plan)),finite=(n,f)=>Number.isFinite(Number(n))?Number(n):f;
- return {enabled:value.enabled===true,x:finite(value.x,bounds.x),y:finite(value.y,bounds.y),width:Math.max(.1,finite(value.width,bounds.w)),height:Math.max(.1,finite(value.height,bounds.h)),columns:Math.max(1,Math.min(30,Math.round(finite(value.columns,4)))),rows:Math.max(1,Math.min(30,Math.round(finite(value.rows,3))))};
+ return {enabled:value.enabled===true,x:finite(value.x,bounds.x),y:finite(value.y,bounds.y),width:Math.max(.1,finite(value.width,bounds.w)),height:Math.max(.1,finite(value.height,bounds.h)),columns:Math.max(1,Math.min(limit,Math.round(finite(value.columns,4)))),rows:Math.max(1,Math.min(limit,Math.round(finite(value.rows,3))))};
 }
 function inside(plan,p){const ring=houseContourPoints(plan);return pointInPolygon(p,ring)||ring.some((a,i)=>{const b=ring[(i+1)%ring.length],L=Math.hypot(b.x-a.x,b.y-a.y);return L&&Math.abs((p.x-a.x)*(b.y-a.y)-(p.y-a.y)*(b.x-a.x))/L<.002&&p.x>=Math.min(a.x,b.x)-.002&&p.x<=Math.max(a.x,b.x)+.002&&p.y>=Math.min(a.y,b.y)-.002&&p.y<=Math.max(a.y,b.y)+.002;});}
 export function createFoundationGrid(plan,kind='piles',replace=false){
@@ -18,8 +19,43 @@ export function createFoundationGrid(plan,kind='piles',replace=false){
  plan.piles=[...(plan.piles||[]),...extras.filter(p=>!(plan.piles||[]).some(q=>Math.hypot(p.x-q.x,p.y-q.y)<.01))];
  plan.foundationGrid={...grid,enabled:true};return plan;
 }
+// Each grid span has two endpoints so it can be cut separately. Drag the
+// connected spans of one inner axis and keep their crossing nodes coincident.
+export function fieldAxis(plan,row){
+ if(!plan.foundationGrid?.automatic || !row?.auto)return null;
+ return row.id.match(/^auto-grid-[hv]-\d+-\d+/)?.[0]||null;
+}
+function moveGridAxis(plan,row,axis,dx,dy){
+ const key=axis.startsWith('auto-grid-h')?'y':'x',other=key==='x'?'y':'x';
+ const members=plan.pileRows.filter(r=>fieldAxis(plan,r)===axis);
+ const nodes=new Set(members.flatMap(r=>[r[other+'1'],r[other+'2']]));
+ const at=row[key+'1'];
+ const touches=(r,i)=>r[key+i]===at&&nodes.has(r[other+i]);
+ const connected=plan.pileRows.filter(r=>r.auto&&(touches(r,1)||touches(r,2)));
+ let target=rounded(at+(key==='x'?dx:dy));
+ for(const r of connected){
+   if(touches(r,1)&&touches(r,2))continue;
+   // Do not pull a corner off a sloping or stepped outline.
+   if(r[other+'1']!==r[other+'2'])return plan;
+   const limit=r[key+(touches(r,1)?'2':'1')];
+   target=limit>at?Math.min(target,limit-.1):Math.max(target,limit+.1);
+ }
+ target=rounded(target);
+ if(at===target)return plan;
+ const ids=new Set(connected.map(r=>'binding-'+r.id));
+ const lines=(plan.bindingLines||[]).filter(l=>l.auto&&ids.has(l.id.split('-part-')[0]));
+ for(const item of [...connected,...lines]){
+   for(const i of [1,2])if(touches(item,i))item[key+i]=target;
+ }
+ for(const p of [...(plan.piles||[]),...(plan.excludedPiles||[])]){
+   if(p.detachedFromRowId && ids.has('binding-'+p.detachedFromRowId) && p[key]===at)p[key]=target;
+ }
+ return plan;
+}
 export function moveFoundationRow(plan,id,dx,dy,key='pileRows'){
  const row=(plan[key]||[]).find(r=>r.id===id);if(!row||![dx,dy].every(Number.isFinite))return plan;
+ const axis=key==='pileRows'&&fieldAxis(plan,row);
+ if(axis)return moveGridAxis(plan,row,axis,dx,dy);
  for(const p of [row,...(key==='pileRows'?(plan.bindingLines||[]).filter(l=>l.id===`binding-${id}`&&l.auto):[])])for(const i of [1,2]){p[`x${i}`]=rounded(p[`x${i}`]+dx);p[`y${i}`]=rounded(p[`y${i}`]+dy);}
  for(const p of [...(plan.piles||[]),...(plan.excludedPiles||[])].filter(p=>p.detachedFromRowId===id)){p.x=rounded(p.x+dx);p.y=rounded(p.y+dy);}return plan;
 }
