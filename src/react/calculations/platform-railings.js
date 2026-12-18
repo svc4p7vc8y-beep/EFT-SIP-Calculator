@@ -54,8 +54,8 @@ export function projectRailingLayouts(project,roof={}){
  if(!project.services.terrace)return [];
  return (project.plan.platforms||[]).filter(p=>p.include!==false).map(p=>{const result=roof.terraceRoofs?.find(r=>r.platform.id===p.id)?.result||calculateTerraceRoof(p,project.plan.house,{wallPanelThickness:project.settings.sip.wallThickness,postSpacing:project.settings.roof.postSpacing||3});return {platform:p,roofPosts:projectPlatformPosts(project,p,result),...railingLayout(p,projectPlatformPosts(project,p,result),result.postSection)};});
 }
-export function railingEstimateLines(project,roof={}){
- const layouts=projectRailingLayouts(project,roof),members=layouts.flatMap(l=>l.members),rows=[],stock=Number(project.settings.productionCutting.stockLengthMm)||6000,kerf=Number(project.settings.productionCutting.kerfMm)||0;
+export function railingEstimateLines(project,roof={},layouts=projectRailingLayouts(project,roof)){
+ const members=layouts.flatMap(l=>l.members),rows=[],stock=Number(project.settings.productionCutting.stockLengthMm)||6000,kerf=Number(project.settings.productionCutting.kerfMm)||0;
  const groups=new Map();for(const member of members){const k=member.materialProfile;if(!groups.has(k))groups.set(k,[]);groups.get(k).push(member);}
  for(const [profile,parts] of groups){const [w,h]=profile.split('×').map(Number),planed=parts[0].kind!=='post',exact=project.priceMat.find(r=>new RegExp(`(?:${w}\\s*[×xх*]\\s*${h}|${h}\\s*[×xх*]\\s*${w})\\s*мм`,'i').test(r.name)&&(!planed||/строган/i.test(r.name))&&['м.п.','м','м3','м³'].includes(r.unit)),catalog=exact||project.priceMat.find(r=>r.id===(planed?'MAT-006':'MAT-018'));
   const count=reinforcementBoardCount(parts.map(m=>({...m,cutLength:m.length+2*Number(project.settings.productionCutting.endAllowanceMm||0)})),stock,kerf),purchaseMm=Math.max(count,Math.ceil(parts.reduce((sum,m)=>sum+m.cutLength,0)*1.1/stock))*stock,volume=purchaseMm*w*h/1e9,unit=catalog?.unit||'м³',base=catalog?.name.match(/(\d+)\s*[×xх*]\s*(\d+)/),area=base?Number(base[1])*Number(base[2]):w*h,qty=['м3','м³'].includes(unit)?volume:volume*1e6/area;

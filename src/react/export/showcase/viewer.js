@@ -401,6 +401,7 @@ const roof=spec('Кровля','Тип');
 row(facts,'Габариты дома',size);
 row(facts,'Площадь помещений',area(data.roomsArea));
 if(data.outdoor>0)row(facts,'Террасы и крыльцо',area(data.outdoor));
+if(data.balconyArea>0)row(facts,'Балконы',area(data.balconyArea));
 const height=spec('СИП-конструкции','Высота стен');
 if(height)row(facts,'Высота стен',height);
 const base=data.specs.find(g=>g.title==='Фундамент и обвязка')?.rows[0];

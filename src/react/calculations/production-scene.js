@@ -157,7 +157,10 @@ export function productionScene(report,project,{includePlatforms=report.settings
     const {a,b,length,normal}=segment,base=parapetBaseAt(a),centerOffset=offset-parapetThickness/2,origin=[a[0]+normal[0]*centerOffset,a[1]+normal[1]*centerOffset,base];
     return {id:`flat-${layer}:${segment.id}`,layer,shape:[[[0,bottomA-base],[length,bottomB-base],[length,topB-base],[0,topA-base]]],placement:{origin,u:[(b[0]-a[0])/length,(b[1]-a[1])/length,0],v:[0,0,1],normal},thickness,referenceOnly:true};
   };
-  const parapetPanels=parapetSegments.map(segment=>wallFace(segment,'parapet',parapetBaseAt(segment.a),parapetBaseAt(segment.b),parapetBaseAt(segment.a)+parapetHeight,parapetBaseAt(segment.b)+parapetHeight));
+  const parapetPanels=parapetSegments.map(segment=>({
+    ...wallFace(segment,'parapet',parapetBaseAt(segment.a),parapetBaseAt(segment.b),parapetBaseAt(segment.a)+parapetHeight,parapetBaseAt(segment.b)+parapetHeight),
+    family:project.settings.sip.wallPanelFamily,
+  }));
   const bitumen=flatRoof.flatCoverSystem==='bitumen'&&flatRoof.includeCovering!==false;
   const parapetRequirement=parapetRuns.length&&flatFace?(()=>{
     const roofTopOffset=flatLathTop(flatFace)+(bitumen?deckThickness+4:10);

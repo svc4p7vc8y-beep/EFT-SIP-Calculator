@@ -141,6 +141,18 @@ function platformGroups(project, calculation, lines, roofLines, add) {
   const settings = project.settings.terrace;
   const has = key => lines.some(l => l.id === 'terrace:' + key);
   const counters = {};
+  if (lines.some(line=>line.id.startsWith('terrace:balcony-'))) {
+    for (const b of calculation.terrace?.balconies||[]) {
+      add(b.id,b.name,'extensions',[
+        ['Размер',mm(b.w)+' × '+mm(b.h)+' мм · '+area(b.w*b.h)],
+        ['Отметка пола', b.deckHeightMm+' мм'],
+        ['Настил',has('balcony-deck') && profile(settings.deckBoard)],
+        ['Рама и лаги',has('balcony-frame-board') && profile(PLATFORM_FRAME_PROFILE)],
+        ['Наружные стойки',b.posts.length ? b.posts.length+' шт. · '+profile(b.posts[0].profile) : 'Общие опоры'],
+        ['Ограждение',has('balcony-railing-work') && b.railingSettings.heightMm+' мм · '+formatNumber(b.railing.runs.reduce((sum,r)=>sum+r.lengthMm,0)/1000,2)+' м'],
+      ]);
+    }
+  }
   for (const t of project.plan.platforms.filter(t => t.include !== false)) {
     const prefix = 'roof:platform-' + t.id + '-';
     const ownRoof = roofLines.filter(l => l.id.startsWith(prefix));

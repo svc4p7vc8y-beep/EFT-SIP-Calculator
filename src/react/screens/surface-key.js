@@ -4,6 +4,7 @@ export function panelMaterialKey(item,surfaces){
  if(item.layer==='existingBuilding')return 'concrete';
  if(item.layer==='platforms'&&item.id?.endsWith(':deck'))return 'deck';
  if(item.layer==='facadeTrim'||item.layer==='drains'||item.layer==='roofEdgeTrim'||item.layer==='flashing')return 'steel';
+ if(item.layer==='parapet')return item.family==='csp-pps'?'csp':'osb';
  if(item.layer==='soffit')return 'soffit';
  if(item.doorLeaf&&item.id?.endsWith(':leaf')||item.layer==='platforms')return 'wood';
  if(item.timber)return 'timber';

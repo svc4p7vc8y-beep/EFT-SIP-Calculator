@@ -1368,6 +1368,7 @@ function RoofPlanCaption({ plan, roof, p, model }) {
 }
 
 function PlanCanvas({
+  balconies=[],
   frameProject,
   terraceEnabled=true,
   platformRoofResults,
@@ -2391,6 +2392,22 @@ function PlanCanvas({
         <polygon points={existingContour.map(point=>{const q=p(point.x,point.y);return `${q.x},${q.y}`;}).join(' ')} fill="#cbd5e1" fillOpacity=".3" stroke="#64748b" strokeWidth="4" strokeDasharray="10 6" />
         <text x={p(existingBounds.x+existingBounds.w/2,existingBounds.y+existingBounds.h/2).x} y={p(existingBounds.x+existingBounds.w/2,existingBounds.y+existingBounds.h/2).y} fill="#475569" textAnchor="middle">Существующее здание · справочно</text>
       </g> : null}
+      {visibleLayers.plan && balconies.map(b=>{
+        const q=p(b.x,b.y),w=b.w*layout.scale,h=b.h*layout.scale;
+        return <g key={b.id} pointerEvents="none" aria-label={b.name}>
+          <rect className="platform-shape" x={q.x} y={q.y} width={w} height={h}/>
+          {b.railing.runs.map(run=>{
+            const a=p(run.a[0]/1000,run.a[1]/1000),z=p(run.b[0]/1000,run.b[1]/1000);
+            return <line key={run.id} x1={a.x} y1={a.y} x2={z.x} y2={z.y} stroke="#277565" strokeWidth={3}/>;
+          })}
+          {b.posts.map(post=>{
+            const s=p(post.a[0]/1000,post.a[1]/1000);
+            return <rect key={post.id} x={s.x-4} y={s.y-4} width="8" height="8" fill="#277565"/>;
+          })}
+          <text className="platform-label" x={q.x+w/2} y={q.y+h/2} style={{fontSize:Math.min(23,w/4.5,h/3)}}>Балкон</text>
+          <text className="platform-area" x={q.x+w/2} y={q.y+h/2+Math.min(24,h/4)} style={{fontSize:Math.min(20,w/5,h/4)}}>{formatNumber(b.w*b.h,2)} м²</text>
+        </g>;
+      })}
       {visibleLayers.plan || visibleLayers.roof || visibleLayers.piles || visibleLayers.binding
         ? (shownPlan.platforms || []).map((platform) => {
             const q = p(platform.x, platform.y);
@@ -6509,7 +6526,7 @@ export default function PlanScreen({ openSections, onNavigate, planCommand, onPl
       <div className="mobile-plan-stage">
         {sourceFocus?<p role="status">Из чертежа: {sourceFocus.name}. Участок выделен зелёным пунктиром. <button onClick={()=>setSourceFocus(null)}>Убрать выделение</button></p>:null}
         {tool==='stairOpening'?<div className="form-grid"><label className="field">Форма новой лестницы<select aria-label="Форма новой лестницы" value={stairPreset.stairType} onChange={e=>setStairPreset(old=>({...old,stairType:e.target.value}))}>{STAIR_TYPES.map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label><label className="field">Вырез нового проёма<select aria-label="Вырез нового проёма" value={stairPreset.contourMode} onChange={e=>setStairPreset(old=>({...old,contourMode:e.target.value}))}><option value="rectangle">Прямоугольный</option><option value="stair">По форме лестницы</option></select></label></div>:null}
-        <PlanCanvas terraceEnabled={project.services.terrace} onDrawRoofAxis={addRoofMember} onDrawRoofPost={point=>addRoofMember(point,point,'post')} roofSupportGroups={[...(activeFloor===floorCount?roofEditablePlanGroups(project.settings.productionCutting.roofSupports.filter(m=>m.editorLayer!=='frame')):[]),...framePlanSupportGroups(project.settings.productionCutting.roofSupports,activeFloor,roofEditablePlanGroups)]} roofEditor={project.settings.productionCutting.roofEditor} onMoveRoofSupport={editRoofSupports} onDeleteRoofSupport={id=>editRoofSupports([id],{kind:'delete'})} platformRoofResults={projectCalculation.roof} onMaterializeBinding={binding=>{commit(next=>{next.plan.bindingLines=[...projectCalculation.foundation.bindingLines,...(projectCalculation.foundation.platformBindingLines||[])].map(l=>({...l,auto:false}));next.settings.piles.autoSyncBinding=false;return next;});setSelected({type:'bindingLine',id:binding.id});}} windowProducts={project.windowProducts} frameProject={frameWall===null?project:null} frameSelection={activeLayer==='frame'?frameSelection:null} onSelectFrame={choice=>{setSceneSelection(null);setFrameSelection(choice);setActiveLayer('frame');setSelected(null);setInspectorTab('element');}} onFrameMessage={setTransferStatus} onOpenFrame={id=>setFrameWall(id)} minPanelWidthMm={project.settings.productionCutting.minPanelWidthMm}
+        <PlanCanvas balconies={activeFloor===2?projectCalculation.terrace.balconies:[]} terraceEnabled={project.services.terrace} onDrawRoofAxis={addRoofMember} onDrawRoofPost={point=>addRoofMember(point,point,'post')} roofSupportGroups={[...(activeFloor===floorCount?roofEditablePlanGroups(project.settings.productionCutting.roofSupports.filter(m=>m.editorLayer!=='frame')):[]),...framePlanSupportGroups(project.settings.productionCutting.roofSupports,activeFloor,roofEditablePlanGroups)]} roofEditor={project.settings.productionCutting.roofEditor} onMoveRoofSupport={editRoofSupports} onDeleteRoofSupport={id=>editRoofSupports([id],{kind:'delete'})} platformRoofResults={projectCalculation.roof} onMaterializeBinding={binding=>{commit(next=>{next.plan.bindingLines=[...projectCalculation.foundation.bindingLines,...(projectCalculation.foundation.platformBindingLines||[])].map(l=>({...l,auto:false}));next.settings.piles.autoSyncBinding=false;return next;});setSelected({type:'bindingLine',id:binding.id});}} windowProducts={project.windowProducts} frameProject={frameWall===null?project:null} frameSelection={activeLayer==='frame'?frameSelection:null} onSelectFrame={choice=>{setSceneSelection(null);setFrameSelection(choice);setActiveLayer('frame');setSelected(null);setInspectorTab('element');}} onFrameMessage={setTransferStatus} onOpenFrame={id=>setFrameWall(id)} minPanelWidthMm={project.settings.productionCutting.minPanelWidthMm}
           sourceFocus={sourceFocus?.floor===activeFloor?sourceFocus:null}
           stairPreset={stairPreset}
           floorKey={activeFloor}
@@ -6841,7 +6858,7 @@ export default function PlanScreen({ openSections, onNavigate, planCommand, onPl
           </div>
           </div>
 
-          <PlanCanvas terraceEnabled={project.services.terrace} platformRoofResults={projectCalculation.roof} onMaterializeBinding={binding=>{commit(next=>{next.plan.bindingLines=[...projectCalculation.foundation.bindingLines,...(projectCalculation.foundation.platformBindingLines||[])].map(l=>({...l,auto:false}));next.settings.piles.autoSyncBinding=false;return next;});setSelected({type:'bindingLine',id:binding.id});}} windowProducts={project.windowProducts} frameProject={frameWall===null?project:null} frameSelection={activeLayer==='frame'?frameSelection:null} onSelectFrame={choice=>{setSceneSelection(null);setFrameSelection(choice);setActiveLayer('frame');setSelected(null);setInspectorTab('element');}} onFrameMessage={setTransferStatus} onOpenFrame={id=>setFrameWall(id)} minPanelWidthMm={project.settings.productionCutting.minPanelWidthMm}
+          <PlanCanvas balconies={activeFloor===2?projectCalculation.terrace.balconies:[]} terraceEnabled={project.services.terrace} platformRoofResults={projectCalculation.roof} onMaterializeBinding={binding=>{commit(next=>{next.plan.bindingLines=[...projectCalculation.foundation.bindingLines,...(projectCalculation.foundation.platformBindingLines||[])].map(l=>({...l,auto:false}));next.settings.piles.autoSyncBinding=false;return next;});setSelected({type:'bindingLine',id:binding.id});}} windowProducts={project.windowProducts} frameProject={frameWall===null?project:null} frameSelection={activeLayer==='frame'?frameSelection:null} onSelectFrame={choice=>{setSceneSelection(null);setFrameSelection(choice);setActiveLayer('frame');setSelected(null);setInspectorTab('element');}} onFrameMessage={setTransferStatus} onOpenFrame={id=>setFrameWall(id)} minPanelWidthMm={project.settings.productionCutting.minPanelWidthMm}
             roofAxes={activeFloor===floorCount?roofAxes:[]}
             onDrawRoofAxis={addRoofMember}
             onDrawRoofPost={point=>addRoofMember(point,point,'post')}

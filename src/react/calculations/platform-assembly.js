@@ -10,7 +10,7 @@ const rect=(x,y,w,h)=>[[x,y],[x+w,y],[x+w,y+h],[x,y+h],[x,y]];
 // Presentation of saved platforms, not a second material/strength calculation.
 export function platformAssembly(project, calculation, roofModel) {
   if (!project.services.terrace) return [];
-  return (project.plan.platforms||[]).filter(p=>p.include!==false&&p.w>0&&p.h>0).map((raw,index)=>{
+  return [...(project.plan.platforms||[]),...(calculation.terrace?.balconies||[])].filter(p=>p.include!==false&&p.w>0&&p.h>0).map((raw,index)=>{
     const p=normalizeTerracePlatform(raw),x=(Number(p.x)||0)*1000,y=(Number(p.y)||0)*1000,w=Number(p.w)*1000,h=Number(p.h)*1000;
     const result=calculation.roof?.terraceRoofs?.find(r=>r.platform.id===p.id)?.result;
     const count=Math.max(0,Math.min(200,Math.round(Number(p.steps)||0))),tread=(Number(p.tread)||.3)*1000,riser=(Number(p.riser)||.18)*1000;
@@ -23,11 +23,12 @@ export function platformAssembly(project, calculation, roofModel) {
     });
     const faces=(roofModel?.faces||[]).filter(f=>f.group===`terrace:${p.id}`),posts=[],ties=[];
     const supports=result&&(result.supportLayout||platformRoofSupportLayout(project,p,result,roofModel));
+    if(p.kind==='balcony') posts.push(...p.posts);
     if(supports){posts.push(...supports.posts);ties.push(...supports.ties);}
     const deckThicknessMm=project.settings.terrace?.deckBoard==='28x145'?28:PLATFORM_DECK_THICKNESS_MM;
     const deckFrame=platformDeckFrame(p,deckThicknessMm);
-    return {id:p.id,name:p.name||(p.kind==='porch'?'Крыльцо':'Терраса')+` ${index+1}`,kind:p.kind,deckEnabled:platformDeckEnabled(p,project.settings.terrace),joistsEnabled:p.joistsEnabled!==false,contour:rect(x,y,w,h),deckZ,thickness:deckThicknessMm,steps,faces,posts,ties,
-      railing:railingLayout(p,[...posts,...projectPlatformPosts(project,p,result||{}).filter(q=>!posts.some(s=>s.id===q.id))],result?.postSection),
+    return {id:p.id,parentPlatformId:p.parentPlatformId,name:p.name||(p.kind==='porch'?'Крыльцо':'Терраса')+` ${index+1}`,kind:p.kind,deckEnabled:platformDeckEnabled(p,project.settings.terrace),joistsEnabled:p.joistsEnabled!==false,contour:rect(x,y,w,h),deckZ,thickness:deckThicknessMm,steps,faces,posts,ties,
+      railing:p.kind==='balcony'?p.railing:railingLayout(p,[...posts,...projectPlatformPosts(project,p,result||{}).filter(q=>!posts.some(s=>s.id===q.id))],result?.postSection),
       frameMembers:deckFrame.members,stringers:deckFrame.stringers,joistSpacingMm:deckFrame.joistSpacingMm,frameIssues:deckFrame.issues,
       foundationMode:p.foundation.mode,bindingMode:p.binding.mode,referenceOnly:true};
   });

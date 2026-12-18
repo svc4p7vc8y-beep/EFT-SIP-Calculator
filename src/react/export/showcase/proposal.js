@@ -48,6 +48,8 @@ export function clientProposal(project, calculation, {prices=true,date=new Date(
   const {w,h}=project.plan.house;
   const model=showcaseModel(project,calculation,adjusted);
   const floors=metrics.floorPlans.map(floorData);
+  const balconies=calculation.terrace?.balconies||[];
+  if (floors[1]) for (const b of balconies) floors[1].platforms.push(xy(roomPoints(b)));
   const sections=estimate.sections.map(section=>({
     title:short(section.title),
     ...(prices ? {cost:section.lines.reduce((sum,line)=>sum+line.qty*line.price,0)} : {}),
@@ -56,6 +58,7 @@ export function clientProposal(project, calculation, {prices=true,date=new Date(
   return {
     number:short(project.meta.projectNum), date:date.toLocaleDateString('ru-RU'), demo,
     width:w, length:h, area:metrics.totalFloorArea, roomsArea:metrics.roomArea, outdoor:metrics.platformArea,
+    ...(balconies.length ? {balconyArea:calculation.terrace.balconyArea} : {}),
     floors, model, sections, labor:options.includeLabor!==false,
     ...(prices ? {total:estimate.totals.total, localPrices} : {}),
     specs:groups.map(({title,rows})=>({title:short(title),rows:rows.map(([k,v])=>[short(k),String(v)])})),

@@ -8,6 +8,7 @@ import {sipGableTimber} from './sip-gable-timber.js';
 import {roofPanelThickness} from './roof-panel-settings.js';
 import {platformRoofSupportLayout,platformPostAnchor} from './platform-roof-support-layout.js';
 import {includeWindowProductInEstimate} from '../state/window-estimate.js';
+import {terraceBalconies} from './terrace-balconies.js';
 import {railingEstimateLines} from './platform-railings.js';
 import {createWindowFromDesign,supplierAreaEstimate} from '../state/window-products.js';
 import {cornerPlanStations} from './corner-rafters.js';
@@ -3093,10 +3094,23 @@ function roofSection(project, metrics, index, inputs, footprint) {
 }
 
 function terraceSection(project, index, inputs, roof, foundation) {
-  if (!project.services.terrace) return { lines: [], area: 0 };
-  const platforms = project.plan.platforms.filter(
-    (platform) => platform.include !== false,
-  );
+  if (!project.services.terrace) return { lines: [], area: 0, balconies: [] };
+  const platforms = project.plan.platforms.filter(p=>p.include!==false);
+  const ground = terraceItems(project,index,inputs,roof,foundation,platforms,false);
+  const balconies = terraceBalconies(project,roof);
+  if (!balconies.length) return {...ground, balconies};
+  const upper = terraceItems(project,index,inputs,roof,project.services.foundation ? foundation.foundation : null,balconies,true);
+  const lines = upper.lines.map(line=>({
+    ...line, id:line.id.replace('terrace:', 'terrace:balcony-'),
+    name:'Балконы · '+line.name.replace('террасы и крыльца','').replace('террасы','').trim(),
+    source:'По геометрии балконов и расценкам террас. Опирание и крепёж к стенам требуют проверки. '+(line.source||''),
+  }));
+  return {...ground, balconies, balconyArea:upper.area, lines:[...ground.lines,...lines]};
+}
+
+function terraceItems(project,index,inputs,roof,foundation,platforms,balcony) {
+  const posts = balcony ? platforms.flatMap(p=>p.posts)
+    : (roof.terraceRoofs||[]).flatMap(e=>e.result.supportLayout?.posts||[]);
   const area = platforms.reduce(
     (sum, platform) => sum + platform.w * platform.h,
     0,
@@ -3125,8 +3139,16 @@ function terraceSection(project, index, inputs, roof, foundation) {
   return {
     area: round(area),
     lines: compact([
-      ...railingEstimateLines(project,roof),
-      ...['base','pile'].map(mode=>{const qty=(roof.terraceRoofs||[]).flatMap(e=>e.result.supportLayout?.posts||[]).filter(p=>platformPostAnchor(p,foundation)===mode).length,id=mode==='base'?'MAT-POST-BASE-ANCHOR':'MAT-POST-PILE-ANCHOR',catalog=project.priceMat.find(r=>r.id===id);return {id:`terrace:post-anchor-${mode}`,section:'terrace',kind:'material',catalogId:id,name:mode==='base'?'Крепление столба к основанию':'Крепление столба к свае',unit:'шт',qty,price:Number(catalog?.price??(mode==='base'?4000:1500)),source:'Цена пользователя от 19.11.2026: основание 4000 ₽/шт., свая 1500 ₽/шт. Тип крепления задаётся для каждого столба; авто — по совпадению со сваей в пределах 100 мм.'};}).filter(line=>line.qty>0),
+      ...railingEstimateLines(project,roof,balcony ? platforms.map(p=>p.railing) : undefined),
+      ...(balcony ? ['100×100','150×100'].map(profile=>{
+        const matching=posts.filter(p=>p.profile===profile);
+        const length=matching.reduce((sum,p)=>sum+p.b[2]-p.a[2],0);
+        const [width,depth]=profile.split('×').map(Number);
+        return makeLine(index,'terrace',profile==='100×100'?'Брус ест.влажн. сосна 100×100 мм':'Брус мауэрлата ест.влажн. сосна 150×100 мм',
+          length*width*depth/1e9, { key:'posts-'+profile, catalogId:profile==='100×100'?'MAT-017':'MAT-020',
+            unit:'м³', digits:6, name:`Наружные стойки ${profile} мм · ${matching.length} шт.` });
+      }) : []),
+      ...['base','pile'].map(mode=>{const qty=posts.filter(p=>platformPostAnchor(p,foundation)===mode).length,id=mode==='base'?'MAT-POST-BASE-ANCHOR':'MAT-POST-PILE-ANCHOR',catalog=project.priceMat.find(r=>r.id===id);return {id:`terrace:post-anchor-${mode}`,section:'terrace',kind:'material',catalogId:id,name:mode==='base'?'Крепление столба к основанию':'Крепление столба к свае',unit:'шт',qty,price:Number(catalog?.price??(mode==='base'?4000:1500)),source:'Цена пользователя от 19.11.2026: основание 4000 ₽/шт., свая 1500 ₽/шт. Тип крепления задаётся для каждого столба; авто — по совпадению со сваей в пределах 100 мм.'};}).filter(line=>line.qty>0),
       makeLine(index, "terrace", "Монтаж каркаса террасы", frameArea, {
         key: "frame-work",
         kind: "labor",
@@ -3693,7 +3715,7 @@ export function calculateProject(project, { nodeTypeRules = {}, stockCandidate =
     },
     { key: "sip", title: "СИП-конструкции и перегородки", lines: sip.lines },
     { key: "roof", title: "Кровля и фронтоны", lines: roof.lines },
-    { key: "terrace", title: "Терраса и крыльцо", lines: terrace.lines },
+    { key: "terrace", title: terrace.balconies.length ? "Террасы, крыльцо и балконы" : "Терраса и крыльцо", lines: terrace.lines },
     { key: "openings", title: "Окна и двери", lines: openings.lines },
     {
       key: "engineering",
