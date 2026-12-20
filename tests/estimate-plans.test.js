@@ -11,10 +11,10 @@ import { createProjectFromClientBrief } from '../src/react/storage/client-brief.
 
 const plans = estimatePlans();
 const request = { name: 'Тест', phone: '+7 (900) 123-45-67', comment: 'Размеры для расчёта' };
-test('all 123 gallery cards have plans, two images and unique identifiers', () => {
-  assert.equal(plans.length, 123);
+test('all 121 gallery cards have plans, two images and unique identifiers', () => {
+  assert.equal(plans.length, 121);
   for (const key of ['number', 'id', 'front', 'inside'])
-    assert.equal(new Set(plans.map((p) => p[key])).size, 123, key);
+    assert.equal(new Set(plans.map((p) => p[key])).size, 121, key);
   for (const p of plans)
     for (const name of [p.front, p.inside, p.project?.scheme].filter(Boolean))
       assert.ok(existsSync('public/site-assets/' + name), name);
@@ -51,10 +51,10 @@ test('unknown window formats and changed catalog openings are rejected', () => {
   }
 });
 
-test('28 new sketches include all levels and request individual pricing without a rectangular quote', () => {
+test('26 public album sketches include all levels and request individual pricing without a rectangular quote', () => {
   const album = plans.filter(p => p.album);
-  assert.deepEqual(album.map(p=>p.number),Array.from({length:28},(_,i)=>91+i));
-  assert.equal(album.reduce((n,p)=>n+p.levelCount,0),36);
+  assert.deepEqual(album.map(p=>p.number),Array.from({length:28},(_,i)=>91+i).filter(n=>n!==91 && n!==100));
+  assert.equal(album.reduce((n,p)=>n+p.levelCount,0),34);
   assert.equal(album.filter(p=>p.levelCount===2 && !p.loft).length,7);
   for(const p of album){
     assert.match(p.title, /^[А-ЯЁ][а-яё]+$/u);

@@ -2,8 +2,9 @@ import homes from './album.json' with { type: 'json' };
 
 // Keep source plans for the archive while excluding them from public selections.
 const hiddenFromPublic = new Set([91, 100]); // Лилия, Хвоя
+const publicHomes = homes.filter(({ number }) => !hiddenFromPublic.has(number));
 
-export const albumPlans = homes.filter((p) => !hiddenFromPublic.has(p.number)).map((p) => ({
+export const albumPlans = publicHomes.map((p) => ({
   ...p,
   id: 'home-' + p.number,
   source: 'Альбом',
