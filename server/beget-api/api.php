@@ -711,20 +711,35 @@ if ($action === 'version' && $method === 'GET') {
     eft_json(['ok' => true, 'version' => $row]);
 }
 
+function eft_intake_revision(array $rows): string {
+    $state = array_map(static function (array $row): array {
+        return [$row['id'], $row['status'], $row['updated_at'], (bool)$row['is_read'], (bool)$row['recent']];
+    }, $rows);
+    return hash('sha256', json_encode($state, JSON_THROW_ON_ERROR));
+}
+
+if ($action === 'intake-revision' && $method === 'GET') {
+    $statement = $pdo->prepare("SELECT q.id, q.status, q.updated_at, IF(r.read_at IS NULL, 0, 1) AS is_read, (q.created_at >= DATE_SUB(NOW(), INTERVAL 24 HOUR)) AS recent FROM eft_questionnaires q LEFT JOIN eft_intake_reads r ON r.questionnaire_id = q.id AND r.user_id = ? WHERE q.status <> 'archived' ORDER BY q.created_at DESC, q.id DESC LIMIT 250");
+    $statement->execute([(int)$user['id']]);
+    eft_json(['ok' => true, 'revision' => eft_intake_revision($statement->fetchAll())]);
+}
+
 if ($action === 'intakes' && $method === 'GET') {
-    $statement = $pdo->prepare("SELECT q.id, q.public_number, q.status, q.customer_name, q.phone, q.email, q.payload, q.created_at, q.updated_at, IF(r.read_at IS NULL, 0, 1) AS is_read FROM eft_questionnaires q LEFT JOIN eft_intake_reads r ON r.questionnaire_id = q.id AND r.user_id = ? WHERE q.status <> 'archived' ORDER BY q.created_at DESC LIMIT 250");
+    $statement = $pdo->prepare("SELECT q.id, q.public_number, q.status, q.customer_name, q.phone, q.email, q.payload, q.created_at, q.updated_at, IF(r.read_at IS NULL, 0, 1) AS is_read, (q.created_at >= DATE_SUB(NOW(), INTERVAL 24 HOUR)) AS recent FROM eft_questionnaires q LEFT JOIN eft_intake_reads r ON r.questionnaire_id = q.id AND r.user_id = ? WHERE q.status <> 'archived' ORDER BY q.created_at DESC, q.id DESC LIMIT 250");
     $statement->execute([(int)$user['id']]);
     $rows = $statement->fetchAll();
+    $revision = eft_intake_revision($rows);
     $attachmentStatement = $pdo->prepare('SELECT id, original_name, mime_type, size_bytes FROM eft_questionnaire_attachments WHERE questionnaire_id = ? ORDER BY created_at');
     $unread = 0;
     foreach ($rows as &$row) {
         $row['payload'] = json_decode($row['payload'], true);
         $row['is_read'] = (bool)$row['is_read'];
-        if (!$row['is_read']) $unread++;
+        $row['recent'] = (bool)$row['recent'];
+        if (!$row['is_read'] && $row['status'] === 'new' && $row['recent']) $unread++;
         $attachmentStatement->execute([$row['id']]);
         $row['attachments'] = $attachmentStatement->fetchAll();
     }
-    eft_json(['ok' => true, 'intakes' => $rows, 'unread' => $unread]);
+    eft_json(['ok' => true, 'intakes' => $rows, 'unread' => $unread, 'revision' => $revision]);
 }
 
 if ($action === 'intake-read' && $method === 'POST') {

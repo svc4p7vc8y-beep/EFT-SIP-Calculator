@@ -339,7 +339,7 @@ export default function TeamWorkspaceScreen({
                   ? clientBriefSummary(item.payload)
                   : null;
               return (
-                <article key={item.id} className={item.is_read ? "" : "unread"}>
+                <article key={item.id} className={!item.is_read && item.status === "new" && item.recent ? "unread" : ""}>
                   <div>
                     <strong>
                       {item.public_number} · {item.customer_name}
@@ -365,7 +365,7 @@ export default function TeamWorkspaceScreen({
                       </a>)}
                     </div> : null}
                   </div>
-                  <em>{item.is_read ? item.status : "новая"}</em>
+                  <em>{!item.is_read && item.status === "new" && item.recent ? "новая" : item.status === "new" ? "ожидает обработки" : item.status}</em>
                   <div className="team-row-actions">
                     {!item.is_read ? <button className="button secondary" onClick={() => team.markIntakeRead(item.id)}>Просмотрено</button> : null}
                     {summary ? <button className="button secondary" onClick={() => { team.markIntakeRead(item.id).catch(() => {}); onImportIntake(item); }}>Создать черновик</button> : null}

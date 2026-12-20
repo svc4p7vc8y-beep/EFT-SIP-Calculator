@@ -71,6 +71,7 @@ export function TeamProvider({ children }) {
   const priceStore = useSharedPriceCatalog(session.user, session.csrf, session.offline ? session.localOwnerId : null);
   const [intakes, setIntakes] = useState([]);
   const [unreadIntakes, setUnreadIntakes] = useState(0);
+  const intakeRevision = useRef("");
   const [unreadMail, setUnreadMail] = useState(0);
   const [mailStatus, setMailStatus] = useState(null);
   const [refreshError, setRefreshError] = useState("");
@@ -167,9 +168,9 @@ export function TeamProvider({ children }) {
     });
   }, [readLocalLibrary, session.user?.id, session.csrf, writeLocalLibrary]);
 
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (includeIntakes = true) => {
     if (!session.user) return;
-    const requests = [eftApi("projects"), eftApi("intakes")];
+    const requests = [eftApi("projects"), includeIntakes ? eftApi("intakes") : Promise.resolve(null)];
     if (session.user.role === "admin") requests.push(eftApi("users"));
     let projectResult, intakeResult, userResult;
     try {
@@ -181,8 +182,11 @@ export function TeamProvider({ children }) {
     }
     if(sessionRef.current.user?.id!==session.user.id)return;
     setProjects(projectResult.projects || []);
-    setIntakes(intakeResult.intakes || []);
-    setUnreadIntakes(Number(intakeResult.unread || 0));
+    if (intakeResult) {
+      intakeRevision.current = intakeResult.revision || "";
+      setIntakes(intakeResult.intakes || []);
+      setUnreadIntakes(Number(intakeResult.unread || 0));
+    }
     setUsers(userResult?.users || []);
     setRefreshError("");
     setLastRefreshAt(new Date().toISOString());
@@ -323,14 +327,29 @@ export function TeamProvider({ children }) {
 
   useEffect(() => {
     if (!session.user) return undefined;
+    let active = true;
+    let pending = false;
+    const poll = async () => {
+      if (pending) return;
+      pending = true;
+      try {
+        const result = await eftApi("intake-revision");
+        if (!active) return;
+        if (result.revision !== intakeRevision.current) await refresh();
+        else await refresh(false);
+      } catch (error) {
+        if (active && error.status === 404) await refresh().catch((failure) => setRefreshError(failure.message));
+        else if (active) setRefreshError(error.message);
+      } finally { pending = false; }
+    };
     const timer = window.setInterval(() => {
-      refresh().catch((error) => setRefreshError(error.message));
+      poll();
       syncLibraries().catch((error) =>
         setSyncState({ status: "error", message: `Библиотеки: ${error.message}` }),
       );
       refreshNodeTypeRules().catch((error) => setSyncState({ status: 'error', message: `Общие правила узлов: ${error.message}` }));
     }, 45000);
-    return () => window.clearInterval(timer);
+    return () => { active = false; window.clearInterval(timer); };
   }, [session.user, refresh, syncLibraries, refreshNodeTypeRules]);
 
   useEffect(() => {
@@ -577,8 +596,11 @@ export function TeamProvider({ children }) {
       body: { id },
     });
     setIntakes((items) => items.map((item) => item.id === id ? { ...item, is_read: true } : item));
-    if (result.newlyRead) setUnreadIntakes((count) => Math.max(0, count - 1));
-  }, [session.csrf]);
+    if (result.newlyRead) {
+      if (intakes.some((item) => item.id === id && item.status === "new" && item.recent))
+        setUnreadIntakes((count) => Math.max(0, count - 1));
+    }
+  }, [session.csrf, intakes]);
   const detachProject = useCallback(() => {
     currentRef.current = null;
     setCurrent(null);
