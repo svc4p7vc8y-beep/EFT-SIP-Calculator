@@ -52,7 +52,7 @@ function projectCountLabel(count) {
 const albumCategory = {
   id: 'new-plans', number: '3D', eyebrow: 'Новая коллекция', title: 'Планировки домов',
   accent: 'От студии до двух этажей.',
-  description: '28 эскизов с мебелью от 37 до 184 м². Откройте дом, чтобы посмотреть каждый этаж и указать свои размеры для расчёта.',
+  description: `${albumPlans.length} эскизов с мебелью от 37 до 184 м². Откройте дом, чтобы посмотреть каждый этаж и указать свои размеры для расчёта.`,
   projects: albumPlans.map(p => ({...p, name: '№ ' + p.number + ' · ' + p.title, mood: p.heading,
     image: p.front, interior: p.inside, meta: ['≈ ' + p.area + ' м²', p.levelsLabel, p.bedrooms], description: p.desc})),
 };
