@@ -7,8 +7,7 @@ import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
 import { createServer } from 'vite';
 import {createDrawing} from '../src/site/studio/drawing.js';
-import {library,startPlan} from '../src/site/studio/library.js';
-import {initialise} from '../src/site/studio/edit.js';
+import { estimatePlans } from '../src/site/studio/estimate-plans.js';
 import { METRIKA_ID } from '../src/site/analytics.js';
 
 const root = resolve(import.meta.dirname, '..');
@@ -49,17 +48,20 @@ function svgNode(tag, attrs, text) {
   };
 }
 const {catalogPlan}=createDrawing(svgNode);
+const plans = estimatePlans();
+const byId = new Map(plans.map(p => [p.id, p]));
+const assetPath = file => '/site-assets/' + file.split('/').map(encodeURIComponent).join('/');
 function projectPlan(project) {
+  if (project.albumSheets) return project.albumSheets;
   if (project.usePlanImage) return `<img src="/site-assets/${encodeURIComponent(project.planImage)}" alt="План ${escapeHtml(project.name)}">`;
-  const template=library.find(t=>t.project?.id===project.id);
-  return catalogPlan(initialise(startPlan(template)),false).toString();
+  return catalogPlan(byId.get(project.id),false).toString();
 }
 
 function renderProjectPage(project) {
   const title = `${project.name} — проект ${project.tag || 'постройки'} из СИП-панелей | ЭФТ`;
   const summary = project.description || project.mood || `Проект ${project.name} от ЭФТ.`;
   const description = summary.length > 155 ? `${summary.slice(0, 152).trimEnd()}…` : summary;
-  const imageUrl = `${siteOrigin}/site-assets/${encodeURIComponent(project.image)}`;
+  const imageUrl = siteOrigin + assetPath(project.image);
   const facts = (project.meta || []).map((item) => `<span>${escapeHtml(item)}</span>`).join('');
   const rooms = (project.rooms || []).map((room) => `<li>${escapeHtml(room)}</li>`).join('');
   const highlights = (project.highlights || []).map((item) => `<li>${escapeHtml(item)}</li>`).join('');
@@ -67,14 +69,19 @@ function renderProjectPage(project) {
     ['Домокомплект', project.kitPrice],
     ['Домокомплект со сборкой', project.assembledPrice],
   ].filter(([, price]) => Number.isFinite(price) && price > 0);
-  const priceSection = priceRows.length ? `<section><h2>Стоимость</h2><div class="prices">${priceRows.map(([label, price]) => `<div class="price-row"><span>${label}</span><strong>от ${money.format(price)} ₽</strong></div>`).join('')}</div><p class="note">Смета от ${escapeHtml(project.quoteDate)}. Итоговая стоимость уточняется после согласования проекта и комплектации.</p></section>` : `<section><h2>Стоимость</h2><p>Рассчитаем после уточнения комплектации и участка.</p></section>`;
+  const costNote = project.estimated
+    ? 'Предварительный расчёт по эскизу. Терраса, крыльцо, мебель, доставка и отделка не включены.'
+    : (project.quoteDate ? 'Смета от ' + project.quoteDate + '. ' : '') + 'Итоговая стоимость уточняется после согласования проекта и комплектации.';
+  const priceSection = priceRows.length ? `<section id="price"><span class="price-project">${escapeHtml(project.name)}</span><h2>${project.estimated ? 'Предварительная стоимость' : 'Стоимость'}</h2><div class="prices">${priceRows.map(([label, price]) => `<div class="price-row"><span>${label}</span><strong>от ${money.format(price)} ₽</strong></div>`).join('')}</div><p class="note">${escapeHtml(costNote)}</p></section>` : `<section id="price"><span class="price-project">${escapeHtml(project.name)}</span><h2>Цена по запросу</h2><p>Рассчитаем после уточнения комплектации и участка.</p></section>`;
+  const calculatorLink = '/?plan=' + encodeURIComponent(project.id) + '#house-estimate';
+  const discussLink = project.fromStudio ? calculatorLink : '/?project=' + encodeURIComponent(project.id) + '#contact';
   const planSection = project.planImage || project.scheme ? `<section class="gallery"><h2>Планировка</h2>
   <div class="gallery-switch">${views.map((v,i)=>`<button type="button" aria-pressed="${i===2}">${v}</button>`).join('')}</div>
-  <div class="gallery-frame"><img hidden loading="lazy" src="/site-assets/${encodeURIComponent(project.image)}" alt="${views[0]}"><figure hidden class="original-interior"><img loading="lazy" src="/site-assets/${encodeURIComponent(interior(project))}" alt="${views[1]}">${project.renderNote ? `<figcaption class="note">${escapeHtml(project.renderNote)}</figcaption>` : ''}</figure><div class="eft-drawing">${project.scheme?`<img src="/site-assets/${project.scheme}" alt="Зонирование">`:projectPlan(project)}</div></div>
+  <div class="gallery-frame"><img hidden loading="lazy" src="${assetPath(project.image)}" alt="${views[0]}"><figure hidden class="original-interior"><img loading="lazy" src="${assetPath(interior(project))}" alt="${views[1]}">${project.upperPlan ? `<figcaption>${project.loft ? "Антресоль" : "Второй этаж"}</figcaption><img loading="lazy" src="${assetPath(project.upperPlan)}" alt="Верхний уровень">` : ""}${project.renderNote ? `<figcaption class="note">${escapeHtml(project.renderNote)}</figcaption>` : ''}</figure><div class="eft-drawing">${project.scheme?`<img src="/site-assets/${project.scheme}" alt="Зонирование">`:projectPlan(project)}</div></div>
   <script>document.querySelectorAll('.gallery-switch button').forEach((b,i,buttons)=>b.onclick=()=>{buttons.forEach((button,j)=>button.setAttribute('aria-pressed',String(i===j)));document.querySelectorAll('.gallery-frame>*').forEach((frame,j)=>frame.hidden=i!==j)})</script>
-  <p class="note">${escapeHtml(project.planNote || "Эскиз с примерной расстановкой мебели.")} <a href="/site-assets/${encodeURIComponent(interior(project))}" target="_blank" rel="noreferrer">Открыть рендер планировки ↗</a></p>
-  ${project.scheme?"":`<a class="button primary" href="/?plan=${encodeURIComponent(project.id)}#house-estimate">Рассчитать стоимость</a>`}</section>` : '';
-  return withMetrica(`<!doctype html><html lang="ru"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#244b3b"><title>${escapeHtml(title)}</title><meta name="description" content="${escapeHtml(description)}"><link rel="canonical" href="${projectUrl(project)}"><meta property="og:type" content="website"><meta property="og:locale" content="ru_RU"><meta property="og:site_name" content="ЭФТ"><meta property="og:title" content="${escapeHtml(title)}"><meta property="og:description" content="${escapeHtml(description)}"><meta property="og:url" content="${projectUrl(project)}"><meta property="og:image" content="${imageUrl}"><link rel="icon" href="/icons/eft-logo.png"><link rel="stylesheet" href="/project-page.css?v=original-gallery"></head><body><header><a href="/" aria-label="ЭФТ — на главную"><img src="/site-assets/eft-logo-dark.png" alt="ЭФТ"></a><a class="header-contact" href="tel:+74957459911">+7 (495) 745-99-11</a></header><main><nav class="breadcrumbs" aria-label="Навигация"><a href="/">Главная</a><span>›</span><a href="/#${escapeHtml(project.categoryId)}">${escapeHtml(project.category)}</a><span>›</span><span aria-current="page">${escapeHtml(project.name)}</span></nav><article><div class="project-hero"><div><span class="eyebrow">${escapeHtml(project.category)}</span><h1>${escapeHtml(project.name)}</h1><p>${escapeHtml(summary)}</p><div class="facts">${facts}</div><div class="actions"><a class="button primary" href="/?project=${encodeURIComponent(project.id)}#contact">Обсудить проект</a><a class="button secondary" href="/EFT_client_questionnaire.html">Заполнить анкету</a></div></div><div style="view-transition-name:photo-${escapeHtml(project.id)}">${project.id === 'lotos' ? lotosFinishPreview() : `<img src="/site-assets/${encodeURIComponent(project.image)}" alt="Проект ${escapeHtml(project.name)} — фасад">`}</div></div><div class="content-grid"><div>${planSection}${rooms ? `<section><h2>Помещения</h2><ul>${rooms}</ul></section>` : ''}</div><div>${priceSection}${highlights ? `<section><h2>Особенности проекта</h2><ul>${highlights}</ul></section>` : ''}${project.included ? `<section><h2>Базовая комплектация</h2><p>${escapeHtml(project.included)}</p></section>` : ''}</div></div></article></main><footer>ЭФТ · Московская и Калужская области · <a href="/">Все проекты</a></footer></body></html>`);
+  <p class="note">${escapeHtml(project.planNote || "Эскиз с примерной расстановкой мебели.")} <a href="${assetPath(interior(project))}" target="_blank" rel="noreferrer">Открыть рендер планировки ↗</a></p>
+  ${project.scheme?"":`<a class="button primary" href="${calculatorLink}">${project.albumSheets ? "Запросить расчёт" : "Рассчитать стоимость"}</a>`}</section>` : '';
+  return withMetrica(`<!doctype html><html lang="ru"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#244b3b"><title>${escapeHtml(title)}</title><meta name="description" content="${escapeHtml(description)}"><link rel="canonical" href="${projectUrl(project)}"><meta property="og:type" content="website"><meta property="og:locale" content="ru_RU"><meta property="og:site_name" content="ЭФТ"><meta property="og:title" content="${escapeHtml(title)}"><meta property="og:description" content="${escapeHtml(description)}"><meta property="og:url" content="${projectUrl(project)}"><meta property="og:image" content="${imageUrl}"><link rel="icon" href="/icons/eft-logo.png"><link rel="stylesheet" href="/project-page.css?v=project-price"></head><body><header><a href="/" aria-label="ЭФТ — на главную"><img src="/site-assets/eft-logo-dark.png" alt="ЭФТ"></a><a class="header-contact" href="tel:+74957459911">+7 (495) 745-99-11</a></header><main><nav class="breadcrumbs" aria-label="Навигация"><a href="/">Главная</a><span>›</span><a href="/#${escapeHtml(project.categoryId)}">${escapeHtml(project.category)}</a><span>›</span><span aria-current="page">${escapeHtml(project.name)}</span></nav><article><div class="project-hero"><div><span class="eyebrow">${escapeHtml(project.category)}</span><h1>${escapeHtml(project.name)}</h1><p>${escapeHtml(summary)}</p><div class="facts">${facts}</div><div class="actions"><a class="button primary" href="${discussLink}">Обсудить проект</a><a class="button secondary" href="/EFT_client_questionnaire.html">Заполнить анкету</a></div></div><div style="view-transition-name:photo-${escapeHtml(project.id)}">${project.id === 'lotos' ? lotosFinishPreview() : `<img src="${assetPath(project.image)}" alt="Проект ${escapeHtml(project.name)} — фасад">`}</div></div><div class="content-grid"><div>${planSection}${rooms ? `<section><h2>Помещения</h2><ul>${rooms}</ul></section>` : ''}</div><div>${priceSection}${highlights ? `<section><h2>Особенности проекта</h2><ul>${highlights}</ul></section>` : ''}${project.included ? `<section><h2>Базовая комплектация</h2><p>${escapeHtml(project.included)}</p></section>` : ''}</div></div></article></main><footer>ЭФТ · Московская и Калужская области · <a href="/">Все проекты</a></footer></body></html>`);
 }
 const server = await createServer({
   configFile: resolve(root, 'vite.public.config.js'),
@@ -99,7 +106,8 @@ try {
   await writeFile(resolve(output, 'yandex_614408f82b2407b4.html'), '<html><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8"></head><body>Verification: 614408f82b2407b4</body></html>');
   const ids = new Set();
   await mkdir(resolve(output, 'projects'), { recursive: true });
-  const projects = publicProjects();
+  const projects = publicProjects(plans);
+  const { AlbumSheet } = await server.ssrLoadModule('/src/site/studio/AlbumDrawing.jsx');
   for (const project of projects) {
     const hash = createHash('sha256');
     for (const file of [project.image, project.plan, project.upperPlan].filter(Boolean)) {
@@ -110,11 +118,30 @@ try {
   await writeFile(resolve(output, 'projects/catalog.json'), JSON.stringify({ version: 1, projects }));
   const styles = await Promise.all(['project-page.css','studio/drawing.css'].map(file=>readFile(resolve(root,'src/site',file),'utf8')));
   await writeFile(resolve(output, 'project-page.css'),styles.join('\n'));
-  for (const project of houses) {
+  for (const entry of projects) {
+    const plan = byId.get(entry.id);
+    const house = houses.find(h => h.id === entry.id);
+    const project = house ? { ...house, ...entry } : {
+      ...entry, fromStudio: true, category: 'Планировки домов', categoryId: 'house-estimate',
+      description: entry.desc || 'Эскиз № ' + entry.number + ' · ' + entry.tag,
+      meta: [...new Set([...entry.meta,entry.tag])], planImage: entry.plan,
+    };
     if (!/^[a-z0-9-]+$/.test(project.id) || ids.has(project.id)) {
       throw new Error(`Invalid or duplicate project ID: ${project.id}`);
     }
     ids.add(project.id);
+    if (plan?.album) {
+      const sheets = [];
+      for (let floor = 0; floor < plan.levelCount; floor++) {
+        const file = 'site-assets/studio/album/' + plan.number + (floor ? 'b' : '') + '.json';
+        const data = JSON.parse(await readFile(resolve(output, file), 'utf8'));
+        const label = floor ? (plan.loft ? 'Антресоль' : 'Второй этаж') : 'Первый этаж';
+        sheets.push((plan.levelCount > 1 ? '<p>' + label + '</p>' : '') + renderToString(createElement(AlbumSheet, {
+          plan, data, floor, show: { names: true, furniture: true, terrace: true },
+        })));
+      }
+      project.albumSheets = sheets.join('');
+    }
     await writeFile(resolve(output, 'projects', `${project.id}.html`), renderProjectPage(project));
   }
   await writeFile(resolve(output,'projects/dom-14x11.html'), '<!doctype html><meta charset="utf-8"><link rel="canonical" href="https://eftsip.ru/projects/briz.html"><meta http-equiv="refresh" content="0;url=/projects/briz.html"><a href="/projects/briz.html">Бриз</a>');

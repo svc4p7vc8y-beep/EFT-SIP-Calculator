@@ -58,6 +58,9 @@ export default function AlbumDrawing({plan, floor, show, compact = false}) {
     return ()=>controller.abort();
   },[plan.number,floor]);
   if(!data) return <span role="status">{failed?'Схема недоступна. Откройте рендер планировки.':'Загружаем схему…'}</span>;
+  return <AlbumSheet data={data} plan={plan} floor={floor} compact={compact} show={show} deckPattern={deckPattern}/>;
+}
+export function AlbumSheet({data, plan, floor, compact = false, show, deckPattern}) {
   const {main,decks,tile,edges,f}=data;
   const points=[...main,...decks].flat();
   const xs=points.map(v=>v[0]),ys=points.map(v=>v[1]);

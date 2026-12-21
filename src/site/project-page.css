@@ -36,4 +36,10 @@ header {background:#1a211d;border-color:#435046}
 .gallery .gallery-frame>[hidden]{display:none}
 .gallery-frame img{width:100%;max-height:530px;object-fit:contain;border-radius:12px}
 .gallery-frame .original-interior{margin:0}
+#price{scroll-margin-top:24px}
+#price:target{border-color:#a6c589;box-shadow:0 0 0 3px #a6c58922}
+#price .price-project{display:none}
+#price:target .price-project{display:block;color:#c7dabb;font-size:1rem;margin-bottom:8px;font-weight:bold}
+.gallery-frame figcaption{margin:14px 0 8px}
+.gallery-frame .st-sheet{display:block}
 .gallery-frame .eft-drawing img{display:block;max-width:100%;height:auto}
