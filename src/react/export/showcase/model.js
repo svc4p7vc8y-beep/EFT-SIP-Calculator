@@ -68,7 +68,7 @@ export function showcaseModel(project, calculation, adjusted=calculation) {
   const options=project.settings.print||{};
   const lines=adjusted.sections.flatMap(s=>s.lines.filter(l=>isClientLineIncluded(s,l,options)));
   const visualEstimate={...report.visualEstimate,lines};
-  const scene=productionScene({...report,visualEstimate},project,{includeFinishes:true});
+  const scene=productionScene({...report,visualEstimate},project,{includeFinishes:true,includeGableSamples:true});
   const cladding=new Set();
   const surfaces=new Map(report.surfaces.map(s=>[s.id,s]));
   let approximate=false;
@@ -77,6 +77,11 @@ export function showcaseModel(project, calculation, adjusted=calculation) {
     // As in the plan viewer, construction reference planes have no visible skin.
     if(item.referenceOnly&&['roofSurface','platformRoof'].includes(item.layer))return;
     if (!geo?.faces.length || !geo.vertices.every(Number.isFinite)) return;
+    // Bit 4: a preview-only skin. It is never a priced or structural panel.
+    if(item.sampleOnly){
+      meshes.push(['wall',7,geo.vertices,geo.faces,'','gable']);
+      return;
+    }
     const top=overhead.has(item.layer) || item.name==='Мауэрлат';
     const skin=skins.has(item.layer) || (!isBeam && !item.timber &&
       ['roof','walls','ceiling','gables','partitions'].includes(item.layer));

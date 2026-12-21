@@ -2,7 +2,9 @@ import test from 'node:test';
 import { Script } from 'node:vm';
 import { panelMaterialKey } from '../src/react/screens/surface-key.js';
 import { surfaceSizes } from '../src/react/screens/surface-patterns.js';
-import { MATERIAL_LABELS } from '../src/react/calculations/finish-scene.js';
+import { calculateProductionCutting } from '../src/react/calculations/production-cutting.js';
+import { productionScene } from '../src/react/calculations/production-scene.js';
+import { finishScene, MATERIAL_LABELS } from '../src/react/calculations/finish-scene.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createDefaultProject, createUpperFloorPlan } from '../src/react/state/project-model.js';
@@ -12,6 +14,60 @@ import { buildClientEstimate } from '../src/react/calculations/client-estimate.j
 import { clientProposal, clientHtml } from '../src/react/export/showcase/proposal.js';
 
 const source = name => readFileSync(new URL('../src/react/export/showcase/'+name, import.meta.url), 'utf8');
+
+test('Торец панели имеет развёртку по толщине и не перекрывает доску',()=>{
+  const script=source('viewer.js').split('function makeRenderer(')[0];
+  const {surfaceUV,panelEdge}=new Script(script+'\n;({surfaceUV,panelEdge})').runInNewContext({});
+  assert.equal(panelEdge('osb',12,0,3,12),true);
+  assert.equal(panelEdge('csp',12,0,3,12),true);
+  assert.equal(panelEdge('osb',12,0,3,6),false);
+  assert.equal(panelEdge('timber',12,0,3,12),false);
+  const end={nx:1,ny:0,nz:0,finish:'osb',edge:true,panel:{uv:[0,0,0,1,0,0,0,1,0]}};
+  assert.notDeepEqual(surfaceUV(end,100,10,0),surfaceUV(end,100,10,224));
+  const stud={...end,finish:'timber',grain:[1,0,0]};
+  assert.notDeepEqual(surfaceUV(stud,100,10,0),surfaceUV(stud,100,10,224));
+});
+
+test('Холодный фронтон закрывает ОСБ из сметы, примерка не заменяет комплектацию',()=>{
+  const p=createDefaultProject();
+  p.services.externalFinish=false;
+  const c=calculateProject(p),report=calculateProductionCutting(p,c);
+  const scene=productionScene(report,p,{includeFinishes:true});
+  const cladding=scene.panels.filter(item=>item.layer==='gables'&&item.materialKey==='osb');
+  assert.equal(cladding.length,2);
+  assert.ok(cladding.every(item=>item.thickness===12&&item.estimateIds.includes('roof:roof-osb')));
+  assert.ok(!scene.panels.some(item=>item.sampleOnly));
+  const {meshes,facade}=clientProposal(p,c,{prices:false}).model;
+  assert.deepEqual(facade,[]);
+  assert.equal(meshes.filter(m=>m[1]===7&&m[5]==='gable').length,2);
+  assert.equal(meshes.filter(m=>m[0]==='wood'&&m[4]==='osb'&&m[1]===3).length,2);
+  const reduced={...report,visualEstimate:{...report.visualEstimate,lines:report.visualEstimate.lines.filter(row=>row.id!=='roof:roof-osb')}};
+  assert.ok(!productionScene(reduced,p,{includeFinishes:true}).panels.some(item=>item.id.startsWith('finish:sheathing:')));
+});
+
+test('Вырез под окно совпадает для зашивки и примерки. Внутренние и SIP-фронтоны не получают лишнюю ОСБ',()=>{
+  const geometry=[[[[0,0],[3000,0],[1500,2000],[0,0]],[[1200,400],[1500,900],[1800,400],[1200,400]]]];
+  const surfaces=['cold','sip','inner'].map(id=>({id,frameOnly:id!=='sip',geometry,width:3000,height:2000,thickness:174}));
+  const placements=new Map(surfaces.map(s=>[s.id,{layer:'gables',origin:[0,0,0],u:[1,0,0],v:[0,0,1],normal:[0,1,0]}]));
+  const links=surfaces.map(gable=>({gable,wall:{exterior:gable.id!=='inner'}}));
+  const beams=[{roofMemberKind:'hanging-riegel',profile:'25×150',a:[500,87,1100],b:[2500,87,1100]}];
+  const p=createDefaultProject();
+  const report={surfaces,settings:{showPlatforms:false},assembly:{},visualEstimate:{lines:[{id:'roof:roof-osb',qty:5}]}};
+  const items=finishScene(report,p,placements,{links,beams,includeGableSamples:true});
+  const skins=items.filter(item=>item.materialKey==='osb'||item.sampleOnly);
+  assert.equal(skins.length,3);
+  assert.ok(skins.every(item=>item.shape===geometry[0]&&!item.id.includes('inner')));
+  const board=skins.find(item=>!item.sampleOnly);
+  assert.ok(board.id.includes('cold')&&board.placement.origin[1]+6>99.5);
+});
+
+test('Шапка автономной презентации содержит встроенный логотип и публичные контакты ЭФТ',()=>{
+  const logo='data:image/webp;base64,'+readFileSync(new URL('../public/site-assets/eft-logo.webp',import.meta.url)).toString('base64');
+  const html=clientHtml({},source('template.html'),'','','','','','',logo);
+  assert.ok(html.includes('src="'+logo+'"'));
+  assert.ok(html.includes('href="tel:+74957459911"')&&html.includes('href="tel:+79015232311"'));
+  assert.match(html,/Наро-Фоминск, площадь Свободы, 10/);
+});
 
 test('Предварительная стена сохраняет материал в презентации и цвет предупреждения в редакторе', () => {
   const item={preview:true,layer:'walls',surfaceId:'w'};
@@ -58,8 +114,9 @@ test('HTML для клиента сохраняет геометрию, ручн
     assert.equal(data.floors[0].rooms.length, project.plan.rooms.length);
     assert.equal(data.area, calculation.metrics.totalFloorArea);
     assert.ok(data.model.meshes.length > 0);
-    for (const [,flags,points,indices] of data.model.meshes) {
-      assert.ok(flags >= 0 && flags <= 3);
+    for (const [material,flags,points,indices,key,zone] of data.model.meshes) {
+      if(flags===7)assert.deepEqual([material,key,zone],['wall','','gable']);
+      else assert.ok(flags >= 0 && flags <= 3);
       assert.equal(points.length % 3, 0);
       assert.equal(indices.length % 3, 0);
       assert.ok(points.every(Number.isFinite));

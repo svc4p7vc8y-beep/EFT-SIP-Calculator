@@ -75,7 +75,7 @@ export default memo(function ProductionHouse3D({report,project,selected=[],onSel
     const links=openingVisualLinks(project);
     for(const item of scene.panels){
       // Detail pieces follow the existing layer switches, including saved views.
-      if(item.layer==='facadeTrim')item.layer='facadeFinish';
+      if(item.layer==='facadeTrim'||(item.layer==='roofCover'&&item.id.includes(':roof-end:')))item.layer='facadeFinish';
       if(item.layer==='ridgeCap'||item.layer==='roofEdgeTrim')item.layer='roofCover';
       if(['windows','doors'].includes(item.layer)){
         const link=links.find(({opening:o})=>item.id.startsWith(`${o.type==='window'?'window':'door'}:${o.id}:`));
@@ -116,6 +116,13 @@ export default memo(function ProductionHouse3D({report,project,selected=[],onSel
       const referencePlane=item.referenceOnly&&['roofSurface','platformRoof'].includes(item.layer);
       const textureKey=panelMaterialKey(item,surfaces);
       const color=textureKey?item.visualColor||'#ffffff':item.visualColor||(item.blocker?'#ff2fab':item.windowGlass?'#81c8d3':item.windowFrame?'#e5ece9':item.layer==='existingBuilding'?'#94a3b8':item.layer==='foundation'?'#999':item.preview?'#e08c75':item.timber?'#ba9562':item.layer==='roof'?'#91adbf':item.layer==='sheetCover'?'#9aa8ad':item.layer==='waterproofing'?'#484c50':item.layer==='flashing'?'#87949a':item.layer==='flatCsp'?'#bab5a9':item.layer==='flatOsb'?'#b89668':item.layer==='parapet'?'#b8cfb2':'#c3d8b6'),material=new THREE.MeshStandardMaterial({color,side:THREE.DoubleSide,roughness:item.windowGlass?.2:item.windowFrame?.35:.85,metalness:item.windowGlass?.12:0,transparent:referencePlane||!!item.windowGlass||!!item.windowOpeningMark,opacity:referencePlane?0:item.windowGlass?.72:1,depthWrite:!referencePlane&&!item.windowOpeningMark});
+      // Inset the depth of SIP panels so their flush timber edging stays visible.
+      // No movement of the geometry, selection targets or exported dimensions.
+      if(textureKey==='osb'||textureKey==='csp'){
+        material.polygonOffset=true;
+        material.polygonOffsetFactor=.04;
+        material.polygonOffsetUnits=4;
+      }
       if(OPAQUE_ROOF_LAYERS.includes(item.layer)){material.polygonOffset=true;material.polygonOffsetFactor=-1;material.polygonOffsetUnits=-1;}
       if(textureKey){material.map=textures.get(textureKey);if(!['osb','st15','c21','metalTile'].includes(textureKey)){material.bumpMap=material.map;material.bumpScale=.0008;}material.roughness=['st15','c21','metalTile','sectional','roller'].includes(textureKey)?.62:.9;}
       const mesh=new THREE.Mesh(geo,material),p=item.placement;mesh.matrix.makeBasis(direction(p.u),direction(p.v),direction(p.normal));mesh.matrix.setPosition(vector(p.origin));mesh.matrixAutoUpdate=false;mesh.userData={id:item.preview?item.surfaceId:item.id,layer:item.layer,storey:item.storey,color,render:{exportable:!item.preview&&!item.blocker,id:item.id,sourceRef:item.surfaceId||item.id,layer:item.layer,color,materialKey:textureKey,estimateIds:item.estimateIds||[],windowGlass:!!item.windowGlass,windowOpeningMark:!!item.windowOpeningMark,profile:item.profile||null,surface:{shape:item.shape,placement:item.placement,outer:item.layer==='walls'}}};

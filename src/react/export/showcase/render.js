@@ -1,3 +1,4 @@
+import logo from '../../../../public/site-assets/eft-logo.webp?inline';
 import atlas from '../../screens/surface-atlas.webp?inline';
 import patterns from '../../screens/surface-patterns.js?raw';
 import daylight from './day.webp?inline';
@@ -9,5 +10,5 @@ import viewer from './viewer.js?raw';
 import { clientHtml } from './document.js';
 
 export function renderProposal(snapshot) {
-  return clientHtml(snapshot,template,gpu+'\n'+viewer,clearing,cedar,daylight,atlas,patterns);
+  return clientHtml(snapshot,template,gpu+'\n'+viewer,clearing,cedar,daylight,atlas,patterns,logo);
 }

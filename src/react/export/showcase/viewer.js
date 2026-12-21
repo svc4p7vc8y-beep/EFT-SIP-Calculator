@@ -3,6 +3,11 @@
 function canClad(face){
   return face.material==='wall'||face.zone==='gable'||['mineral','wind'].includes(face.finish)&&face.material!=='roof';
 }
+// A prism stores its bottom and top rings consecutively. Only the faces
+// joining the rings expose the edge, including around openings and sloping cuts.
+function panelEdge(finish,half,a,b,c){
+  return (finish==='osb'||finish==='csp')&&Math.min(a,b,c)<half&&Math.max(a,b,c)>=half;
+}
 function surfaceUV(face,x,y,z,out=[],key=face.finish){
   const {nx,ny,nz,panel,material,grain}=face;
   const vertical=Math.abs(nz)<.13;
@@ -14,11 +19,11 @@ function surfaceUV(face,x,y,z,out=[],key=face.finish){
     const len=Math.hypot(nx,ny);
     u=(ny*x-nx*y)/len;v=(nx*nz*x+ny*nz*y)/len-len*z;
   }
-  if(key==='osb'&&panel?.uv){
+  if(key==='osb'&&panel?.uv&&!face.edge){
     const t=panel.uv,dx=x-t[0],dy=y-t[1],dz=z-t[2];
     u=dx*t[3]+dy*t[4]+dz*t[5];v=-(dx*t[6]+dy*t[7]+dz*t[8]);
   }else if(material==='deck'){u=y;v=x}
-  else if(key==='timber'&&grain){
+  else if(key==='timber'&&grain&&Math.abs(nx*grain[0]+ny*grain[1]+nz*grain[2])<.98){
     const [a,b,c]=grain;
     u=x*a+y*b+z*c;
     v=(ny*c-nz*b)*x+(nz*a-nx*c)*y+(nx*b-ny*a)*z;
@@ -119,7 +124,8 @@ function makeRenderer(canvas,model) {
     return [y,-x,0,x*s,y*s,-c,x*c,y*c,s];
   };
   let sun=basis(.51,.46);
-  const visible=(mesh,mode)=>!(mode===1 && (mesh.flags&1) || mode===2 && (mesh.flags&2));
+  let sampling=false;
+  const visible=(mesh,mode)=>(sampling||!(mesh.flags&4))&&!(mode===1 && (mesh.flags&1) || mode===2 && (mesh.flags&2));
   const shadowSize=1536,lightScale=(shadowSize-8)/diameter;
   const shadows=new Float32Array(shadowSize**2);
   const faces=[];
@@ -149,7 +155,8 @@ function makeRenderer(canvas,model) {
       const u=p[b]-p[a],v=p[b+1]-p[a+1],w=p[b+2]-p[a+2];
       const e=p[c]-p[a],f=p[c+1]-p[a+1],g=p[c+2]-p[a+2];
       const x=v*g-w*f,y=w*e-u*g,z=u*f-v*e,mag=Math.hypot(x,y,z)||1;
-      faces.push({grain,panel,zone:mesh.zone,top:mesh.flags&1,finish:mesh.finish,nx:x/mag,ny:y/mag,nz:z/mag,material,rgb:palette[material]});
+      const edge=panelEdge(mesh.finish,p.length/2,a,b,c);
+      faces.push({edge,grain,panel,zone:mesh.zone,top:mesh.flags&1,finish:mesh.finish,nx:x/mag,ny:y/mag,nz:z/mag,material,rgb:palette[material]});
     }
   }
 
@@ -170,6 +177,7 @@ function makeRenderer(canvas,model) {
       }
       for(let j=0;j<indices.length;j+=3) {
         const A=3*indices[j],B=3*indices[j+1],C=3*indices[j+2];
+        const sample=ids&&sampling&&canClad(mesh);
         const ax=q[A],ay=q[A+1],az=q[A+2],bx=q[B],by=q[B+1],cx=q[C],cy2=q[C+1];
         const ux=bx-ax,uy=by-ay,vx=cx-ax,vy=cy2-ay;
         const det=ux*vy-uy*vx;
@@ -182,7 +190,10 @@ function makeRenderer(canvas,model) {
           for(let x=x0,i=y*width+x;x<=x1;x++,i++,u+=du,v+=dv) {
             if(u<-.00001||v<-.00001||u+v>1.00001) continue;
             const z=az+u*uz+v*vz;
-            if(z>depth[i]+.1) {
+            // A flush end board covers the core. Resolve ties without moving
+            // the measured surface or changing the light-space depth buffer.
+            if(z>depth[i]+.1 || (ids&&z>=depth[i]-.1&&
+                (sample||(faces[ids[i]].edge&&mesh.finish==='timber'&&!(sampling&&canClad(faces[ids[i]])))))) {
               depth[i]=z;
               if(ids) ids[i]=mesh.offset+j/3;
             }
@@ -208,6 +219,7 @@ function makeRenderer(canvas,model) {
   const fract=x=>x-Math.floor(x);
   return function draw(yaw,pitch,zoom,mode,landscape,finish,day,overhead) {
     const choice=mode===0&&finish!=='project'?currentChoice():null;
+    sampling=!!choice;
     const used=Object.create(null);
     const box=canvas.getBoundingClientRect();
     if(!box.width||!box.height)return;
@@ -225,7 +237,7 @@ function makeRenderer(canvas,model) {
       canvas.width=width;canvas.height=height;
       img=null;
     }
-    const shadowKey=mode*2+Number(day);
+    const shadowKey=mode*4+Number(day)*2+Number(sampling);
     if(shadowKey!==shadowMode){
       sun=day?basis(1.32,.97):basis(.51,.42);
       raster(sun,lightScale,shadowSize,shadowSize,shadows,null,mode,shadowSize/2);
@@ -373,7 +385,7 @@ function makeRenderer(canvas,model) {
                 const sky=up>0?(day?35:26)*sheen:7*sheen;
                 r+=sky;g+=sky*1.06;b+=sky*1.19;
               }
-              if(face.panel&&vertical&&(key==='osb'||key==='csp')){
+              if(face.panel&&!face.edge&&vertical&&(key==='osb'||key==='csp')){
                 const {ux,uy,lo,hi,low,high}=face.panel,q=X*ux+Y*uy;
                 const distance=Math.min(q-lo,hi-q,Z-low,high-Z);
                 level*=1-.5*Math.max(0,1-distance/Math.max(8,1/(scale*Math.max(.14,incidence))));

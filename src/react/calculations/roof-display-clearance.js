@@ -21,6 +21,28 @@ export function roofBeamTop(face,item){
  const halfExtent=Math.abs(dot(frame.across,n))*width/2+Math.abs(dot(frame.depth,n))*depth/2;
  return Math.max(...heights)+halfExtent;
 }
+// A collar tie on the axis of the last rafter may project beyond the wall.
+// Only consider ties parallel to this gable and within its own span.
+export function gableDisplayDepth(surface,placement,beams){
+ const half=Number(surface.thickness)/2;
+ const {normal,origin,u,v}=placement;
+ let outer=half;
+ for(const tie of beams){
+  if(tie.excluded||tie.roofMemberKind!=='hanging-riegel'||!tie.a||!tie.b)continue;
+  const section=String(tie.profile).split(/[×xх]/).map(Number);
+  const width=section[tie.flat?1:0];
+  if(!(width>0&&Number.isFinite(width)))continue;
+  const points=[tie.a,tie.b].map(point=>point.map((c,i)=>c-origin[i]));
+  const distances=points.map(point=>dot(point,normal));
+  if(Math.abs(distances[0]-distances[1])>1||Math.abs(distances[0]-half)>width/2)continue;
+  const along=points.map(point=>dot(point,u));
+  if(Math.min(...along)>=surface.width||Math.max(...along)<=0)continue;
+  const height=dot(points[0],v);
+  if(height<0||height>surface.height)continue;
+  outer=Math.max(outer,distances[0]+width/2+2);
+ }
+ return outer;
+}
 export function roofDisplayTop(face,beams,fallback=0){
  const candidates=beams.filter(m=>['rafters','laths','counterLaths'].includes(m.layer)&&!m.excluded).map(m=>roofBeamTop(face,m)).filter(Number.isFinite);
  return Math.max(face.warm?Number(face.thickness||0)/2:0,...(candidates.length?candidates:[fallback]));

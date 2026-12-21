@@ -14,7 +14,7 @@ function createShowcaseGpu({meshes,faces,center,diameter,W,D,wallMin,span,entran
     gl.deleteShader(sh);
   }
   const common=`
-    uniform bool ground;
+    uniform bool ground,preview;
     uniform mat3 view;
     uniform vec2 size,focus;
     uniform float scale,inv,diameter;
@@ -24,6 +24,7 @@ function createShowcaseGpu({meshes,faces,center,diameter,W,D,wallMin,span,entran
     layout(location=1) in vec3 normal;
     layout(location=2) in vec2 uv;
     layout(location=3) in vec4 edges;
+    layout(location=4) in float endFace;
     out vec3 p,n;
     out vec2 local;
     out vec4 seam;
@@ -36,7 +37,11 @@ function createShowcaseGpu({meshes,faces,center,diameter,W,D,wallMin,span,entran
       vec3 q=p*view;
       float k=1.-q.z*inv;
       vec2 xy=((focus*2./size-1.)*k+2.*scale*q.xy/size)*vec2(1.,-1.);
-      gl_Position=vec4(xy,-q.z/diameter,k);
+      // Resolve coplanar core / edge board ties in the depth buffer only.
+      // Keep projected contours, lighting, UVs and the full panel faces intact.
+      // In the sample view the same edge carries exterior cladding instead.
+      float bias=preview?-.25:.25*endFace;
+      gl_Position=vec4(xy,(-q.z+bias)/diameter,k);
     }
   `);
   attach(gl.FRAGMENT_SHADER,common+`
@@ -47,7 +52,7 @@ function createShowcaseGpu({meshes,faces,center,diameter,W,D,wallMin,span,entran
     uniform mat3 sun;
     uniform highp sampler2D shadows;
     uniform sampler2D photo,baseMap,accentMap;
-    uniform bool outside,day,glass,panel,preview,gable;
+    uniform bool outside,day,glass,panel,gable;
     uniform vec2 footprint;
     uniform vec3 start,span,door,center,tint;
     uniform vec4 back,baseSize,accentSize;
@@ -168,10 +173,11 @@ function createShowcaseGpu({meshes,faces,center,diameter,W,D,wallMin,span,entran
     if(!batches.has(id))batches.set(id,{mesh,items:[]});
     batches.get(id).items.push(mesh);
   }
-  const vertices=new Float32Array(meshes.reduce((n,m)=>n+m.indices.length*12,0));
+  const stride=13;
+  const vertices=new Float32Array(meshes.reduce((n,m)=>n+m.indices.length*stride,0));
   let i=0;
   for(const batch of batches.values()){
-    batch.start=i/12;
+    batch.start=i/stride;
     for(const mesh of batch.items){
       const {points,indices}=mesh;
       for(let j=0;j<indices.length;j++){
@@ -179,21 +185,24 @@ function createShowcaseGpu({meshes,faces,center,diameter,W,D,wallMin,span,entran
         const a=indices[j]*3,x=points[a],y=points[a+1],z=points[a+2];
         const [u,v]=surfaceUV(face,x+center[0],y+center[1],z+center[2]);
         vertices.set([x,y,z,face.nx,face.ny,face.nz,u,v],i);i+=8;
-        if(face.panel){
+        if(face.panel&&!face.edge){
           const {ux,uy,lo,hi,low,high}=face.panel,q=x*ux+y*uy;
           vertices.set([q-lo,hi-q,z-low,high-z],i);
+        } else {
+          vertices.fill(1e6,i,i+4);
         }
         i+=4;
+        vertices[i++]=Number(face.edge);
       }
     }
-    batch.count=i/12-batch.start;
+    batch.count=i/stride-batch.start;
     delete batch.items;
   }
   gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
   gl.bufferData(gl.ARRAY_BUFFER,vertices,gl.STATIC_DRAW);
-  [3,3,2,4].forEach((size,index)=>{
+  [3,3,2,4,1].forEach((size,index)=>{
     gl.enableVertexAttribArray(index);
-    gl.vertexAttribPointer(index,size,gl.FLOAT,false,48,[0,12,24,32][index]);
+    gl.vertexAttribPointer(index,size,gl.FLOAT,false,stride*4,[0,12,24,32,48][index]);
   });
   const anisotropy=gl.getExtension('EXT_texture_filter_anisotropic');
   const strength=anisotropy?Math.min(8,gl.getParameter(anisotropy.MAX_TEXTURE_MAX_ANISOTROPY_EXT)):1;
