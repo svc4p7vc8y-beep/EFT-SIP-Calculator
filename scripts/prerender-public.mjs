@@ -1,4 +1,6 @@
 import {views,interior} from '../src/site/project-views.js';
+import { publicProjects } from '../src/site/project-feed.js';
+import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { createElement } from 'react';
@@ -97,6 +99,15 @@ try {
   await writeFile(resolve(output, 'yandex_614408f82b2407b4.html'), '<html><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8"></head><body>Verification: 614408f82b2407b4</body></html>');
   const ids = new Set();
   await mkdir(resolve(output, 'projects'), { recursive: true });
+  const projects = publicProjects();
+  for (const project of projects) {
+    const hash = createHash('sha256');
+    for (const file of [project.image, project.plan, project.upperPlan].filter(Boolean)) {
+      hash.update(await readFile(resolve(output, 'site-assets', file)));
+    }
+    project.revision = hash.digest('hex').slice(0, 16);
+  }
+  await writeFile(resolve(output, 'projects/catalog.json'), JSON.stringify({ version: 1, projects }));
   const styles = await Promise.all(['project-page.css','studio/drawing.css'].map(file=>readFile(resolve(root,'src/site',file),'utf8')));
   await writeFile(resolve(output, 'project-page.css'),styles.join('\n'));
   for (const project of houses) {
