@@ -61,7 +61,7 @@ test('binding meets the walls with floor off, pile tops follow it, SIP floor can
 test('inside concrete uses clear floor area, purchase reserve only on materials, no double SIP floor',()=>{
   const p=garage();
   assert.ok(!calculateProject(p).lines.some(l=>l.id.startsWith('foundation:inside-')));
-  Object.assign(p.settings.insideSlab,{enabled:true,thicknessMm:80});
+  Object.assign(p.settings.insideSlab,{enabled:true,thicknessMm:80,meshEnabled:false});
   const restored=projectFromPlanFile(p,JSON.parse(JSON.stringify(createPlanTransfer(p))));
   const c=calculateProject(restored),inside=c.foundation.insideSlab;
   assert.deepEqual([inside.areaM2,inside.concreteOrderM3],[48.9011,4.108]);
@@ -85,7 +85,7 @@ test('interior binding strips and missing room never turn into full-house concre
   p.plan.bindingLines.push({id:'b',x1:4,y1:.075,x2:4,y2:5.925,include:true});
   const c=calculateProject(p);
   assert.equal(c.foundation.insideSlab.areaM2,48.0533);
-  assert.ok(c.lines.find(l=>l.id==='foundation:inside-stone').pricePending);
+  assert.equal(c.lines.find(l=>l.id==='foundation:inside-stone').price,2520);
   p.settings.insideSlab.roomId='removed';
   assert.equal(calculateProject(p).foundation.insideSlab.active,false);
 });

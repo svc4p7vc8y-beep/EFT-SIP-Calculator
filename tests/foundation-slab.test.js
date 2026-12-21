@@ -76,14 +76,15 @@ test('legacy projects receive safe slab defaults without changing their foundati
   assert.equal(restored.settings.foundation.structuralApproval, 'not_confirmed');
 });
 
-test('unpriced slab materials remain visible and marked as pending', () => {
+test('only unpriced slab materials are pending', () => {
   const project = garageProject();
   project.settings.foundation.xpsEnabled = true;
   const lines = foundationSection(project).lines;
   for (const id of ['foundation:slab-formwork', 'foundation:slab-stone', 'foundation:slab-xps']) {
     const line = lines.find(item => item.id === id);
     assert.ok(line, id);
-    assert.equal(line.pricePending, true);
+    if(id.endsWith('formwork')) assert.equal(line.pricePending,true);
+    else assert.ok(!line.pricePending && line.price>0);
   }
 });
 

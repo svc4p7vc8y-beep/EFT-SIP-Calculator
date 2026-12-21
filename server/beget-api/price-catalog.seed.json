@@ -3653,20 +3653,50 @@
       "id": "MAT-FOUNDATION-STONE",
       "kind": "material",
       "name": "Щебень для основания плиты",
-      "price": 0,
+      "price": 2520,
       "unit": "м3",
-      "pricePending": true,
-      "priceNote": "Позиция добавлена без цены: ориентир из пакета не заменяет действующий прайс."
+      "priceNote": "Гравийный мытый 5–20 мм навалом, без доставки · Моснеруд Запад https://mosnerud.ru/catalog/shcheben-graviynyy-fraktsii-5-20mm-mytyy-/",
+      "priceEstimated": true
+    },
+    {
+      "cat": "Фундаментная плита",
+      "id": "MAT-FOUNDATION-STONE-BAG",
+      "kind": "material",
+      "name": "Щебень гравийный 5–20 мм · мешок 30 кг",
+      "price": 350,
+      "unit": "шт",
+      "priceNote": "Лемана ПРО, Москва · 0,02 м³/мешок https://lemanapro.ru/product/shcheben-graviynyy-frakciya-5-20-30-kg-82619488/",
+      "priceEstimated": true
     },
     {
       "cat": "Фундаментная плита",
       "id": "MAT-FOUNDATION-XPS",
       "kind": "material",
       "name": "XPS под фундаментную плиту",
-      "price": 0,
+      "price": 1255.07,
       "unit": "м2",
-      "pricePending": true,
-      "priceNote": "Выберите марку и толщину и задайте проектную цену."
+      "priceNote": "Пеноплэкс Фундамент 585×1185 мм · Лемана ПРО, Москва · 0,69 м²/лист · 100 мм, 866 ₽/лист https://lemanapro.ru/product/ekstrudirovannyy-penopolistirol-xps-100-mm-penopleks-fundament-585x1185-mm-069-m-82243878/",
+      "priceEstimated": true
+    },
+    {
+      "cat": "Фундаментная плита",
+      "id": "MAT-FOUNDATION-XPS-50",
+      "kind": "material",
+      "name": "XPS 50 мм под плиту и стяжку",
+      "price": 617.39,
+      "unit": "м2",
+      "priceNote": "Пеноплэкс Фундамент 585×1185 мм · Лемана ПРО, Москва · 0,69 м²/лист · 50 мм, 426 ₽/лист https://lemanapro.ru/product/ekstrudirovannyy-penopolistirol-xps-50-mm-penopleks-fundament-585x1185-mm-069-m-82243877/",
+      "priceEstimated": true
+    },
+    {
+      "cat": "Фундаментная плита",
+      "id": "MAT-FOUNDATION-MESH-5",
+      "kind": "material",
+      "name": "Сетка сварная 100×100 мм Ø5 мм · карта 2×3 м",
+      "price": 1290,
+      "unit": "шт",
+      "priceNote": "Глобал Металл · цена карты https://global-metall.ru/setka-svarnaja-dorozhnaja-100x100x5mm-razmer-karta-2x3m",
+      "priceEstimated": true
     },
     {
       "cat": "Фундаментная плита",

@@ -124,14 +124,23 @@ export function finishScene(report,project,placements,{beams=[],links=[],include
   add(`${face.id}:vapor`,'vaporBarrier',[[face.polygon]],move(p,-frameTop-2),1,'vapor',groupRows.filter(l=>/open-rafter-vapor$/.test(l.id)).map(l=>l.id));
  }
  if(ext){
-  const settings=ext.settings,topContour=report.assembly.floors.at(-1)?.contour;
-  if(topContour?.length>=3){
-   const plane={origin:[0,0,0],u:[1,0,0],v:[0,1,0],normal:[0,0,1]};
-   for(const face of mainFaces.filter(f=>f.group==='main')){
-    const projected=face.polygon.map(([x,y])=>face.origin.map((v,i)=>v+face.u[i]*x+face.v[i]*y)).map(p=>p.slice(0,2));
-    const shape=clipping.difference([projected],[topContour]),z=Math.min(...face.polygon.map(([x,y])=>face.origin[2]+face.u[2]*x+face.v[2]*y))-100;
-    const key={wood:'wood',metal:'c21','metal-st15':'st15'}[settings.soffitType]||'siding';
-    add(`${face.id}:soffit`,'soffit',shape,{...plane,origin:[0,0,z]},12,key,find(l=>/^external:soffit(?:-wood)?$/.test(l.id)),'Подшивка показана условно по горизонтальной проекции свесов.');
+  const settings=ext.settings,layout=ext.auto?.soffitLayout;
+  const ids=find(l=>/^external:soffit(?:-wood)?$/.test(l.id));
+  const main=mainFaces.filter(f=>f.group==='main');
+  if(layout && main.length && ids.length){
+   const key={wood:'wood',metal:'c21','metal-st15':'st15'}[settings.soffitType]||'siding';
+   // Translate vertically, keeping the plan coordinates of the cut boundary.
+   // One datum for all eaves and terraces avoids steps and overlaps in valleys.
+   const drop=face=>((face.warm?Number(face.thickness)/2:depth(report.assembly.rafters,1)/2)+8)/Math.max(.01,Math.abs(face.normal[2]));
+   const offset=Math.max(...main.map(drop));
+   const z=Math.min(...main.flatMap(f=>f.polygon.map(([x,y])=>f.origin[2]+f.u[2]*x+f.v[2]*y)))-offset;
+   add('level:soffit','soffit',layout.level,{origin:[0,0,z],u:[1,0,0],v:[0,1,0],normal:[0,0,1]},12,key,ids,
+    'Горизонтальная подшивка карнизов'+(settings.soffitTerraces!==false&&layout.terraces?' и террас под общей крышей.':'.'));
+   for(const [i,rake] of layout.rakes.entries()){
+    const f=main.find(face=>face.id===rake.faceId);
+    if(!f)continue;
+    const {origin:[x,y,height],u,v,normal}=f;
+    add(f.id+':'+i+':soffit','soffit',rake.shape,{origin:[x,y,height-offset],u,v,normal},12,key,ids,'Торцевая подшивка по уклону ската.');
    }
   }
   for(const wall of report.surfaces.filter(s=>s.exterior&&s.floor===1&&s.planStart)){

@@ -1,3 +1,4 @@
+import { SlabPurchases } from './SlabPurchases.jsx';
 import { useMemo, useState } from 'react';
 import { NumberField, Toggle } from './ui.jsx';
 import { formatNumber } from '../utils/format.js';
@@ -62,6 +63,7 @@ export default function FoundationSlabEditor({ settings, result, estimateLines =
       <NumberField label="Запас плёнки" value={settings.filmReservePercent} suffix="%" min={0} max={100} step={1} onChange={value => set('filmReservePercent', value)} />
       <Toggle label="XPS под всей плитой" checked={settings.xpsEnabled === true} onChange={value => set('xpsEnabled', value)} />
       {settings.xpsEnabled ? <NumberField label="Толщина XPS" value={settings.xpsThicknessMm} suffix="мм" min={10} max={500} step={10} onChange={value => set('xpsThicknessMm', value)} /> : null}
+      <SlabPurchases settings={settings} set={set} result={result} lines={estimateLines} prefix="foundation:slab-"/>
       <p className="inspector-note">Уплотнённый и закупочный объёмы показываются отдельно. Коэффициенты остаются проектными переопределениями.</p>
     </div> : null}
     {tab === 'blind' ? <div className="foundation-slab-pane">

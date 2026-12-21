@@ -997,6 +997,25 @@ function sipSection(project, metrics, index, inputs, roofResult) {
   };
 }
 
+function slabBaseLines(index,slab,inside) {
+  const {stonePacking,xpsThicknessMm}=slab.settings;
+  const bags=stonePacking==='bag', thin=xpsThicknessMm===50;
+  const target=inside?'под стяжку':'под плиту';
+  const base=(key,catalogId,name,qty,unit,priceMultiplier=1)=>makeLine(index,'foundation',name,qty,{
+    key:(inside?'inside-':'slab-')+key, catalogId, name, unit, priceMultiplier, digits:unit==='м3'?3:2,
+    estimateGroup:inside?'Внутренняя стяжка':key==='stone'?'Основание плиты':'Утепление плиты',
+    source:inside?'inside-slab':'foundation-slab',
+  });
+  return [
+    base('stone',bags?'MAT-FOUNDATION-STONE-BAG':'MAT-FOUNDATION-STONE',
+      `Щебень 5–20 мм ${target} · ${bags?'мешок 30 кг · '+slab.stonePurchaseM3+' м³':'навалом, без доставки'}`,
+      bags?slab.stoneBags:slab.stonePurchaseM3,bags?'шт':'м3'),
+    base('xps',thin?'MAT-FOUNDATION-XPS-50':'MAT-FOUNDATION-XPS',
+      `XPS ${target} ${xpsThicknessMm} мм · ${slab.xpsSheets} шт. × 0,69 м²${thin||xpsThicknessMm===100?'':' · ориентир по толщине от 100 мм'}`,
+      slab.xpsSheets*.69,'м2',thin?1:xpsThicknessMm/100),
+  ];
+}
+
 function insideSlabLines(index,slab) {
   if (!slab.active) return [];
   const group='Внутренняя стяжка';
@@ -1007,10 +1026,10 @@ function insideSlabLines(index,slab) {
     line('concrete','MAT-FOUNDATION-CONCRETE-B25',`Бетон B25 · стяжка ${slab.settings.thicknessMm} мм · ${slab.zone} · ${slab.areaM2} м²`,slab.concreteOrderM3),
     line('work','LAB-FOUNDATION-CONCRETE-PLACE','Укладка бетона внутренней стяжки',slab.concreteNetM3,'м3','labor'),
     line('sand','MAT-154','Песок под стяжку',slab.sandPurchaseM3),
-    line('stone','MAT-FOUNDATION-STONE','Щебень под стяжку',slab.stonePurchaseM3),
+    ...slabBaseLines(index,slab,true),
     line('geotextile','MAT-144','Геотекстиль под стяжку',slab.geotextileAreaM2,'м2'),
     line('film','MAT-113','Плёнка 200 мкм под стяжку',slab.filmAreaM2,'м2'),
-    line('xps','MAT-FOUNDATION-XPS',`XPS под стяжку ${slab.settings.xpsThicknessMm} мм`,slab.xpsAreaM2,'м2'),
+    line('mesh','MAT-FOUNDATION-MESH-5',`Сетка сварная 100×100 мм Ø5 мм · карта 2×3 м · нахлёст ${slab.settings.meshOverlapMm} мм · слоёв ${slab.settings.meshLayers}${slab.settings.meshCardsManual?' · вручную':''}`,slab.meshCards,'шт'),
   ]);
 }
 
@@ -1064,11 +1083,7 @@ function foundationSection(project, index, inputs) {
         estimateGroup: 'Основание плиты', source: 'foundation-slab',
         name: `Песок для основания · уплотнённый объём ${slab.sandCompactedM3} м³`,
       }),
-      makeLine(index, 'foundation', 'Щебень для основания плиты', slab.stonePurchaseM3, {
-        key: 'slab-stone', catalogId: 'MAT-FOUNDATION-STONE', unit: 'м3', digits: 3,
-        estimateGroup: 'Основание плиты', source: 'foundation-slab',
-        name: `Щебень для основания · уплотнённый объём ${slab.stoneCompactedM3} м³`,
-      }),
+      ...slabBaseLines(index,slab,false),
       makeLine(index, 'foundation', 'Геотекстиль', slab.geotextileAreaM2, {
         key: 'slab-geotextile', catalogId: 'MAT-144', unit: 'м2',
         estimateGroup: 'Основание плиты', source: 'foundation-slab',
@@ -1077,11 +1092,7 @@ function foundationSection(project, index, inputs) {
         key: 'slab-film', catalogId: 'MAT-113', unit: 'м2',
         estimateGroup: 'Основание плиты', source: 'foundation-slab',
       }),
-      slab.settings.xpsEnabled && makeLine(index, 'foundation', 'XPS под фундаментную плиту', slab.xpsAreaM2, {
-        key: 'slab-xps', catalogId: 'MAT-FOUNDATION-XPS', unit: 'м2',
-        estimateGroup: 'Утепление плиты', source: 'foundation-slab',
-        name: `XPS под плиту ${slab.settings.xpsThicknessMm} мм`,
-      }),
+
       slab.settings.blind.enabled && makeLine(index, 'foundation', 'Бетон B25 для фундаментной плиты', slab.blindConcreteOrderM3, {
         key: 'blind-concrete', catalogId: 'MAT-FOUNDATION-CONCRETE-B25', unit: 'м3', digits: 3,
         estimateGroup: 'Отмостка', source: 'foundation-slab',

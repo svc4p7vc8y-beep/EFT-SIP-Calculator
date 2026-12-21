@@ -71,4 +71,20 @@ check(count(array_filter($bundled['payload']['priceMat'], static fn($row) => in_
 check($bundled['payload']['priceMat'][0]['price'] === 1700, 'Existing edited price preserved');
 eft_price_add_bundled_positions($pdo);
 check(eft_price_read($pdo)['revision'] === 4, 'Package migration is idempotent');
+$older = $bundled['payload'];
+foreach ($older['priceMat'] as $i => $row) {
+    if ($row['id'] === 'MAT-FOUNDATION-STONE') {
+        $older['priceMat'][$i]['price'] = 0;
+        $older['priceMat'][$i]['pricePending'] = true;
+        $older['priceMat'][$i]['priceNote'] = 'Позиция добавлена без цены: ориентир из пакета не заменяет действующий прайс.';
+    }
+    if ($row['id'] === 'MAT-FOUNDATION-XPS') $older['priceMat'][$i]['price'] = 1405;
+}
+$statement->execute([json_encode($older, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)]);
+eft_price_add_bundled_positions($pdo);
+eft_price_add_bundled_positions($pdo);
+$migrated = eft_price_read($pdo);
+$prices = array_column($migrated['payload']['priceMat'], 'price', 'id');
+check($migrated['revision'] === 5 && $prices['MAT-FOUNDATION-STONE'] === 2520 && $prices['MAT-FOUNDATION-XPS'] === 1405, 'Only untouched slab placeholders updated once');
+check((int)$pdo->query("SELECT COUNT(*) FROM eft_price_history WHERE revision=5 AND before_row IS NOT NULL")->fetchColumn() === 1, 'Placeholder change is reversible');
 echo "Price catalog integration passed: access, history, atomic edits, concurrent conflicts, current project prices.\n";

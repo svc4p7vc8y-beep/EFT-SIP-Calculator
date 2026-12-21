@@ -1,3 +1,4 @@
+import { SlabPurchases } from './SlabPurchases.jsx';
 import { Layers } from 'lucide-react';
 import { ParameterGroup } from './ParameterBrowser.jsx';
 import { NumberField, SelectField, Toggle } from './ui.jsx';
@@ -48,10 +49,20 @@ export default function InsideSlabEditor({project,calculation,write}) {
             {settings.xpsEnabled && field('xpsThicknessMm','Толщина XPS','мм',10)}
           </div>
         </details>
+        <Toggle label="Сварная сетка Ø5 мм · 100×100 мм" checked={settings.meshEnabled} onChange={v=>set('meshEnabled',v)}/>
+        {settings.meshEnabled && <>
+          <div className="form-grid">
+            {field('meshOverlapMm','Нахлёст')}
+            {field('meshLayers','Слои','шт',1,2,1)}
+          </div>
+          {field('meshCardsManual','Карт всего · 0 = авто ('+result.meshAutomatic+')','шт',0,100000,1)}
+          <p className="inspector-note">Ориентир для закупки. Из двух направлений выбирается меньшее число карт на каждый участок, без повторного использования обрезков. Укладка сетки отдельно не оценена.</p>
+        </>}
+        <SlabPurchases settings={settings} set={set} result={result} lines={lines} prefix="foundation:inside-"/>
         {pending.length>0 && <p className="assembly-warning">Укажите в прайсе цены на позиции «{pending.map(l=>l.name).join('», «')}».</p>}
         {project.services.engineeringHeating && <p className="assembly-warning">Проверьте, не учтена ли стяжка этой зоны в тёплом полу.</p>}
         {calculation.foundation.slab?.active && <p className="inspector-note">Заливка поверх фундаментной плиты поднимет пол на {settings.thicknessMm} мм. Проверьте пороги.</p>}
-        <p className="inspector-note">Предварительная смета. Армирование не включено. Основание, толщину и армирование под автомобиль должен проверить конструктор.</p>
+        <p className="inspector-note">Предварительная смета. Основание, толщину и армирование под автомобиль должен проверить конструктор.</p>
       </>}
     </>}
   </ParameterGroup>;

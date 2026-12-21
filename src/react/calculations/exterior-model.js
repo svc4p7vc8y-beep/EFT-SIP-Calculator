@@ -1,3 +1,4 @@
+import {projectSoffit} from './roof-soffit.js';
 import {normalizeWallFinishes,facadeFinishLayout} from './facade-finish-layout.js';
 import { calculatePlanMetrics } from '../../calculations/plan-metrics.js';
 
@@ -18,7 +19,7 @@ export const DEFAULT_EXTERIOR = {
   trimsEnabled: true, trimMaterial: 'auto', trimAuto: true, outerCornerLength: 0, innerCornerLength: 0,
   openingTrimLength: 0, sillLength: 0, startLength: 0, finishLength: 0, jointLength: 0,
   ventilationMesh: true, fastenersPerM2: 10, bitumenNailsPerM2: 40, tapePerM2: 1,
-  soffitEnabled: false, soffitAuto: true, soffitType: 'soffit', soffitPaint: false,
+  soffitEnabled: false, soffitAuto: true, soffitTerraces: true, soffitType: 'soffit', soffitPaint: false,
   soffitArea: 0, soffitTrimLength: 0,
   outdoorEnabled: false, lights: 0, sockets: 0, lightingLine: 0, socketLine: 0, boxes: 0, circuits: 0,
   accessEnabled: false,
@@ -68,12 +69,17 @@ export function exteriorGeometry(project, metrics, roof = {}) {
   const bottom = calculatePlanMetrics(floors[0]), top = calculatePlanMetrics(floors.at(-1));
   const g = roof.geometry || {};
   const roofW = n(g.roofSpan), roofL = n(g.roofLength);
-  // Horizontal underside projection; unlike roofing area, no slope coefficient.
+  // Older reports may contain only dimensions. Prefer the actual installed surfaces.
+  let soffitLayout=null;
+  if(project.settings.external?.soffitEnabled && project.services.roof!==false){
+    try { soffitLayout=projectSoffit(project,metrics,roof); }
+    catch { /* The warning below keeps a failed roof from blocking the rest of the estimate. */ }
+  }
   const wallW = n(project.plan.house?.w), wallL = n(project.plan.house?.h);
-  const soffitArea = Math.max(0, roofW * roofL - wallW * wallL);
-  const soffitTrimLength = soffitArea ? 2 * (roofW + roofL + wallW + wallL) : 0;
+  const soffitArea = soffitLayout?.area ?? Math.max(0, roofW * roofL - wallW * wallL);
+  const soffitTrimLength = soffitLayout?.trim ?? (soffitArea ? 2 * (roofW + roofL + wallW + wallL) : 0);
   return { facadeArea: metrics.exteriorWallNetArea, plinthPerimeter: bottom.perimeter, plinthCorners: corners(floors[0]).outer + corners(floors[0]).inner, outerCornerLength, innerCornerLength, openingTrimLength, sillLength,
-    startLength: Math.max(0, bottom.perimeter - groundDoors), finishLength: top.perimeter, soffitArea, soffitTrimLength };
+    startLength: Math.max(0, bottom.perimeter - groundDoors), finishLength: top.perimeter, soffitLayout, soffitArea, soffitTrimLength };
 }
 // The roof and facade share one owner for the external gable skin.
 export function gableFinishMode(project, links) {
@@ -112,7 +118,8 @@ export function calculateExterior(project, metrics, roof = {}, linked = {}, ends
   if (!s.counterEnabled && area) warnings.push('Вентиляционная контробрешётка отключена: подтвердите допустимость выбранной фасадной системы.');
   if (s.insulationEnabled && !s.windEnabled && area) warnings.push('Утепление включено без ветровлагозащиты: проверьте проектный узел.');
   if (n(s.woodWorkingWidth) > n(s.woodWidth)) warnings.push('Рабочая ширина имитации не может превышать полную ширину доски.');
-  if (project.plan.house?.points?.length > 4 || (project.plan.rooms || []).some(room => room.extension)) warnings.push('Для сложного контура проверьте вручную углы, доборы и площадь подшивы; автоматическая подшива рассчитана по габаритам основной крыши.');
+  if (project.plan.house?.points?.length > 4 || (project.plan.rooms || []).some(room => room.extension)) warnings.push('Для сложного контура проверьте вручную углы и доборы.');
+  if (s.soffitEnabled && s.soffitAuto && roof.geometry && !auto.soffitLayout) warnings.push('Не удалось определить участки подшивки. Площадь оценена по габаритам кровли, проверьте вручную.');
   if (s.outdoorEnabled && (n(s.lights) + n(s.sockets)) > 0 && n(s.circuits) === 0) warnings.push('Защита наружных электрических групп не включена: подтвердите, что она учтена в щите.');
   const catalog = new Map([...project.priceMat, ...project.priceLab].map(item => [item.id, item]));
   const lines = [];

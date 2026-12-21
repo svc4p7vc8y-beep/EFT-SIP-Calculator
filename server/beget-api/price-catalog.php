@@ -35,6 +35,24 @@ function eft_price_add_bundled_positions(PDO $pdo): void {
         $payload = json_decode((string)$stored['payload'], true, 512, JSON_THROW_ON_ERROR);
         $existing = array_column(array_merge($payload['priceMat'] ?? [], $payload['priceLab'] ?? []), null, 'id');
         $added = [];
+        $before = [];
+        // Only untouched zero placeholders from the pre-485 catalog. An employee
+        // edit removes priceNote, even when the new price is intentionally zero.
+        $placeholders = [
+            'MAT-FOUNDATION-STONE' => 'Позиция добавлена без цены: ориентир из пакета не заменяет действующий прайс.',
+            'MAT-FOUNDATION-XPS' => 'Выберите марку и толщину и задайте проектную цену.',
+        ];
+        $seedById = array_column($newRows, null, 'id');
+        foreach ($payload['priceMat'] ?? [] as $i => $old) {
+            $id = $old['id'];
+            if (!isset($placeholders[$id], $seedById[$id]) || ($old['pricePending'] ?? false) !== true
+                || (float)$old['price'] !== 0.0 || ($old['priceNote'] ?? '') !== $placeholders[$id]
+                || $old['unit'] !== $seedById[$id]['unit'] || $old['name'] !== $seedById[$id]['name']) continue;
+            $before[$id] = json_encode($old, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+            $updated = array_replace($old, $seedById[$id]);
+            unset($updated['pricePending']);
+            $added[] = $payload['priceMat'][$i] = $updated;
+        }
         foreach ($newRows as $row) {
             if (isset($existing[$row['id']])) {
                 continue;
@@ -54,7 +72,7 @@ function eft_price_add_bundled_positions(PDO $pdo): void {
             $update = $pdo->prepare("UPDATE eft_shared_documents SET revision = ?, payload = ?, updated_by = ?, updated_at = NOW() WHERE document_key = 'price-catalog'");
             $update->execute([$revision, json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR), (int)$owner]);
             $history = $pdo->prepare('INSERT INTO eft_price_history (revision, catalog_key, catalog_id, before_row, after_row, changed_by, changed_at) VALUES (?, ?, ?, ?, ?, ?, UTC_TIMESTAMP())');
-            foreach ($added as $row) $history->execute([$revision, $row['kind'] === 'labor' ? 'priceLab' : 'priceMat', $row['id'], null, json_encode($row, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR), (int)$owner]);
+            foreach ($added as $row) $history->execute([$revision, $row['kind'] === 'labor' ? 'priceLab' : 'priceMat', $row['id'], $before[$row['id']] ?? null, json_encode($row, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR), (int)$owner]);
         }
         $pdo->commit();
     } catch (Throwable $error) {
