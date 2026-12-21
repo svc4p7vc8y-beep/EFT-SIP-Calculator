@@ -1,7 +1,8 @@
 import {projectArea} from '../../shared/project-area.js';
 import {formatSavedAt} from '../utils/saved-at.js';
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
+  ChevronDown,
   FileClock,
   FilePlus2,
   BarChart3,
@@ -44,6 +45,109 @@ function VisibleProjectScheme({ projectId, diagram, request }) {
   return <span className="team-project-row-diagram" ref={holder}>{diagram?.plan ? <ProjectSchemePreview plan={diagram.plan} compact label="Схема первого этажа" /> : <span className="team-project-diagram-loading" aria-label={diagram?.error ? 'Схема недоступна' : 'Загружается схема проекта'}><FolderOpen /></span>}</span>;
 }
 
+function ProjectHistory({ historyProject, onClose, onRestoreVersion, setNotice }) {
+  const team = useTeam();
+  const [historyError, setHistoryError] = useState('');
+  const [versions, setVersions] = useState([]);
+  const [versionPreview, setVersionPreview] = useState(null);
+  const [historyBusy, setHistoryBusy] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    team.listProjectVersions(historyProject.id)
+      .then(items => { if (active) setVersions(items); })
+      .catch(error => { if (active) setHistoryError(`История версий: ${error.message}`); })
+      .finally(() => { if (active) setHistoryBusy(false); });
+    return () => { active = false; };
+  }, [historyProject.id, team.listProjectVersions]);
+
+  const previewVersion = async (item) => {
+    setHistoryBusy(true);
+    setHistoryError("");
+    try { setVersionPreview({ ...await team.getProjectVersion(historyProject.id, item.id), id: item.id }); }
+    catch (error) { setHistoryError(`Версия проекта: ${error.message}`); }
+    finally { setHistoryBusy(false); }
+  };
+  const restoreVersion = async () => {
+    if (!versionPreview || !window.confirm(`Восстановить ревизию ${versionPreview.revision} проекта «${historyProject.name}»? Текущее состояние будет сохранено отдельной контрольной версией.`)) return;
+    setHistoryBusy(true);
+    try {
+      const restored = await onRestoreVersion(historyProject.id, versionPreview.id);
+      setNotice(`Версия восстановлена как ревизия ${restored.revision}`);
+      onClose();
+    } catch (error) { setNotice(`Не удалось восстановить версию: ${error.message}`); }
+    finally { setHistoryBusy(false); }
+  };
+  return (
+    <section className="panel-card" aria-label="История версий проекта">
+      <div className="team-panel-head"><div><h2>История: {historyProject.name}</h2><p>Контрольные версии сервера. Восстановление создаёт новую ревизию и сохраняет текущее состояние.</p></div><button className="button secondary" onClick={onClose}>Закрыть</button></div>
+      {historyError ? <p role="alert">{historyError}</p> : null}
+      {historyBusy ? <p>Загружаю историю…</p> : null}
+      <div className="team-list">{versions.map((item) => <article key={item.id}><div><strong>Ревизия {item.revision}</strong><span>{new Date(item.created_at).toLocaleString("ru-RU")} · {item.saved_by} · {item.reason}</span></div><button className="button secondary" disabled={historyBusy} onClick={() => previewVersion(item)}>Посмотреть</button></article>)}</div>
+      {!historyBusy && !historyError && !versions.length ? <p>Контрольных версий пока нет.</p> : null}
+      {versionPreview ? <div className="notice"><strong>Ревизия {versionPreview.revision}</strong><p>Проект № {versionPreview.payload.meta?.projectNum || "—"} · {versionPreview.payload.meta?.customer || "Заказчик не указан"} · {versionPreview.payload.meta?.address || "Адрес не указан"}</p>{team.user?.role !== "viewer" ? <button className="button" disabled={historyBusy} onClick={restoreVersion}>Восстановить как новую ревизию</button> : null}</div> : null}
+    </section>
+  );
+}
+
+function ProjectDetails({ selectedProject, diagram, onOpenProject, onEditProject, onRestoreVersion, setDeleteTarget, setNotice }) {
+  const team = useTeam();
+  const [showHistory, setShowHistory] = useState(false);
+  const panel = useRef(null);
+  useLayoutEffect(() => {
+    const entry = panel.current.parentElement;
+    const rect = entry.getBoundingClientRect();
+    const top = document.querySelector('.project-tabbar')?.getBoundingClientRect().bottom || 0;
+    const bottom = window.innerHeight - (document.querySelector('.mobile-bottom-nav')?.offsetHeight || 0);
+    const align = () => entry.scrollIntoView({ block: 'start', inline: 'nearest' });
+    if (rect.top < top) {
+      align();
+    } else if (rect.bottom > bottom) {
+      // Keep the row under the mouse for the second click of a double-click.
+      if (!window.matchMedia('(pointer: fine)').matches) {
+        align();
+        return;
+      }
+      const timer = window.setTimeout(() => {
+        if (Math.abs(entry.getBoundingClientRect().top - rect.top) < 1) align();
+      }, 350);
+      return () => window.clearTimeout(timer);
+    }
+  }, []);
+  return (
+    <section className="team-project-detail" id={`team-project-detail-${selectedProject.id}`} aria-label="Данные выбранного проекта" ref={panel}>
+      <span className="team-project-detail-kicker">ВЫБРАННЫЙ ПРОЕКТ</span>
+      <h3>{selectedProject.name}</h3>
+      <p>{selectedProject.summary?.address || 'Адрес пока не указан'}</p>
+      <div className="team-project-info">
+        <div className="team-project-diagram-grid">
+          <div><small>1 ЭТАЖ</small><ProjectSchemePreview plan={diagram?.plan} label={`Схема первого этажа проекта ${selectedProject.name}`} /></div>
+          {diagram?.upperPlan ? <div><small>2 ЭТАЖ</small><ProjectSchemePreview plan={diagram.upperPlan} label={`Схема второго этажа проекта ${selectedProject.name}`} /></div> : null}
+        </div>
+        <dl>
+          <div><dt>Номер</dt><dd>{selectedProject.summary?.number || '—'}</dd></div>
+          <div><dt>Заказчик</dt><dd>{diagram?.meta?.customer || selectedProject.summary?.customer || '—'}</dd></div>
+          <div><dt>Телефон</dt><dd>{diagram?.meta?.phone || '—'}</dd></div>
+          <div><dt>Почта</dt><dd>{diagram?.meta?.email || '—'}</dd></div>
+          <div><dt>Здание</dt><dd>{selectedProject.summary?.buildingType || '—'}</dd></div>
+          <div><dt>Этажей</dt><dd>{selectedProject.summary?.floors || '—'}</dd></div>
+          <div><dt>Площадь</dt><dd>{(projectArea(diagram)||Number(selectedProject.summary?.area)) ? `${projectArea(diagram)||Number(selectedProject.summary?.area)} м²` : '—'}</dd></div>
+          <div><dt>Ревизия</dt><dd>{selectedProject.revision}</dd></div>
+          <div><dt>Изменил</dt><dd>{selectedProject.updated_by || '—'}</dd></div>
+        </dl>
+      </div>
+      <small>Изменён {formatSavedAt(selectedProject.updated_at)}</small>
+      <div className="team-project-detail-actions">
+        <button className="button" onClick={() => onOpenProject(selectedProject.id)}>Открыть во вкладке</button>
+        <button className="button secondary" aria-expanded={showHistory} onClick={() => setShowHistory(open => !open)}><FileClock /> История версий</button>
+        {team.user?.role === 'admin' ? <button className="button secondary" onClick={() => onEditProject(selectedProject.id)}><Pencil /> Карточка проекта</button> : null}
+        {team.user?.role === 'admin' ? <button className="button secondary danger" onClick={() => setDeleteTarget({ kind: 'project', item: selectedProject })}><Trash2 /> В архив</button> : null}
+      </div>
+      {showHistory && <ProjectHistory historyProject={selectedProject} onClose={() => setShowHistory(false)} onRestoreVersion={onRestoreVersion} setNotice={setNotice} />}
+    </section>
+  );
+}
+
 export default function TeamWorkspaceScreen({
   project,
   onOpenProject,
@@ -65,10 +169,6 @@ export default function TeamWorkspaceScreen({
   const [deleting, setDeleting] = useState(false);
   const [editingUser, setEditingUser] = useState(null);
   const [savingUser, setSavingUser] = useState(false);
-  const [historyProject, setHistoryProject] = useState(null);
-  const [versions, setVersions] = useState([]);
-  const [versionPreview, setVersionPreview] = useState(null);
-  const [historyBusy, setHistoryBusy] = useState(false);
   const [projectQuery, setProjectQuery] = useState('');
   const [projectSort, setProjectSort] = useState('recent');
   const [selectedProjectId, setSelectedProjectId] = useState(null);
@@ -94,7 +194,7 @@ export default function TeamWorkspaceScreen({
     const rows = team.projects.filter((item) => !query || [item.name, item.summary?.number, item.summary?.address, item.summary?.buildingType, item.updated_by].some((value) => String(value || '').toLocaleLowerCase('ru-RU').includes(query)));
     return rows.sort((a, b) => projectSort === 'name' ? a.name.localeCompare(b.name, 'ru-RU') : new Date(b.updated_at) - new Date(a.updated_at));
   }, [team.projects, projectQuery, projectSort]);
-  const selectedProject = visibleProjects.find((item) => item.id === selectedProjectId) || visibleProjects[0];
+  const selectedProject = visibleProjects.find((item) => item.id === selectedProjectId);
   useEffect(() => { if (selectedProject?.id) requestDiagram(selectedProject.id); }, [selectedProject?.id, requestDiagram]);
   useEffect(() => { if (focusTab) setTab(focusTab); }, [focusTab]);
   useEffect(() => {
@@ -166,31 +266,6 @@ export default function TeamWorkspaceScreen({
     finally { setSavingUser(false); }
   };
   const attachmentUrl = (id) => `${resolveEftApiUrl()}?action=attachment&id=${encodeURIComponent(id)}`;
-  const openHistory = async (item) => {
-    setHistoryProject(item);
-    setVersions([]);
-    setVersionPreview(null);
-    setHistoryBusy(true);
-    try { setVersions(await team.listProjectVersions(item.id)); }
-    catch (error) { setNotice(`История версий: ${error.message}`); }
-    finally { setHistoryBusy(false); }
-  };
-  const previewVersion = async (item) => {
-    setHistoryBusy(true);
-    try { setVersionPreview({ ...await team.getProjectVersion(historyProject.id, item.id), id: item.id }); }
-    catch (error) { setNotice(`Версия проекта: ${error.message}`); }
-    finally { setHistoryBusy(false); }
-  };
-  const restoreVersion = async () => {
-    if (!versionPreview || !window.confirm(`Восстановить ревизию ${versionPreview.revision} проекта «${historyProject.name}»? Текущее состояние будет сохранено отдельной контрольной версией.`)) return;
-    setHistoryBusy(true);
-    try {
-      const restored = await onRestoreVersion(historyProject.id, versionPreview.id);
-      setNotice(`Версия восстановлена как ревизия ${restored.revision}`);
-      setHistoryProject(null);
-    } catch (error) { setNotice(`Не удалось восстановить версию: ${error.message}`); }
-    finally { setHistoryBusy(false); }
-  };
   return (
     <section className="screen team-workspace">
       <header className="screen-header">
@@ -273,52 +348,28 @@ export default function TeamWorkspaceScreen({
             <select value={projectSort} onChange={(event) => setProjectSort(event.target.value)} aria-label="Сортировка проектов"><option value="recent">Сначала изменённые</option><option value="name">По названию</option></select>
             <button className="button secondary" onClick={() => team.refresh().catch((error) => setNotice(error.message))}><RefreshCw /> Обновить</button>
           </div>
-          <div className="team-project-board">
-            <div className="team-project-list" aria-label="Список проектов">
-              {visibleProjects.map((item) => <button key={item.id} className={`team-project-row ${selectedProject?.id === item.id ? 'selected' : ''}`} onClick={() => setSelectedProjectId(item.id)} onDoubleClick={() => onOpenProject(item.id)}>
-                <VisibleProjectScheme projectId={item.id} diagram={diagrams[item.id]} request={requestDiagram} />
-                <span className="team-project-row-main"><strong>{item.name}</strong><small>№ {item.summary?.number || '—'} · {item.summary?.buildingType || 'Дом'} · {(projectArea(diagrams[item.id])||Number(item.summary?.area)) ? `${projectArea(diagrams[item.id])||Number(item.summary?.area)} м²` : diagrams[item.id]?'Площадь не указана':'Расчёт площади…'}</small><small className="team-project-copy-date">Сохранено {formatSavedAt(item.updated_at)}</small></span>
-                <span className="team-project-row-tail"><b>рев. {item.revision}</b></span>
-              </button>)}
-              {!visibleProjects.length ? <p className="empty-state">{projectQuery ? 'По запросу проектов нет.' : 'Общих проектов пока нет.'}</p> : null}
-            </div>
-            <aside className="team-project-detail" aria-label="Данные выбранного проекта">
-              {selectedProject ? <>
-                <span className="team-project-detail-kicker">ВЫБРАННЫЙ ПРОЕКТ</span>
-                <h3>{selectedProject.name}</h3>
-                <p>{selectedProject.summary?.address || 'Адрес пока не указан'}</p>
-                <div className="team-project-diagram-grid">
-                  <div><small>1 ЭТАЖ</small><ProjectSchemePreview plan={diagrams[selectedProject.id]?.plan} label={`Схема первого этажа проекта ${selectedProject.name}`} /></div>
-                  {diagrams[selectedProject.id]?.upperPlan ? <div><small>2 ЭТАЖ</small><ProjectSchemePreview plan={diagrams[selectedProject.id].upperPlan} label={`Схема второго этажа проекта ${selectedProject.name}`} /></div> : null}
+          <div className="team-project-list" aria-label="Список проектов">
+            {visibleProjects.map((item) => {
+              const expanded = item.id === selectedProjectId;
+              return (
+                <div className="team-project-entry" key={item.id}>
+                  <button type="button" className={`team-project-row${expanded ? ' selected' : ''}`}
+                    aria-expanded={expanded} aria-controls={expanded ? `team-project-detail-${item.id}` : undefined}
+                    onClick={() => setSelectedProjectId(expanded ? null : item.id)}
+                    onDoubleClick={() => onOpenProject(item.id)}>
+                    <VisibleProjectScheme projectId={item.id} diagram={diagrams[item.id]} request={requestDiagram} />
+                    <span className="team-project-row-main"><strong>{item.name}</strong><small>№ {item.summary?.number || '—'} · {item.summary?.buildingType || 'Дом'} · {(projectArea(diagrams[item.id])||Number(item.summary?.area)) ? `${projectArea(diagrams[item.id])||Number(item.summary?.area)} м²` : diagrams[item.id]?'Площадь не указана':'Расчёт площади…'}</small><small className="team-project-copy-date">Сохранено {formatSavedAt(item.updated_at)}</small></span>
+                    <span className="team-project-row-tail"><b>рев. {item.revision}</b></span>
+                    <ChevronDown className="team-project-chevron" aria-hidden="true" />
+                  </button>
+                  {expanded && <ProjectDetails selectedProject={item} diagram={diagrams[item.id]}
+                    onOpenProject={onOpenProject} onEditProject={onEditProject} onRestoreVersion={onRestoreVersion}
+                    setDeleteTarget={setDeleteTarget} setNotice={setNotice} />}
                 </div>
-                <dl>
-                  <div><dt>Номер</dt><dd>{selectedProject.summary?.number || '—'}</dd></div>
-                  <div><dt>Заказчик</dt><dd>{diagrams[selectedProject.id]?.meta?.customer || selectedProject.summary?.customer || '—'}</dd></div>
-                  <div><dt>Телефон</dt><dd>{diagrams[selectedProject.id]?.meta?.phone || '—'}</dd></div>
-                  <div><dt>Почта</dt><dd>{diagrams[selectedProject.id]?.meta?.email || '—'}</dd></div>
-                  <div><dt>Здание</dt><dd>{selectedProject.summary?.buildingType || '—'}</dd></div>
-                  <div><dt>Этажей</dt><dd>{selectedProject.summary?.floors || '—'}</dd></div>
-                  <div><dt>Площадь</dt><dd>{(projectArea(diagrams[selectedProject.id])||Number(selectedProject.summary?.area)) ? `${projectArea(diagrams[selectedProject.id])||Number(selectedProject.summary?.area)} м²` : '—'}</dd></div>
-                  <div><dt>Ревизия</dt><dd>{selectedProject.revision}</dd></div>
-                  <div><dt>Изменил</dt><dd>{selectedProject.updated_by || '—'}</dd></div>
-                </dl>
-                <small>Изменён {formatSavedAt(selectedProject.updated_at)}</small>
-                <div className="team-project-detail-actions">
-                  <button className="button" onClick={() => onOpenProject(selectedProject.id)}>Открыть во вкладке</button>
-                  <button className="button secondary" onClick={() => openHistory(selectedProject)}><FileClock /> История версий</button>
-                  {team.user?.role === 'admin' ? <button className="button secondary" onClick={() => onEditProject(selectedProject.id)}><Pencil /> Карточка проекта</button> : null}
-                  {team.user?.role === 'admin' ? <button className="button secondary danger" onClick={() => setDeleteTarget({ kind: 'project', item: selectedProject })}><Trash2 /> В архив</button> : null}
-                </div>
-              </> : <p>Выберите проект в списке.</p>}
-            </aside>
+              );
+            })}
+            {!visibleProjects.length ? <p className="empty-state">{projectQuery ? 'По запросу проектов нет.' : 'Общих проектов пока нет.'}</p> : null}
           </div>
-          {historyProject ? <section className="panel-card" aria-label="История версий проекта">
-            <div className="team-panel-head"><div><h2>История: {historyProject.name}</h2><p>Контрольные версии сервера. Восстановление создаёт новую ревизию и сохраняет текущее состояние.</p></div><button className="button secondary" onClick={() => setHistoryProject(null)}>Закрыть</button></div>
-            {historyBusy ? <p>Загружаю историю…</p> : null}
-            <div className="team-list">{versions.map((item) => <article key={item.id}><div><strong>Ревизия {item.revision}</strong><span>{new Date(item.created_at).toLocaleString("ru-RU")} · {item.saved_by} · {item.reason}</span></div><button className="button secondary" disabled={historyBusy} onClick={() => previewVersion(item)}>Посмотреть</button></article>)}</div>
-            {!historyBusy && !versions.length ? <p>Контрольных версий пока нет.</p> : null}
-            {versionPreview ? <div className="notice"><strong>Ревизия {versionPreview.revision}</strong><p>Проект № {versionPreview.payload.meta?.projectNum || "—"} · {versionPreview.payload.meta?.customer || "Заказчик не указан"} · {versionPreview.payload.meta?.address || "Адрес не указан"}</p>{team.user?.role !== "viewer" ? <button className="button" disabled={historyBusy} onClick={restoreVersion}>Восстановить как новую ревизию</button> : null}</div> : null}
-          </section> : null}
         </div>
       ) : null}
       {tab === "intakes" ? (
