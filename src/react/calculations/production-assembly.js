@@ -316,11 +316,24 @@ export function calculateAssemblyPlan(project,calculation,settings) {
     if (rigels.items.length !== roof.hangingRiegel?.count)
       assembly.issues.push(`Ригели: смета учитывает ${roof.hangingRiegel?.count || 0} шт, геометрия построила ${rigels.items.length} шт. Сверьте раскладку до выпуска.`);
   }
-  if (rectangular) {
-    const layout = layeredFrameLayout(project, calculation, bounds, axis, settings.stockLengthMm);
+  // A shared roof uses the facet rafter model even on a rectangular house.
+  // Its support axes still come from the same layout as the estimate.
+  if (roof.layeredFrame?.members || rectangular) {
+    const layout = roof.layeredFrame?.members
+      ? { ...roof.layeredFrame, items: roof.layeredFrame.members }
+      : layeredFrameLayout(project, calculation, bounds, axis, settings.stockLengthMm);
+    const sharedRoof = roof.footprint?.included?.length > 0;
+    const overDeck = point => point[0] < bounds.x - 1 || point[0] > bounds.x + bounds.width + 1
+      || point[1] < bounds.y - 1 || point[1] > bounds.y + bounds.height + 1;
+    const unsupported = sharedRoof ? layout.items.filter(m => m.role === 'post' && overDeck(m.a)) : [];
+    if (unsupported.length) {
+      assembly.issues.push(`Опорные рамы над площадкой вне контура стен. Стойки без подтверждённого основания (${unsupported.length} шт.) требуют проверки до выпуска в производство.`);
+    }
     for (const item of layout.items) {
       const type = item.role === 'purlin' ? 'purlin' : item.role === 'post' ? 'post' : 'sleeper';
       assembly.supports.push({ ...item, type, mark: item.id, a: item.a, b: item.b,
+        estimateIds: [`roof:layered-frame-${item.role}`], visualName: item.name,
+        visualNote: unsupported.includes(item) ? 'Стойка над площадкой вне контура стен. Проверьте основание.' : '',
         flat: item.flat, normal: item.role === 'post' ? [0, 1, 0] : [0, 0, 1], referenceOnly: false,
         loadPath: { complete: false, text: 'Опирание на несущие стены и фундамент не подтверждено' } });
       assembly.members.push({ id: item.id, material: item.name, profile: item.profile,
@@ -330,6 +343,7 @@ export function calculateAssemblyPlan(project,calculation,settings) {
     }
     for (const item of layout.bridgeItems || []) {
       assembly.supports.push({ ...item, type: 'beam', mark: item.id, normal: [0, 0, 1], referenceOnly: false,
+        estimateIds: [`roof:layered-bridge-${item.scope}`], visualName: item.name,
         loadPath: { complete: false, text: 'Опирание пакетной балки и путь нагрузки до фундамента не подтверждены' } });
       assembly.members.push({ id: item.id, material: 'Пакет клеёных досок 3×50×150 мм (145×150 мм)', profile: item.profile,
         length: item.length, cutLength: item.length + 2 * Number(settings.endAllowanceMm || 0),

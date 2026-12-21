@@ -89,10 +89,11 @@ export default memo(function ProductionHouse3D({report,project,selected=[],onSel
   },[report,project]);
   const availableLayers = useMemo(() => sceneLayers(data), [data]);
   const layerKeys = Object.keys(availableLayers);
-  const scopeRows=useMemo(()=>{const ids=new Set(data.panels.flatMap(item=>item.estimateIds||[]));return activeMaterialRows(report).map(row=>({...row,represented:ids.has(row.id)}));},[data,report]);
-  const pickedItem=useMemo(()=>data.panels.find(item=>item.id===picked),[data,picked]);
+  const materialItems = useMemo(() => [...data.panels, ...data.beams.filter(item => item.estimateIds)], [data]);
+  const scopeRows=useMemo(()=>{const ids=new Set(materialItems.flatMap(item=>item.estimateIds||[]));return activeMaterialRows(report).map(row=>({...row,represented:ids.has(row.id)}));},[materialItems,report]);
+  const pickedItem=useMemo(()=>materialItems.find(item=>item.id===picked),[materialItems,picked]);
   const pickedScope=pickedItem?visualScope(pickedItem,report):null;
-  const showMaterial=row=>{setScopeOpen(false);const items=data.panels.filter(item=>item.estimateIds?.includes(row.id));setHidden(old=>old.filter(key=>!items.some(item=>item.layer===key||item.storey===key)));setDisplay('solid');if(items[0]){setPicked(items[0].id);api.current?.focus(items[0].id);}};
+  const showMaterial=row=>{setScopeOpen(false);const items=materialItems.filter(item=>item.estimateIds?.includes(row.id));setHidden(old=>old.filter(key=>!items.some(item=>item.layer===key||item.storey===key)));setDisplay('solid');if(items[0]){setPicked(items[0].id);api.current?.focus(items[0].id);}};
   const blockedPreviews=useMemo(()=>[...new Set(data.previews.map(item=>item.surfaceId))].map(id=>({id,reasons:blockedSurfaceReasons(report,id)})),[data,report]);
   const roofWarning=useMemo(()=>missingMainRoofReason(report,project,data),[report,project,data]);
   const warnings=useMemo(()=>productionViewerWarnings({report,scene:data,blockedPreviews,roofWarning,error,project}),[report,data,blockedPreviews,roofWarning,error,project]);

@@ -3018,7 +3018,7 @@ function roofSection(project, metrics, index, inputs, footprint) {
     mainGableArea: round(mainGableArea),
     gableFinish,
     rafterStructure,
-    layeredFrame: { fractions: layeredFrame.fractions, items: layeredFrame.items.length, bridgeItems: layeredFrame.bridgeItems || [],
+    layeredFrame: { fractions: layeredFrame.fractions, items: layeredFrame.items.length, members: layeredFrame.items, bridgeItems: layeredFrame.bridgeItems || [],
       purchases: layeredFramePurchasing.map(({ role, profile, count, volume }) => ({ role, profile, count, volume })),
       issues: layeredFrame.issues, structuralStatus: 'unverified' },
     hangingRiegel: { count: riegelCount, heightPercent: riegelHeightRatio * 100,

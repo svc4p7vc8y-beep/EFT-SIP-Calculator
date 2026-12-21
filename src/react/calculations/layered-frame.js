@@ -71,7 +71,7 @@ export function layeredFrameLayout(project, calculation, bounds, axis, stockLeng
     const ordinal = bridgeItems.filter(item => item.group === group && item.scope === scope).length + 1;
     const a = [...xy(start, across), z], b = [...xy(end, across), z];
     bridgeItems.push({ id: `КР-НФ${group}-ПБ-${scope === 'terrace' ? `Т${platformId}` : 'С'}-purlin-${ordinal}`,
-      role: 'purlin', group, scope, platformId, name: `${scope === 'terrace' ? 'Терраса' : 'Второй свет'} · пакетная балка под стропилами ${group}`,
+      role: 'purlin', group, scope, platformId, frameGroup: planLines[group-1].id, planLineId: planLines[group-1].id, name: `${scope === 'terrace' ? 'Терраса' : 'Второй свет'} · пакетная балка под стропилами ${group}`,
       profile: '145×150', flat: true, a, b, length: Math.ceil(end - start),
       structuralStatus: 'unverified', autoLayout: LAYERED_FRAME_SOURCE });
   };
