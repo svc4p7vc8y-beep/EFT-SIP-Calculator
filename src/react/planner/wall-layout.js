@@ -46,11 +46,15 @@ export function convertToWallLayout(plan,idFactory){
   rebuildWallRooms(plan,idFactory);
 }
 
-export function rebuildWallRooms(plan,idFactory){
-  if(plan.layoutMode!=='walls')return;
+export function clearFloorGeometry(plan,excluded=[]) {
   const contour=houseContourPoints(plan),t=Number(plan.wallThickness)||.174;
   const bands=[...contour.map((a,i)=>band(a,contour[(i+1)%contour.length],t)),...partitionRuns(plan).map(([a,b])=>band(a,b,wallDepth(plan,a,b)/2))].filter(Boolean);
-  const free=clipping.difference(shape(contour),clipping.union(...bands));
+  return clipping.difference(shape(contour),clipping.union(...bands,...excluded));
+}
+
+export function rebuildWallRooms(plan,idFactory){
+  if(plan.layoutMode!=='walls')return;
+  const free=clearFloorGeometry(plan);
   if(free.some(poly=>poly.length!==1)){plan.wallLayoutIssue='Есть незамкнутые перегородки или внутренние острова. Замкните стены для автоматического определения комнат.';return;}
   delete plan.wallLayoutIssue;
   const old=plan.rooms||[],used=new Set();

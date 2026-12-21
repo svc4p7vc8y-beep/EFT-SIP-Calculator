@@ -41,6 +41,7 @@ import { partitionSegments, partitionReinforcements, reinforcementBoardCount } f
 import { projectOpeningInserts } from './sip-opening-inserts.js';
 import { calculateTerraceRoof } from "../../calculations/terrace-model.js";
 import { calculateFoundation, calculateConcreteBase } from "./foundation-model.js";
+import { calculateInsideSlab } from './inside-slab.js';
 import { calculateFoundationSlab } from './foundation-slab.js';
 import { deriveLinkedInputs } from "./calculation-links.js";
 import { gateEstimateLines } from './garage-gates.js';
@@ -994,6 +995,23 @@ function sipSection(project, metrics, index, inputs, roofResult) {
     joinery,
     consumables,
   };
+}
+
+function insideSlabLines(index,slab) {
+  if (!slab.active) return [];
+  const group='Внутренняя стяжка';
+  const line=(key,catalogId,name,qty,unit='м3',kind='material')=>makeLine(index,'foundation',name,qty,{
+    key:'inside-'+key, catalogId, name, estimateGroup:group, source:'inside-slab',unit,kind,digits:unit==='м3'?3:2,
+  });
+  return compact([
+    line('concrete','MAT-FOUNDATION-CONCRETE-B25',`Бетон B25 · стяжка ${slab.settings.thicknessMm} мм · ${slab.zone} · ${slab.areaM2} м²`,slab.concreteOrderM3),
+    line('work','LAB-FOUNDATION-CONCRETE-PLACE','Укладка бетона внутренней стяжки',slab.concreteNetM3,'м3','labor'),
+    line('sand','MAT-154','Песок под стяжку',slab.sandPurchaseM3),
+    line('stone','MAT-FOUNDATION-STONE','Щебень под стяжку',slab.stonePurchaseM3),
+    line('geotextile','MAT-144','Геотекстиль под стяжку',slab.geotextileAreaM2,'м2'),
+    line('film','MAT-113','Плёнка 200 мкм под стяжку',slab.filmAreaM2,'м2'),
+    line('xps','MAT-FOUNDATION-XPS',`XPS под стяжку ${slab.settings.xpsThicknessMm} мм`,slab.xpsAreaM2,'м2'),
+  ]);
 }
 
 function foundationSection(project, index, inputs) {
@@ -3595,6 +3613,8 @@ export function calculateProject(project, { nodeTypeRules = {}, stockCandidate =
   const index = catalogIndex(project);
   index.panelLength=inputs.formulas.panelLength;
   const foundation = foundationSection(project, index, inputs);
+  foundation.foundation.insideSlab=calculateInsideSlab(project,foundation.foundation);
+  foundation.lines.push(...insideSlabLines(index,foundation.foundation.insideSlab));
   const roof = roofSection(project, metrics, index, inputs, footprint);
   roof.windowHeaders = calculatedWindowHeaders(project, roof);
   const topFloor = metrics.floorPlans.at(-1);

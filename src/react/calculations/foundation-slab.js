@@ -137,41 +137,45 @@ export function calculateFoundationSlab(plan, rawSettings = {}) {
     const housePolygon = houseContourPoints(plan).map(point => ({ x: Number(point.x), y: Number(point.y) }));
     const slabPolygon = offsetPolygon(housePolygon, settings.extensionMm / 1000);
     const slabMetrics = polygonMetrics(slabPolygon);
-    const concreteNetM3 = slabMetrics.area * settings.thicknessMm / 1000;
-    const concreteOrderM3 = concreteNetM3 * (1 + settings.concreteReservePercent / 100);
-    const blindOuterPolygon = settings.blind.enabled
-      ? offsetPolygon(slabPolygon, settings.blind.widthMm / 1000)
-      : [];
-    const blindAreaM2 = settings.blind.enabled
-      ? Math.max(0, polygonMetrics(blindOuterPolygon).area - slabMetrics.area)
-      : 0;
-    const blindConcreteNetM3 = blindAreaM2 * settings.blind.thicknessMm / 1000;
-    const sandCompactedM3 = slabMetrics.area * settings.sandThicknessMm / 1000;
-    const stoneCompactedM3 = slabMetrics.area * settings.stoneThicknessMm / 1000;
-    return {
-      active: true,
-      settings,
-      errors: [],
-      warnings: settings.structuralApproval === 'confirmed' ? [] : ['Толщина, основание и армирование требуют проверки конструктора.'],
-      housePolygon,
-      slabPolygon,
-      blindOuterPolygon,
-      areaM2: round(slabMetrics.area, 4),
-      perimeterM: round(slabMetrics.perimeter, 4),
-      concreteNetM3: round(concreteNetM3, 4),
-      concreteOrderM3: round(concreteOrderM3, 3),
-      sandCompactedM3: round(sandCompactedM3, 4),
-      sandPurchaseM3: round(sandCompactedM3 * settings.sandPurchaseFactor, 3),
-      stoneCompactedM3: round(stoneCompactedM3, 4),
-      stonePurchaseM3: round(stoneCompactedM3 * settings.stonePurchaseFactor, 3),
-      geotextileAreaM2: round((slabMetrics.area + blindAreaM2) * (1 + settings.geotextileReservePercent / 100), 2),
-      filmAreaM2: round(slabMetrics.area * (1 + settings.filmReservePercent / 100), 2),
-      xpsAreaM2: settings.xpsEnabled ? round(slabMetrics.area, 2) : 0,
-      blindAreaM2: round(blindAreaM2, 4),
-      blindConcreteNetM3: round(blindConcreteNetM3, 4),
-      blindConcreteOrderM3: round(blindConcreteNetM3 * (1 + settings.concreteReservePercent / 100), 3),
-    };
+    return slabQuantities(settings,housePolygon,slabPolygon,slabMetrics);
   } catch (error) {
     return { active: false, settings, errors: [error.message] };
   }
+}
+
+export function slabQuantities(settings,housePolygon,slabPolygon,slabMetrics){
+  const concreteNetM3 = slabMetrics.area * settings.thicknessMm / 1000;
+  const concreteOrderM3 = concreteNetM3 * (1 + settings.concreteReservePercent / 100);
+  const blindOuterPolygon = settings.blind.enabled
+    ? offsetPolygon(slabPolygon, settings.blind.widthMm / 1000)
+    : [];
+  const blindAreaM2 = settings.blind.enabled
+    ? Math.max(0, polygonMetrics(blindOuterPolygon).area - slabMetrics.area)
+    : 0;
+  const blindConcreteNetM3 = blindAreaM2 * settings.blind.thicknessMm / 1000;
+  const sandCompactedM3 = slabMetrics.area * settings.sandThicknessMm / 1000;
+  const stoneCompactedM3 = slabMetrics.area * settings.stoneThicknessMm / 1000;
+  return {
+    active: true,
+    settings,
+    errors: [],
+    warnings: settings.structuralApproval === 'confirmed' ? [] : ['Толщина, основание и армирование требуют проверки конструктора.'],
+    housePolygon,
+    slabPolygon,
+    blindOuterPolygon,
+    areaM2: round(slabMetrics.area, 4),
+    perimeterM: round(slabMetrics.perimeter, 4),
+    concreteNetM3: round(concreteNetM3, 4),
+    concreteOrderM3: round(concreteOrderM3, 3),
+    sandCompactedM3: round(sandCompactedM3, 4),
+    sandPurchaseM3: round(sandCompactedM3 * settings.sandPurchaseFactor, 3),
+    stoneCompactedM3: round(stoneCompactedM3, 4),
+    stonePurchaseM3: round(stoneCompactedM3 * settings.stonePurchaseFactor, 3),
+    geotextileAreaM2: round((slabMetrics.area + blindAreaM2) * (1 + settings.geotextileReservePercent / 100), 2),
+    filmAreaM2: round(slabMetrics.area * (1 + settings.filmReservePercent / 100), 2),
+    xpsAreaM2: settings.xpsEnabled ? round(slabMetrics.area, 2) : 0,
+    blindAreaM2: round(blindAreaM2, 4),
+    blindConcreteNetM3: round(blindConcreteNetM3, 4),
+    blindConcreteOrderM3: round(blindConcreteNetM3 * (1 + settings.concreteReservePercent / 100), 3),
+  };
 }

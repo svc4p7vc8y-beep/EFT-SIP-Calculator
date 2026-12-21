@@ -34,6 +34,7 @@ import { normalizeResidentialStandards } from './residential-standards.js';
 import { createPlacement, normalizePlacement } from './placement-model.js';
 import { normalizeEstimateFiles } from './estimate-files.js';
 import { normalizeWindowProducts, normalizeWindowPresets, normalizeWindowTariffs } from './window-products.js';
+import { normalizeInsideSlab } from '../calculations/inside-slab.js';
 import { normalizeFoundationSlab } from '../calculations/foundation-slab.js';
 import { normalizeStructuralEngine } from './structural-engine.js';
 
@@ -608,6 +609,7 @@ export function createDefaultProject() {
         concreteBase: { enabled: true, length: null, anchorSpacingM: 1.2, anchorCount: null },
       },
       foundation: normalizeFoundationSlab(),
+      insideSlab: normalizeInsideSlab(),
       structuralEngine: normalizeStructuralEngine(),
       sip: {
         floorThickness: "224",
@@ -1100,6 +1102,7 @@ export function migrateProject(raw) {
         concreteBase: { ...base.settings.piles.concreteBase, ...(raw.settings?.piles?.concreteBase || {}) },
       },
       foundation: normalizeFoundationSlab(raw.settings?.foundation),
+      insideSlab: normalizeInsideSlab(raw.settings?.insideSlab || {}),
       structuralEngine: normalizeStructuralEngine(raw.settings?.structuralEngine),
       sip: {
         ...base.settings.sip,

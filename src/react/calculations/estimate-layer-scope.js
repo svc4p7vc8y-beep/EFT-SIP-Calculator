@@ -7,6 +7,7 @@ const ORDER = { foundation:0, sip:1, roof:2, terrace:3, openings:4, engineering:
 
 function stageForLine(section, line) {
   if (/gable|фронтон/iu.test(`${line.id} ${line.estimateGroup||''} ${line.name}`)) return ['roof:gables','Фронтоны'];
+  if (line.id?.startsWith('foundation:inside-')) return ['foundation:inside','Внутренняя стяжка'];
   if (section.key === 'foundation') return /binding|обвязк/iu.test(`${line.id} ${line.name}`) ? ['foundation:binding','Обвязка фундамента'] : ['foundation:piles','Фундамент и разбивка осей'];
   if (section.key === 'sip') {
     const group = String(line.estimateGroup || 'Прочие СИП-конструкции');

@@ -48,6 +48,15 @@ function reduceHistory(history, action) {
   if (action.type === 'replace') return makeHistory(action.project);
   if (action.type === 'commit') {
     const next=syncPileAxisEnvelope(history.present,syncFoundationDatum(history.present,action.update(structuredClone(history.present))));
+    // Legacy files have no drive field. An explicit null retains the user's per-m² mode.
+    [next.plan,...(next.upperFloors||[])].forEach((plan,i)=>{
+      const before=i?history.present.upperFloors?.[i-1]:history.present.plan;
+      for(const gate of plan?.openings||[]){
+        if(gate.type!=='door'||gate.doorType!=='garage'||gate.garageDrive!==undefined) continue;
+        const old=before?.openings?.find(o=>o.id===gate.id&&o.doorType==='garage');
+        if(old && (Number(old.width)!==Number(gate.width)||Number(old.height)!==Number(gate.height))) gate.garageDrive='manual';
+      }
+    });
     if(next.settings.productionCutting?.windowSupportHeaders?.enabled){
       const result=windowSupportHeaders(next);
       if(result.items.length<=200)next.settings.productionCutting.roofSupports=result.items;

@@ -40,13 +40,13 @@ test('standard RSD02, fixed kit and integrated roller motor are not counted twic
   b.garageDrive='manual';
   assert.ok(gateQuote(p,b).warning);
 });
-test('edits scale the chosen sample by net area, drive and labour stay fixed',()=>{
+test('edits scale the nearest supplier sample by net area, drive and labour stay fixed',()=>{
   const p=house(),[a,b]=p.plan.openings;
   at(a,3000,2500);at(b,3000,2500);
   a.width=b.width=3.3;
   const reopened=migrateProject(JSON.parse(JSON.stringify(p)));
   const items=gates(reopened);
-  assert.deepEqual(items.map(i=>i.price),[Math.round(136488*1.1),33147,8000,Math.round(98127*1.1),8000]);
+  assert.deepEqual(items.map(i=>i.price),[Math.round(136488*1.1),33147,8000,Math.round(105559*3300*2500/(3200*2600)),8000]);
   assert.deepEqual(reopened.plan.openings[0].garageBase,[3000,2500]);
   p.services.doors=false;
   assert.equal(gates(p).length,0);

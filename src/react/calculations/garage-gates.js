@@ -1,4 +1,4 @@
-import { GATE_MATERIALS, gateSamples, gateCatalogId, hasGateDrive, gateTitle, driveTitle, kitId, rsdUrl, kitUrl } from '../data/garage-gates.js';
+import { GATE_MATERIALS, gateSizes, gateSamples, gateCatalogId, hasGateDrive, gateTitle, driveTitle, kitId, rsdUrl, kitUrl } from '../data/garage-gates.js';
 
 function bracket(values, n) {
   const high = values.findIndex(v=>v>=n);
@@ -38,13 +38,26 @@ function samplePrice(roller,auto,width,height) {
     method:'Между образцами двух поставщиков',source:table.source+' и '+wide.source,url:wide.url};
 }
 
+// Compare supplier dimensions in mm, not area alone. Break equal distances
+// by closest area, then prefer the larger sample. Do not mix drive types.
+export function nearestGateSize(roller,auto,width,height) {
+  const tables=roller ? auto?[gateSamples.roller,gateSamples.wide]:[gateSamples.roller] : [gateSamples.sectional];
+  const sizes=tables.flatMap(table=>table.widths.flatMap(w=>table.heights.map(h=>[w,h])));
+  if (!roller) sizes.push([2500,2200]);
+  const distance=([w,h])=>(w-width)**2+(h-height)**2;
+  const area=([w,h])=>w*h;
+  const delta=s=>Math.abs(area(s)-width*height);
+  return sizes.sort((a,b)=>distance(a)-distance(b)||delta(a)-delta(b)||area(b)-area(a))[0];
+}
+
 export function gateQuote(project,o) {
   if (!hasGateDrive(o)) return null;
   const width=Math.round(o.width*1000),height=Math.round(o.height*1000);
   if (!(width>0 && height>0)) return null;
   const roller=o.garageDoorType==='roller-shutter',auto=o.garageDrive==='electric';
-  const [w,h]=Array.isArray(o.garageBase)&&o.garageBase.length===2&&o.garageBase.every(n=>Number.isFinite(n)&&n>0)
-    ? o.garageBase : [width,height];
+  // Keep the published preset quotes (including interpolated roller presets).
+  const preset=gateSizes.some(([w,h])=>w===width && h===height);
+  const [w,h]=preset ? [width,height] : nearestGateSize(roller,auto,width,height);
   const sample=samplePrice(roller,auto,w,h);
   const catalogId=gateCatalogId(o);
   const lookup=id=>project.priceMat.find(r=>r.id===id) || GATE_MATERIALS.find(r=>r.id===id);
@@ -72,7 +85,7 @@ export function gateEstimateLines(project,o,index) {
   const q=gateQuote(project,o);
   if (!q) return null;
   const source=[q.source,q.method,`Образец ${q.w}×${q.h} мм · ${q.reference} ₽`,
-    q.scaled?'Пересчёт по площади':'',q.warning,q.url].filter(Boolean).join(' · ');
+    q.scaled?'Ближайший размер поставщика, пересчёт по площади':'',q.warning,q.url].filter(Boolean).join(' · ');
   const line={section:'openings',qty:1,unit:'компл',kind:'material',priceEstimated:!q.manual};
   const price=q.manual?q.price:q.panel;
   const lines=[{...line,id:'openings:opening-'+index,catalogId:q.catalogId,catalogName:q.catalogName,

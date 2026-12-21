@@ -29,6 +29,7 @@ import { SIP_JOINERY_TYPES } from "../calculations/sip-joinery.js";
 import { SCREW_PILE_KITS } from "../data/foundation-kits.js";
 import {EngineeringOptions, FinishOptions, ParameterTools} from '../components/ParameterServices.jsx';
 import DeliveryVolume from '../components/DeliveryVolume.jsx';
+import InsideSlabEditor from '../components/InsideSlabEditor.jsx';
 import FoundationSlabEditor from '../components/FoundationSlabEditor.jsx';
 import StructuralEnginePanel from '../components/StructuralEnginePanel.jsx';
 import ResidentialPresetDialog from '../components/ResidentialPresetDialog.jsx';
@@ -731,6 +732,7 @@ export default function PlanParameters({ onOpenFoundation, openStudio, studioFlo
                 { value: 'boards', label: 'Пакет досок' }, { value: 'timber', label: 'Цельный брус 150×150' },
               ] },
             ])}
+            <InsideSlabEditor project={project} calculation={calculation} write={write}/>
             {project.settings.piles.pileType === 'slab' ? <FoundationSlabEditor
               settings={project.settings.foundation}
               result={calculation.foundation.slab}

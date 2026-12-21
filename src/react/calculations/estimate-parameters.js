@@ -30,6 +30,10 @@ function foundationRows(foundation, find, piles) {
     const dimensions = pile.catalogName?.match(/\d+\s*мм\s+\d+(?:[,.]\d+)?\s*м|\d+\s*[хx×]\s*\d+(?:\s*[хx×]\s*\d+)?\s*мм/i);
     rows.push([screw ? 'Винтовые сваи' : concrete ? 'ЖБ сваи' : 'Блоки', join(pile.qty + ' шт.', blocks ? block.size : dimensions?.[0], blocks && block.installation, blocks && block.layout)]);
   }
+  const inside=foundation.insideSlab;
+  if (find('inside-concrete') && inside?.active) rows.push(['Внутренняя стяжка',join(inside.zone,area(inside.areaM2),'B25',inside.settings.thicknessMm+' мм',formatNumber(inside.concreteOrderM3,3)+' м³ с запасом',
+    find('inside-sand') && 'песок '+inside.settings.sandThicknessMm+' мм',find('inside-stone') && 'щебень '+inside.settings.stoneThicknessMm+' мм',
+    find('inside-geotextile') && 'геотекстиль',find('inside-film') && 'плёнка',find('inside-xps') && 'XPS '+inside.settings.xpsThicknessMm+' мм')]);
   if (find('slab-concrete')) rows.push(['Плита', join('В25', foundation.slab?.settings?.thicknessMm && foundation.slab.settings.thicknessMm + ' мм', area(foundation.slab?.areaM2))]);
   if (find('concrete-base-beam')) rows.push(['По готовому бетону', 'Брус 100×150 мм']);
   if (find('binding-board')) rows.push(['Обвязка', join(

@@ -10,7 +10,7 @@ import clipping from 'polygon-clipping';
 import {openingPolygon} from '../../calculations/opening-shape.js';
 import { boardSectionLayers,framingDepth,framingNormalOffset,spatialNotches } from './partition-geometry.js';
 import { bindingPlanRows } from './binding-rows.js';
-import {foundationGeometry} from './foundation-geometry.js';
+import {bindingTopMm,foundationGeometry} from './foundation-geometry.js';
 import { flatRoofParapetRuns } from './flat-roof-assembly.js';
 import { clipFlatRoofBeam, flatRoofDisplayContour, flatRoofLocalContour, flatRoofPlaneZ } from './flat-roof-visual.js';
 import {sectionWidths} from '../state/window-products.js';
@@ -115,7 +115,7 @@ export function productionScene(report,project,{includePlatforms=report.settings
   const boards=report.members.filter(m=>!m.excluded&&!m.worldA&&m.a&&m.b).flatMap(m=>{const p=placements.get(m.surfaceId);if(!p)return [];const surface=surfaceMap.get(m.surfaceId),depth=framingDepth(m),offset=framingNormalOffset(m,surface),notches=spatialNotches(m,surface,cutters);
     return boardSectionLayers({...m,notches},depth).map((slice,i)=>({id:m.id,layer:p.layer,shape:slice.shape,placement:{...p,origin:p.origin.map((n,k)=>n+p.normal[k]*(offset+slice.normalOffsetMm))},thickness:slice.thickness,timber:true,notchContours:i===0?notches.filter(n=>!(Number(n.depthMm)>0)).flatMap(n=>n.shape.flat()):[],notchFaceOffsetMm:depth/2-slice.normalOffsetMm}));});
   const binding=report.assembly.binding.filter(m=>includePlatforms||m.group!=='platform').flatMap(m=>{
-    const depth=Number(String(m.profile).split(/[×xх]/)[1])||150,z=-Number(project.settings.sip.floorThickness)-depth/2;
+    const depth=Number(String(m.profile).split(/[×xх]/)[1])||150,z=bindingTopMm(project)-depth/2;
     return bindingPlanRows(m).map(row=>({...row,layer:'binding',a:[...row.a,z],b:[...row.b,z]}));
   });
   const assembly=report.assembly;
@@ -226,11 +226,27 @@ export function productionScene(report,project,{includePlatforms=report.settings
   const platformFaceIds=new Set((assembly.platforms||[]).flatMap(p=>p.faces.map(f=>f.id)));
   const visible=item=>includePlatforms||!(platformFaceIds.has(item.faceId)||String(item.placement?.layer)==='roof'&&platformFaceIds.has(item.surfaceId));
   const foundation=foundationGeometry(report,project,includePlatforms);
+  const concrete=[];
+  const slab=assembly.slab,inside=assembly.insideSlab;
+  const concretePanel=(id,layer,name,poly,top,thickness)=>({
+    id,layer,visualName:name,materialKey:'concrete',referenceOnly:true,thickness,
+    shape:poly.map(ring=>ring.map(([x,y])=>[x*1000,y*1000])),
+    placement:{origin:[0,0,top-thickness/2],u:[1,0,0],v:[0,1,0],normal:[0,0,1],layer},
+  });
+  if (project.services.foundation && inside?.active && !project.services.sipFloor) {
+    inside.geometry.forEach((poly,i)=>concrete.push(concretePanel('inside-slab-'+i,'floor',
+      'Внутренняя стяжка B25 · '+inside.settings.thicknessMm+' мм',poly,slab?.active?inside.settings.thicknessMm:0,inside.settings.thicknessMm)));
+  }
+  if(project.services.foundation && slab?.active) {
+    const top=bindingTopMm(project);
+    concrete.push(concretePanel('base-slab','foundation','Фундаментная плита B25',
+      [slab.slabPolygon.map(p=>[p.x,p.y])],top,slab.settings.thicknessMm));
+  }
   const host=project.plan?.existingBuilding,hostPoints=host?.points||[],hostHeight=Number(host?.wallHeightMm)||0,hostBase=Number(host?.baseZMm)||0;
   const hostPanels=hostPoints.length>=3?hostPoints.map((a,i)=>{
     const b=hostPoints[(i+1)%hostPoints.length],dx=(b.x-a.x)*1000,dy=(b.y-a.y)*1000,length=Math.hypot(dx,dy);
     return length>1?{id:`existing:${host.id||'building'}:wall:${i}`,layer:'existingBuilding',referenceOnly:true,shape:[[[0,0],[length,0],[length,hostHeight||40],[0,hostHeight||40]]],placement:{origin:[a.x*1000,a.y*1000,hostBase],u:[dx/length,dy/length,0],v:[0,0,1],normal:[dy/length,-dx/length,0]},thickness:20}:null;
   }).filter(Boolean):[];
   const sceneBeams=beams.filter(visible).flatMap(item=>displayContour&&['rafters','laths','counterLaths'].includes(item.layer)?clipFlatRoofBeam(item,displayContour):[item]);
-  return {surfaces:report.surfaces,panels:[...panels.filter(visible),...windowPanels,...(includeFinishes?finishScene(report,project,placements,{beams:sceneBeams,links,includeGableSamples}):[]),...coldRoofSurfaces,...roofSheetPanels,...flatSheetCover,...parapetPanels,...edgePanels,...boards.filter(visible),...platformPanels,...foundation.filter(p=>p.known).map(p=>({...p,timber:true})),...hostPanels],foundation,previews,blockers,beams:[...sceneBeams,...flatLathBeams,...drainBeams,...platforms.flatMap(p=>[...p.posts,...p.ties,...p.frameMembers,...p.stringers,...(p.railing?.members||[])])],bearingPoints,parapetRequirement,platforms,missing,world,roofBase,bases,placements};
+  return {surfaces:report.surfaces,panels:[...concrete,...panels.filter(visible),...windowPanels,...(includeFinishes?finishScene(report,project,placements,{beams:sceneBeams,links,includeGableSamples}):[]),...coldRoofSurfaces,...roofSheetPanels,...flatSheetCover,...parapetPanels,...edgePanels,...boards.filter(visible),...platformPanels,...foundation.filter(p=>p.known).map(p=>({...p,timber:true})),...hostPanels],foundation,previews,blockers,beams:[...sceneBeams,...flatLathBeams,...drainBeams,...platforms.flatMap(p=>[...p.posts,...p.ties,...p.frameMembers,...p.stringers,...(p.railing?.members||[])])],bearingPoints,parapetRequirement,platforms,missing,world,roofBase,bases,placements};
 }

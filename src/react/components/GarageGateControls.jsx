@@ -34,12 +34,12 @@ export default function GarageGateControls({opening, change}) {
     <strong>Типовой размер, мм</strong>
     <div className="gate-drives">
       {gateSizes.map(([w,h])=><button type="button" className="button secondary" key={w+'x'+h}
-        aria-pressed={(quote?.w??Math.round(opening.width*1000))===w && (quote?.h??Math.round(opening.height*1000))===h}
+        aria-pressed={Math.round(opening.width*1000)===w && Math.round(opening.height*1000)===h}
         onClick={()=>change({width:w/1000,height:h/1000,garageBase:[w,h]})}>{w} × {h}</button>)}
     </div>
-    <small>Для другого размера измените ширину и высоту выше. Цена пересчитается по площади выбранного образца.</small>
+    <small>Для другого размера измените ширину и высоту выше. Для нестандартного проёма подберём ближайший размер поставщика и пересчитаем цену по площади.</small>
     <strong>Привод · цена за комплект</strong>
-    {!quote && <small>Сохранённая ставка за м² даёт {rub(oldRate*area)}. Выберите привод для пересчёта по размерам.</small>}
+    {!quote && <small>Сохранённая ставка за м² даёт {rub(oldRate*area)}. Выберите привод для пересчёта по размерам.{opening.garageDrive===undefined && ' При изменении размера включится ручной подъём.'}</small>}
     <div className="gate-drives">
       {['manual','electric'].map(drive=>{
         const option=gateQuote(project,{...opening,garageDrive:drive});
@@ -53,8 +53,8 @@ export default function GarageGateControls({opening, change}) {
       })}
     </div>
     {quote && <>
-      <small><a href={quote.url} target="_blank" rel="noreferrer">{quote.source}</a> · {quote.method.toLowerCase()} · {quote.w}×{quote.h} мм · {rub(quote.reference)}</small>
-      {quote.scaled && <small>По площади {quote.area.toLocaleString('ru-RU',{maximumFractionDigits:4})} м² · {rub(quote.panel)}</small>}
+      <small><a href={quote.url} target="_blank" rel="noreferrer">{quote.source}</a> · {quote.scaled?'ближайший размер':quote.method.toLowerCase()} · {quote.w}×{quote.h} мм · {rub(quote.reference)}</small>
+      {quote.scaled && <small>По площади {quote.area.toLocaleString('ru-RU',{maximumFractionDigits:6})} м² / {(quote.w*quote.h/1e6).toLocaleString('ru-RU')} м² · {rub(quote.panel)}</small>}
       {quote.kit && !quote.manual && <small><a href={kitUrl} target="_blank" rel="noreferrer">SECTIONAL-1000PRO KIT</a> · {rub(quote.motor)} за комплект с рейкой и пультом. Проверьте массу полотна и длину рейки.</small>}
       {quote.warning && <small role="alert">{quote.warning}</small>}
       {quote.manual || editing===key ? <>
