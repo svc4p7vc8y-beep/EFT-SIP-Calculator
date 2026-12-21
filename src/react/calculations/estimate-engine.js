@@ -65,6 +65,7 @@ import {
 } from "./sip-joinery.js";
 import { calculateConstructionNodes } from './construction-nodes.js';
 import { calculateSnowGuards } from './snow-guards.js';
+import { calculatedWindowHeaders } from './window-support-headers.js';
 import { productionEstimateLines } from './production-estimate.js';
 import { calculateTieredRoofGeometry, normalizeTieredRoof, resolveTieredGables } from './tiered-roof.js';
 import { mauerlatProfile, mauerlatWallRuns, mauerlatRunLength } from './roof-wall-plate.js';
@@ -273,7 +274,7 @@ function resolveRafterStructure(project, geometry, frameLength) {
   };
 }
 
-function applyProjectEstimateEdits(project, sections, roofSystem) {
+function applyProjectEstimateEdits(project, sections, roofSystem, windowHeaders) {
   const overrides = new Map(
     (project.estimateOverrides || []).map((item) => [item.lineId, item]),
   );
@@ -290,7 +291,7 @@ function applyProjectEstimateEdits(project, sections, roofSystem) {
     });
   });
   const allSections = [...sections, ...(project.customEstimateGroups || []).map((group) => ({ key: group.id, title: group.name.trim() || 'Новая группа', lines: [], custom: true }))];
-  const projectSupportLines = productionEstimateLines(project, roofSystem);
+  const projectSupportLines = productionEstimateLines(project, roofSystem, windowHeaders);
   return allSections.map((section) => {
     const sourceLines=['roof','sip'].includes(section.key)?[...section.lines,...projectSupportLines.filter(line=>line.section===section.key)]:section.lines;
     const generated = sourceLines.flatMap((line) => {
@@ -893,7 +894,7 @@ function sipSection(project, metrics, index, inputs, roofResult) {
     }
   }
   const openingInserts=new Map();
-  for(const member of projectOpeningInserts(project,metrics.floorPlans)){const group=openingInserts.get(member.profile)||[];group.push(member);openingInserts.set(member.profile,group);}
+  for(const member of projectOpeningInserts(project,metrics.floorPlans,roofResult?.windowHeaders)){const group=openingInserts.get(member.profile)||[];group.push(member);openingInserts.set(member.profile,group);}
   for(const [profile,members]of openingInserts){const stock=Number(project.settings.productionCutting.stockLengthMm)||6000,boards=reinforcementBoardCount(members,stock,Number(project.settings.productionCutting.kerfMm)||0);
     const item=frameCatalog(index,profile),unit=item?.unit||'м.п.',[width,depth]=profile.split(/[×xх]/).map(Number);
     const qty=['м.п.','м'].includes(unit)?boards*stock/1000:boards*stock*width*depth/1e9;
@@ -3592,6 +3593,7 @@ export function calculateProject(project, { nodeTypeRules = {}, stockCandidate =
   index.panelLength=inputs.formulas.panelLength;
   const foundation = foundationSection(project, index, inputs);
   const roof = roofSection(project, metrics, index, inputs, footprint);
+  roof.windowHeaders = calculatedWindowHeaders(project, roof);
   const topFloor = metrics.floorPlans.at(-1);
   if (topFloor.plan.floorType === 'attic' && !hasHorizontalCeiling(topFloor.plan)) {
     const contour = houseContourPoints(topFloor.plan);
@@ -3735,7 +3737,7 @@ export function calculateProject(project, { nodeTypeRules = {}, stockCandidate =
     },
     { key: "delivery", title: "Доставка и логистика", lines: delivery.lines },
     { key: SIP_ORDER_SECTION, title: SIP_ORDER_TITLE, lines: sipPanelOrderLines(project) },
-  ], roof.rafterStructure?.system).filter(
+  ], roof.rafterStructure?.system, roof.windowHeaders).filter(
     (section) =>
       section.lines.length ||
       section.custom ||

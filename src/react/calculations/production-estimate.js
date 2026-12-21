@@ -1,10 +1,11 @@
+import {effectiveRoofSupports} from './window-support-headers.js';
 import {beamBoardCatalog} from './beam-board-catalog.js';
 import { planSupportMaterials, supportCatalog, supportBoardCount } from './plan-support-materials.js';
 import { roofSupportMatchesSystem } from '../state/auto-roof-supports.js';
 
 // Plan groups are included by geometry; other project supports keep their opt-in setting.
-export function productionEstimateLines(project,system=project.settings?.roof?.structureMode==='manual'?project.settings.roof.rafterSystem:null) {
- const supports=planSupportMaterials(project),seen=new Set(),lines=[];
+export function productionEstimateLines(project,system=project.settings?.roof?.structureMode==='manual'?project.settings.roof.rafterSystem:null,windowHeaders) {
+ const supports=planSupportMaterials(project,effectiveRoofSupports(project.settings?.productionCutting?.roofSupports||[],windowHeaders)),seen=new Set(),lines=[];
  for(const item of supports){
   if(!roofSupportMatchesSystem(item,system)||(!item.estimateEnabled&&!item.planGroupId)||item.referenceOnly||item.type==='foundation'||seen.has(item.id))continue;
   seen.add(item.id);
@@ -16,7 +17,7 @@ export function productionEstimateLines(project,system=project.settings?.roof?.s
   if(item.type==='post'&&(coords[0]!==coords[3]||coords[1]!==coords[4]||coords[5]<=coords[2]))continue;
   const catalog = item.beamPackage?beamBoardCatalog(project,item):item.houseFrameMaterial?item.houseFrameMaterial.catalog:item.planGroupId||item.facadeId||item.frameWallId ? supportCatalog(project, item.packageProfile||item.profile, item.estimateCatalogId)
     : (project.priceMat || []).find(row => row.id === item.estimateCatalogId);
-  if (!item.planGroupId&&!item.facadeId&&!item.frameWallId && (!catalog || !['м³', 'м3', 'м.п.', 'м'].includes(catalog.unit))) continue;
+  if (!item.autoWindowHeader&&!item.planGroupId&&!item.facadeId&&!item.frameWallId && (!catalog || !['м³', 'м3', 'м.п.', 'м'].includes(catalog.unit))) continue;
   const unit = catalog?.unit || 'м³';
   const volume=length*section[0]*section[1]/1e6;
   const qty=Math.ceil((['м³','м3'].includes(unit)?volume:item.houseFrameMaterial?volume*1e6/item.houseFrameMaterial.areaMm2:length*supportBoardCount(item))*1e6)/1e6;

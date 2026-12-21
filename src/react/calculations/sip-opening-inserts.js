@@ -1,3 +1,4 @@
+import { effectiveRoofSupports } from './window-support-headers.js';
 import { profileHeight } from './attic-partition-profile.js';
 import { sipTimberProfile } from './sip-joinery.js';
 import { exteriorWallConstruction } from './wall-construction.js';
@@ -14,7 +15,8 @@ export function sipOpeningInserts(surface,settings,issue=()=>{}) {
   for(const o of holes)for(const side of ['left','right']){
     const x=side==='left'?o.x+face/2:o.x+o.width-face/2;
     const high=Math.min(top(x-face/2),top(x+face/2))-face;
-    for(const [zone,low,end] of [['above',Number(o.sill)+o.height+face,high],['below',face,Number(o.sill)-face]]){
+    const header=(settings.roofSupports||[]).some(item=>item.autoWindowHeader && `${item.headerFloor}:${item.headerOpeningId}`===o.key);
+    for(const [zone,low,end] of [['above',Number(o.sill)+o.height+face+(header?150:0),high],['below',face,Number(o.sill)-face]]){
       if(!(end>low+.01))continue;
       let spans=[[low,end]];
       for(const other of holes){if(x+face/2<=other.x+.01||x-face/2>=other.x+other.width-.01)continue;
@@ -36,9 +38,10 @@ export function sipOpeningInserts(surface,settings,issue=()=>{}) {
   return result;
 }
 
-export function projectOpeningInserts(project,floorPlans) {
+export function projectOpeningInserts(project,floorPlans,windowHeaders) {
   if(!project.services.sipWalls)return [];
-  const settings=project.settings.productionCutting,result=[];
+  const cutting=project.settings.productionCutting;
+  const settings={...cutting,roofSupports:effectiveRoofSupports(cutting.roofSupports||[],windowHeaders)},result=[];
   floorPlans.forEach(({plan},i)=>{
     const walls=exteriorWallConstruction(plan,project.settings.sip,project.settings.roof,i===floorPlans.length-1,project.services.roof).map(w=>({...w,id:`Э${i+1}-С${w.index+1}`,outer:true}));
     const edges=[...walls,...partitionSegments(plan).map(([a,b])=>({a,b,outer:false}))],assigned=new Map(walls.map(w=>[w.id,[]]));

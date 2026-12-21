@@ -166,7 +166,7 @@ export function calculateAssemblyPlan(project,calculation,settings) {
     const length=Math.ceil(Math.hypot(...a.map((value,j)=>b[j]-value)));
     if(item.type!=='foundation' && (!length || !/^\d+(?:[×хx]\d+)+$/.test(item.profile) || item.profile.split(/[×хx]/).some(value=>!(Number(value)>0)))){issues.push(`${mark}: задайте длину геометрией и положительное сечение в формате 100×150.`);continue;}
     if(item.type==='post' && (Math.hypot(a[0]-b[0],a[1]-b[1])>.01 || b[2]<=a[2])){issues.push(`${mark}: вертикальная стойка должна иметь одинаковые X/Y сверху и снизу, отметка верха — выше низа.`);continue;}
-    const support={...item,...(item.hasStableSourceId===false?{}:sourceIdentity('roof-support',item.id)),mark,a,b,length,name:item.name||`${ASSEMBLY_TYPES[item.type]} ${i+1}`};
+    const support={...item,...(item.autoWindowHeader?{estimateIds:[`production-support-${item.id}`],visualName:item.name,visualNote:'Предварительное усиление. Несущая способность не проверена.'}:{}),...(item.hasStableSourceId===false?{}:sourceIdentity('roof-support',item.id)),mark,a,b,length,name:item.name||`${ASSEMBLY_TYPES[item.type]} ${i+1}`};
     supports.push(support);
     if(item.type!=='foundation'&&!item.referenceOnly){
       if(!item.nodeRef.trim())issues.push(`${mark}: укажите рабочий узел.`);

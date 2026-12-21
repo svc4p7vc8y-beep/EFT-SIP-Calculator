@@ -1,3 +1,4 @@
+import WindowHeaderControls from '../components/WindowHeaderControls.jsx';
 import BlockInstallation from '../components/BlockInstallation.jsx';
 import { SawIcon } from "../components/navigation-icons.jsx";
 import ParameterBrowser, { ParameterGroup } from '../components/ParameterBrowser.jsx';
@@ -1282,6 +1283,7 @@ export default function PlanParameters({ onOpenFoundation, openStudio, studioFlo
                 </> : null}
                 <p className="inspector-note">Опирание, соединения и сечения проверяются конструктором.</p>
               </div> : null}
+              <WindowHeaderControls result={calculation.roof.windowHeaders} />
             </ParameterGroup>
             {(roofVisibility.showMauerlat || roofVisibility.showRafterSupport) && (
               <ParameterGroup title="Мауэрлат и крепление" icon={Hammer}>

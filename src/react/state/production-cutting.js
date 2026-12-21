@@ -62,7 +62,7 @@ export function normalizeProductionCutting(value = {}) {
     rafterGeometry: value.rafterGeometry==='estimate'?'estimate':'wallSlope',
     autoRoofSupports: normalizeAutoRoofSupports(value.autoRoofSupports),
     roofEditor: normalizeRoofEditor(value.roofEditor),
-    windowSupportHeaders:{enabled:value.windowSupportHeaders?.enabled===true,bearingMm:value.windowSupportHeaders?.bearingMm==null?150:Number(value.windowSupportHeaders.bearingMm)},
+    windowSupportHeaders:{enabled:value.windowSupportHeaders?.enabled===true,underPurlins:value.windowSupportHeaders?.underPurlins!==false,bearingMm:value.windowSupportHeaders?.bearingMm==null?150:Number(value.windowSupportHeaders.bearingMm)},
     roofFrameConfig: value.roofFrameConfig&&typeof value.roofFrameConfig==='object'?{variant:['single','double','triple','a-frame'].includes(value.roofFrameConfig.variant)?value.roofFrameConfig.variant:'double',profile:value.roofFrameConfig.profile==='50×100'?'50×100':'50×150',gapMm:Number(value.roofFrameConfig.gapMm)||590,baseZ:value.roofFrameConfig.baseZ==null?'':value.roofFrameConfig.baseZ,alignSipPosts:value.roofFrameConfig.alignSipPosts!==false,replaceRidge:value.roofFrameConfig.replaceRidge===true,sourceKey:typeof value.roofFrameConfig.sourceKey==='string'?value.roofFrameConfig.sourceKey:''}:null,
     profileMode: value.profileMode === 'estimate' ? 'estimate' : 'saved',
     allowRotation: value.allowRotation === true,

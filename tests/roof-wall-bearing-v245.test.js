@@ -83,9 +83,10 @@ test('a manual wall grid is retained and a purlin crossing an opening is flagged
   project.plan.openings = [{ id: 'window', type: 'window', outer: true, x: 10, y: 2.667, width: 1, height: 1.2, sillHeight: .85, orientation: 'v' }];
   const opening = calculateProductionCutting(project, calculateProject(project));
   assert.ok(opening.issues.some(item => item.code === 'ROOF_OPENING_HEADER_CHECK' && item.message.includes('проём')));
-  const header=opening.members.find(member=>member.role==='roof-opening-header');
-  assert.ok(header);
-  assert.equal(header.profile,'145×150');
-  assert.ok(productionScene(opening,project).panels.some(board=>board.id===header.id&&board.timber));
+  assert.ok(!opening.members.some(member=>member.role==='roof-opening-header'));
+  const boards=opening.members.filter(m=>m.supportId?.startsWith('window-support-header:'));
+  assert.equal(boards.length,3);
+  assert.ok(boards.every(m=>m.profile==='50×150'&&m.length===1300));
+  assert.equal(productionScene(opening,project).beams.filter(b=>b.autoWindowHeader).length,3);
   assert.equal(project.plan.openings[0].y, 2.667);
 });

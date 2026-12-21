@@ -38,6 +38,7 @@ import {completeSipOpeningBoards} from './sip-opening-frame.js';
 import {sipOpeningInserts} from './sip-opening-inserts.js';
 import { stockJointPieces } from './member-stock-joints.js';
 import { roofFrameSource,FRAME_LAYOUT } from './roof-support-frame.js';
+import { effectiveRoofSupports } from './window-support-headers.js';
 import { LAYERED_FRAME_SOURCE } from './layered-frame.js';
 import { createMarkAllocator, sourceIdentity } from '../state/production-identities.js';
 import { constructionSource } from './construction-sources.js';
@@ -130,7 +131,21 @@ function tileStockWall(surface,panelWidth,panelLength) {
       const direction=holes.length ? surface.layout.openingDirections?.[holes[0].key]||surface.layout.direction : surface.layout.direction;
       const options=direction==='y'?[true]:direction==='x'||!holes.length?[false]:[false,true];
       const rowMaximum=rotated=>rotated?panelWidth:panelLength;
-      const candidates=options.map(rotated=>({rotated,columns:stockCells(left,right,rotated?panelLength:panelWidth,minimum),rows:stockCells(bottom,top,rowMaximum(rotated),minimum)})).filter(c=>c.columns&&c.rows);
+      // Keep the adjacent spline clear of the board closing the header pocket.
+      const columnsFor=maximum=>{
+        const cells=stockCells(left,right,maximum,minimum);
+        if (!cells || cells.length<2 || !surface.headerClearances || direction && direction!=='auto') return cells;
+        const last=cells.at(-1), previous=cells.at(-2);
+        const shift=(surface.headerClearances[right]||0)-last.width;
+        if (shift>0 && last.width+shift<=maximum && previous.width-shift>=minimum &&
+            (cells.length>2 || previous.width-shift>=(surface.headerClearances[left]||0))) {
+          previous.width-=shift;
+          last.x-=shift;
+          last.width+=shift;
+        }
+        return cells;
+      };
+      const candidates=options.map(rotated=>({rotated,columns:columnsFor(rotated?panelLength:panelWidth),rows:stockCells(bottom,top,rowMaximum(rotated),minimum)})).filter(c=>c.columns&&c.rows);
       candidates.sort((a,b)=>a.columns.length*a.rows.length-b.columns.length*b.rows.length);
       const best=candidates[0];if(!best)throw narrowPanelError(surface.name,minimum,{kind:'panel',name:`Полоса у проёма: ${Math.round(right-left)} × ${Math.round(top-bottom)} мм`,shape:rect(left,bottom,right-left,top-bottom)});
       for(const column of best.columns){
@@ -639,6 +654,9 @@ export function calculateProductionCutting(project, calculation, {envelopeOnly=f
   if (settings.kerfMm === '') issue('KERF', 'Укажите ширину пропила оборудования, мм.');
   if (settings.endAllowanceMm === '') issue('ALLOWANCE', 'Укажите припуск на каждый торец соединительного элемента, мм (0 — без припуска).');
   const plans = calculation.metrics?.floorPlans?.map(item => item.plan) || [project.plan];
+  const automaticHeaders=calculation.roof?.windowHeaders;
+  settings.roofSupports=effectiveRoofSupports(settings.roofSupports,automaticHeaders);
+  for(const entry of automaticHeaders?.issues||[]) issue('HEADER_BEARING',entry.message,entry.openingId);
   const assembly=calculateAssemblyPlan(project,calculation,settings);
   const roofGeometryMatches=settings.roofDesign.enabled||(!settings.roofDesign.manualFaces?.length&&(settings.roofDesign.baseZ===''||settings.roofDesign.baseZ==null));
   if (calculation.metrics?.floorPlans?.some(item => item.plan.floorType === 'attic' && item.metrics.partitionLength > 0) && services.partitions)
@@ -648,6 +666,13 @@ export function calculateProductionCutting(project, calculation, {envelopeOnly=f
     const bounds=polygonBounds(surface.geometry.flat());
     surface.width??=bounds.width;surface.height??=bounds.height;
     surface.layoutKey = `${surface.id}:${cuttingRevision([surface.geometry, surface.planStart, surface.planEnd])}`;
+    // An automatic seat changes the cut, not the user's wall grid or jamb edits.
+    if (surface.beforeHeaderPockets) {
+      const originalKey=`${surface.id}:${cuttingRevision([surface.beforeHeaderPockets,surface.planStart,surface.planEnd])}`;
+      if (!settings.layouts[surface.layoutKey] && !Object.keys(settings.memberOverrides).some(k=>k.startsWith(surface.layoutKey+':')))
+        surface.layoutKey=originalKey;
+      delete surface.beforeHeaderPockets;
+    }
     const direction=surface.id.endsWith('-ПТ')?settings.ceilingDirection:surface.id.endsWith('-ПОЛ')?(surface.floor===1?settings.floorDirection:settings.interfloorDirection):surface.sipRoof?settings.roofDirection:'auto';
     surface.layout = {...(direction!=='auto'?{direction}:{}),...(settings.layouts[surface.layoutKey]||settings.layouts[surface.layoutFallbackKey])};
     for (const key of ['originX', 'originY', 'step']) if (presentNumber(surface.layout[key]) && (Math.abs(Number(surface.layout[key])) > 100000 || (key === 'step' && (Number(surface.layout[key]) < 100 || Number(surface.layout[key]) > 2500)))) throw new Error(`${surface.id}: недопустимая сетка раскладки`);
@@ -734,6 +759,7 @@ export function calculateProductionCutting(project, calculation, {envelopeOnly=f
         }
         holes.push(hole);
       }
+      const headerPockets=[],headerClearances={};
       if(edge.outer)for(const o of selectedOpenings){
         const header=settings.roofSupports.find(item=>item.autoWindowHeader&&item.headerOpeningId===o.id&&Number(item.headerFloor)===floor);
         if(!header)continue;
@@ -741,17 +767,24 @@ export function calculateProductionCutting(project, calculation, {envelopeOnly=f
         const pocket=rect(o.x-bearing,bottom,o.width+2*bearing,150);
         if(o.x-bearing<-.01||o.x+o.width+bearing>width+.01||clipping.difference(pocket,wallShape).reduce((sum,shape)=>sum+polygonAreaMm(shape),0)>1){
           blocked=true;issue('HEADER_BEARING',`${o.name}: пакет 3×50×150 с опиранием по ${bearing} мм не помещается над проёмом. Измените геометрию или задайте рабочий узел.`,edge.id,{blockers:[{kind:'header',name:'Пакет усиления не помещается в стене',shape:pocket}]});
-        }else holes.push(pocket);
+        }else {
+          headerPockets.push(pocket);
+          const edgeFace=settings.profileMode==='estimate'?45:settings.edgeWidthMm;
+          const splineFace=settings.profileMode==='estimate'?(sip.connectorType==='solid'?100:95):settings.splineWidthMm;
+          const clearance=Math.ceil(bearing+edgeFace+splineFace/2);
+          headerClearances[o.x]=headerClearances[o.x+o.width]=clearance;
+        }
       }
       const facadeReserved=edge.outer?facadeReservedShape(plan,edge.id):[];
       if(facadeReserved.length)holes.push(clipping.intersection(facadeReserved,wallShape));
-      const geometry = subtract(wallShape, holes);
+      const beforeHeaderPockets=headerPockets.length ? subtract(wallShape,holes) : undefined;
+      const geometry = subtract(wallShape, [...holes,...headerPockets]);
       const bearing=!edge.outer && bearingForSegment(plan,edge.a,edge.b);
       const source=constructionSource(plan,edge,settings.constructionSources,floor);
       const partitionSip=!edge.outer&&partitionMaterial(plan,edge.a,edge.b,sip.partitionType)==='sip';
       if(!edge.outer&&partitionMaterialSettings(plan,edge.a,edge.b).partitionType==='frame')source.thickness=Math.round(partitionDepth(plan,edge.a,edge.b)*1000);
       if(partitionSip){const selected=Math.round(partitionDepth(plan,edge.a,edge.b)*1000);source.thickness=[124,174,224].includes(selected)?selected:Number(sip.partitionThickness);}
-      addSurface({ id: edge.id, name: `${edge.outer ? 'Стена' : 'Перегородка'} ${edge.id}`, floor, horizontal: false, planStart: [mm((edge.outer?(edge.start||edge.a):edge.a).x), mm((edge.outer?(edge.start||edge.a):edge.a).y)], planEnd: [mm((edge.outer?(edge.end||edge.b):edge.b).x), mm((edge.outer?(edge.end||edge.b):edge.b).y)], externalLength:edge.outer?mm(edge.externalLength):width,heightStart:topProfile?.[0][1]??heightStart,heightEnd:topProfile?.at(-1)[1]??heightEnd,requestedHeight:baseHeight+addition, thickness: Number(edge.outer ? sip.wallThickness : sip.partitionThickness), family: edge.outer ? sip.wallPanelFamily : sip.partitionPanelFamily, geometry, width, height, blocked, openings: selectedOpenings,
+      addSurface({ beforeHeaderPockets, headerClearances:headerPockets.length?headerClearances:undefined, id: edge.id, name: `${edge.outer ? 'Стена' : 'Перегородка'} ${edge.id}`, floor, horizontal: false, planStart: [mm((edge.outer?(edge.start||edge.a):edge.a).x), mm((edge.outer?(edge.start||edge.a):edge.a).y)], planEnd: [mm((edge.outer?(edge.end||edge.b):edge.b).x), mm((edge.outer?(edge.end||edge.b):edge.b).y)], externalLength:edge.outer?mm(edge.externalLength):width,heightStart:topProfile?.[0][1]??heightStart,heightEnd:topProfile?.at(-1)[1]??heightEnd,requestedHeight:baseHeight+addition, thickness: Number(edge.outer ? sip.wallThickness : sip.partitionThickness), family: edge.outer ? sip.wallPanelFamily : sip.partitionPanelFamily, geometry, width, height, blocked, openings: selectedOpenings,
         baseZMm:productionLevels(project,plans.length).bases[floorIndex]||0,managedFacade:(plan.facades||[]).some(f=>f.wallId===edge.id),grossShape:clipping.union(wallShape),exterior:!!edge.outer,topProfile,...source,...(!edge.outer?{...partitionBacking(plan,edge.a,edge.b),junctionStuds:partitionJunctionStuds(plan,edge.a,edge.b),roofTrussSupports:floorIndex===plans.length-1?settings.roofSupports.filter(m=>m.bearingTruss&&!m.referenceOnly):[]}:{}),topPlateLayers:Math.max(1,Math.round(Number(f.partitionTopPlateLayers) || 1)),frameOnly:!edge.outer&&!partitionSip,partitionFrame:!edge.outer&&!partitionSip,bearing:!!bearing,frameProfile:(partitionProfileForSegment(plan,edge.a,edge.b)||(!edge.outer&&localWallSettings(plan,edge.a,edge.b)?.frameProfile)||sip.partitionFrameSection||'50x100').replace(/[xх]/g,'×') });
     }
     if ((floorIndex === 0 && services.sipFloor) || (floorIndex > 0 && services.sipSecondFloor)) {
@@ -970,7 +1003,7 @@ export function calculateProductionCutting(project, calculation, {envelopeOnly=f
     surface.partitionSeams=[...new Set(positions)].sort((a,b)=>a-b);
     if(surface.partitionSeams.length&&(['originX','originY','step'].some(k=>presentNumber(surface.layout[k]))||settings.wallPanelMode!=='full'))issue('PARTITION_SIP_ALIGNMENT',`${surface.name}: ручная сетка сохранена; примыкания перегородок требуют проверки соединителей.`,surface.id);
   }
-  const wallBearingSupports=assembly.supports.filter(s=>!s.referenceOnly &&
+  const wallBearingSupports=assembly.supports.filter(s=>!s.referenceOnly && !s.autoWindowHeader &&
     (s.autoLayout===LAYERED_FRAME_SOURCE && s.role==='purlin' ||
       settings.roofSupportSipAlignment && ['purlin','beam','post'].includes(s.type)));
   if(wallBearingSupports.length)for(const surface of surfaces.filter(s=>s.exterior&&s.planStart)){
@@ -982,7 +1015,13 @@ export function calculateProductionCutting(project, calculation, {envelopeOnly=f
       const opening=closeOpening(x);return [opening.key,{opening,supportPositions:surface.requiredRoofSupportSeams.filter(position=>closeOpening(position)?.key===opening.key)}];
     })).values()];
     surface.roofSupportSeams=manualGrid?[]:surface.requiredRoofSupportSeams.filter(x=>!closeOpening(x));
-    for(const {opening} of surface.roofOpeningHeaders)issue('ROOF_OPENING_HEADER_CHECK',settings.roofSupports.some(item=>item.autoWindowHeader&&item.headerOpeningId===opening.id&&Number(item.headerFloor)===surface.floor)?`${surface.name}: над «${opening.name}» добавлены 3 доски 50×150 с опиранием по ${settings.roofSupports.find(item=>item.autoWindowHeader&&item.headerOpeningId===opening.id&&Number(item.headerFloor)===surface.floor)?.headerBearingMm} мм. Материал включается по назначенной позиции прайса; прочность и узлы требуют проектной проверки.`:`${surface.name}: над проёмом «${opening.name}» предусмотрен пакет 3×50×150 мм на ребро. Опирание пакета, нагрузки и путь усилий до фундамента требуют расчёта; отдельная цена пакета в смету не добавлена. Проём не перемещён.`,surface.id);
+    for (const {opening} of surface.roofOpeningHeaders) {
+      const header=settings.roofSupports.find(item=>item.autoWindowHeader&&item.headerOpeningId===opening.id&&Number(item.headerFloor)===surface.floor);
+      const note=header
+        ? `Предварительно добавлены 3 доски 50×150 мм с опиранием по ${header.headerBearingMm} мм. Проверьте цену в смете.`
+        : 'Автоматическое усиление не добавлено. Проверьте положение прогона и перемычку проёма.';
+      issue('ROOF_OPENING_HEADER_CHECK',`${surface.name} · проём «${opening.name}». ${note} Прочность, узлы и путь нагрузки до фундамента требуют расчёта.`,surface.id);
+    }
     if(surface.requiredRoofSupportSeams.length&&manualGrid)issue('ROOF_WALL_ALIGNMENT',`${surface.name}: ручная сетка сохранена; совместите соединители под опорами кровли.`,surface.id);
     if(surface.roofSupportSeams.length)issue('ROOF_WALL_SUPPORT_CHECK',`${surface.name}: шов SIP и соединительный брус совмещены с прогоном. Сечение, стык по высоте и путь нагрузки до фундамента требуют проверки конструктора.`,surface.id);
   }
@@ -1107,30 +1146,41 @@ export function calculateProductionCutting(project, calculation, {envelopeOnly=f
       members.push({ ...segment, id, key, faceWidth:Number(selectedProfile.split(/[×xх]/)[1]),normalDepthMm:Number(selectedProfile.split(/[×xх]/)[0]), excluded: override.exclude === true || replacedByJamb, replacedByJamb, floorPartitionSeam, roofBearingSeam, nodeRef: override.nodeRef || '', processing: override.processing || '', geometricLength: segment.length, length, surface: surface.name, surfaceId: surface.id, material: segment.seam ? ({ thermal: 'Термобрус', 'board-pack': 'Клеёный пакет', 'board-kit': 'Комплект пакета досок', solid: 'Брус' }[sip.connectorType] || 'Соединительная шпонка') : 'Торцевая / обрамляющая доска', profile: selectedProfile, estimateProfile, cutLength: length + 2 * Number(settings.endAllowanceMm || 0), source: replacedByJamb ? 'Заменено полной стойкой проёма' : roofBearingSeam ? 'Соединительный брус SIP-стены под прогоном · несущая способность по проекту' : floorPartitionSeam ? 'Продольный шов SIP-пола под перегородкой · соединительная лага по проекту' : segment.seam ? 'Шов панелей' : 'Открытая кромка / проём' });
     });
     for (const [jambIndex,jamb] of jambs.entries()) {
-      const id=`${surface.id}-С${jambIndex+1}-${jamb.side}-${round(jamb.x)}`;
-      const key=`${surface.layoutKey}:jamb:${jamb.opening.key}:${jamb.side}:${round(jamb.x)}`;
-      overrideKeys.add(key);
-      const override=settings.memberOverrides[key] || {};
-      const estimateProfile=`${profile.endBoardDepth}×45`;
-      const savedProfile=`${profile.thermalDepth}×${settings.edgeWidthMm}`;
-      const selectedProfile=override.profile?.trim() || (settings.profileMode==='estimate' ? estimateProfile : savedProfile);
-      if (selectedProfile!==estimateProfile) profileMismatches.add(`${selectedProfile} ↔ ${estimateProfile}`);
+      const baseId=`${surface.id}-С${jambIndex+1}-${jamb.side}-${round(jamb.x)}`;
+      const baseKey=`${surface.layoutKey}:jamb:${jamb.opening.key}:${jamb.side}:${round(jamb.x)}`;
       const fullHeight=surface.topProfile?Math.floor(profileHeight(surface.topProfile,jamb.x)):surface.heightStart!=null?Math.round(surface.heightStart+(surface.heightEnd-surface.heightStart)*jamb.x/surface.width):surface.height;
       const fitted=fitSipSpline({a:[round(jamb.x),0],b:[round(jamb.x),fullHeight],length:fullHeight},boundarySegments,boundaryProfile);
-      if(fitted.fitInvalid){issue('MEMBER_FIT',`${id}: стойка не помещается между обвязками.`,key);continue;}
-      const geometricLength=fitted.length;
-      const length=presentNumber(override.length) ? Number(override.length) : geometricLength;
-      if (!(length>0 && length<=100000)) { issue('MEMBER_OVERRIDE',`${id}: неверная длина`,key); continue; }
-      if ((override.exclude || override.profile || presentNumber(override.length)) && !override.nodeRef?.trim()) issue('MEMBER_NODE',`${id}: для изменения или исключения укажите рабочий узел`,key);
-      const {a,b}=fitted;
-      const jambFace=Number(selectedProfile.split(/[×xх]/)[1])||boundaryProfile;
-      a[0]+=jamb.side==='left'?-jambFace/2:jambFace/2;b[0]=a[0];
-      members.push({id,key,a,b,axisA:[jamb.x,0],axisB:[jamb.x,fullHeight],length,geometricLength,cutLength:length+2*Number(settings.endAllowanceMm||0),
-        material:'Стойка проёма',source:'Стойка проёма',openingRef:`${jamb.opening.name} · ${jamb.side==='left'?'левая':'правая'}`,
-        role:'jamb',profile:selectedProfile,estimateProfile,excluded:override.exclude===true,
-        faceWidth:jambFace,normalDepthMm:Number(selectedProfile.split(/[×xх]/)[0]),
-        nodeRef:override.nodeRef||'',processing:override.processing||'',surface:surface.name,surfaceId:surface.id,
-        panels:parts.filter(part=>part.surfaceId===surface.id && (Math.abs(part.x-jamb.x)<.01 || Math.abs(part.x+part.width-jamb.x)<.01)).map(part=>part.id)});
+      if(fitted.fitInvalid){issue('MEMBER_FIT',`${baseId}: стойка не помещается между обвязками.`,baseKey);continue;}
+      const header=settings.roofSupports.find(item=>item.autoWindowHeader && item.headerOpeningId===jamb.opening.id && Number(item.headerFloor)===surface.floor);
+      const head=Number(jamb.opening.sill)+jamb.opening.height;
+      // Leave the horizontal pocket edge boards intact on both bearing seats.
+      const spans=header ? [[0,head],[head+150,fullHeight]] : [[0,fullHeight]];
+      for (const [low,high] of spans) {
+        const id=low ? baseId+'-верх' : baseId;
+        const key=low ? baseKey+':above-header' : baseKey;
+        const from=low ? low+boundaryProfile : fitted.a[1];
+        const to=high===fullHeight ? fitted.b[1] : high-boundaryProfile;
+        if(to<=from)continue;
+        overrideKeys.add(key);
+        const override=settings.memberOverrides[key] || {};
+        const estimateProfile=`${profile.endBoardDepth}×45`;
+        const savedProfile=`${profile.thermalDepth}×${settings.edgeWidthMm}`;
+        const selectedProfile=override.profile?.trim() || (settings.profileMode==='estimate' ? estimateProfile : savedProfile);
+        if (selectedProfile!==estimateProfile) profileMismatches.add(`${selectedProfile} ↔ ${estimateProfile}`);
+        const geometricLength=to-from;
+        const length=presentNumber(override.length) ? Number(override.length) : geometricLength;
+        if (!(length>0 && length<=100000)) { issue('MEMBER_OVERRIDE',`${id}: неверная длина`,key); continue; }
+        if ((override.exclude || override.profile || presentNumber(override.length)) && !override.nodeRef?.trim()) issue('MEMBER_NODE',`${id}: для изменения или исключения укажите рабочий узел`,key);
+        const a=[fitted.a[0],from],b=[fitted.b[0],to];
+        const jambFace=Number(selectedProfile.split(/[×xх]/)[1])||boundaryProfile;
+        a[0]+=jamb.side==='left'?-jambFace/2:jambFace/2;b[0]=a[0];
+        members.push({id,key,a,b,axisA:[jamb.x,low],axisB:[jamb.x,high],length,geometricLength,cutLength:length+2*Number(settings.endAllowanceMm||0),
+          material:'Стойка проёма',source:'Стойка проёма',openingRef:`${jamb.opening.name} · ${jamb.side==='left'?'левая':'правая'}`,
+          role:'jamb',profile:selectedProfile,estimateProfile,excluded:override.exclude===true,
+          faceWidth:jambFace,normalDepthMm:Number(selectedProfile.split(/[×xх]/)[0]),
+          nodeRef:override.nodeRef||'',processing:override.processing||'',surface:surface.name,surfaceId:surface.id,
+          panels:parts.filter(part=>part.surfaceId===surface.id && (Math.abs(part.x-jamb.x)<.01 || Math.abs(part.x+part.width-jamb.x)<.01)).map(part=>part.id)});
+      }
     }
   }
   for(const surface of surfaces.filter(s=>!s.frameOnly&&!s.horizontal))for(const key of completeSipOpeningBoards(surface,members,settings,issue))overrideKeys.add(key);
@@ -1141,6 +1191,7 @@ export function calculateProductionCutting(project, calculation, {envelopeOnly=f
     const bottom=Number(opening.sill)+opening.height;
     if(bottom+150>surface.height+.01){issue('ROOF_OPENING_HEADER_CHECK',`${surface.name}: над «${opening.name}» нет 150 мм для пакета; требуется рабочий узел усиления.`,surface.id);continue;}
     const length=opening.width,key=`roof-opening-header:${surface.layoutKey}:${opening.key}`,override=settings.memberOverrides[key]||{};
+    if (!settings.memberOverrides[key] && (settings.windowSupportHeaders?.underPurlins===false || automaticHeaders?.issues?.some(entry=>entry.openingId===opening.id))) continue;
     const selectedProfile=override.profile?.trim()||'145×150',dimensions=selectedProfile.split(/[×xх]/).map(Number);
     const actualLength=presentNumber(override.length)?Number(override.length):length;
     if(!(actualLength>0&&actualLength<=100000&&dimensions.length===2&&dimensions.every(value=>value>0))){issue('MEMBER_OVERRIDE',`${opening.name}: неверная длина или сечение пакета`,key);continue;}
