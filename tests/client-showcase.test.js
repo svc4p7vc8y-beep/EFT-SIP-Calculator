@@ -1,5 +1,6 @@
 import test from 'node:test';
 import { Script } from 'node:vm';
+import { panelMaterialKey } from '../src/react/screens/surface-key.js';
 import { surfaceSizes } from '../src/react/screens/surface-patterns.js';
 import { MATERIAL_LABELS } from '../src/react/calculations/finish-scene.js';
 import assert from 'node:assert/strict';
@@ -11,6 +12,34 @@ import { buildClientEstimate } from '../src/react/calculations/client-estimate.j
 import { clientProposal, clientHtml } from '../src/react/export/showcase/proposal.js';
 
 const source = name => readFileSync(new URL('../src/react/export/showcase/'+name, import.meta.url), 'utf8');
+
+test('Предварительная стена сохраняет материал в презентации и цвет предупреждения в редакторе', () => {
+  const item={preview:true,layer:'walls',surfaceId:'w'};
+  const surfaces=new Map([['w',{family:'osb-pps'}]]);
+  assert.equal(panelMaterialKey(item,surfaces),null);
+  assert.equal(panelMaterialKey(item,surfaces,{presentation:true}),'osb');
+  surfaces.get('w').family='csp-pps';
+  assert.equal(panelMaterialKey(item,surfaces,{presentation:true}),'csp');
+});
+
+test('Возврат к тому же ракурсу презентации даёт тот же кадр и не меняет модель', () => {
+  const script=source('viewer.js').split("const data=JSON.parse")[0];
+  const {makeRenderer,surfaceUV}=new Script(script+'\n;({makeRenderer,surfaceUV})').runInNewContext({});
+  const ctx={createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),putImageData(image){this.image=image}};
+  const canvas={getContext:()=>ctx,getBoundingClientRect:()=>({width:320,height:200})};
+  const model={meshes:[['stone',0,[0,0,0,500,0,0,500,0,500],[0,1,2]]]};
+  const before=structuredClone(model);
+  const draw=makeRenderer(canvas,model);
+  draw(.4,.2,1,0,null,'project',false,false);
+  const still=ctx.image.data.slice();
+  assert.ok(still.includes(255));
+  draw(.8,.3,1,0,null,'project',false,false);
+  assert.notDeepEqual(ctx.image.data,still);
+  draw(.4,.2,1,0,null,'project',false,false);
+  assert.deepEqual(ctx.image.data,still);
+  assert.deepEqual(model,before);
+  assert.deepEqual([...surfaceUV({finish:'osb',nx:0,ny:1,nz:0,panel:{uv:[50,0,42,1,0,0,0,0,1]}},170,0,182)],[120,-140]);
+});
 
 test('HTML для клиента сохраняет геометрию, ручные настройки сметы и исходный проект', () => {
   const project = createDefaultProject();
@@ -65,7 +94,7 @@ test('Окружение и материал фасада встраиваютс
   const day = asData('day.webp');
   const atlas = asData('../../screens/surface-atlas.webp');
   const patterns = source('../../screens/surface-patterns.js');
-  const html = clientHtml({}, template, source('viewer.js'), photo, timber, day, atlas, patterns);
+  const html = clientHtml({}, template, source('gpu.js')+'\n'+source('viewer.js'), photo, timber, day, atlas, patterns);
   assert.ok(html.includes('data-src="'+atlas+'"'));
   assert.doesNotThrow(() => new Script(html.split('<script>')[1].split('</script>')[0]));
   assert.ok(html.includes('data-src="'+day+'"'));

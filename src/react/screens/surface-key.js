@@ -1,4 +1,4 @@
-export function panelMaterialKey(item,surfaces){
+export function panelMaterialKey(item,surfaces,{presentation=false}={}){
  if(item.materialKey)return item.materialKey;
  if(item.layer==='foundation')return item.shape?.[0]?.length ? (item.shape[0].length>6?'steel':'concrete') : null;
  if(item.layer==='existingBuilding')return 'concrete';
@@ -11,6 +11,6 @@ export function panelMaterialKey(item,surfaces){
  if(item.layer==='flatCsp')return 'csp';
  if(item.layer==='waterproofing')return 'waterproof';
  if(item.layer==='sheetCover')return item.roofTexture||'c21';
- if(!item.preview&&!item.blocker&&['walls','partitions','floor','interfloor','ceiling','gables','roof','flatOsb'].includes(item.layer))return surfaces.get(item.surfaceId)?.family==='csp-pps'?'csp':'osb';
+ if((!item.preview||presentation)&&!item.blocker&&['walls','partitions','floor','interfloor','ceiling','gables','roof','flatOsb'].includes(item.layer))return surfaces.get(item.surfaceId)?.family==='csp-pps'?'csp':'osb';
  return null;
 }

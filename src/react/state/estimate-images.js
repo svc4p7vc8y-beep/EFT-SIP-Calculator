@@ -25,7 +25,7 @@ export function estimateImageFullPage(image) {
   return image.fullPage ?? /^3d[ -]?вид/i.test(image.caption || '');
 }
 
-export async function prepareEstimateImage(file) {
+export async function prepareEstimateImage(file, { renderedView = false, budget = MAX_ESTIMATE_IMAGE_DATA } = {}) {
   if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 12 * 1024 * 1024) {
     throw new Error('Выберите JPG, PNG или WEBP размером до 12 МБ.');
   }
@@ -39,15 +39,24 @@ export async function prepareEstimateImage(file) {
   });
   const canvas = document.createElement('canvas');
   try {
-    const scale = Math.min(1, 1600 / Math.max(image.width, image.height));
-    canvas.width = Math.max(1, Math.round(image.width * scale));
-    canvas.height = Math.max(1, Math.round(image.height * scale));
     const context = canvas.getContext('2d');
     if (!context) throw new Error('Не удалось обработать изображение.');
-    context.fillStyle = '#fff';
-    context.fillRect(0, 0, canvas.width, canvas.height);
-    context.drawImage(image, 0, 0, canvas.width, canvas.height);
-    const data = canvas.toDataURL('image/jpeg', .78);
+    // Retry from the original render when the estimate already contains other views.
+    const options = renderedView
+      ? [[2560,.93],[2240,.89],[1920,.85],[1600,.78],[1280,.74]]
+      : [[1600,.78]];
+    let data;
+    for (const [limit, quality] of options) {
+      const factor = Math.min(1, limit / Math.max(image.width, image.height));
+      canvas.width = Math.max(1, Math.round(image.width * factor));
+      canvas.height = Math.max(1, Math.round(image.height * factor));
+      context.imageSmoothingQuality = 'high';
+      context.fillStyle = '#fff';
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      data = canvas.toDataURL('image/jpeg', quality);
+      if (safeImage.test(data) && data.length <= budget) break;
+    }
     if (!safeImage.test(data)) throw new Error('Не удалось сохранить снимок. Закройте лишние вкладки и повторите попытку.');
     return { id: crypto.randomUUID(), data, caption: file.name.replace(/\.[^.]+$/, '').slice(0, 160) };
   } finally {

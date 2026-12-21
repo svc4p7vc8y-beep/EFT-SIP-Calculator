@@ -1,7 +1,7 @@
 // Shared by the WebGL viewer and the self-contained client viewer.
 // One repeat in millimetres. These dimensions only set the scale of the artwork.
 export const surfaceSizes = {
-  osb:[620,620], timber:[1650,520], wood:[2400,1080], deck:[2600,1160],
+  osb:[1560,1560], timber:[1650,520], wood:[2400,1080], deck:[2600,1160],
   laminate:[2400,1520], cedar:[1120,2600], ash:[1120,2600], graphite:[1120,2600],
   walnut:[1120,2600], slats:[640,2400], sage:[1120,2600],
   st15:[900,1000], c21:[800,1000], metalTile:[1460,1400], shingle:[1300,1080],
@@ -15,7 +15,7 @@ export const surfaceSizes = {
 };
 
 export function surfacePattern(key,atlas) {
-  const canvas=document.createElement('canvas'),n=512;
+  const canvas=document.createElement('canvas'),n=key==='osb'?1024:512;
   canvas.width=canvas.height=n;
   const ctx=canvas.getContext('2d');
   let seed=73467;
@@ -71,9 +71,36 @@ export function surfacePattern(key,atlas) {
     slats:[true,16,2,'#95491d',.65]
   };
   if(timber[key])boards(...timber[key]);
-  else if(key==='osb')backing(0,'#e8cf9c',.9);
+  else if(key==='osb'){
+    // Wrap the same strand across boundaries. No mirrored tiles.
+    rect(0,0,n,n,'#d3b285');
+    const shades=['#cda575','#ebd2a4','#d8b484','#e6c699','#c69b6b','#dfbf8e','#f2d8ab','#d6ae79','#b98d5a'];
+    for(let i=0;i<4900;i++){
+      const x=random()*n,y=random()*n,angle=(random()-.5)*(i<2200?Math.PI:1.55);
+      const l=11+random()*38,w=1+random()*Math.min(10,l*.28);
+      const color=shades[Math.floor(random()*shades.length)];
+      const a=random()*.48,b=random()*.38;
+      const dx=x<52?n:x>n-52?-n:0,dy=y<52?n:y>n-52?-n:0;
+      const chip=new Path2D();
+      chip.moveTo(-l,-w*.46);chip.lineTo(-l*(1-a),-w);
+      chip.lineTo(l*.7,-w*(1-b));chip.lineTo(l,-w*.32);
+      chip.lineTo(l*(1-a),w*.22);chip.lineTo(l*(1-b),w*.78);
+      chip.lineTo(-l*.67,w);chip.lineTo(-l*.84,w*.34);chip.closePath();
+      for(const left of dx?[x,x+dx]:[x])for(const top of dy?[y,y+dy]:[y]){
+        ctx.save();ctx.translate(left,top);ctx.rotate(angle);
+        ctx.strokeStyle='#76502b66';ctx.lineWidth=1.6;ctx.stroke(chip);
+        ctx.fillStyle=color;ctx.fill(chip);
+        ctx.clip(chip);
+        rect(-l,-w*.82,l*1.86,.9,'#fff6d790');
+        rect(-l,-w*.3,l*(1+a),.65,'#8a502842');
+        rect(-l*.6,w*b,l*1.55,.72,'#fff9d967');
+        rect(-l*.8,w*.64,l*1.75,.8,'#92612e52');
+        ctx.restore();
+      }
+    }
+  }
   else if(key==='timber'){
-    rect(0,0,n,n,'#e3b37a');sample(1,0,0,n,n,.82);
+    rect(0,0,n,n,'#e3b37a');sample(1,0,0,n,n,.57);
   } else if(['brick','bitumen','shingle','clinker','graphiteBrick','limestone','tile'].includes(key)){
     const [cols,rows,cell,tint,alpha,joint,gap]={
       brick:[5,10,3,'#68392d',.62,'#c7b8a5',4],

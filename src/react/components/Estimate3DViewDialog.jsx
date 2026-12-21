@@ -20,7 +20,8 @@ export default function Estimate3DViewDialog({ project, calculation, onCreate, o
     setBusy(true);
     setError('');
     try {
-      const data = captureRef.current?.capture();
+      await captureRef.current?.ready;
+      const data = captureRef.current?.capture(1920);
       if (!data || data === 'data:,') throw new Error('3D-вид ещё не готов. Подождите загрузки модели.');
       const blob = await (await fetch(data)).blob();
       await onCreate(new File([blob], `${caption.trim() || '3D-вид'}.png`, { type: 'image/png' }), caption.trim());

@@ -71,18 +71,20 @@ export function showcaseModel(project, calculation, adjusted=calculation) {
   const scene=productionScene({...report,visualEstimate},project,{includeFinishes:true});
   const cladding=new Set();
   const surfaces=new Map(report.surfaces.map(s=>[s.id,s]));
-  const roofFinish=scene.panels.some(item=>item.layer==='roofCover'&&!item.id.includes(':roof-end:'));
   let approximate=false;
   const meshes=[];
   const add=(item,geo,isBeam=false)=>{
-    if(item.layer==='roofSurface'&&!roofFinish&&project.settings.roof?.shape!=='flat')return;
+    // As in the plan viewer, construction reference planes have no visible skin.
+    if(item.referenceOnly&&['roofSurface','platformRoof'].includes(item.layer))return;
     if (!geo?.faces.length || !geo.vertices.every(Number.isFinite)) return;
     const top=overhead.has(item.layer) || item.name==='Мауэрлат';
     const skin=skins.has(item.layer) || (!isBeam && !item.timber &&
       ['roof','walls','ceiling','gables','partitions'].includes(item.layer));
     const surface=isBeam && item.layer!=='drains' ? 'wood' : material(item);
     const mesh=[surface,Number(top)+2*Number(skin),geo.vertices,geo.faces];
-    const assigned=isBeam ? (item.layer==='drains'?'steel':'timber') : panelMaterialKey(item,surfaces);
+    // The client sees the actual panel family even when cutting is pending.
+    // Keep the incomplete flag and leave warning colours in the production editor.
+    const assigned=isBeam ? (item.layer==='drains'?'steel':'timber') : panelMaterialKey(item,surfaces,{presentation:true});
     const key=Object.hasOwn(surfaceSizes,assigned)?assigned:null;
     if(item.layer==='facadeFinish'&&key) {
       cladding.add(key);

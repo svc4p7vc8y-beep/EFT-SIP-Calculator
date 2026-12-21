@@ -7,11 +7,16 @@ export { panelMaterialKey } from './surface-key.js';
 export function createMaterialTextures(){
   const cache=new Map();
   const atlas=new Image();
+  let loaded;
+  const ready=new Promise(resolve=>{loaded=resolve});
+  atlas.onerror=()=>loaded(false);
   atlas.onload=()=>{
     for(const [key,texture] of cache){
+      if(key==='osb')continue;
       texture.image=surfacePattern(key,atlas);
       texture.needsUpdate=true;
     }
+    loaded(true);
   };
   atlas.src=new URL('./surface-atlas.webp',import.meta.url).href;
   function get(key){
@@ -25,8 +30,9 @@ export function createMaterialTextures(){
     cache.set(key,texture);
     return texture;
   }
-  return {get,dispose(){
-    atlas.onload=null;
+  return {get,ready,dispose(){
+    atlas.onload=atlas.onerror=null;
+    loaded(false);
     for(const texture of cache.values())texture.dispose();
     cache.clear();
   }};

@@ -99,7 +99,7 @@ export default function EstimateScreen({ directPrint = false, onDirectPrintDone 
       const added = [];
       let total = estimateImages.reduce((sum, image) => sum + image.data.length, 0);
       for (const file of files) {
-        const image = await prepareEstimateImage(file);
+        const image = await prepareEstimateImage(file, { renderedView: fullPage, budget: MAX_ESTIMATE_IMAGE_DATA - total });
         if (caption) image.caption = caption.slice(0, 160);
         if (fullPage) image.fullPage = true;
         total += image.data.length;

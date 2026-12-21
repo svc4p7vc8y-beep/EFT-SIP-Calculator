@@ -1,3 +1,39 @@
+// Project once into physical millimetres. Neither camera direction nor
+// screen dimensions affect grain direction or the positions of seams.
+function canClad(face){
+  return face.material==='wall'||face.zone==='gable'||['mineral','wind'].includes(face.finish)&&face.material!=='roof';
+}
+function surfaceUV(face,x,y,z,out=[],key=face.finish){
+  const {nx,ny,nz,panel,material,grain}=face;
+  const vertical=Math.abs(nz)<.13;
+  let u=x,v=y;
+  if(vertical){
+    u=Math.abs(nx)>.999?y:Math.abs(ny)>.999?x:ny*x-nx*y;
+    v=-z;
+  }else if(Math.abs(nz)<.999){
+    const len=Math.hypot(nx,ny);
+    u=(ny*x-nx*y)/len;v=(nx*nz*x+ny*nz*y)/len-len*z;
+  }
+  if(key==='osb'&&panel?.uv){
+    const t=panel.uv,dx=x-t[0],dy=y-t[1],dz=z-t[2];
+    u=dx*t[3]+dy*t[4]+dz*t[5];v=-(dx*t[6]+dy*t[7]+dz*t[8]);
+  }else if(material==='deck'){u=y;v=x}
+  else if(key==='timber'&&grain){
+    const [a,b,c]=grain;
+    u=x*a+y*b+z*c;
+    v=(ny*c-nz*b)*x+(nz*a-nx*c)*y+(nx*b-ny*a)*z;
+  }
+  out[0]=u;out[1]=v;return out;
+}
+function woodAxis(points){
+  let longest=0,axis=null;
+  for(let j=3;j<points.length/2;j+=3){
+    const x=points[j]-points[j-3],y=points[j+1]-points[j-2],z=points[j+2]-points[j-1];
+    const length=Math.hypot(x,y,z);
+    if(length>longest){longest=length;axis=[x/length,y/length,z/length]}
+  }
+  return axis;
+}
 // Both cameras use the same geometry and depth buffer, including in browsers without WebGL.
 function readTexture(photo,divisor=1) {
   const width=Math.ceil((photo.naturalWidth||photo.width)/divisor),height=Math.ceil((photo.naturalHeight||photo.height)/divisor);
@@ -8,6 +44,17 @@ function readTexture(photo,divisor=1) {
   ctx.drawImage(photo,0,0,width,height);
   return {width,height,pixels:ctx.getImageData(0,0,width,height).data};
 }
+function sampleLevel(m,u,v,weight,color){
+  const tx=u*m.width,ty=v*m.height;
+  const x0=tx|0,y0=ty|0,sx=tx-x0,sy=ty-y0;
+  const i00=4*(x0+y0*m.width),dx=x0===m.width-1?4*(1-m.width):4;
+  const dy=y0===m.height-1?4*m.width*(1-m.height):4*m.width;
+  const i10=i00+dx,i01=i00+dy,i11=i01+dx;
+  const a=(1-sx)*(1-sy),bb=sx*(1-sy),c=(1-sx)*sy,d=sx*sy,p=m.pixels;
+  color[0]+=( p[i00]*a+p[i10]*bb+p[i01]*c+p[i11]*d)*weight;
+  color[1]+=(p[i00+1]*a+p[i10+1]*bb+p[i01+1]*c+p[i11+1]*d)*weight;
+  color[2]+=(p[i00+2]*a+p[i10+2]*bb+p[i01+2]*c+p[i11+2]*d)*weight;
+}
 function makeRenderer(canvas,model) {
   const ctx=canvas.getContext('2d',{alpha:true});
   const min=[Infinity,Infinity,Infinity], max=[-Infinity,-Infinity,-Infinity];
@@ -16,7 +63,7 @@ function makeRenderer(canvas,model) {
       const n=i%3;
       min[n]=Math.min(min[n],points[i]);max[n]=Math.max(max[n],points[i]);
     }
-    return {material,flags,points,indices,finish,zone,projected:new Float32Array(points.length)};
+    return {material,flags,points:Float32Array.from(points),indices,finish,zone,projected:new Float32Array(points.length)};
   });
   const center=min.map((v,i)=>(v+max[i])/2);
   const W=max[0]-min[0],D=max[1]-min[1],H=max[2]-min[2];
@@ -95,13 +142,14 @@ function makeRenderer(canvas,model) {
       }
       panel={ux,uy,lo,hi,low,high,uv:Array.isArray(mesh.zone)?mesh.zone:null};
     }
+    const grain=mesh.finish==='timber'?woodAxis(p):null;
     mesh.offset=faces.length;
     for(let j=0;j<idx.length;j+=3) {
       const a=idx[j]*3,b=idx[j+1]*3,c=idx[j+2]*3;
       const u=p[b]-p[a],v=p[b+1]-p[a+1],w=p[b+2]-p[a+2];
       const e=p[c]-p[a],f=p[c+1]-p[a+1],g=p[c+2]-p[a+2];
       const x=v*g-w*f,y=w*e-u*g,z=u*f-v*e,mag=Math.hypot(x,y,z)||1;
-      faces.push({panel,zone:mesh.zone,top:mesh.flags&1,finish:mesh.finish,nx:x/mag,ny:y/mag,nz:z/mag,material,rgb:palette[material]});
+      faces.push({grain,panel,zone:mesh.zone,top:mesh.flags&1,finish:mesh.finish,nx:x/mag,ny:y/mag,nz:z/mag,material,rgb:palette[material]});
     }
   }
 
@@ -144,12 +192,12 @@ function makeRenderer(canvas,model) {
     }
   }
   let shadowMode=-1,depth,ids,img;
-  function lightAt(x,y,z,soft) {
+  let gpu;
+  function lightAt(x,y,z) {
     const u=Math.round(shadowSize/2+lightScale*(sun[0]*x+sun[1]*y));
     const v=Math.round(shadowSize/2+lightScale*(sun[3]*x+sun[4]*y+sun[5]*z));
     if(u<3||v<3||u>=shadowSize-3||v>=shadowSize-3)return 1;
     const i=u+v*shadowSize,t=sun[6]*x+sun[7]*y+sun[8]*z+34;
-    if(!soft) return shadows[i]>t?0:1;
     let lit=0;
     for(let k=-1;k<=1;k++) {
       const row=i+k*shadowSize;
@@ -158,17 +206,24 @@ function makeRenderer(canvas,model) {
     return lit/9;
   }
   const fract=x=>x-Math.floor(x);
-  return function draw(yaw,pitch,zoom,mode,moving,landscape,finish,day,overhead) {
+  return function draw(yaw,pitch,zoom,mode,landscape,finish,day,overhead) {
     const choice=mode===0&&finish!=='project'?currentChoice():null;
     const used=Object.create(null);
     const box=canvas.getBoundingClientRect();
     if(!box.width||!box.height)return;
-    const ratio=Math.min(moving?1:2,Math.sqrt((moving?225000:2650000)/(box.width*box.height)));
-    const width=Math.round(box.width*ratio),height=Math.round(box.height*ratio);
-    if(!img||width!==canvas.width||height!==canvas.height) {
+    if(gpu===undefined){
+      gpu=null;
+      if(typeof createShowcaseGpu==='function'){
+        try{gpu=createShowcaseGpu({meshes,faces,center,diameter,W,D,wallMin,span,entrance,visible,shadowSize})}
+        catch(error){console.warn('3D: software renderer',error)}
+      }
+    }
+    const ratio=Math.min(2.5,4096/Math.max(box.width,box.height),
+      Math.sqrt((gpu?3600000:1800000)/(box.width*box.height)));
+    const width=Math.max(1,Math.round(box.width*ratio)),height=Math.max(1,Math.round(box.height*ratio));
+    if(width!==canvas.width||height!==canvas.height){
       canvas.width=width;canvas.height=height;
-      depth=new Float32Array(width*height);ids=new Uint32Array(width*height);
-      img=ctx.createImageData(width,height);
+      img=null;
     }
     const shadowKey=mode*2+Number(day);
     if(shadowKey!==shadowMode){
@@ -203,8 +258,6 @@ function makeRenderer(canvas,model) {
         cy=height*.5-20*ratio-scale*(top+bottom)/2;
       }
     }
-    raster(b,scale,width,height,depth,ids,mode,cy,invCamera,cx);
-    const pixels=img.data;
     const floorZ=-H/2-14;
     const [xx,xy,,yx,yy,yz,zx,zy,zz]=b;
     const tw=landscape?.width||0,th=landscape?.height||0,tex=landscape?.pixels;
@@ -216,6 +269,22 @@ function makeRenderer(canvas,model) {
     const maxShift=(tw-width*backScale)/2;
     const shift=.92*maxShift*Math.sin(yaw-.97);
     const groundScale=.34*th/Math.max(1,height-edge);
+    if(gpu){
+      try{
+        return gpu({ctx,width,height,scale,cx,cy,invCamera,b,sun,shadowKey,shadows,landscape,
+          back:[edge,backScale,shift,groundScale],floorZ,day,mode,choice});
+      }catch(error){
+        gpu=null;
+        console.warn('3D: software renderer',error);
+        return draw(yaw,pitch,zoom,mode,landscape,finish,day,overhead);
+      }
+    }
+    if(!img){
+      depth=new Float32Array(width*height);ids=new Uint32Array(width*height);
+      img=ctx.createImageData(width,height);
+    }
+    raster(b,scale,width,height,depth,ids,mode,cy,invCamera,cx);
+    const pixels=img.data,uv=[0,0],sample=[0,0,0];
     const grassMix=Math.max(0,Math.min(.8,(pitch-.14)*2.8));
     const texX=new Int32Array(width);
     for(let x=0;x<width;x++)texX[x]=Math.floor(tw*.5+shift+(x-width*.5)*backScale);
@@ -232,7 +301,7 @@ function makeRenderer(canvas,model) {
           const k=1-invCamera*dist;
           const X=(xx*px+yx*py)*k+zx*dist,Y=(xy*px+yy*py)*k+zy*dist;
           const dx=Math.max(0,Math.abs(X)-W*.42),dy=Math.max(0,Math.abs(Y)-D*.42);
-          const groundShadow=dx>diameter*.6||dy>diameter*.6 ? 0 : 1-lightAt(X,Y,floorZ,!moving);
+          const groundShadow=dx>diameter*.6||dy>diameter*.6 ? 0 : 1-lightAt(X,Y,floorZ);
           const shade=groundShadow*.13+.21/(1+(dx*dx+dy*dy)/(.0023*diameter*diameter));
           if(landscape) {
             const t=(row+texX[x])*4;
@@ -260,11 +329,10 @@ function makeRenderer(canvas,model) {
         const face=faces[ids[i]],{material:mat,nx,ny,nz,rgb}=face;
         const side=nx*(zx-X*invCamera)+ny*(zy-Y*invCamera)+nz*(zz-Z*invCamera)>0?1:-1;
         const direct=Math.max(0,(nx*sun[6]+ny*sun[7]+nz*sun[8])*side);
-        const light=direct?lightAt(X,Y,Z,!moving):0;
+        const light=direct?lightAt(X,Y,Z):0;
         const acrossX=Math.abs(nx)<Math.abs(ny);
-        const along=acrossX?X:Y;
         const worldX=X+center[0],worldY=Y+center[1],worldZ=Z+center[2];
-        const cladding=mat==='wall'||face.zone==='gable'||face.finish==='mineral'||face.finish==='wind'&&mat!=='roof';
+        const cladding=canClad(face);
         const key=choice&&cladding ? facadeChoice(choice,face,worldX,worldY,worldZ,acrossX) : face.finish;
         {
           // The reflection samples the same trees as the background, using the
@@ -274,66 +342,32 @@ function makeRenderer(canvas,model) {
           const occlusion=Math.min(1,Math.max(0,(Z-floorZ)/1150));
           let r,g,b;
           const directSun=direct*light;
-          let level=((day ? .67 : .56)+.16*up+.72*directSun)*(.68+.32*occlusion);
-          // Fixed light-space coordinates keep the dappled light on the siding
-          // and roof stationary when the camera turns.
-          if(landscape&&directSun>.01) {
-            const shadowU=fract(.5+(sun[0]*X+sun[1]*Y)/22600);
-            const shadowV=fract(.39+(sun[3]*X+sun[4]*Y+sun[5]*Z)/23700);
-            const leaf=4*(1+(shadowU*(tw-2)|0)+(1+(shadowV*(th-2)|0))*tw);
-            const shade=(tex[leaf]+tex[leaf+4]+tex[leaf-4]+tex[leaf+tw*4]+tex[leaf-tw*4])/950;
-            if(shade<1)level*=1-.28*directSun*(1-shade);
-          }
+          let level=((day ? .67 : .56)+.13*up+.55*directSun)*(.69+.31*occlusion);
           if(landscape&&mat==='glass') {
-            const rx=zx-X*invCamera,ry=zy-Y*invCamera;
-            const U=Math.atan2(Math.abs(nx)>.5 ? -rx : rx,Math.abs(ny)>.5 ? -ry : ry);
-            const tx=fract(U*.42+.47);
-            const ty=Math.min(.66,Math.max(.012,.258-Z*invCamera*3.26+(zz-.11)*.26));
+            const rx=zx-X*invCamera,ry=zy-Y*invCamera,rz=zz-Z*invCamera;
+            const len=Math.hypot(rx,ry,rz),dot=nx*rx+ny*ry+nz*rz;
+            const tx=fract(Math.atan2(rx-2*dot*nx,ry-2*dot*ny)*.42+.47);
+            const ty=Math.min(.66,Math.max(.012,.27-.65*(2*dot*nz-rz)/len));
             const t=4*((ty*th|0)*tw+(tx*tw|0));
-            const fresnel=.56+.23*Math.max(0,1-incidence);
-            const slat=fract(along/1820), curtain=slat<.18||slat>.88;
-            const glow=curtain?1.02+.23*Math.sin(along*.078):.38;
-            const glowLight=glow*(day ? .09 : .93+.15*Math.sin(Z*.001));
-            r=tex[t]*fresnel+111*glowLight+8;
-            g=tex[t+1]*fresnel*(day ? .97 : .83)+60*glowLight+9;
-            b=tex[t+2]*fresnel*(day?1.11:.85)+23*glowLight+(day?22:10);
+            const fresnel=.33+.35*(1-incidence/len)**2;
+            r=tex[t]*fresnel+(day?43:46)*(1-fresnel)+13*ty+(day?0:18);
+            g=tex[t+1]*fresnel+(day?71:48)*(1-fresnel)+18*ty+(day?0:10);
+            b=tex[t+2]*fresnel+(day?87:52)*(1-fresnel)+23*ty+(day?0:5);
             level=.94+.18*light;
           } else {
             const texel=key&&(used[key]??=materialMap(key));
             if(texel){
-              // A metre has the same scale on all adjacent panels. On a roof,
-              // measure down the slope instead of using the horizontal run.
-              let u=worldX,v=worldY;
-              if(vertical){
-                u=(Math.abs(nx)>.999||Math.abs(ny)>.999)?(acrossX?worldX:worldY):side*(ny*worldX-nx*worldY);
-                v=-worldZ;
-              } else if(Math.abs(nz)<.999){
-                const len=Math.hypot(nx,ny);
-                u=(ny*worldX-nx*worldY)/len;
-                v=(nx*nz*worldX+ny*nz*worldY)/len-len*worldZ;
-              }
-              if(key==='osb'&&face.panel?.uv) {
-                // Match the board-local wood-chip pattern, including inclined roofs.
-                const t=face.panel.uv,dx=worldX-t[0],dy=worldY-t[1],dz=worldZ-t[2];
-                u=dx*t[3]+dy*t[4]+dz*t[5];
-                v=-(dx*t[6]+dy*t[7]+dz*t[8]);
-              }
-              if(mat==='deck'){u=worldY;v=worldX}
-              if(key==='timber'&&vertical&&Math.abs(nz)<.05&&mat==='wood'){u=-worldZ;v=along}
+              surfaceUV(face,worldX,worldY,worldZ,uv,key);
+              const u=uv[0],v=uv[1];
               // Prefilter high-frequency ridges more strongly at grazing angles.
-              const density=texel.density/(scale*Math.sqrt(Math.max(.07,incidence)));
-              const bias=texel.metal||mat==='deck' ? .9 : key==='osb' ? -.55 : 0;
-              const lod=Math.min(texel.maps.length-1,Math.max(0,Math.round(Math.log2(density)+bias)));
-              const m=texel.maps[lod];
-              const tx=fract(u/texel.width)*m.width,ty=fract(v/texel.height)*m.height;
-              const x0=tx|0,y0=ty|0,sx=tx-x0,sy=ty-y0;
-              const i00=4*(x0+y0*m.width),dx=x0===m.width-1?4*(1-m.width):4;
-              const dy=y0===m.height-1?4*m.width*(1-m.height):4*m.width;
-              const i10=i00+dx,i01=i00+dy,i11=i01+dx;
-              const a=(1-sx)*(1-sy),bb=sx*(1-sy),c=(1-sx)*sy,d=sx*sy,p=m.pixels;
-              r=p[i00]*a+p[i10]*bb+p[i01]*c+p[i11]*d;
-              g=p[i00+1]*a+p[i10+1]*bb+p[i01+1]*c+p[i11+1]*d;
-              b=p[i00+2]*a+p[i10+2]*bb+p[i01+2]*c+p[i11+2]*d;
+              const density=texel.density*k/(scale*Math.sqrt(Math.max(.07,incidence)));
+              const bias=texel.metal||mat==='deck' ? 1.25 : key==='osb' ? -.25 : 0;
+              const lod=Math.min(texel.maps.length-1,Math.max(0,Math.log2(density)+bias));
+              const base=Math.floor(lod),mix=lod-base,tx=fract(u/texel.width),ty=fract(v/texel.height);
+              sample[0]=sample[1]=sample[2]=0;
+              sampleLevel(texel.maps[base],tx,ty,1-mix,sample);
+              if(mix>0)sampleLevel(texel.maps[base+1],tx,ty,mix,sample);
+              r=sample[0];g=sample[1];b=sample[2];
               if(texel.metal){
                 const sheen=1-Math.min(1,incidence);
                 const sky=up>0?(day?35:26)*sheen:7*sheen;
@@ -353,7 +387,7 @@ function makeRenderer(canvas,model) {
               if(mat==='glass')level=.61+.48*fract(worldZ/3100);
             }
           }
-          if(!moving) {
+          {
             const d=depth[i]+95;
             const a=Math.max(1,Math.round(scale*38)),c=a*width;
             const near=(depth[i-a]>d)+(depth[i+a]>d)+(depth[i-c]>d)+(depth[i+c]>d);
@@ -442,12 +476,13 @@ const stage=$('.stage');
 // Render small previews and the house from the same source textures.
 const atlas=$('#atlas'),woodMap=$('#cedar');
 const textures=new Map();
-function materialMap(key){
+function materialMap(key,gpuOnly=false){
   if(!Object.hasOwn(surfaceSizes,key))return null;
-  if(textures.has(key))return textures.get(key);
+  if(textures.has(key)&&(gpuOnly||textures.get(key).maps.length>1))return textures.get(key);
   const photo=key==='cedar'&&woodMap.naturalWidth?woodMap:surfacePattern(key,atlas);
   const [width,height]=photo===woodMap?[3260,3630]:surfaceSizes[key];
-  const maps=[1,2,4,8,16,32,64].map(divisor=>readTexture(photo,divisor));
+  const maps=[readTexture(photo)];
+  if(!gpuOnly)for(let i=1;i<=7;i++)maps.push(readTexture(photo,2**i));
   const metal=['st15','c21','metalTile','steel','zinc','copper','roller','sectional'].includes(key);
   const entry={width,height,maps,metal,density:maps[0].width/width};
   if(textures.size>=22)textures.delete(textures.keys().next().value);
@@ -538,14 +573,14 @@ function showCollection(index){
 }
 all('#collections button').forEach((el,i)=>el.onclick=()=>{
   showCollection(i);
-  if(i===3)customChoice();else pick(0);
+  if(i===3)customChoice();
 });
 $('#asBuilt').onclick=()=>{
   activeIndex=-1;
   choose('#collections button',-1);
   changeChoice('project');
 };
-atlas.onload=()=>{textures.clear();drawSamples();queue()};
+atlas.onload=()=>{for(const key of textures.keys())if(key!=='osb')textures.delete(key);drawSamples();queue()};
 woodMap.onload=()=>{textures.delete('cedar');drawSamples();queue()};
 if(atlas.dataset.src)atlas.src=atlas.dataset.src;
 if(woodMap.dataset.src)woodMap.src=woodMap.dataset.src;
@@ -589,16 +624,16 @@ photo.onload=()=>{
 photo.onerror=()=>{outdoor=false;pitch=defaultPitch();queue()};
 if(photo.dataset.src)photo.src=photo.dataset.src;
 else {outdoor=false;pitch=.32}
-function render(moving=false) {
+function render() {
   if(plan||outdoor&&!landscape&&!photo.complete)return;
   const onSite=mode===0&&outdoor&&landscape;
-  draw(yaw,pitch,zoom,mode,moving,onSite?(day?daylight:landscape):null,finish,!!onSite&&day,overhead);
+  draw(yaw,pitch,zoom,mode,onSite?(day?daylight:landscape):null,finish,!!onSite&&day,overhead);
 }
 function tick(time) {
   frame=0;
   if(spinning)yaw+=Math.min(70,time-last)*.00026;
   last=time;
-  render(spinning||touches.size>0);
+  render();
   if(spinning)queue();
 }
 function queue(){if(!frame)frame=requestAnimationFrame(tick)}

@@ -52,7 +52,8 @@ export default function PlanFullscreen3D({project,calculation,view='3d',onViewCh
     if(screenshotBusy)return;
     setScreenshotBusy(true);setScreenshotNotice('Создаю квадратный снимок…');
     try{
-      const blob=await square3DSnapshot(captureRef.current?.capture(1600));
+      await captureRef.current?.ready;
+      const blob=await square3DSnapshot(captureRef.current?.capture(2048),2048);
       const file=new File([blob],snapshotFilename(displayedProject.meta),{type:'image/png'});
       if(!team.user||team.user.role==='viewer'){
         const url=URL.createObjectURL(file),link=document.createElement('a');link.href=url;link.download=file.name;link.click();setTimeout(()=>URL.revokeObjectURL(url),60000);
