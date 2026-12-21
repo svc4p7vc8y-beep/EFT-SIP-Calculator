@@ -48,6 +48,7 @@ function svgNode(tag, attrs, text) {
 }
 const {catalogPlan}=createDrawing(svgNode);
 function projectPlan(project) {
+  if (project.usePlanImage) return `<img src="/site-assets/${encodeURIComponent(project.planImage)}" alt="План ${escapeHtml(project.name)}">`;
   const template=library.find(t=>t.project?.id===project.id);
   return catalogPlan(initialise(startPlan(template)),false).toString();
 }

@@ -80,7 +80,7 @@ function ProjectCard({ project, onOpen, index = 0 }) {
       onClick={() => onOpen({...project, initialView:view})}
     >
       <div style={{ viewTransitionName: `photo-${project.id}` }} className={view === 2 ? "house-image plan-preview" : view === 1 ? "house-image interior-preview" : "house-image"}>
-        {view === 2 ? project.album ? <Suspense fallback={null}><AlbumSheet plan={project} floor={0} show={{names:true, furniture:true, terrace:true}} /></Suspense> : project.scheme ? <img src={asset(project.scheme)} alt={"Зонирование · "+project.name}/> : <Suspense fallback={null}><CatalogPlan house={project} compact /></Suspense> :
+        {view === 2 ? project.album ? <Suspense fallback={null}><AlbumSheet plan={project} floor={0} show={{names:true, furniture:true, terrace:true}} /></Suspense> : project.usePlanImage ? <img src={asset(project.planImage)} alt={"План · "+project.name}/> : project.scheme ? <img src={asset(project.scheme)} alt={"Зонирование · "+project.name}/> : <Suspense fallback={null}><CatalogPlan house={project} compact /></Suspense> :
           <img loading="lazy" src={asset(view === 1 ? interior(project) : project.image)} alt={`${views[view]} · ${project.name}`} />}
         <span className="view-label">
           {project.scheme?"Пример зонирования":"Фасад и планировка"}

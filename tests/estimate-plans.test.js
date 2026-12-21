@@ -11,10 +11,10 @@ import { createProjectFromClientBrief } from '../src/react/storage/client-brief.
 
 const plans = estimatePlans();
 const request = { name: 'Тест', phone: '+7 (900) 123-45-67', comment: 'Размеры для расчёта' };
-test('all 121 gallery cards have plans, two images and unique identifiers', () => {
-  assert.equal(plans.length, 121);
+test('all 122 gallery cards have plans, two images and unique identifiers', () => {
+  assert.equal(plans.length, 122);
   for (const key of ['number', 'id', 'front', 'inside'])
-    assert.equal(new Set(plans.map((p) => p[key])).size, 121, key);
+    assert.equal(new Set(plans.map((p) => p[key])).size, 122, key);
   for (const p of plans)
     for (const name of [p.front, p.inside, p.project?.scheme].filter(Boolean))
       assert.ok(existsSync('public/site-assets/' + name), name);

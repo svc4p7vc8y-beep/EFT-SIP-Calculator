@@ -36,6 +36,7 @@ const breeze = across(
   ),
 );
 const sitePlans = {
+  'lesnaya-mini': [5, 6, 'living', 'bottom', down(row(2.5, [3, 'bed'], 'bath'), 'living')],
   lotos: [
     12.15,
     8.75,
@@ -321,10 +322,12 @@ function custom([title, w, d, entryType, entrySide, spec], source, project) {
 export const library = [
   ...catalog.map((_, i) => ({ ...base(i), source: 'Базовые' })),
   ...houses
-    .filter((h) => h.planImage)
+    .filter((h) => h.planImage && h.id !== 'lesnaya-mini')
     .map((h) => custom([h.name, ...sitePlans[h.id]], h.type === 'bath' ? 'Бани' : 'Дома ЭФТ', h)),
   ...ideas.map((spec) => custom(spec, 'Новые')),
 ].map((p, i) => ({ ...p, number: approved[p.project?.id]?.number ?? i + 1 + (i >= 47 ? 1 : 0), height: 2.5 }));
+const lesnayaMini = houses.find((h) => h.id === 'lesnaya-mini');
+library.push({ ...custom([lesnayaMini.name, ...sitePlans[lesnayaMini.id]], 'Дома ЭФТ', lesnayaMini), number: 200, height: 2.5 });
 
 export function startPlan(template) {
   const p = structuredClone(template);

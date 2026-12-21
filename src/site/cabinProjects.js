@@ -1,5 +1,16 @@
 export const cabinProjects = [
   {
+    id: 'lesnaya-mini', name: 'Лесная мини',
+    image: 'lesnaya-mini-exterior.png', interior: 'lesnaya-mini-interior.png', planImage: 'lesnaya-mini-plan.svg', usePlanImage: true,
+    mood: 'Компактный дом с отдельной спальней', type: 'compact', tag: '1 спальня',
+    meta: ['1 этаж', 'Ориентир 30 м²', 'Без террасы и крыльца'],
+    areaLabel: 'Ориентир 5 × 6 м, 30 м²',
+    description: 'Кухня-гостиная с зоной отдыха, отдельная спальня и санузел с душем. Обычные окна и входная дверь. Вход с улицы, без террасы и крыльца.',
+    rooms: ['Кухня-гостиная', 'Спальня', 'Санузел с душем'],
+    highlights: ['Отдельная спальня', 'Кухня-гостиная с зоной отдыха', 'Санузел с душем', 'Обычные окна'],
+    planNote: 'Эскиз по согласованной схеме. Для предварительного расчёта приняты 5 × 6 м. Габариты и расположение проёмов уточняются при проектировании.',
+  },
+  {
     id: 'cabin-studio', name: 'Лесная студия', image: 'cabin-studio-glass-sage.png', planImage: 'cabin-studio-plan.jpg',
     mood: 'Небольшой дом для больших выходных.', type: 'compact', tag: 'Дом-студия',
     meta: ['30 м² по контуру', 'Терраса 7,5 м²', '5 × 6 м'],
