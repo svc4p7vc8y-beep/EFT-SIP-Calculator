@@ -7569,6 +7569,29 @@ polygon.house-outer-outline.selected { stroke-width: 2; }
 @media(max-width:1000px){.estimate-workspace{display:flex;flex-direction:column}.estimate-settings-column{position:static;max-height:none;width:100%;padding:0;order:0}.estimate-preview-column{width:100%;order:1}.estimate-settings-resizer{display:none}.estimate-preview-column .print-sheet{padding:12px}}@media print{.estimate-workspace,.estimate-preview-column{display:block!important}.estimate-settings-column{display:none!important}.estimate-preview-column .print-sheet{padding:0}}
 .estimate-screen .estimate-preview-column .estimate-client-pages{display:block!important}
 
+/* Keep marks inside each illustration, including the scrollable phone plan.
+   The PDF renderer adds its own clipped tile after embedding the original. */
+.estimate-screen:not(.estimate-pdf-export) .print-sheet .estimate-visual {
+  position:relative;
+  isolation:isolate;
+}
+.estimate-screen:not(.estimate-pdf-export) .print-sheet .estimate-visual::after {
+  content:"";
+  position:absolute;
+  inset:0;
+  pointer-events:none;
+  z-index:1;
+  background:var(--estimate-mark) calc(50% + 6.2mm) calc(50% + 19.5mm) / 62mm 78mm repeat;
+  -webkit-print-color-adjust:exact;
+  print-color-adjust:exact;
+}
+@media screen and (max-width:700px) {
+  .print-diagrams .floor-sheet .estimate-visual {min-width:650px}
+}
+@media print {
+  .estimate-images .is-full-page .estimate-visual {width:fit-content;max-width:100%;margin-inline:auto}
+}
+
 /* Do not change table measurements, hit targets or page breaks. */
 .estimate-screen .print-sheet > :is(.project-summary,.proposal-overview,.commercial-scope,.estimate-client-pages),
 .sip-order-quote > .sip-order-table-wrap {position:relative;isolation:isolate}

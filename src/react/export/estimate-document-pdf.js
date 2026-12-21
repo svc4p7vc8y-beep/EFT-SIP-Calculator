@@ -270,6 +270,7 @@ export async function writeEstimateDocument(pdf,source,render,fonts){
       if(article.classList.contains('print-diagram-sheet')&&y>top)page();
       heading(name,h+2);
       pdf.addImage(canvas.toDataURL('image/png'),'PNG',left+(width-w)/2,y,w,h,undefined,'FAST');
+      markEstimatePage(pdf, [[y,y+h]], {left:left+(width-w)/2, width:w});
       y+=h+3;
       dedicated=article.classList.contains('print-diagram-sheet');
     }finally{canvas.width=canvas.height=0;}
@@ -284,6 +285,7 @@ export async function writeEstimateDocument(pdf,source,render,fonts){
     space(h+caption.h);
     if(full)y+=(available-h)/2;
     pdf.addImage(img.src,left+(width-w)/2,y,w,h);
+    markEstimatePage(pdf, [[y,y+h]], {left:left+(width-w)/2, width:w});
     y+=h;paint(caption);y+=3;
     dedicated=full;
   }

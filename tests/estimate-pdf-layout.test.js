@@ -77,3 +77,33 @@ test('Even a multi-page unspaced item breaks between complete lines',async()=>{
   assert.equal(printed[0].page,1);
   assert.ok(printed.at(-1).page>2);
 });
+
+test('plan, inset image and dedicated 3D page get one clipped overlay each above the original',async()=>{
+  const pdf=new jsPDF({unit:'mm',format:'a4'});
+  const calls=[];
+  const rect=pdf.rect.bind(pdf);
+  pdf.rect=(x,y,w,h,style)=>{
+    if(style===null)calls.push(['clip',x,y,w,h]);
+    return rect(x,y,w,h,style);
+  };
+  pdf.addImage=(...args)=>{
+    if(args[6]==='eft-estimate-mark')calls.push(['mark']);
+    else calls.push([args[0],...args.slice(args[1]==='PNG'?2:1,args[1]==='PNG'?6:5)]);
+    return pdf;
+  };
+  const block=(selector,children)=>({matches:s=>s===selector,querySelectorAll:()=>children});
+  const article={parentNode:{cloneNode:()=>({append(){}})},cloneNode:()=>({querySelector:()=>null}),classList:{contains:()=>true}};
+  const figure=(src,full)=>({classList:{contains:()=>full},querySelector:s=>s==='img'?{src,naturalWidth:400,naturalHeight:800}:null});
+  const source={querySelector:()=>null,children:[
+    block('.print-diagrams',[article]),
+    block('.estimate-images',[figure('photo',false),figure('3D',true)])
+  ]};
+  await writeEstimateDocument(pdf,source,async()=>({width:800,height:500,toDataURL:()=>'plan'}),fonts);
+  assert.equal(calls.filter(([kind])=>kind==='clip').length,3);
+  for(const name of ['plan','photo','3D']){
+    const i=calls.findIndex(([kind])=>kind===name);
+    assert.ok(i>=0);
+    assert.deepEqual(calls[i+1],['clip',...calls[i].slice(1)]);
+    assert.equal(calls[i+2][0],'mark');
+  }
+});
