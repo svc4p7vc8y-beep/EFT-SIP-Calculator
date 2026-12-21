@@ -27,7 +27,6 @@ import {
   LibraryBig,
   Mail,
   Moon,
-  PaintRoller,
   PanelTop,
   Plus,
   Ruler,
@@ -37,7 +36,6 @@ import {
   Sun,
   Tags,
   Trees,
-  Truck,
   Wrench,
   X,
 } from "lucide-react";
@@ -62,7 +60,7 @@ import { reserveLocalProjectNumber } from "../storage/project-number.js";
 import { createPlanLibraryEntry, readPlanLibrary, writePlanLibrary } from "../storage/plan-library.js";
 import { formatMoney } from "../utils/format.js";
 import ProjectSummarySidebar from "../components/ProjectSummarySidebar.jsx";
-import { PlanIcon, SipPanelIcon, PanelOrderIcon, FurnitureIcon, ScrewPileIcon, ScrewIcon, SawIcon, RoofIcon, TerraceIcon, WindowIcon, PlugIcon, FacadeIcon } from '../components/navigation-icons.jsx';
+import { PlanIcon, PanelOrderIcon, FurnitureIcon, SawIcon } from '../components/navigation-icons.jsx';
 import ProjectSchemePreview from "../components/ProjectSchemePreview.jsx";
 import ScreenErrorBoundary from "../components/ScreenErrorBoundary.jsx";
 import NewProjectDialog from "../components/NewProjectDialog.jsx";
@@ -102,6 +100,10 @@ const MailScreen = lazy(() => import("../screens/MailScreen.jsx"));
 const FilesScreen = lazy(() => import("../screens/FilesScreen.jsx"));
 const LocalBackupScreen = lazy(() => import('../screens/LocalBackupScreen.jsx'));
 
+const planSections = new Map(Object.entries({
+  piles:'foundation',sip:'sip',nodes:'nodes',roof:'roof',terrace:'extensions',openings:'openings',
+  engineering:'engineering',internal:'internal',external:'external',finishing:'external',delivery:'delivery',
+}));
 const NAV_ITEMS = [
   { id: "team", label: "Общие проекты", icon: Cloud, group: "team" },
   { id: "plan-library", label: "Библиотека планов", icon: LibraryBig, group: "team" },
@@ -109,23 +111,8 @@ const NAV_ITEMS = [
   { id: "files", label: "Файлы", icon: FolderOpen, group: "team" },
   { id: "plan", label: "План дома", icon: PlanIcon, group: "project" },
   { id: "placement", label: "Мебель и инженерия", icon: FurnitureIcon, group: "project" },
-  { id: "piles", label: "Сваи / фундамент", icon: ScrewPileIcon, group: "calculate" },
-  { id: "sip", label: "СИП", icon: SipPanelIcon, group: "calculate" },
   { id: "sip-panel-order", label: "Панели на заказ", icon: PanelOrderIcon, group: "calculate" },
-  { id: "nodes", label: "Метизы по узлам", icon: ScrewIcon, group: "calculate" },
   { id: "cutting", label: "Раскрой", icon: SawIcon, group: "calculate" },
-  { id: "roof", label: "Кровля", icon: RoofIcon, group: "calculate" },
-  { id: "terrace", label: "Терраса", icon: TerraceIcon, group: "calculate" },
-  { id: "openings", label: "Окна / двери", icon: WindowIcon, group: "calculate" },
-  { id: "engineering", label: "Инженерия", icon: PlugIcon, group: "calculate" },
-  { id: "external", label: "Внешняя отделка", icon: FacadeIcon, group: "calculate" },
-  {
-    id: "internal",
-    label: "Внутренняя отделка",
-    icon: PaintRoller,
-    group: "calculate",
-  },
-  { id: "delivery", label: "Доставка", icon: Truck, group: "calculate" },
   { id: "price", label: "Прайс-лист", icon: Tags, group: "data" },
   { id: "local-backup", label: "Резервные копии", icon: Save, group: "data" },
   { id: "technical-assignment", label: "Техническое задание", icon: ClipboardList, group: "data" },
@@ -221,6 +208,9 @@ export function App() {
   useEffect(()=>{const key=e=>{if(e.key==='Escape')setMenuOpen(false);};window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key);},[]);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => localStorage.getItem('eft-sidebar-collapsed') !== 'false');
   useEffect(() => { localStorage.setItem('eft-sidebar-collapsed', String(sidebarCollapsed)); }, [sidebarCollapsed]);
+  const navigate = id => planSections.has(id)
+    ? runPlanCommand('editSettings',{section:planSections.get(id)})
+    : setActive(id);
   const [planCommand, setPlanCommand] = useState(null);
   const runPlanCommand = (kind, details = {}) => { setActive('plan'); setMenuOpen(false); setPlanCommand({kind,...details,id:Date.now()}); };
   const [backupOpen, setBackupOpen] = useState(false);
@@ -532,7 +522,7 @@ export function App() {
       openTab(opened, result.id, result.name, result.revision,null,{forceNew:true});
       rememberOpenedProject(opened);
       if (destination === 'project') runPlanCommand('editSettings', {section:'project'});
-      else setActive(destination);
+      else navigate(destination);
       setNotice(`Открыт общий проект «${result.name}»`);
     } catch (error) {
       reportError(`Не удалось открыть общий проект: ${error.message}`);
@@ -883,7 +873,7 @@ export function App() {
                 onPlanCommandHandled={() => setPlanCommand(null)}
                 onOpenLibraryPlan={entryId => runPlanCommand('openLibraryEntry', { entryId })}
                 calculation={calculation}
-                onNavigate={setActive}
+                onNavigate={navigate}
                 teamProps={{
                   project,
                   onOpenProject: openTeamProject,
@@ -903,7 +893,7 @@ export function App() {
           onOpenSettings={section=>runPlanCommand('editSettings',{section})}
           project={project}
           calculation={calculation}
-          onNavigate={setActive}
+          onNavigate={navigate}
         />}
       </div>
       {mobileNavigation&&mobileNavLabel?<div key={mobileNavLabel.id} role="status" className="mobile-nav-label">{mobileNavLabel.text}</div>:null}

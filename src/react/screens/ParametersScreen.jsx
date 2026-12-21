@@ -24,7 +24,7 @@ import {roofControlVisibility} from '../calculations/roof-control-visibility.js'
 import {ROOF_FORM_OPTIONS,roofFormPatch,roofFormValue} from '../calculations/roof-form.js';
 import { SIP_JOINERY_TYPES } from "../calculations/sip-joinery.js";
 import { SCREW_PILE_KITS } from "../data/foundation-kits.js";
-import { ExteriorEditor } from '../components/ExteriorEditor.jsx';
+import {EngineeringOptions, FinishOptions, ParameterTools} from '../components/ParameterServices.jsx';
 import DeliveryVolume from '../components/DeliveryVolume.jsx';
 import FoundationSlabEditor from '../components/FoundationSlabEditor.jsx';
 import StructuralEnginePanel from '../components/StructuralEnginePanel.jsx';
@@ -114,6 +114,10 @@ const sectionAppearance = {
   extensions: { icon: sectionIcons.terrace, color: 'violet' },
   openings: { icon: sectionIcons.openings, color: 'sky' },
   engineering: { icon: sectionIcons.engineering, color: 'blue' },
+  nodes: {icon: Wrench, color:'slate'},
+  external: {icon: HousePlus, color:'terracotta'},
+  internal: {icon: PaintRoller, color:'violet'},
+  print: {icon: Printer, color:'indigo'},
   delivery: { icon: sectionIcons.delivery, color: 'olive' },
   production: { icon: SawIcon, color: 'teal' },
 };
@@ -339,7 +343,7 @@ export default function PlanParameters({ onOpenFoundation, openStudio, studioFlo
     "engineeringSewerage",
     "engineeringVentilation",
     "engineeringHeating",
-  ].some((key) => project.services[key]);
+  ].filter((key) => project.services[key]).length;
   const serviceEnabled = key => ['windows', 'doors'].includes(key)
     ? project.services.openings !== false && project.services[key] !== false
     : project.services[key];
@@ -441,22 +445,17 @@ export default function PlanParameters({ onOpenFoundation, openStudio, studioFlo
         floorOpenings.some(({opening})=>serviceEnabled(opening.type==='window'?'windows':'doors')),
       note: !serviceEnabled('windows') && !serviceEnabled('doors') ? 'Вне сметы' : `${floorOpenings.length} шт. · ${formatNumber(metrics.totalOpeningsArea)} м²`,
     },
-    {
-      id: "engineering",
-      title: "Инженерия и отделка",
-      ready:
-        engineeringFields.length === 0 ||
-        engineeringFields.some(([key]) => inputs.engineering[key] > 0),
-      note:
-        activeEngineering ||
-        project.services.internalFinish ||
-        project.services.externalFinish
-          ? "Включено в расчёт"
-          : "отключено",
-    },
+    {id:'nodes',title:'Метизы по узлам',ready:true,note:'Запас '+project.settings.nodeFasteners.reservePercent+'% · упаковки'},
+    {id:'engineering',title:'Инженерия',ready:true,
+     note:activeEngineering?'Систем в смете · '+activeEngineering+' из 5':'Вне сметы'},
+    {id:'internal',title:'Внутренняя отделка',ready:true,note:!services.internalFinish?'Вне сметы':
+      project.settings.internal.mode==='rooms'?'По комнатам · '+(calculation.internal?.rooms?.length||0):'По объёмам'},
+    {id:'external',title:'Наружная отделка',ready:true,note:!services.externalFinish?'Вне сметы':
+      project.settings.external.layoutMode==='walls'?'По стенам и участкам':'Общая площадь'},
+    {id:'print',title:'Печать',ready:true,note:'Схемы и состав сметы'},
     {
       id: "delivery",
-      title: "Доставка и печать",
+      title: "Доставка",
       ready: !project.services.delivery || project.settings.delivery.trips > 0,
       note: project.services.delivery
         ? `${formatNumber(project.settings.delivery.distance)} км · ${project.settings.delivery.trips} рейс.`
@@ -470,6 +469,7 @@ export default function PlanParameters({ onOpenFoundation, openStudio, studioFlo
       <div className="parameters-master-layout">
         <ParameterBrowser key={navigationKey} appearance={sectionAppearance} items={checklist} active={activeSection}
           project={project} calculation={calculation} estimatePreview={estimatePreview}
+          tools={<ParameterTools key={activeSection} active={activeSection} calculation={calculation} title={checklist.find(item=>item.id===activeSection)?.title}/>}
           onChange={onSectionChange} onPreset={() => setPresetOpen(true)}>
           <Section
             id="project"
@@ -951,12 +951,7 @@ export default function PlanParameters({ onOpenFoundation, openStudio, studioFlo
                   ],
                 },
               ])}
-              <div className="parameter-subgroup"><strong>Метизы по узлам</strong>{fields([
-                { path: 'settings.nodeFasteners.reservePercent', label: 'Запас крепежа', suffix: '%', min: 0, max: 100, step: 1, integer: true },
-              ])}
-                {Object.entries(project.settings.nodeFasteners.packSizes || {}).length ? <details><summary>Упаковки по типоразмерам</summary>{Object.entries(project.settings.nodeFasteners.packSizes).map(([size, quantity]) => <NumberField key={size} label={`${size} · штук в упаковке`} value={quantity} min={0} step={1} onChange={value => commit(next => { if (value > 0) next.settings.nodeFasteners.packSizes[size] = Math.round(value); else delete next.settings.nodeFasteners.packSizes[size]; return next; })} />)}</details> : null}
-                <p className="inspector-note">Новые типоразмеры и узлы назначаются в разделе «Метизы по узлам» после технической проверки.</p>
-              </div>
+              <button type="button" className="button secondary" onClick={()=>onSectionChange('nodes')}>Метизы по узлам</button>
             </ParameterGroup>
             <div className="parameter-readouts">
               {services.sipSecondFloor && floorCount > 1 ? (
@@ -1483,23 +1478,25 @@ export default function PlanParameters({ onOpenFoundation, openStudio, studioFlo
               </div>
             )}
           </Section>
-          <Section
-            id="engineering"
-            number="10"
-            title="Инженерия и отделка"
-          >
-            {services.engineeringHeating && <p className="inspector-note">Отопление включено в расчёт.</p>}
-            {(!activeEngineering || !services.internalFinish || !services.externalFinish || engineeringFields.length < 8) &&
-              scopeLink('Выберите инженерные сети и отделку в составе расчёта.')}
-            {engineeringFields.length > 0 && (<ParameterGroup title="Электрика и инженерные сети" icon={Cable} expanded>
-              {services.engineeringElectric && (<SelectField label="Новые электрические трассы через комнату"
+          <Section id="nodes" title="Метизы по узлам">
+              <div className="parameter-subgroup"><strong>Метизы по узлам</strong>{fields([
+                { path: 'settings.nodeFasteners.reservePercent', label: 'Запас крепежа', suffix: '%', min: 0, max: 100, step: 1, integer: true },
+              ])}
+                {Object.entries(project.settings.nodeFasteners.packSizes || {}).length ? <details><summary>Упаковки по типоразмерам</summary>{Object.entries(project.settings.nodeFasteners.packSizes).map(([size, quantity]) => <NumberField key={size} label={`${size} · штук в упаковке`} value={quantity} min={0} step={1} onChange={value => commit(next => { if (value > 0) next.settings.nodeFasteners.packSizes[size] = Math.round(value); else delete next.settings.nodeFasteners.packSizes[size]; return next; })} />)}</details> : null}
+                <p className="inspector-note">Новые типоразмеры и узлы назначаются в разделе «Метизы по узлам» после технической проверки.</p>
+              </div>
+          </Section>
+          <Section id="engineering" title="Инженерия">
+            <EngineeringOptions {...{project,calculation,commit}} route={
+              services.engineeringElectric && (<SelectField label="Новые электрические трассы через комнату"
                 value={project.placement?.defaultRouteSurface || 'ceiling'}
                 options={[{ value: 'ceiling', label: 'По потолку' }, { value: 'floor', label: 'По полу' }]}
                 onChange={value => commit(next => {
                   next.placement = { ...(next.placement || {}), defaultRouteSurface: value };
                   return next;
                 })}
-                hint="Для отдельных линий и участков плоскость можно изменить на плане. Существующие трассы сохраняют свой путь." />)}
+                hint="Для отдельных линий и участков плоскость можно изменить на плане. Существующие трассы сохраняют свой путь." />)
+            } volumes={engineeringFields.length>0&&<ParameterGroup title="Объёмы из плана" icon={Cable}>
               <LinkedGroup
                 title="Инженерия из плана"
                 group="engineering"
@@ -1510,8 +1507,11 @@ export default function PlanParameters({ onOpenFoundation, openStudio, studioFlo
                 fields={fields}
                 definitions={engineeringFields}
               />
-            </ParameterGroup>)}
-            {services.internalFinish && (<ParameterGroup title="Внутренняя отделка" icon={PaintRoller}>
+            </ParameterGroup>}/>
+          </Section>
+          <Section id="internal" title="Внутренняя отделка">
+            <FinishOptions kind="internal" {...{project,calculation,commit,write}} volumes={
+              <ParameterGroup title="Объёмы из плана" icon={PaintRoller}>
               <LinkedGroup
                 title="Внутренняя отделка из плана"
                 group="internal"
@@ -1528,9 +1528,11 @@ export default function PlanParameters({ onOpenFoundation, openStudio, studioFlo
                   ["doors", "Двери", "шт"],
                 ]}
               />
-            </ParameterGroup>)}
-            {services.externalFinish && (<ParameterGroup title="Наружная отделка" icon={HousePlus}>
-              {project.settings.external.assemblyVersion !== 0 ? <ExteriorEditor project={project} calculation={calculation} commit={commit} undo={undo} redo={redo} canUndo={canUndo} canRedo={canRedo}/> : <>
+              </ParameterGroup>}/>
+          </Section>
+          <Section id="external" title="Наружная отделка">
+            <FinishOptions kind="external" {...{project,calculation,commit,write,undo,redo,canUndo,canRedo}} volumes={
+             project.settings.external.assemblyVersion===0&&<ParameterGroup title="Объёмы из плана" icon={HousePlus}>
               <p className="exterior-note">Чтобы назначить материалы стенам и участкам, включите полный расчёт. Площадь фасада заменит введённые вручную объёмы. Действие можно отменить.</p>
               <button type="button" onClick={()=>commit(next=>{next.settings.external.assemblyVersion=1;next.settings.external.layoutMode='walls';return next;})}>Перейти к отделке по стенам и участкам</button>
               <LinkedGroup
@@ -1564,25 +1566,13 @@ export default function PlanParameters({ onOpenFoundation, openStudio, studioFlo
                   },
                 ])}
               </div>
-              <button className="button secondary" onClick={()=>write('settings.external.assemblyVersion',1)}>Перейти на полный расчёт фасада (изменит смету)</button>
-              </>}
-            </ParameterGroup>)}
+             </ParameterGroup>}/>
           </Section>
-          <Section
-            id="delivery"
-            number="11"
-            title="Доставка и печать"
-            description="Логистика и состав схем коммерческого предложения."
-          >
-            {!services.delivery ? scopeLink('Доставка отключена. Печать доступна независимо от доставки.') : <>
-            <AutoLink
-              label="Объём груза из плана"
-              checked={links.deliveryVolumeFromPlan !== false}
-              onChange={(value) =>
-                write("settings.links.deliveryVolumeFromPlan", value)
-              }
-              hint={`Сейчас ${formatNumber(inputs.delivery.cargoVolume)} м³`}
-            />
+          <Section id="delivery" title="Доставка">
+           <div className="service-pane">
+            <Toggle label="Включить доставку в смету" checked={services.delivery} onChange={value=>write('services.delivery',value)}/>
+            {services.delivery ? <>
+            <ParameterGroup title="Маршрут и груз" icon={Truck} expanded>
             {fields([
               {
                 path: "settings.delivery.distance",
@@ -1597,6 +1587,16 @@ export default function PlanParameters({ onOpenFoundation, openStudio, studioFlo
                 step: 1,
                 integer: true,
               },
+            ])}
+            <AutoLink
+              label="Объём груза из плана"
+              checked={links.deliveryVolumeFromPlan !== false}
+              onChange={(value) =>
+                write("settings.links.deliveryVolumeFromPlan", value)
+              }
+              hint={`Сейчас ${formatNumber(inputs.delivery.cargoVolume)} м³`}
+            />
+            {fields([
               {
                 path: "settings.delivery.cargoVolume",
                 label: "Объём груза",
@@ -1605,29 +1605,27 @@ export default function PlanParameters({ onOpenFoundation, openStudio, studioFlo
                 disabled: links.deliveryVolumeFromPlan !== false,
                 disableLink: "deliveryVolumeFromPlan",
               },
-              {
-                path: "settings.delivery.baseTrip",
-                label: "База рейса",
-                suffix: "₽",
-                step: 100,
-              },
-              {
-                path: "settings.delivery.perKm",
-                label: "Цена километра",
-                suffix: "₽",
-                step: 1,
-              },
-              {
-                path: "settings.delivery.unloadingPerM3",
-                label: "Разгрузка",
-                suffix: "₽/м³",
-                step: 10,
-              },
             ])}
-            <details className="parameter-subgroup"><summary>Объёмы материалов по категориям</summary>
+            </ParameterGroup>
+            <ParameterGroup title="Тарифы и разгрузка" icon={Settings2} expanded>
+              {project.sharedPriceCatalog&&<p className="inspector-note">Тарифы из общего прайса. Изменить их можно в прайс-листе.</p>}
+              {fields([
+                ['baseTrip','База рейса','₽','MAT-088',100],
+                ['perKm','Километр','₽/км','MAT-089',1],
+                ['unloadingPerM3','Разгрузка','₽/м³','MAT-093',10],
+              ].map(([key,label,suffix,id,step])=>({
+                path:'settings.delivery.'+key,label,suffix,step,disabled:!!project.sharedPriceCatalog,
+                value:project.sharedPriceCatalog?Number(project.priceMat.find(row=>row.id===id)?.price)||0:project.settings.delivery[key]
+              })))}
+            </ParameterGroup>
+            <ParameterGroup title="Объёмы по категориям" icon={Layers3}>
               <DeliveryVolume project={project} calculation={calculation} onChange={volumeGroups => write('settings.delivery.volumeGroups', volumeGroups)} />
-            </details>
-            </>}
+            </ParameterGroup>
+            </>:<p className="inspector-note">Маршрут и тарифы сохранены. Доставка в смету не включена.</p>}
+            <button type="button" className="button secondary" onClick={()=>onSectionChange('print')}><Printer size={16}/>Печать сметы и схем</button>
+           </div>
+          </Section>
+          <Section id="print" title="Печать">
             <ParameterGroup title="Печатные схемы" icon={Printer}>
                 <div className="toggle-grid">
                   {[

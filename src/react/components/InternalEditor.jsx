@@ -44,7 +44,7 @@ function DoorFinishingPanel({project,calculation,commit,detailed,onNavigate}) {
   </section>;
 }
 
-export function InternalEditor({project,calculation,commit,onNavigate}) {
+export function InternalEditor({project,calculation,commit,onNavigate,focus}) {
   const detailed=project.settings.internal?.assemblyVersion===1&&project.settings.internal?.mode!=='legacy';
   const rooms=calculation.internal?.rooms||[];
   const [selectedKey,setSelectedKey]=useState('');
@@ -55,14 +55,14 @@ export function InternalEditor({project,calculation,commit,onNavigate}) {
   const updateGlobal=(key,value)=>commit(next=>{next.settings.internal={...DEFAULT_INTERNAL,...next.settings.internal,[key]:value};return next;});
   const updateRoom=(changes)=>{if(!room)return;commit(next=>{const settings={...DEFAULT_INTERNAL,...next.settings.internal};const key=internalRoomKey(room.floor,room.id);settings.roomFinishes={...(settings.roomFinishes||{}),[key]:{...inferInternalPreset(room.name),...(settings.roomFinishes?.[key]||{}),...changes}};next.settings.internal=settings;return next;});};
   const resetRoom=()=>{if(!room)return;commit(next=>{const key=internalRoomKey(room.floor,room.id);const finishes={...(next.settings.internal.roomFinishes||{})};delete finishes[key];next.settings.internal.roomFinishes=finishes;return next;});};
-  if(!detailed)return <><DoorFinishingPanel project={project} calculation={calculation} commit={commit} detailed={false} onNavigate={onNavigate}/><div className="internal-upgrade"><Layers3/><div><strong>Отделка по общим объёмам</strong><p>Перейдите на расчёт по помещениям — будут учтены основания пола, каркасы, гидроизоляция, плинтусы и потолочные узлы.</p></div><button className="button primary" onClick={()=>commit(next=>{next.settings.internal={...DEFAULT_INTERNAL,...next.settings.internal,assemblyVersion:1,mode:'rooms',roomFinishes:{}};return next;})}>Перейти на подробный расчёт</button></div></>;
+  if(!detailed)return <><DoorFinishingPanel project={project} calculation={calculation} commit={commit} detailed={false} onNavigate={onNavigate}/><div className="internal-upgrade"><Layers3/><div><strong>Отделка по общим объёмам</strong><p>Перейдите на расчёт по помещениям — будут учтены основания пола, каркасы, гидроизоляция, плинтусы и потолочные узлы.</p></div><button className="button primary" onClick={()=>commit(next=>{next.settings.internal={...DEFAULT_INTERNAL,...next.settings.internal,assemblyVersion:1,mode:'rooms',roomFinishes:next.settings.internal.roomFinishes||{}};return next;})}>Перейти на подробный расчёт</button></div></>;
   return <div className="internal-editor">
-    <section className="internal-overview">
+    {(!focus||focus==='rooms')&&<section className="internal-overview">
       <Stat label="Полы" value={`${formatNumber(calculation.internal?.totals.floorArea||0)} м²`}/><Stat label="Стены" value={`${formatNumber(calculation.internal?.totals.wallArea||0)} м²`}/><Stat label="Потолки" value={`${formatNumber(calculation.internal?.totals.ceilingArea||0)} м²`}/><Stat label="Помещения" value={`${rooms.length} шт`}/>
-    </section>
-    <DoorFinishingPanel project={project} calculation={calculation} commit={commit} detailed onNavigate={onNavigate}/>
-    <details className="internal-global"><summary>Общие нормы и округление</summary><div className="form-grid four"><NumberField label="Запас материалов" value={(project.settings.internal.reserve||1.1)*100-100} suffix="%" step={1} onChange={value=>updateGlobal('reserve',1+value/100)}/><NumberField label="Шаг обрешётки" value={project.settings.internal.battenStep} suffix="м" step={.05} min={.2} onChange={value=>updateGlobal('battenStep',value)}/><NumberField label="Расход краски на слой" value={project.settings.internal.paintConsumption} suffix="л/м²" step={.01} onChange={value=>updateGlobal('paintConsumption',value)}/><NumberField label="Плиточный клей" value={project.settings.internal.tileGlueConsumption} suffix="кг/м²" step={.1} onChange={value=>updateGlobal('tileGlueConsumption',value)}/><NumberField label="Минимум натяжного потолка" value={project.settings.internal.stretchMinimumArea} suffix="м²/комната" step={1} onChange={value=>updateGlobal('stretchMinimumArea',value)}/></div><div className="internal-toggle-grid"><Toggle label="Подготовка основания пола" checked={project.settings.internal.includePreparation!==false} onChange={value=>updateGlobal('includePreparation',value)}/></div><p>Листовые материалы округляются вверх. Брусок округляется до закупки шестиметровыми хлыстами. Нормы остаются редактируемыми для конкретного проекта.</p></details>
-    <div className="internal-workspace">
+    </section>}
+    {(!focus||focus==='doors')&&<DoorFinishingPanel project={project} calculation={calculation} commit={commit} detailed onNavigate={onNavigate}/>}
+    {(!focus||focus==='rules')&&<details className="internal-global"><summary>Общие нормы и округление</summary><div className="form-grid four"><NumberField label="Запас материалов" value={(project.settings.internal.reserve||1.1)*100-100} suffix="%" step={1} onChange={value=>updateGlobal('reserve',1+value/100)}/><NumberField label="Шаг обрешётки" value={project.settings.internal.battenStep} suffix="м" step={.05} min={.2} onChange={value=>updateGlobal('battenStep',value)}/><NumberField label="Расход краски на слой" value={project.settings.internal.paintConsumption} suffix="л/м²" step={.01} onChange={value=>updateGlobal('paintConsumption',value)}/><NumberField label="Плиточный клей" value={project.settings.internal.tileGlueConsumption} suffix="кг/м²" step={.1} onChange={value=>updateGlobal('tileGlueConsumption',value)}/><NumberField label="Минимум натяжного потолка" value={project.settings.internal.stretchMinimumArea} suffix="м²/комната" step={1} onChange={value=>updateGlobal('stretchMinimumArea',value)}/></div><div className="internal-toggle-grid"><Toggle label="Подготовка основания пола" checked={project.settings.internal.includePreparation!==false} onChange={value=>updateGlobal('includePreparation',value)}/></div><p>Листовые материалы округляются вверх. Брусок округляется до закупки шестиметровыми хлыстами. Нормы остаются редактируемыми для конкретного проекта.</p></details>}
+    {(!focus||focus==='rooms')&&<div className="internal-workspace">
       <nav className="internal-room-list" aria-label="Помещения внутренней отделки">{rooms.map(item=>{const key=internalRoomKey(item.floor,item.id);const itemSettings=item.settings;return <button key={key} className={key===selectedKey?'active':''} onClick={()=>setSelectedKey(key)}><span><Building2/> {item.floor} этаж</span><strong>{item.name}</strong><small>{formatNumber(item.area)} м² · {itemSettings.floorFinish==='tile'?'плитка':itemSettings.floorFinish==='laminate'?'ламинат':'без пола'}</small></button>;})}</nav>
       {room&&values?<section className="internal-room-card">
         <header><div><span>{room.floor} этаж</span><h3>{room.name}</h3><p>Пол {formatNumber(room.area)} м² · стены {formatNumber(room.wallArea)} м² · потолок {formatNumber(room.ceilingArea)} м²</p></div><button className="button secondary" onClick={resetRoom}>Вернуть шаблон помещения</button></header>
@@ -85,7 +85,7 @@ export function InternalEditor({project,calculation,commit,onNavigate}) {
         </section>:null}
         <SaunaEditor room={room} values={values} updateRoom={updateRoom} project={project}/>
       </section>:<div className="empty-state">На плане нет площади для внутренней отделки</div>}
-    </div>
+    </div>}
     <p className="internal-source-note">Ориентировочные цены помечены в прайс-листе. ГВЛВ и мокрые зоны рассчитаны по составу систем КНАУФ, но окончательный несущий узел пола и допустимость одного слоя 12,5 мм подтверждаются проектом.</p>
   </div>;
 }

@@ -343,7 +343,7 @@ function Editor({project,report,wall,dirty,go,apply,target,applied,setApplied,sa
     </div>
     {all.some(o=>o.type==='window'&&!o.facadeId)&&<div className="ws-pills">{all.filter(o=>o.type==='window'&&!o.facadeId).map((o,i)=><button key={o.id} aria-pressed={box?.id===o.id} onClick={()=>{if(idle||box?.id!==o.id)go({wallId:wall.id,id:o.id});}}>{glazingKind(project.windowProducts.find(p=>p.openingId===o.id))==='window'?'ОК-':'Дверь '}{i+1} · {Math.round(o.width)}×{Math.round(o.height)}</button>)}</div>}
     {idle?<p>Выберите тип остекления или окно на развёртке.</p>:<>
-    {product&&next&&<LibraryPicker key={active.id} project={next} current={product} studio onChoose={item=>{editProduct(active,item);selectLeaf(0);notify('Эскиз выбран. Проверьте и примените изменения.');}}/>}
+    {product&&next&&<LibraryPicker key={active.id} project={next} current={product} studio onPrice={patch=>editProduct(active,patch)} onChoose={item=>{editProduct(active,item);selectLeaf(0);notify('Эскиз выбран. Проверьте и примените изменения.');}}/>}
     <div className="ws-pills">
      {box&&product&&<button onClick={()=>{copyPane({box,product});notify('Скопировано · выберите стену и нажмите «Вставить копию»');}}><Copy size={15}/>Копировать</button>}
      <button className="ws-delete" onClick={discard}>{!saved?'Убрать эскиз':box?'Удалить окно':'Удалить фасад'}</button>

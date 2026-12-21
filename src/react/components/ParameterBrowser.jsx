@@ -5,8 +5,9 @@ import '../styles/parameter-browser.css';
 
 const groups = [
   ['Геометрия', ['house', 'partitions', 'openings', 'extensions']],
-  ['Конструкции', ['foundation', 'sip', 'roof', 'engineering']],
-  ['Смета и выпуск', ['scope', 'delivery', 'production', 'project']],
+  ['Конструкции', ['foundation', 'sip', 'roof', 'nodes']],
+  ['Инженерия, отделка и доставка', ['engineering', 'internal', 'external', 'delivery']],
+  ['Смета и выпуск', ['scope', 'production', 'print', 'project']],
 ];
 
 export function ParameterGroup({ title, icon: Icon, children, expanded = false }) {
@@ -16,7 +17,7 @@ export function ParameterGroup({ title, icon: Icon, children, expanded = false }
   </details>;
 }
 
-export default function ParameterBrowser({ items, project, calculation, estimatePreview, appearance, active, onChange, onPreset, children }) {
+export default function ParameterBrowser({ items, project, calculation, estimatePreview, appearance, active, onChange, onPreset, tools, children }) {
   const root = useRef(null);
   const current = Children.toArray(children).find(child => child.props.id === active);
   useLayoutEffect(() => {
@@ -43,7 +44,7 @@ export default function ParameterBrowser({ items, project, calculation, estimate
         <button type="button" className="parameter-page-title parameter-back" aria-label="Все разделы" onClick={() => onChange('')}>
           <Icon /><strong>{current.props.title}</strong><span><ArrowLeft/> Все разделы</span>
         </button>
-        <div className="parameter-section-body">{current.props.children}</div>
+        <div className="parameter-section-body">{tools}{current.props.children}</div>
       </section>
     </> : (
       <nav aria-label="Разделы параметров">

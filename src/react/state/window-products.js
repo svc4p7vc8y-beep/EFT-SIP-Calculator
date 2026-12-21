@@ -172,12 +172,20 @@ export function windowReferenceMatch(product) {
   })?.item||null;
 }
 // Source selection is an estimate of similar construction, never a manufacturing tariff.
-export function supplierAreaEstimate(product){
+export function openingLeafCount(product){
+ return product.sections.filter(s=>s.openingMode&&s.openingMode!=='fixed').length;
+}
+
+export function supplierAreaEstimate(product,samples=referenceProducts){
  if(validateWindow(product).length)return null;
  const area=windowGeometry(product).areaM2,door=(product.sections||[]).some(s=>s.openingMode.startsWith('door_'));
  const normalize=m=>m.replace('door_','turn_').replace('_left','_side').replace('_right','_side');
  const modes=p=>(p.sections||[]).map(s=>normalize(s.openingMode));
- const candidates=referenceProducts.filter(c=>c.base.shape===product.shape&&((c.item.kind==='door')===door));
+ const count=openingLeafCount(product);
+ const available=samples.filter(c=>c.base.shape===product.shape&&((c.item.kind==='door')===door));
+ const matching=available.filter(c=>openingLeafCount(c.base)===count);
+ // A missing hardware configuration is a flagged estimate, never a guessed surcharge.
+ const candidates=matching.length?matching:available;
  const score=c=>{
   const pm=modes(product),cm=modes(c.base);
   return (JSON.stringify(pm)===JSON.stringify(cm)?0:8)+Math.abs(pm.length-cm.length)*2+
@@ -188,7 +196,9 @@ export function supplierAreaEstimate(product){
  const preferred=sourceItem(product),chosen=candidates.find(c=>c.item===preferred&&score(c)<=score(candidates[0])+.001)||candidates[0];
  if(!chosen)return null;
  const {item,base}=chosen,quote=windowQuote(item),different=windowConstructionKey(base)!==windowConstructionKey(product);
- return {mode:'facade_reference_area',sample:item,different,unitRub:round(item.priceRubExact*area/item.areaM2Exact),estimated:true,label:'Ориентировочно · по площади образца',source:`Расчёт № ${quote.quoteId}${quote.issueDate?` от ${quote.issueDate}`:' · дата неизвестна'}, образец № ${item.number} (${base.profile.brand} ${base.profile.system}): ${item.priceRubExact} ₽ / ${item.areaM2Exact} м² × ${area.toFixed(4)} м².${different?' Близкий образец: конструктив и комплектация отличаются; подтвердить стоимость у изготовителя.':''}${quote.quoteId!=='273803'?' Отдельные комплектующие со стр. 8 не включены.':''}`};
+ const sampleCount=openingLeafCount(base);
+ const warning=count===sampleCount?'':`Открывающихся створок в проекте — ${count}, в образце — ${sampleCount}. Без поправки на число створок. Уточните цену у поставщика.`;
+ return {mode:'facade_reference_area',sample:item,different,warning,unitRub:round(item.priceRubExact*area/item.areaM2Exact),estimated:true,label:warning?'Ориентир · другое число створок':'Ориентировочно · по площади образца',source:`${warning?warning+' ':''}Расчёт № ${quote.quoteId}${quote.issueDate?` от ${quote.issueDate}`:' · дата неизвестна'}, образец № ${item.number} (${base.profile.brand} ${base.profile.system}): ${item.priceRubExact} ₽ / ${item.areaM2Exact} м² × ${area.toFixed(4)} м².${different?' Близкий образец: конструктив и комплектация отличаются; подтвердить стоимость у изготовителя.':''}${quote.quoteId!=='273803'?' Отдельные комплектующие со стр. 8 не включены.':''}`};
 }
 function projectWindowBudget(product,priceMat){
  if(!priceMat?.length||['manual','parametric'].includes(product.price?.mode)||validateWindow(product).length)return null;

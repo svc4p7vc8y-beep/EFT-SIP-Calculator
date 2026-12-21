@@ -256,7 +256,7 @@ export function buildEstimateParameters(project, calculation, options = project.
       } else if (key === 'delivery') add(key, 'Доставка', key, [['Маршрут', data.summary]]);
       else if (key === 'external' || key === 'internal') {
         const supplied = lines.some(l => l.kind !== 'labor');
-        add(key, section.title, 'engineering', supplied ? [
+        add(key, section.title, key, supplied ? [
           ['Отделка', !data.blocks?.length && data.summary], ...finishRows(data),
           ['Отделка фронтонов', key==='external' && calculation.exterior?.gableArea>0 && join('В составе фасада',area(calculation.exterior.gableArea))],
           ...(key==='external'?facadeTrims(lines,calculation.exterior?.trim):[]),

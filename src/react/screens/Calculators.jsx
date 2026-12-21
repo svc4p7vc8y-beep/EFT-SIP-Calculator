@@ -92,7 +92,7 @@ const ROOF_COVERINGS = [
   { value: "soft", label: "Мягкая кровля + OSB" },
 ];
 
-function SectionResult({ calculation, sectionKey }) {
+export function SectionResult({ calculation, sectionKey }) {
   const { project, commit } = useProject();
   const section = calculation.sections.find((item) => item.key === sectionKey);
   const lines = section?.lines || [];

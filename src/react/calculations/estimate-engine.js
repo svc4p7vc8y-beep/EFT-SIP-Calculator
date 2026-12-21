@@ -3303,7 +3303,7 @@ function openingSection(project, index) {
     const area = windowGeometry(product).areaM2;
     lines.push({
       id:`openings:window-product-${product.id}`, section:'openings',
-      catalogId:price.catalogId||'MAT-240', name:`${glazingName(product)} · ${Math.round(Number(product.widthMm||product.baseWidthMm))}×${Math.round(Number(product.heightMm||Math.max(product.leftHeightMm||0,product.rightHeightMm||0)))} мм · ${area.toFixed(3)} м²`,
+      catalogId:price.catalogId||'MAT-240', name:`${glazingName(product)}${price.warning?' (ориентир, другое число створок)':''} · ${Math.round(Number(product.widthMm||product.baseWidthMm))}×${Math.round(Number(product.heightMm||Math.max(product.leftHeightMm||0,product.rightHeightMm||0)))} мм · ${area.toFixed(3)} м²`,
       unit:'шт',qty:quantity,price:price.unitRub??0,kind:'material',
       source:price.source||price.label,estimateGroup:'Оконные изделия по конфигуратору',...(price.estimated?{priceEstimated:true}:{}),
       ...(price.unitRub==null?{pricePending:true}:{}),

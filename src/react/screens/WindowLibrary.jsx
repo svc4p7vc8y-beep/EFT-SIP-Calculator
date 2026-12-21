@@ -46,7 +46,26 @@ function PriceSource({price,area}){
  </div>;
 }
 
-export function LibraryPicker({project,current,onChoose,studio=false}){
+function PriceWarning({warning,onPrice,current}){
+ const [amount,setAmount]=useState(''),[source,setSource]=useState('');
+ const value=Number(amount.replace(',','.'));
+ const valid=value>0&&Number.isFinite(value)&&source.trim();
+ return <div className="wl-notice" role="status">
+   <strong>Цена ориентировочная</strong>
+   <div>{warning}</div>
+   {onPrice&&<details><summary>Указать свою цену</summary>
+     <label>За изделие, ₽<input inputMode="decimal" value={amount} onChange={e=>setAmount(e.target.value)}/></label>
+     <label>Источник цены<input value={source} placeholder="Поставщик или расчёт" onChange={e=>setSource(e.target.value)}/></label>
+     <button type="button" disabled={!valid} onClick={()=>{
+       const at=new Date().toISOString();
+       onPrice({geometryPriceReview:false,price:{...current.price,mode:'manual',amountRub:value,source:source.trim(),confirmedAt:at,
+         history:[...(current.price?.history||[]),{at,from:current.price?.mode,to:'manual',amountRub:value}]}});
+     }}>Применить цену изделия</button>
+   </details>}
+ </div>;
+}
+
+export function LibraryPicker({project,current,onChoose,onPrice,studio=false}){
  const [group,open]=useState(null);
  const opening=current?.openingId?[project.plan,...(project.upperFloors||[])].flatMap(f=>f.openings||[]).find(o=>o.id===current.openingId):null;
  const floor=opening&&Number(opening.sillHeight||0)<=.05;
@@ -56,6 +75,7 @@ export function LibraryPicker({project,current,onChoose,studio=false}){
   {current&&<><div className="wl-current">
     <Sketch p={current}/><div><strong>{glazingTitle(current)}</strong>
     <span>{leafCaption(current)}</span><b>{sizeOf(current)} · {rub(cost.price.unitRub)}</b></div></div>
+    {cost.price.warning&&<PriceWarning key={current.id+cost.price.warning} warning={cost.price.warning} current={current} onPrice={onPrice}/>}
     <details className="wl-price"><summary>{cost.price.sample?'Образец № '+windowQuote(cost.price.sample).quoteId+' · '+cost.price.sample.number:cost.price.label} · расчёт цены</summary>
      <PriceSource {...cost}/>
     </details>
@@ -113,6 +133,7 @@ function LibraryDialog({project,current,opening,studio,initial,close,choose}){
       <Sketch p={c.issue?c.base:c.p}/><b>{c.title}</b>
       {c.item&&<span>{c.ref} · {c.p.profile?.brand}{opening?' · образец '+sizeOf(c.base):''}</span>}
       <span>{c.issue?'Проверьте проём':sizeOf(c.p)}</span><strong>{c.issue?'Подробнее':rub(c.price.unitRub)}</strong>
+      {!c.issue&&c.price.warning&&<small className="wl-caution">Ориентир · другое число створок</small>}
     </button>)}</div>
     {!visible.length&&<div><p>Совпадений нет. Измените запрос или выберите раздел.</p><button type="button" onClick={reset}>Сбросить поиск</button></div>}
    </div>
@@ -132,9 +153,10 @@ function LibraryDialog({project,current,opening,studio,initial,close,choose}){
        {selected.p.quantity>1&&selected.price.unitRub!=null&&<div><span>Все изделия</span><b>{rub(selected.price.unitRub*selected.p.quantity)}</b></div>}
        <div><span>Монтаж {selected.manual?'по проекту':'справочно'}</span><b>{rub(selected.labor)}</b></div>
        <div className="wl-total"><span>С монтажом</span><strong>{rub(selected.total)}</strong></div>
+       {selected.price.warning&&<p className="wl-notice">{selected.price.warning} Свою цену можно задать после выбора.</p>}
        {manual&&<p className="wl-notice">Тариф проекта сохранится. После замены подтвердите цену.</p>}
        <details><summary>Образец и расчёт цены</summary><PriceSource {...selected}/></details>
-       {selected.price.estimated&&<small>{selected.price.different?'Цена по похожему изделию.':'Цена ориентировочная.'} Дополнительные комплектующие считаются отдельно.</small>}
+       {selected.price.estimated&&!selected.price.warning&&<small>{selected.price.different?'Цена по похожему изделию.':'Цена ориентировочная.'} Дополнительные комплектующие считаются отдельно.</small>}
       </>}
      </div>
      <button type="button" className="wl-confirm" disabled={!!selected.issue} onClick={()=>choose(selected.p)}><Check size={18}/>{studio?'Выбрать в конструкторе':opening?'Заменить в проёме':'Добавить изделие'}</button>

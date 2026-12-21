@@ -5,7 +5,7 @@ import { NumberField, SelectField, Stat, Toggle } from './ui.jsx';
 import { formatNumber } from '../utils/format.js';
 
 const TRIMS = [['outerCornerLength','Наружные углы'],['innerCornerLength','Внутренние углы'],['openingTrimLength','Обрамления окон и дверей'],['sillLength','Оконные отливы'],['startLength','Стартовая планка'],['finishLength','Финишная планка'],['jointLength','Соединительные планки']];
-export function ExteriorEditor({ project, calculation, commit,undo,redo,canUndo,canRedo }) {
+export function ExteriorEditor({ project, calculation, commit,undo,redo,canUndo,canRedo, focus }) {
   const s = normalizeExterior(project.settings.external), result = calculation.exterior;
   const set = (key, value) => commit(next => {
     next.settings.external[key] = value;
@@ -21,14 +21,14 @@ export function ExteriorEditor({ project, calculation, commit,undo,redo,canUndo,
   const number = (key,label,suffix,step=.1) => <NumberField key={key} label={label} value={s[key]} suffix={suffix} min={0} step={step} onChange={value=>set(key,value)} />;
   const toggle = (key,label) => <Toggle key={key} label={label} checked={Boolean(s[key])} onChange={value=>set(key,value)} />;
   return <div className="exterior-editor">
-    <Toggle label="Включить наружную отделку в смету" checked={project.services.externalFinish} onChange={value=>commit(next=>{next.services.externalFinish=value;return next;})}/>
+    {!focus&&<Toggle label="Включить наружную отделку в смету" checked={project.services.externalFinish} onChange={value=>commit(next=>{next.services.externalFinish=value;return next;})}/>}
     {s.assemblyVersion === 0 ? <>
-      <p>Подробный расчёт добавит материалы и работы и изменит итог.</p>
+    {(!focus||focus==='walls')&&<><p>Подробный расчёт добавит материалы и работы и изменит итог.</p>
       <button className="button primary" onClick={()=>set('assemblyVersion',1)}>Перейти на полный расчёт фасада</button>
       <div className="form-grid">{[['facadeArea','Фасад'],['windArea','Ветрозащита'],['insulationArea','Утепление'],['metalArea','Профлист'],['soffitArea','Подшива']].map(([key,label])=><NumberField key={key} label={label} value={calculation.inputs.external[key]} suffix="м²" onChange={value=>commit(next=>{Object.assign(next.settings.external,calculation.inputs.external,{[key]:value});next.settings.links.externalFinishFromPlan=false;return next;})}/>)}</div>
-      <SelectField label="Профлист фасада" value={s.legacyMetalType} options={[{value:'metal',label:'С-21'},{value:'metal-st15',label:'ST-15'}]} onChange={value=>set('legacyMetalType',value)}/>
+      <SelectField label="Профлист фасада" value={s.legacyMetalType} options={[{value:'metal',label:'С-21'},{value:'metal-st15',label:'ST-15'}]} onChange={value=>set('legacyMetalType',value)}/></>}
     </> : <>
-      <div className="form-grid">
+    {(!focus||focus==='walls')&&<><div className="form-grid">
         {(s.cladding==='siding'||s.cladding==='combined'||s.layoutMode==='walls')&&<SelectField label="Сайдинг в 3D" value={s.sidingTone} options={[{value:'light',label:'Светлый'},{value:'dark',label:'Графит'}]} onChange={v=>set('sidingTone',v)}/>}
         {s.trimsEnabled&&<SelectField label="Наличники в 3D" value={s.openingTone} options={[{value:'auto',label:'По материалу'},{value:'light',label:'Белые'},{value:'dark',label:'Графит'}]} onChange={v=>set('openingTone',v)}/>}
       </div>
@@ -55,8 +55,8 @@ export function ExteriorEditor({ project, calculation, commit,undo,redo,canUndo,
           :calculation.roof.gableFinish==='roof'?'Покрытие фронтонов учитывается вместе с покрытием кровли.':'Облицовка исключена. Конструкция фронтонов сохранена.'}</p>
       </>}
       <div className="exterior-area-summary">{EXTERIOR_TYPES.filter(type=>result.areas[type.value]>0).map(type=><Stat key={type.value} label={type.label} value={`${formatNumber(result.areas[type.value])} м²`}/>)}</div>
-      {project.services.externalFinish && result.warnings.length ? <div className="exterior-warnings" role="status">{result.warnings.map(warning=><p key={warning}>{warning}</p>)}</div> : null}
-      <section className="exterior-block"><h3>Утепление и основание</h3>
+      {project.services.externalFinish && result.warnings.length ? <div className="exterior-warnings" role="status">{result.warnings.map(warning=><p key={warning}>{warning}</p>)}</div> : null}</>}
+    {(!focus||focus==='layers')&&<><section className="exterior-block"><h3>Утепление и основание</h3>
         <div className="form-grid">{toggle('insulationEnabled','Минеральная вата 50 мм + каркас 50×50')}{toggle('windEnabled','Паропроницаемая ветровлагозащита')}{toggle('counterEnabled','Вентиляционная контробрешётка 50×50')}{toggle('ventilationMesh','Защитная сетка вентиляционного зазора')}</div>
         <SelectField label="Поперечная обрешётка 100×25" value={s.crossBattens} options={[{value:'auto',label:'Автоматически под профлист'},{value:'on',label:'По всей площади'},{value:'off',label:'Не учитывать'}]} onChange={value=>set('crossBattens',value)}/>
         <div className="exterior-layers" aria-label="Слои фасада"><span>Стена SIP</span>{s.insulationEnabled ? <span>Каркас + минвата 50 мм</span> : null}{s.windEnabled ? <span>Ветровлагозащита</span>:null}{s.counterEnabled ? <span>Вентзазор 50 мм</span>:null}{(s.crossBattens==='on'||(s.crossBattens==='auto'&&(result.areas.metal+result.areas['metal-st15'])>0))?<span>Поперечная обрешётка</span>:null}{result.areas.bitumen>0?<span>ОСП 12 мм под плитку</span>:null}<span>Облицовка</span></div>
@@ -65,8 +65,8 @@ export function ExteriorEditor({ project, calculation, commit,undo,redo,canUndo,
       {result.areas.wood>0 ? <section className="exterior-block"><h3>Имитация бруса и покраска</h3>{toggle('painting','Грунт и покраска имитации бруса')}
         <div className="form-grid">{number('woodThickness','Толщина доски','мм',1)}{number('woodWidth','Полная ширина','мм',1)}{number('woodWorkingWidth','Рабочая ширина без шипа','мм',1)}{number('woodLength','Длина доски','м',.1)}{number('paintCoats','Слоёв краски','слоя',1)}</div>
         <p className="exterior-note">Цена за м³ — из позиции «Имитация бруса 16×145×6000». Для другого профиля уточните цену. Рабочая ширина 135 мм предварительная: проверьте по выбранной доске.</p>
-      </section>:null}
-      <section className="exterior-block"><h3>Углы, окна и доборы</h3>
+      </section>:null}</>}
+    {(!focus||focus==='trims')&&<><section className="exterior-block"><h3>Углы, окна и доборы</h3>
         {toggle('trimsEnabled','Учитывать углы, планки и отливы')}
         {s.trimAuto && result.gableArea>0 && <p className="exterior-note">Длина углов и финишных планок берётся по контуру отделки в 3D. В закупке учитываются запас и целые планки.</p>}
         <Toggle label="Длины из плана и 3D" checked={s.trimAuto} onChange={value=>setAuto('trimAuto',value)}/>
@@ -80,20 +80,20 @@ export function ExteriorEditor({ project, calculation, commit,undo,redo,canUndo,
         <div className="form-grid"><NumberField label="Площадь подшивки" value={result.soffitArea} suffix="м²" onChange={value=>commit(next=>{Object.assign(next.settings.external,{soffitAuto:false,soffitArea:value,soffitTrimLength:result.soffitTrimLength});return next;})}/><NumberField label="Примыкания подшивки" value={result.soffitTrimLength} suffix="м" onChange={value=>commit(next=>{Object.assign(next.settings.external,{soffitAuto:false,soffitArea:result.soffitArea,soffitTrimLength:value});return next;})}/></div>
         {s.soffitType==='wood'?toggle('soffitPaint','Грунт и покраска подшивки'):null}
         <p className="exterior-note">Горизонтальная проекция свесов, без коэффициента уклона кровли. Включены каркас, крепёж, профили примыкания и монтаж. Подшивку террасы/крыльца добавьте к ручной площади. Карнизные и торцевые кровельные планки здесь повторно не считаются.</p></>:null}
-      </section>
-      <section className="exterior-block"><h3>Наружное освещение и розетки</h3>{toggle('outdoorEnabled','Включить наружную электрику')}
+      </section></>}
+    {(!focus||focus==='outdoor')&&<><section className="exterior-block"><h3>Наружное освещение и розетки</h3>{toggle('outdoorEnabled','Включить наружную электрику')}
         {s.outdoorEnabled?<><div className="form-grid">{number('lights','Уличные светильники IP65','шт',1)}{number('sockets','Наружные розетки IP65','шт',1)}{number('lightingLine','Линия освещения','м',1)}{number('socketLine','Линия розеток','м',1)}{number('boxes','Распределительные коробки IP65','шт',1)}{number('circuits','Отдельные защищённые группы','шт',1)}</div>
         <p className="exterior-note">Отдельные наружные линии: не повторяйте их в «Инженерии». В расчёт входят кабель, УФ-стойкая защитная труба, клипсы, площадки и монтаж. Сечение, защиту, заземление и допустимость прокладки по фасаду подтверждает электропроект; указанные комплектующие — для предварительной сметы.</p></>:null}
-      </section>
-      <details className="exterior-block"><summary>Нормы расхода, формулы и источники</summary>
+      </section></>}
+    {(!focus||focus==='rules')&&<><details className="exterior-block"><summary>Нормы расхода, формулы и источники</summary>
         <p>Предварительная комплектация, не монтажный проект. Все коэффициенты ниже — редактируемые бюджетные настройки ЭФТ, не утверждённые нормы из книги.</p>
         <div className="form-grid">{number('insulationSpacing','Шаг каркаса утепления','м',.05)}{number('battenSpacing','Шаг обрешётки/контробрешётки','м',.05)}{number('membraneRollArea','Площадь рулона мембраны','м²',1)}{number('insulationPackageVolume','Объём упаковки утеплителя','м³',.01)}{number('sidingPanelArea','Рабочая площадь панели сайдинга','м²',.01)}{number('brickPanelArea','Рабочая площадь панели под кирпич','м²',.01)}{number('bitumenPackageArea','Плитка в упаковке','м²',.1)}{number('fastenersPerM2','Крепёж каждого основания/облицовки','шт/м²',1)}{number('bitumenNailsPerM2','Гвозди фасадной плитки','шт/м²',1)}{number('tapePerM2','Лента стыков мембраны','м/м²',.1)}{number('paintConsumption','Расход краски на слой','л/м²',.01)}{number('primerConsumption','Расход грунта','л/м²',.01)}</div>
         <ul><li>Материалы: площадь × (1 + запас / 100), затем округление до панели/упаковки. Работы — по чистой площади без запаса.</li><li>Каркас: площадь / шаг; к контробрешётке добавлены рамки проёмов. Пиломатериал основания округляется вверх до досок 6 м.</li><li>Имитация: округление вверх площади / (рабочая ширина × длина) → число досок × полный объём доски.</li><li>Грунт: площадь × расход. Краска: площадь × расход × слои. Клипсы наружной трубы: одна на 0,5 м с запасом.</li><li>Новые цены в прайсе отмечены «ориентировочно». Общий прайс и проектные правки ведомости остаются раздельными.</li></ul>
         <p><a href="https://www.docke.ru/info/pdf/instructions/siding/" target="_blank" rel="noreferrer">Инструкция Döcke: обрешётка и вентиляция</a> · <a href="https://www.tn.ru/journal/archive/dlya-doma-i-kvartiry/instruktsii-i-rukovodstva/montazh-fasadnoy-plitki-tekhnonikol-hauberk-na-domakh-iz-sip-paneley/" target="_blank" rel="noreferrer">HAUBERK на SIP: требования к основанию</a></p>
         {toggle('accessEnabled','Включить предварительную стоимость лесов/вышки')}
-      </details>
+      </details></>}
     </>}
-    <section className="exterior-block"><h3>Отделка цоколя</h3>
+    {(!focus||focus==='plinth')&&<><section className="exterior-block"><h3>Отделка цоколя</h3>
       {toggle('plinthEnabled','Включить отделку цоколя')}
       {s.plinthEnabled ? <>
         <Toggle label="Периметр цоколя из контура первого этажа" checked={s.plinthAuto} onChange={value=>commit(next=>{if(!value)next.settings.external.plinthPerimeter=result.plinthPerimeter;next.settings.external.plinthAuto=value;return next;})}/>
@@ -112,6 +112,6 @@ export function ExteriorEditor({ project, calculation, commit,undo,redo,canUndo,
         <p className="exterior-note">Цоколь — навесной экран, не подпорная стенка. Предусмотрите вентиляцию подполья и зазор до грунта с учётом пучения. Высота здесь — высота облицовки, без этого зазора. Обработку соединений и способ крепления трубы подтвердите проектом.</p>
         <details><summary>Цены и источник комплектации цоколя</summary><p>Новые ориентиры: труба 115 ₽/м; монтаж 300 ₽/м; антикоррозионные материалы 25 ₽/м и обработка 75 ₽/м. Цены меняются в прайсе или только в ведомости проекта. Для другой толщины трубы замените позицию в ведомости.</p><a href="https://gostmetal.ru/truba-profilnaya/pryamougolnaya/50-25-2/" target="_blank" rel="noreferrer">Труба 50×25×2 · источник цены</a> · <a href="https://www.docke.ru/info/pdf/instructions/face_panel/" target="_blank" rel="noreferrer">Требования производителя панелей к основанию</a></details>
       </> : null}
-    </section>
+    </section></>}
   </div>;
 }

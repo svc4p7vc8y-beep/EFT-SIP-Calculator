@@ -1,0 +1,66 @@
+/* The inspector can be narrow even on a large desktop display. */
+.parameter-browser .parameter-navigation { grid-template-columns:repeat(8,minmax(0,1fr));gap:3px }
+.parameter-browser .parameter-navigation button {padding:3px;min-width:0;min-height:34px}
+.parameter-browser .parameter-navigation button svg {width:19px;height:19px}
+.parameter-browser .parameter-section-body button.parameter-expand {
+ display:flex;align-items:center;width:100%;gap:7px;min-height:42px;padding:8px 10px;
+ background:#eff7eb;color:#2a5724;border:1px solid #c1d9b8;border-radius:10px;font-weight:650;font-size:13px;text-align:left;white-space:normal
+}
+.parameter-expand span{flex:1}
+.parameter-expand svg{flex:none}
+.parameter-expanded {box-sizing:border-box;width:min(1440px,96vw);height:94dvh;max-height:none;max-width:none;overflow:hidden;padding:0;border:1px solid var(--line);border-radius:16px;background:var(--panel,#fff);color:var(--text);margin:auto}
+.parameter-expanded[open]{display:flex;flex-direction:column}
+.parameter-expanded::backdrop{background:#102a2080}
+.parameter-expanded>header{display:flex;align-items:center;gap:12px;justify-content:space-between;padding:10px 18px;border-bottom:1px solid var(--line)}
+.parameter-expanded>header button{display:flex;align-items:center;gap:6px;min-height:38px;flex-shrink:0;border:1px solid var(--line);border-radius:9px;color:#21432c;background:#f4faef}
+.parameter-expanded-body {flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:16px;background:#f8faf6}
+.parameter-expanded-body>.screen{display:grid;grid-template-columns:minmax(0,1fr);min-width:0;gap:14px;overflow-wrap:anywhere}
+.parameter-expanded-body>.screen>*{min-width:0}
+.parameter-expanded-body :is(.panel,.form-grid,.panel-card,.panel-body){min-width:0}
+.parameter-expanded-body :is(.table-scroll,.panel,.panel-card){overflow-x:auto}
+.parameter-expanded-body .table-scroll{overflow:auto}
+.service-pane {min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:10px;overflow-wrap:anywhere;line-height:1.35;font-size:13px}
+.service-pane .service-choices,.service-stage>div{display:grid;gap:5px;grid-template-columns:repeat(3,minmax(0,1fr))}
+.service-pane :is(.service-choices,.service-stage) button{
+ display:flex;flex-direction:column;justify-content:center;align-items:center;gap:3px;min-height:44px;
+ font-size:12px;font-weight:650;line-height:1.22;background:#fff;color:#2b443c;
+ text-align:center;min-width:0;white-space:normal;border:1px solid #cedbd3;border-radius:10px;padding:8px 2px;box-shadow:none
+}
+.service-pane :is(.service-choices,.service-stage) button:hover{border-color:#639a61}
+.service-pane :is(.service-choices,.service-stage) button[aria-pressed=true]{color:#2c641e;background:#edf7e9;border-color:#519341;box-shadow:inset 0 0 0 .5px #519341}
+.service-choices small{color:#69796f;font-size:10px;font-weight:500}
+.service-choices small[data-on=true]{color:#256832;font-weight:700}
+.service-choices small[data-on=true]::before{content:'✓ '}
+.service-pane .service-stage {display:grid;grid-column:1/-1;gap:6px}
+.service-pane .service-stage>div{grid-template-columns:1fr 1.45fr 1fr}
+.service-pane .service-stage small,.service-pane .inspector-note{font-size:12px;color:#5c7166}
+.service-pane :is(.internal-workspace,.internal-assembly-grid,.internal-door-panel,.internal-door-options,.engineering-editor,.internal-room-card,.internal-editor,.engineering-block,.exterior-block,.exterior-editor,.internal-upgrade,.sauna-editor){display:grid;grid-template-columns:minmax(0,1fr);margin:0;gap:10px;min-width:0}
+.service-pane :is(.internal-overview,.exterior-area-summary,.internal-door-summary){grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+.service-pane :is(.internal-room-card,.internal-door-panel,.engineering-block,.exterior-block,.internal-global,.internal-upgrade,.sauna-editor){padding:9px;min-width:0;box-shadow:none}
+.service-pane :is(.engineering-block,.internal-room-card)>header{align-items:stretch;display:grid;gap:9px;grid-template-columns:minmax(0,1fr)}
+.service-pane .engineering-block>header .toggle-row{border:0;min-width:0}
+.service-pane :is(.internal-room-card,.internal-door-panel,.exterior-block) h3{margin:0;font-size:15px}
+.service-pane :is(.internal-source-note,.exterior-note,p){font-size:12px;line-height:1.45;margin:0}
+.service-pane .internal-room-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));max-height:185px;gap:5px;scrollbar-width:thin}
+.service-pane .internal-room-list button{padding:7px;gap:2px;min-width:0;white-space:normal}
+.service-pane .internal-room-list button strong{font-size:13px}
+.service-pane :is(fieldset,article,.panel,.form-grid,.field,.internal-global,details,section){min-width:0}
+.service-pane .form-grid,.service-pane .form-grid.four,.service-pane .form-grid.two{grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr));gap:8px}
+.service-pane .button{white-space:normal}
+.service-pane fieldset{margin:0;padding:7px}
+.service-pane .panel{padding:10px}
+.service-pane h2{font-size:15px}
+.service-pane .table-scroll{overflow:auto}
+@container(max-width:335px){
+ .service-pane :is(.service-choices,.service-stage) button{font-size:11px}
+ .service-pane .service-choices{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .parameter-browser .parameter-navigation button svg{width:17px;height:17px}
+}
+@container(min-width:660px){
+ .parameter-browser .parameter-navigation{grid-template-columns:repeat(16,minmax(0,1fr))}
+ .service-pane .service-choices{grid-template-columns:repeat(auto-fit,minmax(95px,1fr))}
+}
+@media(max-width:700px){
+ .parameter-expanded{width:100%;height:100dvh;border-radius:0;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+ .parameter-expanded-body {padding:8px}
+}
