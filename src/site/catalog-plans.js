@@ -31,6 +31,7 @@ const furnishedViews = {
 };
 const fmt = (n) => Number(n.toFixed(1)).toLocaleString('ru-RU');
 export function catalogProject(h) {
+  if (h.usePlanImage) return h;
   const p = layouts[h.id];
   if (!p)
     return {

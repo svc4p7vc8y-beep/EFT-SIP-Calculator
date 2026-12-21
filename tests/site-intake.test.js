@@ -13,11 +13,11 @@ import { interior } from '../src/site/project-views.js';
 const sample = { name: 'Тест', phone: '+7 (900) 123-45-67', project: 'План', comment: 'Проверка' };
 const layouts = library.filter((t) => t.project);
 test('each public card has separate images and a floor plan or illustrative diagram', () => {
-  assert.equal(houses.length, 28);
+  assert.equal(houses.length, 29);
   for (const h of houses) {
     assert.notEqual(interior(h), h.image);
     assert.doesNotMatch(h.image, /^eft-.*-house\.webp$/, h.id);
-    if (!h.scheme) {
+    if (!h.scheme && !h.usePlanImage) {
       assert.notEqual(interior(h), h.planImage, h.id);
       assert.equal(h.planImage, 'eft-' + h.id + '-layout.webp');
     }
@@ -25,9 +25,10 @@ test('each public card has separate images and a floor plan or illustrative diag
       assert.ok(existsSync('public/site-assets/' + source), source);
   }
 });
-test('all 22 studio plans have standard windows, patio openings and transfer intact', () => {
-  assert.equal(layouts.length, 22);
-  for (const t of layouts) {
+test('all 22 terrace studio plans have standard windows, patio openings and transfer intact', () => {
+  const terraceLayouts = layouts.filter((t) => t.project.id !== 'lesnaya-mini');
+  assert.equal(terraceLayouts.length, 22);
+  for (const t of terraceLayouts) {
     const p = initialise(startPlan(t));
     assert(p.windows.every((w) => w.w === 1.2 && w.height === 1200));
     const deck = p.decks.find((d) => d.kind === 'terrace');
@@ -64,6 +65,14 @@ test('all 22 studio plans have standard windows, patio openings and transfer int
     assert.equal(result.meta.customer, sample.name);
     if (p.court) assert.equal(result.plan.house.points.length, 8);
   }
+});
+test('Lesnaya Mini transfers without terrace or porch', () => {
+  const t = layouts.find((item) => item.project.id === 'lesnaya-mini');
+  const p = initialise(startPlan(t));
+  assert.equal(p.decks.length, 0);
+  const result = createProjectFromClientBrief(createDefaultProject(), layoutInquiry(sample, t.project, p, true));
+  assert.equal(result.plan.house.w, p.w);
+  assert.equal(result.plan.openings.length, p.doors.length + p.windows.length);
 });
 test('intake respects client edits, requires consent, ignores prices and rejects a malformed draft', () => {
   const plan = initialise(startPlan(layouts[0]));

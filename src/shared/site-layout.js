@@ -69,10 +69,11 @@ export function importSiteLayout(project, brief) {
     brief.project?.floors !== 1
   )
     invalid();
-  // Only the two extra collections use variable-width windows. Keep the existing
+  // The extra collections and Lesnaya Mini use variable-width windows. Keep the existing
   // 1200 x 1200 restriction for catalog and legacy submissions.
   const { projectId, number } = brief.siteLayout;
   const collection = Number.isInteger(number) && (
+    (number === 200 && projectId === 'lesnaya-mini') ||
     (number >= 61 && number <= 90 && projectId === 'selection-' + number) ||
     (((number >= 1 && number <= 25) || (number >= 49 && number <= 60)) && projectId === 'sketch-' + number)
   );

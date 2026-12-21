@@ -30,7 +30,7 @@ test('every catalog drawing has a connected furnished adaptation and every templ
   for (const t of library) {
     const p = validate(initialise(startPlan(t)));
     assert.equal(p.connected, p.rooms.length, t.title);
-    assert.equal(p.decks.length, 2, t.title);
+    assert.equal(p.decks.length, t.project?.id === 'lesnaya-mini' ? 0 : 2, t.title);
     for (const r of p.rooms.filter((r) => ['master', 'guest', 'bed', 'child'].includes(r.type))) {
       assert.ok(
         r.fixtures.some((f) => f.kind === 'bed'),

@@ -327,7 +327,7 @@ export const library = [
   ...ideas.map((spec) => custom(spec, 'Новые')),
 ].map((p, i) => ({ ...p, number: approved[p.project?.id]?.number ?? i + 1 + (i >= 47 ? 1 : 0), height: 2.5 }));
 const lesnayaMini = houses.find((h) => h.id === 'lesnaya-mini');
-library.push({ ...custom([lesnayaMini.name, ...sitePlans[lesnayaMini.id]], 'Дома ЭФТ', lesnayaMini), number: 200, height: 2.5 });
+library.push({ ...custom([lesnayaMini.name, ...sitePlans[lesnayaMini.id]], 'Дома ЭФТ', lesnayaMini), number: 200, height: 2.5, decks: [] });
 
 export function startPlan(template) {
   const p = structuredClone(template);
