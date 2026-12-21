@@ -71,3 +71,57 @@ test('moving and deleting saved axes controls both the normal and package segmen
   assert.equal(empty.supports.length,0);
   assert.ok(!empty.c.lines.some(m=>m.id.startsWith('roof:layered-bridge-')));
 });
+
+test('shared terrace on either gable has no floating frame and lands on the two exterior posts',()=>{
+  for (const y of [13.3,-2.5]) {
+    const p=setup();
+    p.plan.platforms[0].y=y;
+    p.plan.rooms[0].ceilingMode='open-rafter';
+    const {supports,c,t}=checkLinks(p);
+    const terrace=supports.filter(m=>m.scope==='terrace');
+    assert.equal(terrace.length,2);
+    assert.ok(supports.filter(m=>m.role==='sleeper').every(m=>m.a[1]>=0&&m.b[1]<=8900));
+    assert.ok(supports.filter(m=>m.role==='post').every(m=>m.a[1]>=0&&(m.b[1]<=8900||m.b[1]===13300)));
+    for (const beam of terrace) {
+      assert.equal(beam.length,2500);
+      const post=t.assembly.platforms[0].posts.find(m=>m.id===beam.platformPostId);
+      assert.ok(post);
+      const end=y<0?beam.a:beam.b;
+      assert.ok(Math.hypot(post.b[0]-end[0],post.b[1]-end[1])<.01);
+      assert.equal(post.b[2],end[2]-beam.heightMm/2);
+      if (y>0) {
+        const previous=supports.find(m=>m.scope==='second-light'&&m.planLineId===beam.planLineId);
+        assert.equal(previous.length,4400);
+        assert.deepEqual(previous.b,beam.a);
+        const wallPost=supports.find(m=>m.role==='post'&&m.planLineId===beam.planLineId&&m.a[1]===13300);
+        assert.equal(wallPost.b[2],beam.a[2]-beam.heightMm/2);
+      }
+    }
+    assert.equal(c.lines.find(m=>m.id==='roof:layered-bridge-terrace-work').qty,5);
+    assert.equal(c.lines.find(m=>m.id==='roof:layered-bridge-terrace').qty,5.25);
+    p.services.terrace=false;
+    assert.ok(!calculateProject(p).roof.layeredFrame.bridgeItems.some(m=>m.scope==='terrace'));
+  }
+});
+
+test('manual column height and room-boundary option are preserved, mismatched bearings are reported',()=>{
+  const p=setup();
+  const post=calculateProject(p).roof.layeredFrame.bridgeItems[0].platformPostId;
+  p.plan.platforms[0].roofSupportOverrides={[post]:{topZMm:3210}};
+  p.plan.rooms[0].ceilingMode='open-rafter';
+  p.settings.productionCutting.ceilingVoidBoundary='room';
+  const c=calculateProject(p);
+  assert.equal(c.roof.terraceRoofs[0].result.supportLayout.posts.find(m=>m.id===post).b[2],3210);
+  assert.ok(c.roof.layeredFrame.issues.some(message=>message.includes('заданной высотой')));
+  assert.equal(c.roof.layeredFrame.bridgeItems.find(m=>m.scope==='second-light').length,4226);
+});
+
+test('shared end on the X axis does not double count the overhang or add a sleeper beyond the wall',()=>{
+  const p=setup();
+  p.plan.house={w:13.3,h:8.8};
+  p.settings.roof.ridgeAxis='x';
+  Object.assign(p.plan.platforms[0],{x:13.3,y:0,w:2.5,h:8.8});
+  const {supports}=checkLinks(p);
+  assert.equal(supports.filter(m=>m.scope==='terrace').length,2);
+  assert.ok(supports.filter(m=>!m.scope).every(m=>m.b[0]<=13300));
+});

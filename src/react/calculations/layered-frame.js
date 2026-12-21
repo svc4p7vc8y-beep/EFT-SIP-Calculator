@@ -1,10 +1,13 @@
 import { mauerlatProfile, ceilingTopElevation, roofBaseElevation } from './roof-wall-plate.js';
+import { exteriorCeilingOpening } from './ceiling-openings.js';
 import { houseContourPoints, roomPoints } from '../planner/geometry.js';
 import { platformRoofFrame } from '../planner/platform-roof-frame.js';
 import { mergeRoofIntervals, roofCrossingIntervals } from './roof-glued-ridge.js';
 import { isAxisAlignedRectangleContour } from './roof-contour.js';
 
 export const LAYERED_FRAME_SOURCE = 'layered-frame';
+const PACKAGE_HEIGHT_MM = 145;
+const CHORD_HEIGHT_MM = 50;
 
 export function layeredFrameFractions(spanMm, roof = {}) {
   const count = roof.layeredFrameMode === 'manual'
@@ -33,10 +36,55 @@ export function layeredFrameEnabled(project, roof) {
     && !saved.some(item => item.type === 'purlin' && !item.referenceOnly);
 }
 
+// Use the wall outline as the limit of ordinary frames. A shared deck
+// extends the roof plane, but does not extend the ceiling bearing the sleepers.
+function houseBounds(plan) {
+  const contour = houseContourPoints(plan);
+  const xs = contour.map(p => p.x * 1000), ys = contour.map(p => p.y * 1000);
+  const x = Math.min(...xs), y = Math.min(...ys);
+  return {x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y};
+}
+
+function openingContours(plan, boundary) {
+  const contour = houseContourPoints(plan).map(p => [p.x,p.y]);
+  return (plan.rooms || []).filter(room => room.include !== false && !room.extension
+    && ['open-rafter','open','second-light'].includes(room.ceilingMode)
+    && (room.openCeilingArea == null || Number(room.openCeilingArea) > 0)).map(room => {
+      const points = roomPoints(room);
+      if (boundary === 'room' || points.length < 3) return points;
+      return exteriorCeilingOpening(points.map(p => [p.x,p.y]), contour, Number(plan.wallThickness) || 0)
+        .map(([x,y]) => ({x,y}));
+    });
+}
+
+export function fitSharedPurlinPosts(platform, posts, layout) {
+  for (const beam of layout.bridgeItems || []) {
+    if (!beam.sharedEnd || beam.platformId !== platform.id) continue;
+    const end = beam.sharedEnd === 'start' ? beam.a : beam.b;
+    const post = posts.find(p => Math.hypot(p.a[0]-end[0],p.a[1]-end[1]) < 5);
+    const bottom = end[2] - beam.heightMm / 2;
+    if (!post || bottom <= post.a[2]) {
+      layout.issues.push(`Прогон ${beam.group} над террасой не совпадает с наружной стойкой. Проверьте опирание.`);
+      continue;
+    }
+    const manual = platform.roofSupportOverrides?.[post.id]?.topZMm
+      ?? platform.roofPosts?.find(p => p.id === post.id)?.topZMm;
+    if (manual == null) post.b[2] = bottom;
+    if (Math.abs(post.b[2] - bottom) > 1) {
+      layout.issues.push(`Прогон ${beam.group} над террасой не совпадает с заданной высотой стойки. Проверьте отметку верха.`);
+    } else {
+      beam.platformPostId = post.id;
+    }
+  }
+}
+
 // A geometric and purchasing proposal. It does not verify walls, joints or member capacity.
 export function layeredFrameLayout(project, calculation, bounds, axis, stockLengthMm = 6000) {
   const roof = calculation.roof, settings = project.settings.roof;
   if (!layeredFrameEnabled(project, roof)) return { items: [], issues: [], fractions: [] };
+  const shared = new Set(roof.footprint?.included || []);
+  const cross = axis === 'x' ? 'y' : 'x', alongKey = axis === 'x' ? 'x' : 'y';
+  if (shared.size) bounds = houseBounds(project.plan);
   const span = axis === 'x' ? bounds.height : bounds.width;
   const length = axis === 'x' ? bounds.width : bounds.height;
   if (!(span > 0 && length > 0)) return { items: [], issues: ['Прогоны: неверный габарит здания.'], fractions: [] };
@@ -47,10 +95,13 @@ export function layeredFrameLayout(project, calculation, bounds, axis, stockLeng
   const floorCount = calculation.metrics?.floorPlans?.length || 1;
   const ceiling = ceilingTopElevation(project, calculation, floorCount);
   const plate = mauerlatProfile(settings);
-  const roofBase = roofBaseElevation(project, calculation, floorCount, span, 'gable');
+  const crossCoordinates = shared.size ? roof.footprint.points.map(p => p[cross] * 1000) : [];
+  const roofMin = shared.size ? Math.min(...crossCoordinates) : bounds[cross];
+  const roofSpan = shared.size ? Math.max(...crossCoordinates) - roofMin : span;
+  const roofBase = roofBaseElevation(project, calculation, floorCount, roofSpan, 'gable');
   const rafterDepth = Number(String(roof.rafterStructure.section).split(/[×xх]/)[1]) || 150;
   const rise = Number(settings.ridgeHeight || 0) * 1000;
-  const slope = rise / (span / 2);
+  const slope = rise / (roofSpan / 2);
   const cos = 1 / Math.hypot(1, slope);
   const reserve = 1.1;
   const stock = Math.max(1000, Number(stockLengthMm) || 6000);
@@ -61,25 +112,30 @@ export function layeredFrameLayout(project, calculation, bounds, axis, stockLeng
     ? Number(settings.layeredFramePostSpacingMm) || 1000 : 1000));
   const items = [], bridgeItems = [], issues = [];
   const xy = (along, across) => axis === 'x' ? [bounds.x + along, bounds.y + across] : [bounds.x + across, bounds.y + along];
-  const rooms = [project.plan, ...(project.upperFloors || [])].flatMap(floor => floor.rooms || [])
-    .filter(room => room.include !== false && room.ceilingMode === 'open-rafter');
+  const openingsByRoom = [project.plan, ...(project.upperFloors || [])]
+    .flatMap(floor => openingContours(floor, project.settings.productionCutting?.ceilingVoidBoundary));
   const terraces = (roof.terraceRoofs || []).filter(({ result }) => result.mode === 'cold' && result.shape === 'continuation'
     && (axis === 'x' ? ['left', 'right'].includes(result.side) : ['top', 'bottom'].includes(result.side)));
   const gableOverhang = Math.max(0, Number(settings.gableOverhang) || 0) * 1000;
-  const bridge = (group, scope, platformId, start, end, across, z) => {
+  const bridge = (group, scope, platformId, start, end, across, purlinZ, sharedEnd) => {
     if (end - start < 1) return;
     const ordinal = bridgeItems.filter(item => item.group === group && item.scope === scope).length + 1;
+    // Keep the upper bearing face aligned when a 50 mm chord becomes a 145 mm package.
+    const heightMm = PACKAGE_HEIGHT_MM;
+    const z = sharedEnd || scope === 'second-light' ? purlinZ + (CHORD_HEIGHT_MM - heightMm) / 2 : purlinZ;
     const a = [...xy(start, across), z], b = [...xy(end, across), z];
     bridgeItems.push({ id: `КР-НФ${group}-ПБ-${scope === 'terrace' ? `Т${platformId}` : 'С'}-purlin-${ordinal}`,
       role: 'purlin', group, scope, platformId, frameGroup: planLines[group-1].id, planLineId: planLines[group-1].id, name: `${scope === 'terrace' ? 'Терраса' : 'Второй свет'} · пакетная балка под стропилами ${group}`,
-      profile: '145×150', flat: true, a, b, length: Math.ceil(end - start),
+      profile: '145×150', flat: true, heightMm, sharedEnd, a, b, length: Math.ceil(end - start - 1e-7),
       structuralStatus: 'unverified', autoLayout: LAYERED_FRAME_SOURCE });
   };
   for (const [index, fraction] of fractions.entries()) {
     const line=planLines[index],group=index+1,across=span*fraction;
     const from=Math.max(0,Number(line.start)*1000),to=Math.min(length,Number(line.end)*1000);
     if(!(across>=0&&across<=span&&to-from>=300)){issues.push(`Прогон ${group}: линия вне контура или короче 300 мм.`);continue;}
-    const roofZ = roofBase + rise * (1 - Math.abs(2 * fraction - 1));
+    const acrossWorld = bounds[cross] + across;
+    const roofFraction = (acrossWorld - roofMin) / roofSpan;
+    const roofZ = roofBase + rise * (1 - Math.abs(2 * roofFraction - 1));
     const purlinZ = roofZ - rafterDepth / (2 * cos) - 75 * Math.abs(slope) - 25;
     const sleeperZ = ceiling.topZ + plate.heightMm / 2;
     const postBottom = ceiling.topZ + plate.heightMm;
@@ -94,8 +150,21 @@ export function layeredFrameLayout(project, calculation, bounds, axis, stockLeng
     }
     const bays=Math.ceil((to-from)/spacing);
     const stations=Array.from({length:bays+1},(_,i)=>from+(to-from)*i/bays);
-    const acrossWorld = (axis === 'x' ? bounds.y : bounds.x) + across;
-    const openings = mergeRoofIntervals(rooms.flatMap(room => roofCrossingIntervals(roomPoints(room), axis, acrossWorld / 1000))
+    const candidates = (roof.terraceRoofs || []).flatMap(({platform}) => {
+      if (!shared.has(platform.id)) return [];
+      const crossMin = platform[cross]*1000;
+      const crossMax = crossMin + (axis === 'x' ? platform.h : platform.w)*1000;
+      if (acrossWorld < crossMin || acrossWorld >= crossMax) return [];
+      const start = platform[alongKey]*1000 - bounds[alongKey];
+      const end = start + (axis === 'x' ? platform.w : platform.h)*1000;
+      if (from < 1 && start < -1 && Math.abs(end) < 1) return [{id:platform.id,start,end:0,side:'start'}];
+      if (to > length-1 && end > length+1 && Math.abs(start-length) < 1) return [{id:platform.id,start:length,end,side:'end'}];
+      return [];
+    });
+    // Overlapping platforms on one gable must not duplicate a beam or its price.
+    const sharedRuns = ['start','end'].map(side => candidates.filter(run => run.side === side)
+      .sort((a,b) => (b.end-b.start) - (a.end-a.start))[0]).filter(Boolean);
+    const openings = mergeRoofIntervals(openingsByRoom.flatMap(points => roofCrossingIntervals(points, axis, acrossWorld / 1000))
       .map(([start, end]) => [Math.max(0, start * 1000 - (axis === 'x' ? bounds.x : bounds.y)), Math.min(length, end * 1000 - (axis === 'x' ? bounds.x : bounds.y))]));
     const add = (role, ordinal, a, b, profile, heightMm, name) => {
       const id = `КР-НФ${group}-${role}-${ordinal}`;
@@ -109,15 +178,24 @@ export function layeredFrameLayout(project, calculation, bounds, axis, stockLeng
         const a = breaks[j], b = breaks[j + 1];
         if (openings.some(([lo, hi]) => (a + b) / 2 >= lo && (a + b) / 2 <= hi)) continue;
         const suffix = breaks.length > 2 ? `.${j + 1}` : '';
-        const purlinStart=a<1?-gableOverhang:a,purlinEnd=b>length-1?length+gableOverhang:b;
+        const purlinStart=a<1&&!sharedRuns.some(run=>run.side==='start')?-gableOverhang:a;
+        const purlinEnd=b>length-1&&!sharedRuns.some(run=>run.side==='end')?length+gableOverhang:b;
         add('purlin', `${i + 1}${suffix}`, [...xy(purlinStart, across), purlinZ], [...xy(purlinEnd, across), purlinZ], '50×150', 50, `Прогон ${group} · участок ${i + 1}${suffix}`);
         add('sleeper', `${i + 1}${suffix}`, [...xy(a, across), sleeperZ], [...xy(b, across), sleeperZ], plate.profile, plate.heightMm, `Лежень ${group} · участок ${i + 1}${suffix}`);
       }
     }
-    for (const [i, along] of stations.entries()) if (!openings.some(([a, b]) => along > a + 1 && along < b - 1))
-      add('post', i + 1, [...xy(along, across), postBottom], [...xy(along, across), postTop], '50×150', 150, `Стойка ${group}.${i + 1}`);
+    for (const [i, along] of stations.entries()) {
+      if (openings.some(([a, b]) => along > a + 1 && along < b - 1)) continue;
+      const underPackage = openings.some(([a,b]) => a < to && b > from && (Math.abs(along-a)<1 || Math.abs(along-b)<1))
+        || sharedRuns.some(run => Math.abs(along - (run.side === 'start' ? 0 : length)) < 1);
+      const top = postTop - (underPackage ? PACKAGE_HEIGHT_MM - CHORD_HEIGHT_MM : 0);
+      add('post', i + 1, [...xy(along, across), postBottom], [...xy(along, across), top], '50×150', 150, `Стойка ${group}.${i + 1}`);
+    }
     for (const [start, end] of openings) {
       bridge(group,'second-light','',Math.max(from,start),Math.min(to,end),across,purlinZ);
+    }
+    for (const run of sharedRuns) {
+      bridge(group, 'terrace', run.id, run.start, run.end, across, purlinZ, run.side);
     }
     for (const { platform, result } of terraces) {
       if(from>0||to<length)continue;

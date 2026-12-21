@@ -70,7 +70,7 @@ import { calculateTieredRoofGeometry, normalizeTieredRoof, resolveTieredGables }
 import { mauerlatProfile, mauerlatWallRuns, mauerlatRunLength } from './roof-wall-plate.js';
 import { isAxisAlignedRectangleContour } from './roof-contour.js';
 import { hangingRiegelEnabled, hangingRiegelRatio, RIEGEL_PROFILE } from './hanging-riegel.js';
-import { layeredFrameLayout, layeredFramePurchases } from './layered-frame.js';
+import { fitSharedPurlinPosts, layeredFrameLayout, layeredFramePurchases } from './layered-frame.js';
 import { platformDeckEnabled, platformDeckFrame, PLATFORM_FRAME_BOARD_WIDTH_MM, PLATFORM_FRAME_BOARD_DEPTH_MM, PLATFORM_FRAME_RESERVE, PLATFORM_DECK_THICKNESS_MM } from './platform-deck-frame.js';
 import { withSipGableRafters } from './gable-rafter-stations.js';
 import { contourRoofOutline, contourRoofStrip, contourProjectedArea, facetedRoofArea } from './contour-roof-geometry.js';
@@ -1582,10 +1582,17 @@ function roofSection(project, metrics, index, inputs, footprint) {
   const supportedPlateGeometry = mauerlatWallRuns(project, { ...roof, shape: mainRoofShape, mauerlatLayout, gableOverhang: 0 }, roofAxes.ridgeAxis);
   const mauerlatRuns = supportedPlateGeometry.runs.map(([a, b]) => Math.hypot(b[0] - a[0], b[1] - a[1]) / 1000);
   const mauerlatLength = mauerlatRunLength(plateGeometry.runs);
+  const layeredFrame = layeredFrameLayout(project, { metrics, roof: {
+    mainRoofShape, rafterStructure, coldSlopeArea: mainColdSlopeArea, mauerlatLength, terraceRoofs, footprint,
+  } }, roofAxes.ridgeAxis === 'x'
+    ? { x: 0, y: 0, width: houseLength * 1000, height: span * 1000 }
+    : { x: 0, y: 0, width: span * 1000, height: houseLength * 1000 },
+  roofAxes.ridgeAxis, Number(project.settings.productionCutting?.stockLengthMm) || 6000);
   if(project.services.terrace&&project.services.roof&&terraceRoofs.length){
     const supportModel=mainRoofModel(project,{geometry,footprint,pitched,mainRoofShape,ridgeAxis:roofAxes.ridgeAxis,flatSlopeMode,rafterStructure,mauerlatLength,terraceRoofs},metrics);
     for(const entry of terraceRoofs){
       const result=entry.result,layout=platformRoofSupportLayout(project,entry.platform,result,supportModel,inputs.formulas.terraceRoofPostSpacing);
+      fitSharedPurlinPosts(entry.platform, layout.posts, layeredFrame);
       result.supportLayout=layout;result.sharedPosts=layout.posts;result.postCount=layout.posts.length;
       result.postLength=round(layout.posts.reduce((n,p)=>n+(p.b[2]-p.a[2])/1000,0),3);
       const [w,d]=result.postSection.split('x').map(Number);
@@ -1642,12 +1649,6 @@ function roofSection(project, metrics, index, inputs, footprint) {
         ? geometry.ridgeLength + geometry.hipLength
         : geometry.roofLength;
   const replaceRidge=project.settings.productionCutting?.roofFrameConfig?.replaceRidge===true&&(project.settings.productionCutting.roofSupports||[]).some(s=>s.autoLayout==='roof-support-frame'&&s.type==='purlin');
-  const layeredFrame = layeredFrameLayout(project, { metrics, roof: {
-    mainRoofShape, rafterStructure, coldSlopeArea: mainColdSlopeArea, mauerlatLength, terraceRoofs,
-  } }, roofAxes.ridgeAxis === 'x'
-    ? { x: 0, y: 0, width: houseLength * 1000, height: span * 1000 }
-    : { x: 0, y: 0, width: span * 1000, height: houseLength * 1000 },
-  roofAxes.ridgeAxis, Number(project.settings.productionCutting?.stockLengthMm) || 6000);
   // Package ridge is not inferred from hanging rafters. A framed layered axis
   // is already represented by its purlin or continuation beam.
   const gluedRidge = gluedRidgeLayout(project, false, terraceRoofs);
