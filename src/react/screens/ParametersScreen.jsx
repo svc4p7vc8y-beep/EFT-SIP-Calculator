@@ -12,7 +12,7 @@ import {HORIZONTAL_LAYOUT_DIRECTIONS} from '../calculations/surface-orientation.
 import { OVERHANG_FIELDS, roofOverhangValue, resetSeparateOverhangs } from '../calculations/roof-overhangs.js';
 import { buildingTypeOptions } from '../data/building-types.js';
 import {flatSlopeAngle, setFlatSlopeAngle, flatWallDrop,setFlatWallDrop} from '../calculations/flat-wall-height.js';
-import { useMemo, useState } from "react";
+import { lazy, Suspense, useMemo, useState } from "react";
 import UpperFloorControls from '../components/UpperFloorControls.jsx';
 import OpeningMiniPlan from '../components/OpeningMiniPlan.jsx';
 import { synchronizeWallThickness } from '../state/wall-thickness.js';
@@ -133,6 +133,8 @@ const serviceIcons = {
 
 // ParameterBrowser reads section metadata and mounts only the current page.
 function Section({children}) { return children; }
+
+const ParameterTemplates = lazy(()=>import('../components/ParameterTemplates.jsx'));
 
 function AutoLink({ label, checked, onChange, hint }) {
   return (
@@ -470,7 +472,7 @@ export default function PlanParameters({ onOpenFoundation, openStudio, studioFlo
         <ParameterBrowser key={navigationKey} appearance={sectionAppearance} items={checklist} active={activeSection}
           project={project} calculation={calculation} estimatePreview={estimatePreview}
           tools={<ParameterTools key={activeSection} active={activeSection} calculation={calculation} title={checklist.find(item=>item.id===activeSection)?.title}/>}
-          onChange={onSectionChange} onPreset={() => setPresetOpen(true)}>
+          onChange={onSectionChange} onPreset={() => setPresetOpen('templates')}>
           <Section
             id="project"
             number="01"
@@ -1708,7 +1710,10 @@ export default function PlanParameters({ onOpenFoundation, openStudio, studioFlo
           </Section>
         </ParameterBrowser>
       </div>
-      {presetOpen ? <ResidentialPresetDialog
+      {presetOpen==='templates' ? <Suspense fallback={<p role="status">Загружаю шаблоны…</p>}>
+        <ParameterTemplates project={project} calculation={calculation} onClose={()=>setPresetOpen(false)} onLegacy={()=>setPresetOpen('legacy')}/>
+      </Suspense> : null}
+      {presetOpen==='legacy' ? <ResidentialPresetDialog
         project={project}
         onClose={() => setPresetOpen(false)}
         onSave={(standards) => { checkpoint(); commit((next) => { next.settings.residentialStandards = standards; return next; }); }}

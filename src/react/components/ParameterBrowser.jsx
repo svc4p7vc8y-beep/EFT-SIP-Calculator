@@ -1,5 +1,5 @@
 import { Children, useLayoutEffect, useRef } from 'react';
-import { ArrowLeft, ChevronDown, Home } from 'lucide-react';
+import { ArrowLeft, ChevronDown, Files } from 'lucide-react';
 import PlanProjectSummary from './PlanProjectSummary.jsx';
 import '../styles/parameter-browser.css';
 
@@ -48,6 +48,7 @@ export default function ParameterBrowser({ items, project, calculation, estimate
       </section>
     </> : (
       <nav aria-label="Разделы параметров">
+        <button type="button" className="parameter-preset-button" onClick={onPreset}><Files/>Шаблоны параметров</button>
         {groups.map(([title, ids]) => <div className="parameter-category" key={title}>
           <h3>{title}</h3>
           <div>
@@ -61,7 +62,6 @@ export default function ParameterBrowser({ items, project, calculation, estimate
             })}
           </div>
         </div>)}
-        <button type="button" className="parameter-preset-button" onClick={onPreset}><Home />Стандарт жилого дома</button>
       </nav>
     )}
   </div>;
