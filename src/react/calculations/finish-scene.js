@@ -151,7 +151,8 @@ export function openingVisualLinks(project){
  const count=Math.max(1,Math.min(2,Number(project.meta?.floors)||1)),all=[project.plan,...(project.upperFloors||[]).slice(0,count-1)].flatMap(p=>p.openings||[]),included=all.filter(o=>o.includeInEstimate!==false);
  return all.map(opening=>{
   const product=(project.windowProducts||[]).find(p=>p.openingId===opening.id),index=included.indexOf(opening);
-  return {opening,estimateIds:opening.includeInEstimate===false?[]:product?[`openings:window-product-${product.id}`]:index>=0?[`openings:opening-${index}`]:[]};
+  const drive=opening.doorType==='garage' && opening.garageDoorType!=='roller-shutter' && opening.garageDrive==='electric';
+  return {opening,estimateIds:opening.includeInEstimate===false?[]:product?[`openings:window-product-${product.id}`]:index>=0?[`openings:opening-${index}`,...(drive?[`openings:gate-drive-${index}`]:[])]:[]};
  });
 }
 

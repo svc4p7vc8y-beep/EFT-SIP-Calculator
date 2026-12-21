@@ -43,6 +43,7 @@ import { calculateTerraceRoof } from "../../calculations/terrace-model.js";
 import { calculateFoundation, calculateConcreteBase } from "./foundation-model.js";
 import { calculateFoundationSlab } from './foundation-slab.js';
 import { deriveLinkedInputs } from "./calculation-links.js";
+import { gateEstimateLines } from './garage-gates.js';
 import { openingSupplyEnabled } from './opening-scope.js';
 import { isInteriorDoor } from './opening-types.js';
 import { envelopeGeometry } from './envelope-geometry.js';
@@ -3244,7 +3245,9 @@ function openingSection(project, index) {
         ? index.byId.get(catalogId)
         : findCatalog(index, `${type} ${width}`) || findCatalog(index, type);
       const pricedByArea = opening.type === "window" || garage;
-      lines.push(
+      const gateLines = garage && gateEstimateLines(project, opening, openingIndex);
+      if (gateLines) lines.push(...gateLines);
+      else lines.push(
         makeLine(
           index,
           "openings",
@@ -3264,7 +3267,7 @@ function openingSection(project, index) {
         const estimate=supplierAreaEstimate(createWindowFromDesign({id:'plan-panorama',label:'Панорама',widthMm:width,heightMm:height,sections:['fixed']}));
         if(estimate&&area>0){const line=lines[lines.length-1];line.price=round(estimate.unitRub/area,2);line.source=estimate.source;line.priceEstimated=true;}
       }
-      const workCatalogId = opening.type === "window"
+      const workCatalogId = garage ? "LAB-110" : opening.type === "window"
         ? "LAB-140"
         : thermalBreak
           ? "LAB-141"

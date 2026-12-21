@@ -1,3 +1,5 @@
+import { newGate } from '../data/garage-gates.js';
+import GarageGateControls from '../components/GarageGateControls.jsx';
 import { PlanDivider, PlanMobileModel } from '../components/PlanMobileDock.jsx';
 import { EstimateIcon, SectionsIcon } from '../components/WorkspaceIcons.jsx';
 import { Box as CubeIcon } from 'lucide-react';
@@ -1815,7 +1817,7 @@ function PlanCanvas({
         height: type === "window" ? 1.2 : isGarage ? 2.2 : 2.05,
         doorType: isGarage ? "garage" : segment.outer ? "entrance" : "interior",
         ...(type === "window" ? { windowType: "standard" } : {}),
-        ...(isGarage ? { garageDoorType: "sectional-warm" } : {}),
+        ...(isGarage ? newGate() : {}),
         ...(openingType === "door" && !isGarage && segment.outer ? { entranceDoorType: "standard" } : {}),
         hinge: "right",
         swing: segment.outer ? "out" : "in",
@@ -4170,6 +4172,7 @@ function Inspector({ openStudio, plan, selected, commitPlan, issues, setSelected
           (candidate) => candidate.id === opening.id,
         );
         if (!item) return;
+        if (value === "garage" && item.doorType !== "garage" && !item.garageDoorType) Object.assign(item,newGate());
         item.doorType = value;
         if (value === "garage") {
           item.garageDoorType ||= "sectional-warm";
@@ -4253,15 +4256,7 @@ function Inspector({ openStudio, plan, selected, commitPlan, issues, setSelected
             />
             {garage ? (
               <>
-                <SelectField
-                  label="Исполнение ворот"
-                  value={opening.garageDoorType || "sectional-warm"}
-                  onChange={(value) => update("openings", (item) => { item.garageDoorType = value; })}
-                  options={[
-                    { value: "sectional-warm", label: "Секционные тёплые" },
-                    { value: "roller-shutter", label: "Роллетные / рольставни" },
-                  ]}
-                />
+                <GarageGateControls opening={opening} change={patch=>update("openings", item=>Object.assign(item,patch))}/>
                 <SelectField
                   label="Открывание ворот"
                   value={opening.swing || "in"}

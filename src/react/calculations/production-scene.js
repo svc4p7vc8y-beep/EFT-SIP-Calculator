@@ -1,6 +1,7 @@
 import {envelopeGeometry} from './envelope-geometry.js';
 import {roofCoverCenterOffset} from './roof-display-clearance.js';
 import {finishScene,roofTexture} from './finish-scene.js';
+import {gateCatalogId,driveTitle,hasGateDrive,gateTitle} from '../data/garage-gates.js';
 import {openingSupplyEnabled} from './opening-scope.js';
 import {beamPackagePlies} from './frame-beam-package.js';
 import {windowOpeningOverlays} from './window-opening-3d.js';
@@ -42,13 +43,30 @@ export function productionScene(report,project,{includePlatforms=report.settings
       }
       if(opening.type==='door'&&opening.doorType==='garage'){
         const roller=opening.garageDoorType==='roller-shutter',doorId=`door:${opening.id}`,trim=70;
-        const piece=(suffix,shape,thickness,materialKey,color,placement=face)=>({id:`${doorId}:${suffix}`,layer:'doors',shape,placement,thickness,referenceOnly:true,garageDoor:true,materialKey,visualColor:color,visualName:roller?'Роллетные ворота':'Секционные тёплые ворота',estimateCatalog:roller?'MAT-243':'MAT-242'});
-        const result=[piece('curtain',rect(x+trim,y,x+width-trim,y+height),roller?18:40,roller?'roller':'sectional')];
+        const piece=(suffix,shape,thickness,materialKey,color,placement=face)=>({id:`${doorId}:${suffix}`,layer:'doors',shape,placement,thickness,referenceOnly:true,garageDoor:true,materialKey,visualColor:color,visualName:gateTitle(opening)+(hasGateDrive(opening)?' · '+driveTitle(opening.garageDrive):''),estimateCatalog:gateCatalogId(opening)});
+        const result=[];
+        const left=x+trim,right=x+width-trim,top=y+height;
+        if (roller) {
+          result.push(piece('curtain',rect(left,y+45,right,top),18,'roller'));
+          result.push(piece('bottom-bar',rect(left,y,right,y+45),36,null,'#37434c'));
+        } else {
+          // Separate sandwich panels and recessed seals, with no overlapping faces.
+          const count=Math.max(2,Math.round(height/500));
+          for (let i=0;i<count;i++) {
+            const low=y+height*i/count,high=y+height*(i+1)/count;
+            result.push(piece(i?'panel-'+i:'curtain',rect(left,low+(i?5:0),right,high-(i===count-1?0:5)),40,'sectional'));
+            if (i) result.push(piece('section-'+i,rect(left,low-5,right,low+5),32,null,'#39434a'));
+          }
+          if (opening.garageDrive!=='electric') {
+            const mid=x+width/2, level=y+Math.min(800,height*.32);
+            result.push(piece('lift-handle',rect(mid-100,level-23,mid+100,level+23),28,null,'#26343d',
+              {...face,origin:face.origin.map((v,i)=>v+face.normal[i]*34)}));
+          }
+        }
         for(const [i,range] of [[x,y,x+trim,y+height],[x+width-trim,y,x+width,y+height]].entries())result.push(piece(`rail-${i}`,rect(...range),85,null,'#555e60'));
         if(roller)result.push(piece('roll-box',rect(x-20,y+height,x+width+20,y+height+220),220,null,'#6d777b'));
         else {
           result.push(piece('header',rect(x,y+height,x+width,y+height+70),85,null,'#707879'));
-          const count=Math.max(2,Math.round(height/500));for(let i=1;i<count;i++)result.push(piece(`section-${i}`,rect(x+trim,y+height*i/count-3,x+width-trim,y+height*i/count+3),46,null,'#717978'));
           const rear={...face,origin:face.origin.map((v,i)=>v-face.normal[i]*70)};
           // The overhead tracks show the sectional mechanism; they are not extra estimate items.
           for(const xx of [x+trim,x+width-trim])result.push(piece(`track-${xx}`,rect(xx-18,y+height-40,xx+18,y+height+20),Math.min(height,2200),null,'#838b8d',{...rear,origin:rear.origin.map((v,i)=>v-face.normal[i]*Math.min(height,2200)/2)}));

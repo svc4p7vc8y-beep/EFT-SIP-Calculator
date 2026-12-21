@@ -192,7 +192,7 @@ function openingRows(project, calculation, lines) {
     if (!o && !product) continue;
     const title = product || o.type === 'window'
       ? o?.windowType === 'panoramic' ? 'Панорамные окна' : 'Окна'
-      : o.doorType === 'garage' ? o.garageDoorType === 'roller-shutter' ? 'Рольставни' : 'Секционные ворота'
+      : o.doorType === 'garage' ? (o.garageDoorType === 'roller-shutter' ? 'Роллетные ворота' : 'Секционные ворота') + (o.garageDrive==='electric'?' · электропривод':o.garageDrive==='manual'?' · ручной подъём':'')
       : o.entranceDoorType === 'thermal-break' ? 'Двери с терморазрывом' : 'Входные двери';
     counts.set(title, (counts.get(title) || 0) + (product ? Number(line.qty) : 1));
   }

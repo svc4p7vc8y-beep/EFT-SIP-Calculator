@@ -3,6 +3,7 @@ import {validDimensions} from '../planner/dimensions-3d.js';
 import {normalizeTechnicalAssignment} from './technical-assignment.js';
 import { exteriorHeight, partitionHeight } from '../../calculations/floor-height.js';
 import { normalizeCargoVolumes } from '../calculations/delivery-volume.js';
+import { GATE_MATERIALS } from '../data/garage-gates.js';
 import catalog from "../data/default-catalog.json" with { type: "json" };
 import { normalizeSipPanelOrder } from '../calculations/sip-panel-order.js';
 import { normalizeStairDirection } from "../planner/stair-steps.js";
@@ -48,7 +49,7 @@ const today = () => {
   const pad = (value) => String(value).padStart(2, '0');
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 };
-const DEFAULT_PRICE_MATERIALS = [...catalog.priceMat, ...EXTERIOR_MATERIALS, ...INTERNAL_MATERIALS, ...ENGINEERING_MATERIALS];
+const DEFAULT_PRICE_MATERIALS = [...catalog.priceMat, ...GATE_MATERIALS, ...EXTERIOR_MATERIALS, ...INTERNAL_MATERIALS, ...ENGINEERING_MATERIALS];
 const DEFAULT_PRICE_LABOR = [...catalog.priceLab, ...EXTERIOR_LABOR, ...INTERNAL_LABOR, ...ENGINEERING_LABOR];
 
 export function createDefaultPriceLists() {

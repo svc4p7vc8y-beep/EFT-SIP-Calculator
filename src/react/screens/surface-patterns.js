@@ -10,7 +10,7 @@ export const surfaceSizes = {
   fiber:[2400,2400], zinc:[1600,2400], copper:[1600,2400], graphiteBrick:[1300,830],
   mineral:[780,780], wind:[1500,1500], vapor:[1500,1500], tile:[1200,1200],
   paint:[1100,1100], drywall:[1200,2400], csp:[1250,1250], waterproof:[1000,1000],
-  sectional:[1200,1000], roller:[1000,1000], steel:[700,700], pvc:[700,700],
+  sectional:[1200,1000], roller:[1000,1232], steel:[700,700], pvc:[700,700],
   soffit:[1200,900], screed:[1200,1200], eps:[600,600]
 };
 
@@ -132,8 +132,12 @@ export function surfacePattern(key,atlas) {
       ramp(x,0,step,n,false,standing?[[0,'#070c15aa'],[.03,'#fff8ef96'],[.06,'#0005'],[.1,'#ffffff12'],[1,'#10141723']]:stops);
     }
     if(key==='metalTile')for(let y=0;y<n;y+=128)ramp(0,y,n,128,true,[[0,'#0009'],[.07,'#0002'],[.9,'#ffffff0b'],[1,'#ffebd458']]);
-  } else if(['sectional','roller','siding','soffit'].includes(key)){
-    const step=({sectional:256,roller:32,siding:64,soffit:64})[key];
+  } else if(key==='sectional'){
+    // Joints follow the real number of sections in the scene.
+    backing(2,'#e1e4e3',.04);
+    for(let y=0;y<n;y+=16)ramp(0,y,n,16,true,[[0,'#00000012'],[.18,'#ffffff27'],[1,'#00000008']]);
+  } else if(['roller','siding','soffit'].includes(key)){
+    const step=({roller:32,siding:64,soffit:64})[key];
     backing(1,key==='siding'?'#ecece4':key==='roller'?'#707881':'#ced2d1',.06);
     for(let y=0;y<n;y+=step){
       ramp(0,y,n,step,true,[[0,'#0008'],[.04,'#0002'],[.12,'#fff3'],[.9,'#0001'],[1,'#fff5']]);

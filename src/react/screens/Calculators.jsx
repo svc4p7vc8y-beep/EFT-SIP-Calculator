@@ -1936,7 +1936,7 @@ export default function Calculators({ type, onNavigate }) {
                       {opening.type === "window"
                         ? opening.windowType === "panoramic" ? "Панорамное / витражное окно" : "Окно ПВХ"
                         : opening.doorType === "garage"
-                          ? opening.garageDoorType === "roller-shutter" ? "Роллетные ворота" : "Секционные тёплые ворота"
+                          ? (opening.garageDoorType === "roller-shutter" ? "Роллетные ворота" : "Секционные тёплые ворота") + (opening.garageDrive==='electric'?' · электропривод':opening.garageDrive==='manual'?' · ручной подъём':'')
                           : opening.doorType === "interior"
                             ? "Межкомнатная дверь"
                             : opening.entranceDoorType === "thermal-break" ? "Входная дверь с терморазрывом" : "Входная дверь"}

@@ -1,3 +1,5 @@
+import { newGate } from '../data/garage-gates.js';
+import GarageGateControls from '../components/GarageGateControls.jsx';
 import WindowHeaderControls from '../components/WindowHeaderControls.jsx';
 import BlockInstallation from '../components/BlockInstallation.jsx';
 import { SawIcon } from "../components/navigation-icons.jsx";
@@ -1954,6 +1956,9 @@ function OpeningEditor({ opening, product, index, floor, commit, update, focused
       );
       if (!item) return next;
       item.type = value === "window" ? "window" : "door";
+      if (value === 'garage' && item.doorType !== 'garage' && !item.garageDoorType) {
+        Object.assign(item,newGate());
+      }
       if (value !== "window") item.doorType = value;
       item.outer = value !== "interior";
       return next;
@@ -2034,6 +2039,12 @@ function OpeningEditor({ opening, product, index, floor, commit, update, focused
           }
         />
       </div>
+      {kind==='garage' && <GarageGateControls opening={opening} change={patch=>commit(next=>{
+        const plan=floor===1 ? next.plan : next.upperFloors?.[floor-2];
+        const gate=plan?.openings?.find(o=>o.id===opening.id);
+        if (gate) Object.assign(gate,patch);
+        return next;
+      })}/>}
     </article>
   );
 }

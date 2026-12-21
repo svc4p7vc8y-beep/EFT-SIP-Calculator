@@ -3677,6 +3677,46 @@
       "unit": "м.п.",
       "pricePending": true,
       "priceNote": "Состав доски, укосин, крепежа и повторное использование задаются проектом."
+    },
+    {
+      "id": "MAT-GATE-RSD02",
+      "name": "Тёплые секционные ворота DoorHan RSD02 · 4000×2500 мм",
+      "kind": "material",
+      "cat": "Окна и двери",
+      "unit": "компл",
+      "price": 197833,
+      "priceEstimated": true,
+      "priceNote": "Базовый размер без привода и монтажа. Другие размеры по соотношению цен DoorHan. https://zheleznodorozhniy.doorhan.ru/catalog/garazhnye-vorota/garazhnye-sekcionnye-vorota-rsd02/cektsionnye-vorota-4000kh2500-mm-belye-doorhan-rsd02/"
+    },
+    {
+      "id": "MAT-GATE-SE1000-KIT",
+      "name": "DoorHan SECTIONAL-1000PRO KIT · привод, направляющая и пульт",
+      "kind": "material",
+      "cat": "Окна и двери",
+      "unit": "компл",
+      "price": 33147,
+      "priceEstimated": true,
+      "priceNote": "За один комплект автоматики. Для коммерческого предложения уточнить массу полотна и длину рейки. https://doorhan-moscow.com/catalog/person/drive_set_sectional_1000pro_kit/"
+    },
+    {
+      "id": "MAT-GATE-ROLL-HAND",
+      "name": "Роллетные ворота · Ручной подъём · 3000×2500 мм",
+      "kind": "material",
+      "cat": "Окна и двери",
+      "unit": "компл",
+      "price": 95600,
+      "priceEstimated": true,
+      "priceNote": "Базовая цена без монтажа по размерам 3000×2400 и 3000×2600. Изменение цены масштабирует весь ряд. https://rolmarket78.ru/product-category/vorota/rolletnye-vorota"
+    },
+    {
+      "id": "MAT-GATE-ROLL-AUTO",
+      "name": "Роллетные ворота · С электроприводом · 3000×2500 мм",
+      "kind": "material",
+      "cat": "Окна и двери",
+      "unit": "компл",
+      "price": 98127,
+      "priceEstimated": true,
+      "priceNote": "Базовая цена без монтажа по размерам 3000×2400 и 3000×2600. Изменение цены масштабирует весь ряд. https://rolmarket78.ru/product-category/vorota/rolletnye-vorota · Широкие ворота https://rolstavni-rollety.ru/rolletnye-vorota"
     }
   ],
   "priceLab": [
