@@ -33,6 +33,11 @@
 .service-choices small[data-on=true]::before{content:'✓ '}
 .service-pane .service-stage {display:grid;grid-column:1/-1;gap:6px}
 .service-pane .service-stage>div{grid-template-columns:1fr 1.45fr 1fr}
+.service-pane .water-volumes>[role=group]{grid-template-columns:repeat(3,minmax(0,1fr))}
+.water-volumes {display:grid;gap:7px;min-width:0}
+.water-volumes button {white-space:normal;overflow-wrap:anywhere}
+.water-volumes [role=status] {color:#82430b}
+.water-volumes .inspector-note {margin:0}
 .service-pane .service-stage small,.service-pane .inspector-note{font-size:12px;color:#5c7166}
 .service-pane :is(.internal-workspace,.internal-assembly-grid,.internal-door-panel,.internal-door-options,.engineering-editor,.internal-room-card,.internal-editor,.engineering-block,.exterior-block,.exterior-editor,.internal-upgrade,.sauna-editor){display:grid;grid-template-columns:minmax(0,1fr);margin:0;gap:10px;min-width:0}
 .service-pane :is(.internal-overview,.exterior-area-summary,.internal-door-summary){grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}

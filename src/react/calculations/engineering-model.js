@@ -1,6 +1,10 @@
 const n = (value, fallback = 0) => Number.isFinite(Number(value)) ? Number(value) : fallback;
 const ceil = (value) => Math.ceil(Math.max(0, n(value)));
-const reserve = (value, factor) => Math.ceil(Math.max(0, n(value)) * factor * 10) / 10;
+const reserve = (value, factor) => {
+  // 100 × 1.1 × 10 can be 1100.0000000000002. Remove only floating-point noise.
+  const tenths = Math.max(0, n(value)) * factor * 10;
+  return Math.ceil(tenths - 2 * Number.EPSILON * tenths) / 10;
+};
 const rank = { rough: 0, prefinish: 1, complete: 2 };
 
 export const ENGINEERING_STAGES = [
@@ -85,6 +89,18 @@ function descriptor(catalogId, qty, group, key, extra = {}) {
   return { catalogId, qty, group, key, ...extra };
 }
 
+// Older projects had one switch for both water fields and a second switch
+// for all utilities. Keep manual lengths and the existing point count when
+// the global link was off. Only the old 100 m placeholder follows area.
+export function waterModes(settings, engineeringFromPlan) {
+  const auto = settings.waterAuto !== false;
+  const legacyUnlinked = engineeringFromPlan === false && settings.waterPointsAuto == null;
+  return {
+    waterAuto: auto && (!legacyUnlinked || n(settings.waterPipe, DEFAULT_ENGINEERING.waterPipe) === DEFAULT_ENGINEERING.waterPipe),
+    waterPointsAuto: settings.waterPointsAuto ?? (auto && !legacyUnlinked),
+  };
+}
+
 export function normalizeEngineering(settings = {}, inputs = {}, metrics = {}) {
   const s = { ...DEFAULT_ENGINEERING, ...settings };
   const linked = inputs || {};
@@ -109,7 +125,7 @@ export function normalizeEngineering(settings = {}, inputs = {}, metrics = {}) {
     powerPoints,
     electricCircuits: s.electricAuto ? Math.max(3, ceil(totalElectric / 8)) : ceil(s.electricCircuits),
     waterPipe: s.waterAuto ? n(linked.waterPipe, s.waterPipe) : n(s.waterPipe),
-    waterPoints: s.waterAuto && hasLinked('waterPoints') ? ceil(linked.waterPoints) : ceil(s.waterPoints),
+    waterPoints: (s.waterPointsAuto ?? s.waterAuto) && hasLinked('waterPoints') ? ceil(linked.waterPoints) : ceil(s.waterPoints),
     sewerLength: s.sewerAuto ? n(linked.sewerLength, s.sewerLength) : n(s.sewerLength),
     sewerPoints: s.sewerAuto && hasLinked('sewerPoints') ? ceil(linked.sewerPoints) : ceil(s.sewerPoints),
     ventDuct: s.ventilationAuto ? n(linked.ventDuct, s.ventDuct) : n(s.ventDuct),
@@ -369,7 +385,7 @@ function ventilationLines(s) {
 }
 
 export function calculateEngineering(project, inputs, metrics) {
-  const s = normalizeEngineering(project.settings?.engineering, { ...inputs?.engineering, wetRooms: inputs?.wetRooms }, metrics);
+  const s = normalizeEngineering({ ...project.settings?.engineering, ...inputs?.waterModes }, { ...inputs?.engineering, wetRooms: inputs?.wetRooms }, metrics);
   const lines = [
     ...(project.services?.engineeringElectric ? electricLines(s) : []),
     ...(project.services?.engineeringPlumbing ? waterLines(s) : []),
@@ -379,6 +395,7 @@ export function calculateEngineering(project, inputs, metrics) {
   ].filter(Boolean);
   const warnings = [];
   if (project.services?.engineeringVentilation) warnings.push('Расходы воздуха, баланс притока/вытяжки, шум и защиту от обмерзания нужно подтвердить схемой по СП 60.13330.2020. Котельная рассчитывается отдельно по паспорту оборудования.');
+  if (project.services?.engineeringPlumbing && s.waterAuto && s.waterFromRoutes && inputs?.waterRoutes?.warning) warnings.push(inputs.waterRoutes.warning);
   if (project.services?.engineeringPlumbing && s.waterSource === 'well') warnings.push('Глубину колодца и модель насоса подтвердите по пробному бурению, дебиту, уровню воды, глубине промерзания и анализу воды.');
   if (project.services?.engineeringSewerage && s.sewerSystem === 'rings') warnings.push('Септик из колец применяйте только после проверки грунта, уровня грунтовых вод, санитарных расстояний и требуемой герметичности камер.');
   if (project.services?.engineeringElectric) warnings.push('Сечения кабелей, защита групп и заземление проверяются по выделенной мощности и однолинейной схеме; в SIP трассы не должны нарушать силовые узлы.');

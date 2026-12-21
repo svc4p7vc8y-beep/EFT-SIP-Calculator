@@ -176,3 +176,75 @@ test('the full engineering assembly contains no zero-price rows that can block p
   assert.ok(lines.length > 50);
   assert.deepEqual(lines.filter(line => !(line.price > 0)).map(line => line.name), []);
 });
+
+function waterProject() {
+  const p = createDefaultProject();
+  p.services.engineeringPlumbing = true;
+  Object.assign(p.settings.engineering, { waterStage: 'rough', waterSource: 'central' });
+  p.plan.rooms = [{id:'k', name:'Кухня', x:0, y:0, w:8, h:10}];
+  return p;
+}
+
+function waterQuantities(p) {
+  const c = calculateProject(p);
+  const rows = c.sections.find(section => section.key === 'engineering')?.lines || [];
+  const qty = id => rows.filter(line => line.catalogId === id).reduce((sum, line) => sum + line.qty, 0);
+  return [qty('LAB-089'), qty('MAT-159'), qty('ENG-MAT-WATER-FITTINGS')];
+}
+
+test('rough water uses room area even if the global link masked it with the original 100 m', () => {
+  const p = waterProject();
+  p.settings.links.engineeringFromPlan = false;
+  assert.deepEqual(waterQuantities(p), [28, 30.8, 5]);
+  const reopened = migrateProject(JSON.parse(JSON.stringify(p)));
+  assert.deepEqual(waterQuantities(reopened), [28, 30.8, 5]);
+  reopened.settings.formulas.waterPipeMetersPerM2 = 0.4;
+  assert.deepEqual(waterQuantities(reopened), [32, 35.2, 5]);
+  reopened.plan.rooms = [];
+  assert.deepEqual(waterQuantities(reopened), [0, 0, 5]);
+});
+
+test('manual lengths including zero survive a reload and the reserve never adds a spurious tenth', () => {
+  const p = waterProject();
+  p.settings.links.engineeringFromPlan = false;
+  const s = p.settings.engineering;
+  s.waterPipe = 31;
+  assert.deepEqual(waterQuantities(migrateProject(p)), [31, 34.1, 5]);
+  Object.assign(s, {waterAuto:false, waterPipe:100});
+  assert.deepEqual(waterQuantities(migrateProject(p)), [100, 110, 5]);
+  s.waterPipe = 100.01;
+  assert.deepEqual(waterQuantities(p), [100.01, 110.1, 5]);
+  s.waterPipe = 0;
+  assert.deepEqual(waterQuantities(migrateProject(p)), [0, 0, 5]);
+});
+
+test('editing water points and switching readiness does not reset pipe length', () => {
+  const p = waterProject();
+  assert.deepEqual(waterQuantities(p), [28, 30.8, 3]);
+  Object.assign(p.settings.engineering, {waterPointsAuto:false, waterPoints:7});
+  for (const waterStage of ['rough', 'prefinish', 'complete']) {
+    p.settings.engineering.waterStage = waterStage;
+    assert.deepEqual(waterQuantities(p), [28, 30.8, 7]);
+  }
+  Object.assign(p.settings.engineering, {waterAuto:false, waterPipe:12, waterPointsAuto:true});
+  assert.deepEqual(waterQuantities(migrateProject(p)), [12, 13.2, 3]);
+  p.services.engineeringPlumbing = false;
+  assert.deepEqual(waterQuantities(p), [0, 0, 0]);
+});
+
+test('explicit route mode uses water networks with vertical rises once, excluding unused floors and other systems', () => {
+  const p = waterProject();
+  const route = {floor:1, fromId:'a', toId:'b', auto:true, points:[], diameterMm:20, material:'Полипропилен PP-R'};
+  p.placement = {
+    items:[{id:'a',floor:1,x:1,y:1,height:0}, {id:'b',floor:1,x:3,y:2,height:1}],
+    networks:{plumbing:[{...route,id:'cold',medium:'cold'},{...route,id:'hot',medium:'hot'},{...route,id:'other',floor:2}],heating:[route]},
+  };
+  assert.deepEqual(waterQuantities(p), [28, 30.8, 3]);
+  p.settings.engineering.waterFromRoutes = true;
+  assert.deepEqual(waterQuantities(p), [8, 8.8, 3]);
+  p.placement.items[1].height = 2;
+  assert.deepEqual(waterQuantities(p), [10, 11, 3]);
+  p.placement.items.pop();
+  assert.deepEqual(waterQuantities(p), [0, 0, 3]);
+  assert.match(calculateProject(p).engineering.warnings.join(' '), /Длина не определена/);
+});

@@ -1,5 +1,7 @@
 import { resolveRoofAxes } from "../../calculations/roof-orientation.js";
 import { isInteriorDoor } from './opening-types.js';
+import { waterModes } from './engineering-model.js';
+import { networkLength3d, resolvedNetworkRoutes } from '../state/placement-networks.js';
 
 const round = (value, digits = 2) => {
   const factor = 10 ** digits;
@@ -103,6 +105,19 @@ export const DEFAULT_FORMULAS = {
 
 const WET_ROOM = /(сануз|ванн|душ|котель|бойлер|кухн)/i;
 
+function measureWaterRoutes(placement, plans) {
+  const routes = placement?.networks?.plumbing || [];
+  const count = routes.filter(route => route.floor >= 1 && route.floor <= plans.length).length;
+  if (!count) return { count, length: 0, warning: 'Нет трасс водоснабжения. Выберите расчёт по площади или укажите длину вручную.' };
+  const resolved = plans.flatMap((plan, index) => resolvedNetworkRoutes(placement, 'plumbing', index + 1, plan));
+  if (resolved.length !== count || resolved.some(route => route.outsideContour || !(networkLength3d(route.points) > 0))) {
+    return { count, length: 0, warning: 'Проверьте контур и концы трасс водоснабжения. Длина не определена.' };
+  }
+  const length = round(resolved.reduce((sum, route) => sum + networkLength3d(route.points), 0), 3);
+  const mismatch = resolved.some(route => route.diameterMm !== 20 || !/pp-?r/i.test(route.material));
+  return { count, length, warning: mismatch ? 'Материал или диаметр трасс отличается от PPR 20 мм либо не задан. В смете применена цена PPR 20 мм.' : '' };
+}
+
 export function deriveLinkedInputs(project, metrics) {
   const links = { ...DEFAULT_LINKS, ...(project.settings.links || {}) };
   const f = { ...DEFAULT_FORMULAS, ...(project.settings.formulas || {}) };
@@ -112,12 +127,20 @@ export function deriveLinkedInputs(project, metrics) {
   const activePlans = [project.plan, ...(project.upperFloors || []).slice(0, floorCount - 1)];
   const wetRooms = activePlans.flatMap((plan) => plan.rooms || []).filter((room) => room.include !== false && WET_ROOM.test(room.name || '')).length;
   const interiorDoors = activePlans.flatMap((plan) => plan.openings || []).filter(opening => isInteriorDoor(opening) && opening.include !== false && opening.includeInEstimate !== false).length;
+  const detailed = settings.engineering.assemblyVersion === 1;
+  const modes = detailed ? waterModes(settings.engineering, links.engineeringFromPlan)
+    : { waterAuto: links.engineeringFromPlan, waterPointsAuto: links.engineeringFromPlan };
+  const waterRoutes = detailed && project.services?.engineeringPlumbing ? measureWaterRoutes(project.placement, activePlans) : null;
+  const pipeLength = detailed && settings.engineering.waterFromRoutes
+    ? waterRoutes?.length ?? 0 : metrics.roomArea * f.waterPipeMetersPerM2;
   const platformArea = metrics.platformArea || 0;
   const value = (auto, computed, manual) => round(auto ? computed : manual, 3);
   return {
     links,
     formulas: f,
     wetRooms,
+    waterModes: modes,
+    waterRoutes,
     roof: {
       ridgeAxis: roofAxes.ridgeAxis,
       span: roofAxes.span,
@@ -127,8 +150,9 @@ export function deriveLinkedInputs(project, metrics) {
     engineering: {
       cableRoute: value(links.engineeringFromPlan, metrics.roomArea * f.cableMetersPerM2, settings.engineering.cableRoute),
       electricPoints: Math.round(value(links.engineeringFromPlan, metrics.roomArea * f.electricPointsPerM2, settings.engineering.electricPoints)),
-      waterPipe: value(links.engineeringFromPlan, metrics.roomArea * f.waterPipeMetersPerM2, settings.engineering.waterPipe),
-      waterPoints: Math.round(value(links.engineeringFromPlan, wetRooms * f.waterPointsPerWetRoom, settings.engineering.waterPoints)),
+      waterPipe: value(modes.waterAuto, pipeLength, settings.engineering.waterPipe),
+      waterPoints: detailed && !modes.waterPointsAuto ? Math.ceil(settings.engineering.waterPoints)
+        : Math.round(value(modes.waterPointsAuto, wetRooms * f.waterPointsPerWetRoom, settings.engineering.waterPoints)),
       sewerLength: value(links.engineeringFromPlan, wetRooms * f.sewerMetersPerWetRoom, settings.engineering.sewerLength),
       sewerPoints: Math.round(value(links.engineeringFromPlan, wetRooms * f.sewerPointsPerWetRoom, settings.engineering.sewerPoints)),
       ventDuct: value(links.engineeringFromPlan, wetRooms * f.ventMetersPerWetRoom, settings.engineering.ventDuct),
@@ -205,7 +229,13 @@ export function calculationFlowRows(project, calculation) {
     { group: 'Кровля', source: 'Зоны второго света', formula: `на полностью СИП-кровле — 0, иначе площадь зоны × коэффициент ската`, result: calculation.roof.insulatedRafterArea, unit: 'м²', target: 'Стропила, минвата и пароизоляция' },
     { group: 'Террасы', source: 'Площадки плана', formula: 'Σ ширина × глубина', result: calculation.terrace.area, unit: 'м²', target: 'Настил, каркас, лестницы, кровля' },
     { group: 'Проёмы', source: 'Окна, двери и ворота всех этажей', formula: 'Изделия окон и ворот: ширина × высота; двери: поштучно', result: calculation.metrics.floorPlans.reduce((sum, item) => sum + (item.plan.openings || []).length, 0), unit: 'шт', target: 'Вычеты стен, изделия, монтаж' },
-    { group: 'Инженерия', source: 'Площадь + названия мокрых комнат', formula: `${metrics.roomArea} м²; мокрых комнат: ${inputs.wetRooms}`, result: inputs.engineering.cableRoute, unit: 'м кабеля', target: 'Электрика, вода, канализация, вентиляция', auto: inputs.links.engineeringFromPlan },
+    { group: 'Инженерия', source: 'Площадь + названия мокрых комнат', formula: `${metrics.roomArea} м²; мокрых комнат: ${inputs.wetRooms}`, result: inputs.engineering.cableRoute, unit: 'м кабеля', target: 'Электрика, канализация, вентиляция', auto: inputs.links.engineeringFromPlan },
+    ...(project.services?.engineeringPlumbing ? [{
+      group: 'Инженерия', source: 'Внутренняя разводка воды',
+      formula: !inputs.waterModes.waterAuto ? 'Ручная длина' : inputs.waterRoutes && project.settings.engineering.waterFromRoutes
+        ? 'Сумма длин трасс водоснабжения в 3D' : `${metrics.roomArea} м² × ${f.waterPipeMetersPerM2} м/м²`,
+      result: inputs.engineering.waterPipe, unit: 'м', target: 'Водоснабжение', auto: inputs.waterModes.waterAuto,
+    }] : []),
     { group: 'Отделка', source: 'Стены, перегородки, пол и двери плана', formula: `наружные стены + перегородки × ${f.internalPartitionFaces}`, result: inputs.internal.wallArea, unit: 'м²', target: 'Внутренняя и наружная отделка', auto: inputs.links.internalFinishFromPlan && inputs.links.externalFinishFromPlan },
     { group: 'Доставка', source: 'Дом + террасы', formula: `${metrics.roomArea} × ${f.cargoM3PerM2} + ${metrics.platformArea} × ${f.terraceCargoM3PerM2}`, result: inputs.delivery.cargoVolume, unit: 'м³', target: 'Разгрузка и число рейсов', auto: inputs.links.deliveryVolumeFromPlan }
   ];

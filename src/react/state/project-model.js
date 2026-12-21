@@ -11,7 +11,7 @@ import { DEFAULT_EXTERIOR, normalizeExterior } from '../calculations/exterior-mo
 import { INTERNAL_MATERIALS, INTERNAL_LABOR } from '../data/internal-catalog.js';
 import { DEFAULT_INTERNAL, normalizeInternal } from '../calculations/internal-model.js';
 import { ENGINEERING_MATERIALS, ENGINEERING_LABOR } from '../data/engineering-catalog.js';
-import { DEFAULT_ENGINEERING, normalizeEngineering } from '../calculations/engineering-model.js';
+import { DEFAULT_ENGINEERING, normalizeEngineering, waterModes } from '../calculations/engineering-model.js';
 import { normalizeTerracePlatform } from "../../calculations/terrace-model.js";
 import {
   DEFAULT_FORMULAS,
@@ -1144,6 +1144,7 @@ export function migrateProject(raw) {
         ...normalizeEngineering({
           ...base.settings.engineering,
           ...(raw.settings?.engineering || {}),
+          ...waterModes(raw.settings?.engineering || {}, raw.settings?.links?.engineeringFromPlan),
           // Existing active estimates retain their old eight-line calculation
           // until the manager explicitly upgrades the engineering section.
           assemblyVersion: raw.settings?.engineering?.assemblyVersion

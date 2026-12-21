@@ -34,6 +34,40 @@ function StageChoice({value,onChange}){
  </div>;
 }
 
+function WaterVolumes({effective, calculation, commit, lines}) {
+  const { waterRoutes, formulas, wetRooms } = calculation.inputs;
+  const mode = !effective.waterAuto ? 'manual' : effective.waterFromRoutes ? 'routes' : 'area';
+  const update = patch => commit(next => {
+    Object.assign(next.settings.engineering, {
+      waterAuto: effective.waterAuto, waterPointsAuto: effective.waterPointsAuto, ...patch,
+    });
+    return next;
+  });
+  const switchMode = id => {
+    if (mode === id) return;
+    update({ waterAuto: id !== 'manual', waterFromRoutes: id === 'routes',
+      ...(id === 'manual' ? {waterPipe: effective.waterPipe} : {}) });
+  };
+  const quantity = id => lines.find(line => line.catalogId === id)?.qty || 0;
+  const fmt = number => Number(number).toLocaleString('ru-RU', {maximumFractionDigits: 3});
+  return <div className="service-stage water-volumes">
+    <strong>Длина труб водоснабжения</strong>
+    <div role="group" aria-label="Источник длины труб">
+      {Object.entries({area:'По площади',routes:'По трассам',manual:'Вручную'}).map(([id,label]) =>
+        <button type="button" key={id} aria-pressed={id === mode} disabled={id === 'routes' && !waterRoutes?.length && mode !== id} onClick={() => switchMode(id)}>{label}</button>)}
+    </div>
+    {mode === 'area' && <small>Ориентир по помещениям · {fmt(calculation.metrics.roomArea)} м² × {fmt(formulas.waterPipeMetersPerM2)} м/м² = {fmt(effective.waterPipe)} м</small>}
+    {mode === 'routes' && <small>ХВС, ГВС и рециркуляция с учётом высот · {waterRoutes.count} трасс · {fmt(effective.waterPipe)} м. Проверьте полноту схемы.</small>}
+    {mode === 'manual' && <NumberField label="Внутренняя разводка" value={effective.waterPipe} step={0.001} suffix="м" onChange={waterPipe => update({waterPipe})}/>}
+    {waterRoutes?.warning && (mode === 'routes' || !waterRoutes.length) && <small role="status">{waterRoutes.warning}</small>}
+    <p className="inspector-note">В смете · монтаж {fmt(quantity('LAB-089'))} м · труба {fmt(quantity('MAT-159'))} м с запасом {fmt((effective.reserve - 1) * 100)}%</p>
+    <Toggle label="Точки воды по помещениям" checked={effective.waterPointsAuto}
+      hint={effective.waterPointsAuto ? `Мокрых помещений по названию · ${wetRooms} × ${fmt(formulas.waterPointsPerWetRoom)} = ${effective.waterPoints} шт.` : 'Количество задаётся вручную'}
+      onChange={waterPointsAuto => update({waterPointsAuto, waterPoints: effective.waterPoints})}/>
+    {!effective.waterPointsAuto && <NumberField label="Точки воды" value={effective.waterPoints} suffix="шт" step={1} onChange={waterPoints => update({waterPoints})}/>}
+  </div>;
+}
+
 export function EngineeringEditor({ project, calculation, commit, focus }) {
   const detailed = project.settings.engineering?.assemblyVersion === 1;
   const effective = calculation.engineering?.settings || { ...DEFAULT_ENGINEERING, ...project.settings.engineering };
@@ -65,7 +99,7 @@ export function EngineeringEditor({ project, calculation, commit, focus }) {
 
     {(!focus||focus==='engineeringPlumbing')&&<section className={`engineering-block ${project.services.engineeringPlumbing ? 'enabled' : ''}`}>
       <header><div><Droplets/><span><strong>Водоснабжение</strong><small>Колодец, насос, автоматика, зимний ввод и разводка</small></span></div><Toggle label="Включить" checked={project.services.engineeringPlumbing} onChange={value => service('engineeringPlumbing', value)}/></header>
-      {project.services.engineeringPlumbing ? <><div className="form-grid"><StageChoice value={effective.waterStage} onChange={value => set('waterStage', value)}/><SelectField label="Источник воды" value={effective.waterSource} options={WATER_SOURCES} onChange={value => set('waterSource', value)}/></div><StageNote stage={effective.waterStage} subject="сантехприборы"/><Toggle label="Трассы и точки из плана" checked={effective.waterAuto} onChange={value => set('waterAuto', value)}/><div className="form-grid four"><NumberField label="Внутренняя разводка" value={effective.waterPipe} suffix="м" onChange={value => set('waterPipe', value, 'water')}/><NumberField label="Точки воды" value={effective.waterPoints} suffix="шт" step={1} onChange={value => set('waterPoints', value, 'water')}/>{effective.waterSource === 'well' ? <><NumberField label="Кольца КС 10.9" value={effective.wellRings} suffix="шт" step={1} onChange={value => set('wellRings', value)}/><NumberField label="Колодец — дом" value={effective.wellRoute} suffix="м" onChange={value => set('wellRoute', value)}/></> : null}</div>{effective.waterSource === 'well' ? <><div className="well-ring-price"><span>Одно кольцо с работой</span><strong>5 000 ₽ материал + 5 500 ₽ работа = 10 500 ₽</strong></div><div className="engineering-toggles"><Toggle label="Погружной насос 55/50" checked={effective.wellPump} onChange={value => set('wellPump', value)}/><Toggle label="Автоматика БРА" checked={effective.wellAutomation} onChange={value => set('wellAutomation', value)}/><Toggle label="Утепление и греющий кабель" checked={effective.frostProtection} onChange={value => set('frostProtection', value)}/><Toggle label="Магистральный фильтр" checked={effective.waterFilter} onChange={value => set('waterFilter', value)}/></div></> : null}</> : null}
+      {project.services.engineeringPlumbing ? <><div className="form-grid"><StageChoice value={effective.waterStage} onChange={value => set('waterStage', value)}/><SelectField label="Источник воды" value={effective.waterSource} options={WATER_SOURCES} onChange={value => set('waterSource', value)}/></div><StageNote stage={effective.waterStage} subject="сантехприборы"/><WaterVolumes {...{effective,calculation,commit,lines}}/><div className="form-grid four">{effective.waterSource === 'well' ? <><NumberField label="Кольца КС 10.9" value={effective.wellRings} suffix="шт" step={1} onChange={value => set('wellRings', value)}/><NumberField label="Колодец — дом" value={effective.wellRoute} suffix="м" onChange={value => set('wellRoute', value)}/></> : null}</div>{effective.waterSource === 'well' ? <><div className="well-ring-price"><span>Одно кольцо с работой</span><strong>5 000 ₽ материал + 5 500 ₽ работа = 10 500 ₽</strong></div><div className="engineering-toggles"><Toggle label="Погружной насос 55/50" checked={effective.wellPump} onChange={value => set('wellPump', value)}/><Toggle label="Автоматика БРА" checked={effective.wellAutomation} onChange={value => set('wellAutomation', value)}/><Toggle label="Утепление и греющий кабель" checked={effective.frostProtection} onChange={value => set('frostProtection', value)}/><Toggle label="Магистральный фильтр" checked={effective.waterFilter} onChange={value => set('waterFilter', value)}/></div></> : null}</> : null}
     </section>}
 
     {(!focus||focus==='engineeringSewerage')&&<section className={`engineering-block ${project.services.engineeringSewerage ? 'enabled' : ''}`}>
