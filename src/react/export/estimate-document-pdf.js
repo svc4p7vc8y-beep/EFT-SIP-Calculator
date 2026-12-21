@@ -1,3 +1,5 @@
+import { markEstimatePage } from './estimate-watermark.js';
+
 // The proposal uses PDF text in physical units. WebKit's foreignObject capture
 // can reflow the cloned table after it has been measured and drop the last row.
 const green='#194a39', ink='#152d27', muted='#415c52', light='#edf5ee', line='#cbdad2';
@@ -101,7 +103,16 @@ export async function writeEstimateDocument(pdf,source,render,fonts){
     const cols=cells.map(measure);
     return {cols,bg,pad,h:Math.max(...cols.map(c=>c.lines.length*c.step))+2*pad};
   }
+  const areas = new Map();
+  let markText = false;
   function paint(r){
+    if (markText && r.bg !== green) {
+      const current = pdf.getCurrentPageInfo().pageNumber;
+      const bands = areas.get(current) || [];
+      if (bands.length && bands.at(-1)[1] === y) bands.at(-1)[1] += r.h;
+      else bands.push([y,y+r.h]);
+      areas.set(current,bands);
+    }
     let x=left;
     if(r.bg)rect(x,y,width,r.h,r.bg);
     for(const c of r.cols){
@@ -207,7 +218,8 @@ export async function writeEstimateDocument(pdf,source,render,fonts){
     }
     emit(note);y+=3;
   }
-  function table(section){
+  function footerRow(node){return row([col(get(node,'p'),117,{...quiet,color:'#ffffff'}),col(get(node,'strong'),73,{...strong,...amount,size:12,color:'#ffffff'})],green,3);}
+  function table(section,reserve=0){
     const title=get(section,'h2');
     const widths=[77,23,18,17,26,29];
     const cells=(tr,header=false)=>items(tr,'th,td').map((td,i)=>{
@@ -228,12 +240,12 @@ export async function writeEstimateDocument(pdf,source,render,fonts){
     const name=more=>row([col(title+(more?' · продолжение':''),width,{...strong,size:12,color:green})],null,2);
     const continued=()=>{paint(name(true));paint(labels);};
     const first=name(false);
-    const groupHeight=rows.reduce((sum,r)=>sum+r.h,first.h+labels.h+total.h);
+    const groupHeight=rows.reduce((sum,r)=>sum+r.h,first.h+labels.h+total.h+reserve);
     space(groupHeight<95?groupHeight:first.h+labels.h+Math.min(36,rows[0].h+(rows[1]?.h||total.h)));
     paint(first);paint(labels);
     rows.forEach((r,i)=>{
       const last=i===rows.length-1;
-      emit(r,continued,last?total.h:0);
+      emit(r,continued,last?total.h+reserve:0);
       rule();
     });
     emit(total,continued);y+=4;
@@ -279,6 +291,8 @@ export async function writeEstimateDocument(pdf,source,render,fonts){
   if(logo?.decode)await logo.decode().catch(()=>{});
   for(const node of source.children){
     if(node.matches('.no-print,.estimate-source-ledger'))continue;
+    markText = node.matches('.project-summary') || node.matches('.proposal-overview') ||
+      node.matches('.commercial-scope') || node.matches('.estimate-client-pages');
     if(node.matches('.print-title'))banner(node);
     else if(node.matches('.estimate-offline-price-note')){paragraph(text(node),quiet,'#fff4db');y+=2;}
     else if(node.matches('.project-summary'))facts(node);
@@ -291,16 +305,20 @@ export async function writeEstimateDocument(pdf,source,render,fonts){
       for(const a of items(node,'li a'))paragraph(text(a));
     }
     else if(node.matches('.commercial-scope'))scope(node);
-    else if(node.matches('.estimate-client-pages'))items(node,'.estimate-section').forEach(table);
+    else if(node.matches('.estimate-client-pages')){
+      const sections=items(node,'.estimate-section');
+      const footer=source.querySelector('.estimate-footer');
+      const reserve=footer ? footerRow(footer).h+4 : 0;
+      sections.forEach((section,i)=>table(section,i===sections.length-1 ? reserve : 0));
+    }
     else if(node.matches('.estimate-footer')){
-      const total=row([col(get(node,'p'),117,{...quiet,color:'#ffffff'}),col(get(node,'strong'),73,{...strong,...amount,size:12,color:'#ffffff'})],green,3);
-      emit(total);
+      emit(footerRow(node));
     }else paragraph(text(node));
   }
   const pages=pdf.getNumberOfPages();
   const project=get(source,'.print-title-project strong');
   for(let n=1;n<=pages;n++){
-    pdf.setPage(n);y=284;rule();
+    pdf.setPage(n);markEstimatePage(pdf,areas.get(n));y=284;rule();
     draw(measure(col('ЭФТ   /   '+project,148,quiet)),left,286);
     draw(measure(col(n+' / '+pages,42,{...quiet,...amount})),158,286);
   }

@@ -1,6 +1,7 @@
 import { resolveRoofAxes } from "../../calculations/roof-orientation.js";
 import { isInteriorDoor } from './opening-types.js';
-import { waterModes } from './engineering-model.js';
+import { SYSTEM_VOLUMES, utilityModes, utilitySources } from './engineering-sources.js';
+import { DEFAULT_ENGINEERING, waterModes } from './engineering-model.js';
 import { networkLength3d, resolvedNetworkRoutes } from '../state/placement-networks.js';
 
 const round = (value, digits = 2) => {
@@ -130,6 +131,8 @@ export function deriveLinkedInputs(project, metrics) {
   const detailed = settings.engineering.assemblyVersion === 1;
   const modes = detailed ? waterModes(settings.engineering, links.engineeringFromPlan)
     : { waterAuto: links.engineeringFromPlan, waterPointsAuto: links.engineeringFromPlan };
+  const systemModes = detailed ? utilityModes(settings.engineering, links.engineeringFromPlan, DEFAULT_ENGINEERING) : null;
+  const systems = detailed ? utilitySources(project, activePlans, metrics, wetRooms, f, systemModes) : null;
   const waterRoutes = detailed && project.services?.engineeringPlumbing ? measureWaterRoutes(project.placement, activePlans) : null;
   const pipeLength = detailed && settings.engineering.waterFromRoutes
     ? waterRoutes?.length ?? 0 : metrics.roomArea * f.waterPipeMetersPerM2;
@@ -140,6 +143,7 @@ export function deriveLinkedInputs(project, metrics) {
     formulas: f,
     wetRooms,
     waterModes: modes,
+    systemModes, systems,
     waterRoutes,
     roof: {
       ridgeAxis: roofAxes.ridgeAxis,
@@ -148,15 +152,15 @@ export function deriveLinkedInputs(project, metrics) {
       ridgeLength: value(links.roofRidgeFromPlan, roofAxes.ridgeBaseLength + f.roofRidgeExtra, settings.roof.ridgeLength)
     },
     engineering: {
-      cableRoute: value(links.engineeringFromPlan, metrics.roomArea * f.cableMetersPerM2, settings.engineering.cableRoute),
-      electricPoints: Math.round(value(links.engineeringFromPlan, metrics.roomArea * f.electricPointsPerM2, settings.engineering.electricPoints)),
+      cableRoute: systems?.electric.length ?? value(links.engineeringFromPlan, metrics.roomArea * f.cableMetersPerM2, settings.engineering.cableRoute),
+      electricPoints: systems?.electric.points ?? Math.round(value(links.engineeringFromPlan, metrics.roomArea * f.electricPointsPerM2, settings.engineering.electricPoints)),
       waterPipe: value(modes.waterAuto, pipeLength, settings.engineering.waterPipe),
       waterPoints: detailed && !modes.waterPointsAuto ? Math.ceil(settings.engineering.waterPoints)
         : Math.round(value(modes.waterPointsAuto, wetRooms * f.waterPointsPerWetRoom, settings.engineering.waterPoints)),
-      sewerLength: value(links.engineeringFromPlan, wetRooms * f.sewerMetersPerWetRoom, settings.engineering.sewerLength),
-      sewerPoints: Math.round(value(links.engineeringFromPlan, wetRooms * f.sewerPointsPerWetRoom, settings.engineering.sewerPoints)),
-      ventDuct: value(links.engineeringFromPlan, wetRooms * f.ventMetersPerWetRoom, settings.engineering.ventDuct),
-      ventGrilles: Math.round(value(links.engineeringFromPlan, wetRooms * f.ventGrillesPerWetRoom, settings.engineering.ventGrilles))
+      sewerLength: systems?.sewer.length ?? value(links.engineeringFromPlan, wetRooms * f.sewerMetersPerWetRoom, settings.engineering.sewerLength),
+      sewerPoints: systems?.sewer.points ?? Math.round(value(links.engineeringFromPlan, wetRooms * f.sewerPointsPerWetRoom, settings.engineering.sewerPoints)),
+      ventDuct: systems?.ventilation.length ?? value(links.engineeringFromPlan, wetRooms * f.ventMetersPerWetRoom, settings.engineering.ventDuct),
+      ventGrilles: systems?.ventilation.points ?? Math.round(value(links.engineeringFromPlan, wetRooms * f.ventGrillesPerWetRoom, settings.engineering.ventGrilles))
     },
     internal: {
       wallArea: value(links.internalFinishFromPlan, metrics.exteriorWallNetArea + metrics.partitionNetArea * f.internalPartitionFaces, settings.internal.wallArea),
@@ -229,7 +233,10 @@ export function calculationFlowRows(project, calculation) {
     { group: 'Кровля', source: 'Зоны второго света', formula: `на полностью СИП-кровле — 0, иначе площадь зоны × коэффициент ската`, result: calculation.roof.insulatedRafterArea, unit: 'м²', target: 'Стропила, минвата и пароизоляция' },
     { group: 'Террасы', source: 'Площадки плана', formula: 'Σ ширина × глубина', result: calculation.terrace.area, unit: 'м²', target: 'Настил, каркас, лестницы, кровля' },
     { group: 'Проёмы', source: 'Окна, двери и ворота всех этажей', formula: 'Изделия окон и ворот: ширина × высота; двери: поштучно', result: calculation.metrics.floorPlans.reduce((sum, item) => sum + (item.plan.openings || []).length, 0), unit: 'шт', target: 'Вычеты стен, изделия, монтаж' },
-    { group: 'Инженерия', source: 'Площадь + названия мокрых комнат', formula: `${metrics.roomArea} м²; мокрых комнат: ${inputs.wetRooms}`, result: inputs.engineering.cableRoute, unit: 'м кабеля', target: 'Электрика, канализация, вентиляция', auto: inputs.links.engineeringFromPlan },
+    ...(inputs.systems ? Object.entries(SYSTEM_VOLUMES).filter(([,spec]) => project.services?.[spec.service]).map(([id,spec]) => ({
+      group:'Инженерия', source:spec.label, formula:inputs.systems[id].formula,
+      result:inputs.engineering[spec.length], unit:'м', target:spec.label, auto:inputs.systems[id].mode !== 'manual',
+    })) : [{ group: 'Инженерия', source: 'Площадь + названия мокрых комнат', formula: `${metrics.roomArea} м²; мокрых комнат: ${inputs.wetRooms}`, result: inputs.engineering.cableRoute, unit: 'м кабеля', target: 'Электрика, канализация, вентиляция', auto: inputs.links.engineeringFromPlan }]),
     ...(project.services?.engineeringPlumbing ? [{
       group: 'Инженерия', source: 'Внутренняя разводка воды',
       formula: !inputs.waterModes.waterAuto ? 'Ручная длина' : inputs.waterRoutes && project.settings.engineering.waterFromRoutes

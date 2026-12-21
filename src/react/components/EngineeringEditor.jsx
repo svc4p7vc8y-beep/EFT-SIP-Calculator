@@ -1,5 +1,6 @@
 import { Cable, Droplets, Fan, Flame, Layers3, Waves } from 'lucide-react';
-import { DEFAULT_ENGINEERING, ELECTRIC_BOILER_POWERS, ENGINEERING_STAGES, GAS_BOILER_POWERS, HEATING_BOILERS, VENTILATION_SOLUTIONS } from '../calculations/engineering-model.js';
+import { DEFAULT_ENGINEERING, EXTERNAL_SEWER_HINT, ELECTRIC_BOILER_POWERS, ENGINEERING_STAGES, GAS_BOILER_POWERS, HEATING_BOILERS, VENTILATION_SOLUTIONS } from '../calculations/engineering-model.js';
+import { SYSTEM_VOLUMES } from '../calculations/engineering-sources.js';
 import { NumberField, SelectField, Stat, Toggle } from './ui.jsx';
 import { formatMoney, formatNumber } from '../utils/format.js';
 
@@ -32,6 +33,73 @@ function StageChoice({value,onChange}){
   </div>
   <small>{selected?.label.split(' · ')[1]}</small>
  </div>;
+}
+
+const systemLabels = {
+  electric: ['Кабельные трассы', {socketPoints:'Подготовка розеток', switchPoints:'Выключатели', lightPoints:'Точки света', powerPoints:'Силовые точки', electricCircuits:'Группы в щите'}],
+  sewer: ['Внутренняя канализация', {sewerPoints:'Точки слива'}],
+  ventilation: ['Воздуховоды', {ventGrilles:'Решётки', supplyDevices:'Приточные точки', extractFans:'Вытяжные вентиляторы', roofPassages:'Проходки на кровле', transferGrilles:'Переточные решётки'}],
+};
+const fmtLength = value => Number(value).toLocaleString('ru-RU', {maximumFractionDigits:3});
+
+function SystemVolumes({id, effective, calculation, commit, lines}) {
+  const source = calculation.inputs.systems[id];
+  const {mode, routes, pointMode, warnings} = source;
+  const {length} = SYSTEM_VOLUMES[id];
+  const [label, fields] = systemLabels[id];
+  const update = patch => commit(next => { Object.assign(next.settings.engineering, patch); return next; });
+  const switchMode = target => {
+    if (mode === target) return;
+    update({ [id+'PointsAuto']: pointMode !== 'manual', [id+'Auto']: target !== 'manual', [id+'FromRoutes']: target === 'routes',
+      ...(target === 'manual' ? {[length]:effective[length]} : {}) });
+  };
+  const quantity = (...ids) => fmtLength(lines.reduce((sum,line) => sum + (ids.includes(line.catalogId) ? line.qty : 0),0));
+  const automatic = pointMode !== 'manual';
+  const pointHint = pointMode === 'placed' ? 'По расставленным элементам · ' + source.points + ' шт.'
+    : pointMode === 'manual' ? 'Заданы вручную' : id === 'electric' ? 'Оценка по площади помещений' : 'По названиям мокрых помещений · ' + calculation.inputs.wetRooms;
+  return <div className="service-stage water-volumes">
+    <strong>{label}</strong>
+    <div role="group" aria-label={'Источник длины · ' + label}>
+      {Object.entries({plan:'По плану',routes:'По трассам',manual:'Вручную'}).map(([key,title]) =>
+        <button type="button" key={key} aria-pressed={mode === key} disabled={key === 'routes' && !routes.count && mode !== key}
+          onClick={() => switchMode(key)}>{title}</button>)}
+    </div>
+    {mode === 'manual' ? <NumberField label={label} suffix="м" step={0.001} value={effective[length]}
+      onChange={value => update({[length]:value})}/> : <small>{source.formula} = {fmtLength(source.length)} м</small>}
+    {mode === 'routes' && <small>Проверьте полноту схемы. Учтены перепады высот.{id === 'electric' && ' Запас и концы кабеля взяты из ведомости электрики.'}</small>}
+    {mode !== 'routes' && <small>{routes.count ? 'На схеме · ' + fmtLength(routes.length) + ' м' : 'На активных этажах нет трасс.'}</small>}
+    {id === 'electric' && mode !== 'routes' && effective.powerPoints > 0 && effective.cableRoute > 0 &&
+      <small>Для силовых точек отдельно добавлен кабель 3×4 по 8 м на точку с запасом.</small>}
+    {id === 'ventilation' && pointMode === 'placed' &&
+      <small>Решётки и диффузоры взяты со схемы. Оборудование и проходки рассчитаны по помещениям.</small>}
+    {warnings.map(text => <small role="status" key={text}>{text}</small>)}
+    <p className="inspector-note">{id === 'electric'
+      ? 'Монтаж ' + quantity('LAB-072') + ' м · кабель к закупке ' + quantity('MAT-125','MAT-126','MAT-127') + ' м'
+      : id === 'ventilation' ? 'Монтаж ' + quantity('LAB-103') + ' м · воздуховоды к закупке ' + quantity('MAT-166','MAT-167') + ' м'
+      : 'Трубы к закупке · Ø50 ' + quantity('ENG-MAT-SEWER50') + ' м · Ø110 ' + quantity('MAT-158') + ' м с учётом наружной трассы'}</p>
+    <Toggle label={id === 'ventilation' ? 'Решётки и оборудование автоматически' : 'Точки автоматически'} checked={automatic} hint={pointHint}
+      onChange={value => update({[id+'PointsAuto']:value, ...(!value ? Object.fromEntries(Object.keys(fields).map(k=>[k,effective[k]])) : {})})}/>
+    <div className="form-grid four system-points">
+      {Object.entries(fields).map(([key,title]) => <NumberField key={key} label={title} value={effective[key]} suffix="шт" step={1}
+        disabled={automatic} onChange={value => update({[key]:value})}/>)}
+    </div>
+  </div>;
+}
+
+function ExternalSewer({effective,calculation,commit}) {
+  const setLength = value => commit(next => {
+    Object.assign(next.settings.engineering, {externalSewerLength:value, externalSewerConfirmed:true});
+    return next;
+  });
+  return <div className="service-stage">
+    <NumberField label="Наружная трасса" value={effective.externalSewerLength} suffix="м" onChange={setLength}/>
+    {effective.sewerStage === 'rough' && <small>Наружная трасса учитывается с предчистовой стадии.</small>}
+    {!effective.externalSewerLength && !effective.externalSewerConfirmed && <>
+      <small role="status">{EXTERNAL_SEWER_HINT}</small>
+      {calculation.engineering.pendingExternal && <button type="button" onClick={()=>setLength(10)}>Подтвердить прежние 10 м</button>}
+      <button type="button" onClick={()=>setLength(0)}>Без наружной трассы</button>
+    </>}
+  </div>;
 }
 
 function WaterVolumes({effective, calculation, commit, lines}) {
@@ -70,6 +138,13 @@ function WaterVolumes({effective, calculation, commit, lines}) {
 
 export function EngineeringEditor({ project, calculation, commit, focus }) {
   const detailed = project.settings.engineering?.assemblyVersion === 1;
+  const inlineWarnings = new Set();
+  for (const [id, {service}] of Object.entries(SYSTEM_VOLUMES)) {
+    if ((focus && focus !== service) || !project.services[service]) continue;
+    for (const warning of calculation.inputs?.systems?.[id]?.warnings || []) inlineWarnings.add(warning);
+    if (id === 'sewer') inlineWarnings.add(EXTERNAL_SEWER_HINT);
+  }
+  const otherWarnings = (calculation.engineering?.warnings || []).filter(warning => !inlineWarnings.has(warning));
   const effective = calculation.engineering?.settings || { ...DEFAULT_ENGINEERING, ...project.settings.engineering };
   const lines = calculation.sections.find(section => section.key === 'engineering')?.lines || [];
   const set = (key, value, manualGroup) => commit(next => {
@@ -94,7 +169,7 @@ export function EngineeringEditor({ project, calculation, commit, focus }) {
 
     {(!focus||focus==='engineeringElectric')&&<section className={`engineering-block ${project.services.engineeringElectric ? 'enabled' : ''}`}>
       <header><div><Cable/><span><strong>Электрика</strong><small>Розетки, свет, силовые линии, щит и защита</small></span></div><Toggle label="Включить" checked={project.services.engineeringElectric} onChange={value => service('engineeringElectric', value)}/></header>
-      {project.services.engineeringElectric ? <><StageChoice value={effective.electricStage} onChange={value => set('electricStage', value)}/><StageNote stage={effective.electricStage} subject="розетки, выключатели и светильники"/><Toggle label="Количества из площади плана" checked={effective.electricAuto} onChange={value => set('electricAuto', value)}/><div className="form-grid four"><NumberField label="Кабельные трассы" value={effective.cableRoute} suffix="м" onChange={value => set('cableRoute', value, 'electric')}/><NumberField label="Подготовка розеток" value={effective.socketPoints} suffix="шт" step={1} onChange={value => set('socketPoints', value, 'electric')}/><NumberField label="Выключатели" value={effective.switchPoints} suffix="шт" step={1} onChange={value => set('switchPoints', value, 'electric')}/><NumberField label="Точки света" value={effective.lightPoints} suffix="шт" step={1} onChange={value => set('lightPoints', value, 'electric')}/><NumberField label="Силовые точки" value={effective.powerPoints} suffix="шт" step={1} onChange={value => set('powerPoints', value, 'electric')}/><NumberField label="Группы в щите" value={effective.electricCircuits} suffix="шт" step={1} onChange={value => set('electricCircuits', value, 'electric')}/></div><div className="engineering-toggles"><Toggle label="Щит и защита" checked={effective.electricPanel} onChange={value => set('electricPanel', value)}/><Toggle label="Контур заземления" checked={effective.electricGrounding} onChange={value => set('electricGrounding', value)}/></div></> : null}
+      {project.services.engineeringElectric ? <><StageChoice value={effective.electricStage} onChange={value => set('electricStage', value)}/><StageNote stage={effective.electricStage} subject="розетки, выключатели и светильники"/><SystemVolumes id="electric" {...{effective,calculation,commit,lines}}/><div className="engineering-toggles"><Toggle label="Щит и защита" checked={effective.electricPanel} onChange={value => set('electricPanel', value)}/><Toggle label="Контур заземления" checked={effective.electricGrounding} onChange={value => set('electricGrounding', value)}/></div></> : null}
     </section>}
 
     {(!focus||focus==='engineeringPlumbing')&&<section className={`engineering-block ${project.services.engineeringPlumbing ? 'enabled' : ''}`}>
@@ -104,12 +179,12 @@ export function EngineeringEditor({ project, calculation, commit, focus }) {
 
     {(!focus||focus==='engineeringSewerage')&&<section className={`engineering-block ${project.services.engineeringSewerage ? 'enabled' : ''}`}>
       <header><div><Waves/><span><strong>Канализация</strong><small>Внутренние выводы, наружная трасса, фановый стояк и очистка</small></span></div><Toggle label="Включить" checked={project.services.engineeringSewerage} onChange={value => service('engineeringSewerage', value)}/></header>
-      {project.services.engineeringSewerage ? <><div className="form-grid"><StageChoice value={effective.sewerStage} onChange={value => set('sewerStage', value)}/><SelectField label="Точка сброса" value={effective.sewerSystem} options={SEWER_SYSTEMS} onChange={value => set('sewerSystem', value)}/></div><StageNote stage={effective.sewerStage} subject="сантехприборы"/><Toggle label="Внутренние трассы из плана" checked={effective.sewerAuto} onChange={value => set('sewerAuto', value)}/><div className="form-grid four"><NumberField label="Внутренняя канализация" value={effective.sewerLength} suffix="м" onChange={value => set('sewerLength', value, 'sewer')}/><NumberField label="Точки слива" value={effective.sewerPoints} suffix="шт" step={1} onChange={value => set('sewerPoints', value, 'sewer')}/><NumberField label="Наружная трасса" value={effective.externalSewerLength} suffix="м" onChange={value => set('externalSewerLength', value)}/>{effective.sewerSystem === 'rings' ? <NumberField label="Кольца септика" value={effective.septicRings} suffix="шт" step={1} onChange={value => set('septicRings', value)}/> : null}</div>{effective.sewerSystem === 'rings' ? <div className="well-ring-price"><span>Одно кольцо септика с работой</span><strong>5 000 ₽ материал + 5 500 ₽ работа = 10 500 ₽</strong></div> : null}<Toggle label="Фановый стояк через кровлю" checked={effective.fanStack} onChange={value => set('fanStack', value)}/></> : null}
+      {project.services.engineeringSewerage ? <><div className="form-grid"><StageChoice value={effective.sewerStage} onChange={value => set('sewerStage', value)}/><SelectField label="Точка сброса" value={effective.sewerSystem} options={SEWER_SYSTEMS} onChange={value => set('sewerSystem', value)}/></div><StageNote stage={effective.sewerStage} subject="сантехприборы"/><SystemVolumes id="sewer" {...{effective,calculation,commit,lines}}/><ExternalSewer {...{effective,calculation,commit}}/><div className="form-grid four">{effective.sewerSystem === 'rings' ? <NumberField label="Кольца септика" value={effective.septicRings} suffix="шт" step={1} onChange={value => set('septicRings', value)}/> : null}</div>{effective.sewerSystem === 'rings' ? <div className="well-ring-price"><span>Одно кольцо септика с работой</span><strong>5 000 ₽ материал + 5 500 ₽ работа = 10 500 ₽</strong></div> : null}<Toggle label="Фановый стояк через кровлю" checked={effective.fanStack} onChange={value => set('fanStack', value)}/></> : null}
     </section>}
 
     {(!focus||focus==='engineeringVentilation')&&<section className={`engineering-block ${project.services.engineeringVentilation ? 'enabled' : ''}`}>
       <header><div><Fan/><span><strong>Вентиляция SIP-дома</strong><small>Постоянный приток, вытяжка мокрых зон и переток между комнатами</small></span></div><Toggle label="Включить" checked={project.services.engineeringVentilation} onChange={value => service('engineeringVentilation', value)}/></header>
-      {project.services.engineeringVentilation ? <><div className="form-grid"><StageChoice value={effective.ventilationStage} onChange={value => set('ventilationStage', value)}/><SelectField label="Решение" value={effective.ventilationSolution} options={VENTILATION_SOLUTIONS} onChange={value => set('ventilationSolution', value)}/></div><StageNote stage={effective.ventilationStage} subject="клапаны, вентиляторы или рекуператоры"/><Toggle label="Количества из площади и мокрых комнат" checked={effective.ventilationAuto} onChange={value => set('ventilationAuto', value)}/><div className="form-grid four"><NumberField label="Воздуховоды" value={effective.ventDuct} suffix="м" onChange={value => set('ventDuct', value, 'ventilation')}/><NumberField label="Приточные точки" value={effective.supplyDevices} suffix="шт" step={1} onChange={value => set('supplyDevices', value, 'ventilation')}/><NumberField label="Вытяжные вентиляторы" value={effective.extractFans} suffix="шт" step={1} onChange={value => set('extractFans', value, 'ventilation')}/><NumberField label="Обычные решётки" value={effective.ventGrilles} suffix="шт" step={1} onChange={value => set('ventGrilles', value, 'ventilation')}/><NumberField label="Проходки на кровле" value={effective.roofPassages} suffix="шт" step={1} onChange={value => set('roofPassages', value, 'ventilation')}/><NumberField label="Переточные решётки" value={effective.transferGrilles} suffix="шт" step={1} onChange={value => set('transferGrilles', value, 'ventilation')}/></div><div className="ventilation-options"><article><strong>КИВ + вытяжка</strong><span>Самый доступный вариант. Даёт приток в жилые комнаты и принудительную вытяжку из санузлов.</span></article><article><strong>Комнатные рекуператоры</strong><span>Меньше теплопотерь, нет большой сети воздуховодов. Вытяжка мокрых зон остаётся.</span></article><article><strong>Общий приток</strong><span>Одна установка с фильтром и подогревом, разводка по комнатам и отдельная вытяжка.</span></article></div></> : null}
+      {project.services.engineeringVentilation ? <><div className="form-grid"><StageChoice value={effective.ventilationStage} onChange={value => set('ventilationStage', value)}/><SelectField label="Решение" value={effective.ventilationSolution} options={VENTILATION_SOLUTIONS} onChange={value => set('ventilationSolution', value)}/></div><StageNote stage={effective.ventilationStage} subject="клапаны, вентиляторы или рекуператоры"/><SystemVolumes id="ventilation" {...{effective,calculation,commit,lines}}/><div className="ventilation-options"><article><strong>КИВ + вытяжка</strong><span>Самый доступный вариант. Даёт приток в жилые комнаты и принудительную вытяжку из санузлов.</span></article><article><strong>Комнатные рекуператоры</strong><span>Меньше теплопотерь, нет большой сети воздуховодов. Вытяжка мокрых зон остаётся.</span></article><article><strong>Общий приток</strong><span>Одна установка с фильтром и подогревом, разводка по комнатам и отдельная вытяжка.</span></article></div></> : null}
     </section>}
     {(!focus||focus==='engineeringHeating')&&<section className={`engineering-block ${project.services.engineeringHeating ? 'enabled' : ''}`}>
       <header><div><Flame/><span><strong>Отопление и водяной тёплый пол</strong><small>Гидроизоляция → сетка → PEX на хомутах → опрессовка → полусухая стяжка</small></span></div><Toggle label="Включить" checked={project.services.engineeringHeating === true} onChange={value => service('engineeringHeating', value)}/></header>
@@ -131,7 +206,7 @@ export function EngineeringEditor({ project, calculation, commit, focus }) {
       </> : null}
     </section>}
     {(!focus||focus==='engineeringVentilation')&&ventilationWork}
-    {calculation.engineering?.warnings?.length ? <aside className="engineering-warnings">{calculation.engineering.warnings.map(item => <p key={item}>{item}</p>)}</aside> : null}
+    {otherWarnings.length ? <aside className="engineering-warnings">{otherWarnings.map(item => <p key={item}>{item}</p>)}</aside> : null}
     <p className="internal-source-note">Бюджетные цены помечены в прайс-листе как ориентировочные. Конкретные модели, трассы, расходы воздуха и защита подтверждаются проектом.</p>
   </div>;
 }

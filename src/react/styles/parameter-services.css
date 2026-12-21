@@ -33,6 +33,7 @@
 .service-choices small[data-on=true]::before{content:'✓ '}
 .service-pane .service-stage {display:grid;grid-column:1/-1;gap:6px}
 .service-pane .service-stage>div{grid-template-columns:1fr 1.45fr 1fr}
+.service-pane .service-stage>.system-points {grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr))}
 .service-pane .water-volumes>[role=group]{grid-template-columns:repeat(3,minmax(0,1fr))}
 .water-volumes {display:grid;gap:7px;min-width:0}
 .water-volumes button {white-space:normal;overflow-wrap:anywhere}

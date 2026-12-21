@@ -352,7 +352,7 @@ export default function PlanParameters({ onOpenFoundation, openStudio, studioFlo
     ['sipFloor', 'Пол', 'floorThickness'], ['sipSecondFloor','Перекрытие','secondFloorThickness'],
     ['sipWalls','Стены','wallThickness'], ['sipCeiling','Потолок','ceilingThickness']
   ].filter(([key]) => serviceAvailable(key) && serviceEnabled(key));
-  const engineeringFields = [
+  const engineeringFields = project.settings.engineering.assemblyVersion === 1 ? [] : [
     ['engineeringElectric','cableRoute','Кабельные трассы','м'],
     ['engineeringElectric','electricPoints','Электроточки','шт'],
     ['engineeringPlumbing','waterPipe','Водопровод','м'],
@@ -361,7 +361,7 @@ export default function PlanParameters({ onOpenFoundation, openStudio, studioFlo
     ['engineeringSewerage','sewerPoints','Точки канализации','шт'],
     ['engineeringVentilation','ventDuct','Воздуховоды','м'],
     ['engineeringVentilation','ventGrilles','Решётки','шт']
-  ].filter(([key])=>serviceEnabled(key) && !(key==='engineeringPlumbing' && project.settings.engineering.assemblyVersion===1)).map(([, ...field])=>field);
+  ].filter(([key])=>serviceEnabled(key)).map(([, ...field])=>field);
   const enabledServiceCount = serviceGroups.flatMap(([,items])=>items)
     .filter(([key])=>serviceAvailable(key) && serviceEnabled(key)).length;
   const checklist = [
@@ -1498,7 +1498,7 @@ export default function PlanParameters({ onOpenFoundation, openStudio, studioFlo
                 hint="Для отдельных линий и участков плоскость можно изменить на плане. Существующие трассы сохраняют свой путь." />)
             } volumes={engineeringFields.length>0&&<ParameterGroup title="Объёмы из плана" icon={Cable}>
               <LinkedGroup
-                title={project.settings.engineering.assemblyVersion===1 ? "Электрика, канализация и вентиляция из плана" : "Инженерия из плана"}
+                title="Инженерия из плана"
                 group="engineering"
                 link="engineeringFromPlan"
                 data={inputs.engineering}

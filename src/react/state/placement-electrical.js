@@ -19,8 +19,8 @@ export const cableCoreCount = cable => {
   return count >= 2 && count <= 12 ? count : null;
 };
 
-const electricalBillOptions = placement => ({ cableReservePercent: 10, endAllowanceM: 0, protection: 'none', protectionSpec: '', fastenerType: '', fastenerSpec: '', fastenerSpacingM: null, connectorModel: '', connectorModels: { 2: '221-412', 3: '221-413', 5: '221-415' }, junctionConnectors: true, lightConnectors: true, powerConnectors: true, ...(placement.electricalBillSettings || {}) });
-const routePurchaseLength = (route, settings) => electricalRouteLength3d(route.points) * (1 + Math.max(0, Number(settings.cableReservePercent) || 0) / 100) + 2 * Math.max(0, Number(settings.endAllowanceM) || 0);
+export const electricalBillOptions = placement => ({ cableReservePercent: 10, endAllowanceM: 0, protection: 'none', protectionSpec: '', fastenerType: '', fastenerSpec: '', fastenerSpacingM: null, connectorModel: '', connectorModels: { 2: '221-412', 3: '221-413', 5: '221-415' }, junctionConnectors: true, lightConnectors: true, powerConnectors: true, ...(placement.electricalBillSettings || {}) });
+export const routePurchaseLength = (route, settings) => electricalRouteLength3d(route.points) * (1 + Math.max(0, Number(settings.cableReservePercent) || 0) / 100) + 2 * Math.max(0, Number(settings.endAllowanceM) || 0);
 const routeVerticalLength = points => (points || []).slice(1).reduce((sum, point, index) => sum + (Math.hypot(point.x - points[index].x, point.y - points[index].y) < .001 ? Math.abs((point.z || 0) - (points[index].z || 0)) : 0), 0);
 
 const crosses = (a, b, c, d) => {
@@ -165,10 +165,22 @@ export function proposeElectricalCircuitRoutes(items, floor, circuitId, panelId,
   return result;
 }
 
+export function electricalRoutesForFloor(placement, floor) {
+  return (placement.routes || []).filter(route => route.floor === floor &&
+    (placement.electricalRouteMode === 'manual' ? route.auto !== true :
+      placement.electricalRouteMode === 'automatic' ? route.auto !== false : true));
+}
+
+export function electricalPointCounts(items) {
+  const count = kinds => items.filter(item => item.layer === 'electric' && kinds.has(item.kind)).length;
+  const powerPoints = items.filter(item => item.layer === 'electric' && item.kind === 'power').length;
+  return {socketPoints: count(outlets) - powerPoints, switchPoints: count(switches), lightPoints: count(lights), powerPoints};
+}
+
 export function resolvedElectricalRoutes(placement, floor, plan = null) {
   const items = (placement.items || []).filter(item => item.floor === floor);
   const drawingAnchors = plan ? electricalDrawingAnchors(items, plan.rooms || []) : null;
-  return (placement.routes || []).filter(route => route.floor === floor && (placement.electricalRouteMode === 'manual' ? route.auto !== true : placement.electricalRouteMode === 'automatic' ? route.auto !== false : true)).map(route => {
+  return electricalRoutesForFloor(placement, floor).map(route => {
     const panel = items.find(item => item.id === route.panelItemId);
     const from = items.find(item => item.id === route.fromItemId) || panel;
     if (!route.auto) {
@@ -217,9 +229,8 @@ export function electricalBill(placement, floor, plan = null) {
     purchaseMetres: round(routes.filter(route => route.circuitId === circuit.id).reduce((sum, route) => sum + routePurchaseLength(route, settings), 0)),
   }));
   const count = kinds => items.filter(item => kinds.includes(item.kind)).length;
-  const outletCount = count(['socket', 'double-socket', 'power', 'facade-socket']);
-  const switchCount = count(['switch', 'double-switch', 'two-way-switch', 'dimmer']);
-  const lightCount = count(['light', 'spotlight', 'pendant-light', 'wall-light', 'led-strip', 'facade-light', 'facade-spotlight']);
+  const { socketPoints, powerPoints, switchPoints: switchCount, lightPoints: lightCount } = electricalPointCounts(items);
+  const outletCount = socketPoints + powerPoints;
   const cableRows = new Map();
   for (const route of routes) {
     const circuit = circuits.find(entry => entry.id === route.circuitId);

@@ -215,6 +215,15 @@ export async function downloadEstimatePdf(source, filename, { save = true } = {}
         await addTableSection(child);
       } else await addBlock(child.cloneNode(true));
     }
+    if (source.classList.contains('sip-order-quote')) {
+      const {markEstimatePage} = await import('./estimate-watermark.js');
+      for (let i=1;i<=pdf.getNumberOfPages();i++) {
+        pdf.setPage(i);
+        const start = i === 1 ? 32 : margin;
+        const end = i === pdf.getNumberOfPages() ? y : bottom;
+        if (end > start) markEstimatePage(pdf, [[start,end]]);
+      }
+    }
     const blob = pdf.output('blob');
     if (save) pdf.save(`${filename || 'Смета_ЭФТ'}.pdf`);
     return blob;

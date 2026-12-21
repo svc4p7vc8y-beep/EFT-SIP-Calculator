@@ -27,6 +27,8 @@ export const HEATING_BOILERS = [
 export const ELECTRIC_BOILER_POWERS = [6, 9, 12, 15, 18, 24].map(value => ({ value: String(value), label: `${value} кВт` }));
 export const GAS_BOILER_POWERS = [12, 18, 24, 30, 35].map(value => ({ value: String(value), label: `${value} кВт` }));
 
+export const EXTERNAL_SEWER_HINT = 'Укажите длину наружной трассы. Труба, прокладка и траншея пока не учтены.';
+
 export const DEFAULT_ENGINEERING = {
   assemblyVersion: 1,
   reserve: 1.1,
@@ -60,7 +62,7 @@ export const DEFAULT_ENGINEERING = {
   sewerStage: 'prefinish',
   sewerAuto: true,
   sewerSystem: 'rings',
-  externalSewerLength: 10,
+  externalSewerLength: 0,
   septicRings: 4,
   fanStack: true,
   ventilationStage: 'complete',
@@ -107,33 +109,38 @@ export function normalizeEngineering(settings = {}, inputs = {}, metrics = {}) {
   const hasLinked = (key) => linked[key] !== undefined && linked[key] !== null;
   const hasRoomArea = metrics?.roomArea !== undefined && metrics?.roomArea !== null;
   const hasWetRooms = inputs?.wetRooms !== undefined && inputs?.wetRooms !== null;
-  const totalElectric = Math.max(1, Math.round(n(linked.electricPoints, s.electricPoints)));
-  const wetRooms = Math.max(1, Math.round(n(inputs.wetRooms, s.extractFans)));
-  const roomArea = Math.max(1, n(metrics.roomArea, s.supplyDevices * 25));
-  const socketPoints = s.electricAuto ? ceil(totalElectric * 0.48) : ceil(s.socketPoints);
-  const switchPoints = s.electricAuto ? ceil(totalElectric * 0.18) : ceil(s.switchPoints);
-  const lightPoints = s.electricAuto ? ceil(totalElectric * 0.24) : ceil(s.lightPoints);
-  const powerPoints = s.electricAuto ? Math.max(1, totalElectric - socketPoints - switchPoints - lightPoints) : ceil(s.powerPoints);
+  const totalElectric = Math.max(0, Math.round(n(linked.electricPoints, s.electricPoints)));
+  const wetRooms = Math.max(0, Math.round(n(inputs.wetRooms, s.extractFans)));
+  const roomArea = Math.max(0, n(metrics.roomArea, s.supplyDevices * 25));
+  const electricAuto = (s.electricPointsAuto ?? s.electricAuto) && hasLinked('electricPoints');
+  const ventilationAuto = s.ventilationPointsAuto ?? s.ventilationAuto;
+  const electric = inputs.systems?.electric;
+  const devices = electric?.pointMode === 'placed' ? electric.devices : null;
+  const socketPoints = devices?.socketPoints ?? (electricAuto ? ceil(totalElectric * 0.48) : ceil(s.socketPoints));
+  const switchPoints = devices?.switchPoints ?? (electricAuto ? ceil(totalElectric * 0.18) : ceil(s.switchPoints));
+  const lightPoints = devices?.lightPoints ?? (electricAuto ? ceil(totalElectric * 0.24) : ceil(s.lightPoints));
+  const powerPoints = devices?.powerPoints ?? (electricAuto ? Math.max(totalElectric ? 1 : 0, totalElectric - socketPoints - switchPoints - lightPoints) : ceil(s.powerPoints));
+  const drawnCircuits = electric?.mode === 'routes' && electric.routes.circuits;
   return {
     ...s,
     reserve: Math.max(1, n(s.reserve, 1.1)),
     cableRoute: s.electricAuto ? n(linked.cableRoute, s.cableRoute) : n(s.cableRoute),
-    electricPoints: totalElectric,
+    electricPoints: electricAuto ? totalElectric : socketPoints + switchPoints + lightPoints + powerPoints,
     socketPoints,
     switchPoints,
     lightPoints,
     powerPoints,
-    electricCircuits: s.electricAuto ? Math.max(3, ceil(totalElectric / 8)) : ceil(s.electricCircuits),
+    electricCircuits: electricAuto ? (drawnCircuits || (totalElectric ? Math.max(3, ceil(totalElectric / 8)) : 0)) : ceil(s.electricCircuits),
     waterPipe: s.waterAuto ? n(linked.waterPipe, s.waterPipe) : n(s.waterPipe),
     waterPoints: (s.waterPointsAuto ?? s.waterAuto) && hasLinked('waterPoints') ? ceil(linked.waterPoints) : ceil(s.waterPoints),
     sewerLength: s.sewerAuto ? n(linked.sewerLength, s.sewerLength) : n(s.sewerLength),
-    sewerPoints: s.sewerAuto && hasLinked('sewerPoints') ? ceil(linked.sewerPoints) : ceil(s.sewerPoints),
+    sewerPoints: (s.sewerPointsAuto ?? s.sewerAuto) && hasLinked('sewerPoints') ? ceil(linked.sewerPoints) : ceil(s.sewerPoints),
     ventDuct: s.ventilationAuto ? n(linked.ventDuct, s.ventDuct) : n(s.ventDuct),
-    ventGrilles: s.ventilationAuto && hasLinked('ventGrilles') ? ceil(linked.ventGrilles) : ceil(s.ventGrilles),
-    supplyDevices: s.ventilationAuto && hasRoomArea ? Math.max(1, ceil(roomArea / 25)) : ceil(s.supplyDevices),
-    extractFans: s.ventilationAuto && hasWetRooms ? wetRooms : ceil(s.extractFans),
-    roofPassages: s.ventilationAuto && hasWetRooms ? Math.max(1, ceil(wetRooms / 2)) : ceil(s.roofPassages),
-    transferGrilles: s.ventilationAuto && hasWetRooms ? Math.max(1, wetRooms) : ceil(s.transferGrilles),
+    ventGrilles: ventilationAuto && hasLinked('ventGrilles') ? ceil(linked.ventGrilles) : ceil(s.ventGrilles),
+    supplyDevices: ventilationAuto && hasRoomArea ? ceil(roomArea / 25) : ceil(s.supplyDevices),
+    extractFans: ventilationAuto && hasWetRooms ? wetRooms : ceil(s.extractFans),
+    roofPassages: ventilationAuto && hasWetRooms ? ceil(wetRooms / 2) : ceil(s.roofPassages),
+    transferGrilles: ventilationAuto && hasWetRooms ? wetRooms : ceil(s.transferGrilles),
     wellRings: Math.max(1, ceil(s.wellRings)),
     septicRings: Math.max(1, ceil(s.septicRings)),
     wellRoute: Math.max(0, n(s.wellRoute)),
@@ -193,26 +200,30 @@ function heatingLines(s) {
   return lines;
 }
 
-function electricLines(s) {
+function electricLines(s, source) {
   const lines = [], factor = s.reserve;
   const points = s.socketPoints + s.switchPoints + s.lightPoints + s.powerPoints;
   const route = reserve(s.cableRoute, factor);
+  // Measured cables already include the electrical bill's end allowances and reserve.
+  const cables = source?.mode === 'routes' ? source.routes.parts : null;
+  const split = cables ? cables.unknown || 0 : route;
+  const heavy = cables ? cables.heavy || 0 : s.cableRoute > 0 ? reserve(s.powerPoints * 8, factor) : 0;
   const prepPoints = s.socketPoints + s.switchPoints + s.powerPoints;
   const powerCircuits = Math.min(s.electricCircuits, Math.max(1, ceil(s.powerPoints / 2)));
   const group = `Электрика · ${ENGINEERING_STAGES.find(item => item.value === s.electricStage)?.label.split(' · ')[0] || ''}`;
   if (s.includeDesign) lines.push(descriptor('ENG-LAB-ELEC-DESIGN', 1, group, 'electric-design'));
   lines.push(
-    descriptor('MAT-125', route * 0.45, group, 'electric-cable-light'),
-    descriptor('MAT-126', route * 0.55, group, 'electric-cable-power'),
-    descriptor('MAT-127', reserve(s.powerPoints * 8, factor), group, 'electric-cable-heavy'),
+    descriptor('MAT-125', (cables?.light || 0) + split * 0.45, group, 'electric-cable-light'),
+    descriptor('MAT-126', (cables?.power || 0) + split * 0.55, group, 'electric-cable-power'),
+    descriptor('MAT-127', heavy, group, 'electric-cable-heavy'),
     descriptor('MAT-130', route, group, 'electric-conduit'),
     descriptor('MAT-134', ceil(route * 2), group, 'electric-clips'),
-    descriptor('MAT-136', Math.max(1, ceil(points / 6)), group, 'electric-boxes'),
+    descriptor('MAT-136', ceil(points / 6), group, 'electric-boxes'),
     descriptor('MAT-133', ceil(points * 3), group, 'electric-terminals'),
     descriptor('ENG-MAT-ELEC-CONSUMABLE', 1, group, 'electric-consumables'),
-    descriptor('LAB-071', route, group, 'electric-pull'),
-    descriptor('LAB-072', route, group, 'electric-route'),
-    descriptor('LAB-073', Math.max(1, ceil(points / 6)), group, 'electric-box-work'),
+    descriptor('LAB-071', s.cableRoute, group, 'electric-pull'),
+    descriptor('LAB-072', s.cableRoute, group, 'electric-route'),
+    descriptor('LAB-073', ceil(points / 6), group, 'electric-box-work'),
   );
   if (rank[s.electricStage] >= 1) {
     lines.push(
@@ -295,11 +306,13 @@ function waterLines(s) {
   return lines;
 }
 
-function sewerLines(s) {
+function sewerLines(s, source) {
+  const pipes = source?.mode === 'routes' ? source.routes.parts : null;
+  const split = pipes ? pipes.unknown || 0 : s.sewerLength;
   const group = `Канализация · ${ENGINEERING_STAGES.find(item => item.value === s.sewerStage)?.label.split(' · ')[0] || ''}`;
   const lines = [
-    descriptor('ENG-MAT-SEWER50', reserve(s.sewerLength * 0.65, s.reserve), group, 'sewer-pipe-50'),
-    descriptor('MAT-158', reserve(s.sewerLength * 0.35, s.reserve), group, 'sewer-pipe-110'),
+    descriptor('ENG-MAT-SEWER50', reserve((pipes?.[50] || 0) + split * 0.65, s.reserve), group, 'sewer-pipe-50'),
+    descriptor('MAT-158', reserve((pipes?.[110] || 0) + split * 0.35, s.reserve), group, 'sewer-pipe-110'),
     descriptor('ENG-MAT-SEWER-FITTINGS', s.sewerPoints, group, 'sewer-fittings'),
     descriptor('ENG-LAB-SEWER-ROUGH-POINT', s.sewerPoints, group, 'sewer-point-work'),
   ];
@@ -334,19 +347,23 @@ function sewerLines(s) {
   return lines;
 }
 
-function ventilationLines(s) {
+function ventilationLines(s, source) {
   const stageName = ENGINEERING_STAGES.find(item => item.value === s.ventilationStage)?.label.split(' · ')[0] || '';
   const group = `Вентиляция · ${stageName}`;
   const devicePoints = s.supplyDevices + s.extractFans;
-  const duct = reserve(s.ventDuct, s.reserve);
+  const ducts = source?.mode === 'routes' ? source.routes.parts : null;
+  const flat = reserve(ducts?.flat || 0, s.reserve);
+  const circular = reserve(ducts ? (ducts.round || 0) + (ducts.unknown || 0) : s.ventDuct, s.reserve);
+  const duct = circular + flat;
   const lines = [
     descriptor('ENG-MAT-VENT-SLEEVE', devicePoints, group, 'vent-sleeves'),
     descriptor('ENG-LAB-VENT-SIP-HOLE', devicePoints, group, 'vent-sip-holes'),
-    descriptor('MAT-166', duct, group, 'vent-duct'),
+    descriptor('MAT-166', circular, group, 'vent-duct'),
+    descriptor('MAT-167', flat, group, 'vent-duct-flat'),
     descriptor('MAT-169', ceil(duct * 1.5), group, 'vent-holders'),
-    descriptor('MAT-175', Math.max(1, ceil(duct / 3)), group, 'vent-connectors'),
-    descriptor('MAT-170', Math.max(1, ceil(duct / 5)), group, 'vent-elbows'),
-    descriptor('MAT-171', Math.max(1, ceil(duct / 12)), group, 'vent-sealant'),
+    descriptor('MAT-175', ceil(duct / 3), group, 'vent-connectors'),
+    descriptor('MAT-170', ceil(duct / 5), group, 'vent-elbows'),
+    descriptor('MAT-171', ceil(duct / 12), group, 'vent-sealant'),
     descriptor('LAB-103', s.ventDuct, group, 'vent-duct-work'),
     descriptor('ENG-LAB-VENT-PREP-POINT', devicePoints, group, 'vent-prep-work'),
   ];
@@ -385,20 +402,26 @@ function ventilationLines(s) {
 }
 
 export function calculateEngineering(project, inputs, metrics) {
-  const s = normalizeEngineering({ ...project.settings?.engineering, ...inputs?.waterModes }, { ...inputs?.engineering, wetRooms: inputs?.wetRooms }, metrics);
+  const s = normalizeEngineering({ ...project.settings?.engineering, ...inputs?.waterModes, ...inputs?.systemModes }, { ...inputs?.engineering, wetRooms: inputs?.wetRooms, systems: inputs?.systems }, metrics);
+  // Old files did not distinguish an explicit 10 m run from the 10 m preset.
+  // Keep the stored value recoverable but do not charge it without confirmation.
+  const pendingExternal = s.externalSewerLength === 10 && !s.externalSewerConfirmed;
+  if (pendingExternal) s.externalSewerLength = 0;
   const lines = [
-    ...(project.services?.engineeringElectric ? electricLines(s) : []),
+    ...(project.services?.engineeringElectric ? electricLines(s, inputs?.systems?.electric) : []),
     ...(project.services?.engineeringPlumbing ? waterLines(s) : []),
-    ...(project.services?.engineeringSewerage ? sewerLines(s) : []),
-    ...(project.services?.engineeringVentilation ? ventilationLines(s) : []),
+    ...(project.services?.engineeringSewerage ? sewerLines(s, inputs?.systems?.sewer) : []),
+    ...(project.services?.engineeringVentilation ? ventilationLines(s, inputs?.systems?.ventilation) : []),
     ...(project.services?.engineeringHeating ? heatingLines(s) : []),
   ].filter(Boolean);
-  const warnings = [];
+  const warnings = Object.values(inputs?.systems || {}).flatMap(item => item.warnings);
+  if (project.services?.engineeringSewerage && s.sewerStage !== 'rough' && !s.externalSewerLength && !s.externalSewerConfirmed)
+    warnings.push(EXTERNAL_SEWER_HINT);
   if (project.services?.engineeringVentilation) warnings.push('Расходы воздуха, баланс притока/вытяжки, шум и защиту от обмерзания нужно подтвердить схемой по СП 60.13330.2020. Котельная рассчитывается отдельно по паспорту оборудования.');
   if (project.services?.engineeringPlumbing && s.waterAuto && s.waterFromRoutes && inputs?.waterRoutes?.warning) warnings.push(inputs.waterRoutes.warning);
   if (project.services?.engineeringPlumbing && s.waterSource === 'well') warnings.push('Глубину колодца и модель насоса подтвердите по пробному бурению, дебиту, уровню воды, глубине промерзания и анализу воды.');
   if (project.services?.engineeringSewerage && s.sewerSystem === 'rings') warnings.push('Септик из колец применяйте только после проверки грунта, уровня грунтовых вод, санитарных расстояний и требуемой герметичности камер.');
   if (project.services?.engineeringElectric) warnings.push('Сечения кабелей, защита групп и заземление проверяются по выделенной мощности и однолинейной схеме; в SIP трассы не должны нарушать силовые узлы.');
   if (project.services?.engineeringHeating) warnings.push('Мощность котла, теплопотери, длины и гидравлическое сопротивление контуров подтверждаются теплотехническим и гидравлическим расчётом. Стяжку над трубой выполняют по проекту пола и требованиям выбранной смеси.');
-  return { mode: 'detailed', settings: s, lines, warnings };
+  return { mode: 'detailed', settings: s, lines, warnings, pendingExternal };
 }

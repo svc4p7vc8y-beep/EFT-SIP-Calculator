@@ -15,6 +15,12 @@ const row = values => ({querySelectorAll:()=>values.map(value=>({
 async function print(names){
   const pdf = new jsPDF({unit:'mm',format:'a4'});
   const calls = [];
+  const marked = new Set();
+  const addImage = pdf.addImage.bind(pdf);
+  pdf.addImage = (...args) => {
+    if (args[6] === 'eft-estimate-mark') marked.add(pdf.getCurrentPageInfo().pageNumber);
+    return addImage(...args);
+  };
   const text = pdf.text.bind(pdf);
   pdf.text = (s,x,y,opt)=>{
     const w=pdf.getTextWidth(s);
@@ -33,16 +39,22 @@ async function print(names){
     querySelector:sel=>fields[sel],
     querySelectorAll:()=>names.map(n=>row([n,'Материал','компл.','2','5 100 ₽','10 200 ₽']))
   };
-  const source = {querySelector:()=>null,children:[{
+  const footer = {
+    matches:sel=>sel==='.estimate-footer',
+    querySelector:sel=>({textContent:sel==='p'?'Проверка':'Итого: 123 ₽'})
+  };
+  const source = {querySelector:sel=>sel==='.estimate-footer'?footer:null,children:[{
     matches:sel=>sel==='.estimate-client-pages',querySelectorAll:()=>[section]
-  }]};
+  },footer]};
   await writeEstimateDocument(pdf,source,null,fonts);
   assert.ok(pdf.output('arraybuffer').byteLength>1000);
+  assert.equal(marked.size, pdf.getNumberOfPages());
   const count = label=>calls.filter(c=>c.s===label).length;
   assert.equal(count(header[0]),pdf.getNumberOfPages());
   for(const label of ['Материал','компл.','5 100 ₽','10 200 ₽'])assert.equal(count(label),names.length);
   assert.equal(count('Итого раздела'),1);
-  const details=calls.filter(c=>c.x===12&&c.y<281&&c.s!==header[0]&&!c.s.startsWith('СИП-конструкции')&&c.s!=='Итого раздела');
+  assert.equal(calls.find(c=>c.s==='Итого раздела').page,calls.find(c=>c.s==='Итого: 123 ₽').page);
+  const details=calls.filter(c=>c.x===12&&c.y<281&&c.s!==header[0]&&!c.s.startsWith('СИП-конструкции')&&c.s!=='Итого раздела'&&c.s!=='Проверка');
   const compact=s=>s.replace(/\s+/g,'');
   assert.equal(compact(details.map(c=>c.s).join('')),compact(names.join('')));
   for(let i=1;i<details.length;i++){

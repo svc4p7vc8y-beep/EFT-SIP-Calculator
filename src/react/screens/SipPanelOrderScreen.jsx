@@ -1,3 +1,4 @@
+import { estimatePaperStyle } from '../export/estimate-watermark.js';
 import { useMemo, useRef, useState } from 'react';
 import { NumberField, ScreenHeader, SelectField } from '../components/ui.jsx';
 import { useProject } from '../state/ProjectContext.jsx';
@@ -235,7 +236,7 @@ function SipPanelOrder({ calculation, onNavigate }) {
         <button className="button secondary" disabled={!quote.length} onClick={share}>Поделиться</button>
       </div>
       <p role="status">{status}</p>
-      {quote.length ? <div ref={pdfRef} className="sip-order-quote">
+      {quote.length ? <div ref={pdfRef} className="sip-order-quote" style={estimatePaperStyle}>
         <header className="sip-order-quote-head"><img src="./icons/eft-logo.png" alt="ЭФТ" /><h2>Смета на СИП-панели</h2></header>
         <section className="estimate-section sip-order-table-wrap" data-pdf-table-section><CustomerTable lines={quote} /></section>
       </div> : null}
