@@ -92,8 +92,29 @@ export function createWindowFromReference(item, overrides={}) {
     ...overrides,
   };
 }
+// The leaf modes are authoritative even for older files with a stale kind or mark.
+export function glazingKind(product){
+ const leaves=product?.sections||[],doors=leaves.filter(s=>s.openingMode?.startsWith('door_')).length;
+ if(!doors)return 'window';
+ return doors===leaves.length?'door':'block';
+}
+export function glazingTitle(product){
+ const kind=glazingKind(product);
+ if(kind==='window')return 'Окно ПВХ';
+ if(kind==='block')return 'Оконно-дверной блок';
+ return product.sections.length===2?'Стеклянная дверь ПВХ · две створки':'Стеклянная дверь ПВХ';
+}
+export function glazingName(product){
+ const mark=product.mark?.trim(),title=glazingTitle(product);
+ if(!mark)return title;
+ const original=WINDOW_DESIGN_LIBRARY.find(d=>d.label===mark);
+ if(original&&original.sections.join('|')!==product.sections.map(s=>s.openingMode).join('|'))return title;
+ if(glazingKind(product)==='window')return mark;
+ if(mark.startsWith('Оконно-дверной блок')&&glazingKind(product)==='block')return mark;
+ return mark.startsWith('Стеклянная дверь ·')?mark.replace('Стеклянная дверь ·','Стеклянная дверь ПВХ ·'):title+' · '+mark;
+}
 export function createWindowFromDesign(design, overrides={}) {
-  const source=reference.items[0];
+  const source=design.id?.startsWith('glass-')?WINDOW_REFERENCE_ITEMS.find(i=>i.kind==='door')||reference.items[0]:reference.items[0];
   return createWindowFromReference(source,{
     presetId:`design-${design.id}`,mark:design.label,quantity:1,
     shape:design.shape||'rectangle',sectionAxis:design.sectionAxis||'vertical',
@@ -167,7 +188,7 @@ export function supplierAreaEstimate(product){
  const preferred=sourceItem(product),chosen=candidates.find(c=>c.item===preferred&&score(c)<=score(candidates[0])+.001)||candidates[0];
  if(!chosen)return null;
  const {item,base}=chosen,quote=windowQuote(item),different=windowConstructionKey(base)!==windowConstructionKey(product);
- return {mode:'facade_reference_area',unitRub:round(item.priceRubExact*area/item.areaM2Exact),estimated:true,label:'Ориентировочно · по площади образца',source:`Расчёт № ${quote.quoteId}${quote.issueDate?` от ${quote.issueDate}`:' · дата неизвестна'}, образец № ${item.number} (${base.profile.brand} ${base.profile.system}): ${item.priceRubExact} ₽ / ${item.areaM2Exact} м² × ${area.toFixed(4)} м².${different?' Близкий образец: конструктив и комплектация отличаются; подтвердить стоимость у изготовителя.':''}${quote.quoteId!=='273803'?' Отдельные комплектующие со стр. 8 не включены.':''}`};
+ return {mode:'facade_reference_area',sample:item,different,unitRub:round(item.priceRubExact*area/item.areaM2Exact),estimated:true,label:'Ориентировочно · по площади образца',source:`Расчёт № ${quote.quoteId}${quote.issueDate?` от ${quote.issueDate}`:' · дата неизвестна'}, образец № ${item.number} (${base.profile.brand} ${base.profile.system}): ${item.priceRubExact} ₽ / ${item.areaM2Exact} м² × ${area.toFixed(4)} м².${different?' Близкий образец: конструктив и комплектация отличаются; подтвердить стоимость у изготовителя.':''}${quote.quoteId!=='273803'?' Отдельные комплектующие со стр. 8 не включены.':''}`};
 }
 function projectWindowBudget(product,priceMat){
  if(!priceMat?.length||['manual','parametric'].includes(product.price?.mode)||validateWindow(product).length)return null;
@@ -183,13 +204,13 @@ export function windowPrice(product,tariffs=[],priceMat=[]) {
   if(product.price?.mode==='reference_area'){
     const item=sourceItem(product),base=item&&createWindowFromReference(item);
     if(!base||windowConstructionKey(base)!==windowConstructionKey(product))return budget()||{mode:'unpriced',unitRub:null,label:'Конструктив изменён — выберите новый образец'};
-    return {mode:'reference_area',estimated:true,unitRub:round(item.priceRubExact*area/item.areaM2Exact),label:'Оценка по площади конструктива',source:`Расчёт № ${windowQuote(item).quoteId}${windowQuote(item).issueDate?` от ${windowQuote(item).issueDate}`:""}, образец № ${item.number}: ${item.priceRubExact} ₽ / ${item.areaM2Exact} м². Оценка по площади; комплектующие и стоимость подтвердить у изготовителя.`};
+    return {mode:'reference_area',sample:item,estimated:true,unitRub:round(item.priceRubExact*area/item.areaM2Exact),label:'Оценка по площади конструктива',source:`Расчёт № ${windowQuote(item).quoteId}${windowQuote(item).issueDate?` от ${windowQuote(item).issueDate}`:""}, образец № ${item.number}: ${item.priceRubExact} ₽ / ${item.areaM2Exact} м². Оценка по площади; комплектующие и стоимость подтвердить у изготовителя.`};
   }
   if(product.price?.mode==='design_unpriced') return budget()||{mode:'unpriced',unitRub:null,label:'Цена поставщика не задана',source:'Эскиз из библиотеки вариантов; назначьте цену проекта или подтверждённый тариф'};
   if(product.price?.mode==='manual') return product.price.amountRub!==null&&product.price.amountRub!==''&&Number(product.price.amountRub)>=0&&product.price.source?.trim()?{mode:'manual',unitRub:Number(product.price.amountRub),label:'Цена проекта, ручная',source:product.price.source}:{mode:'unpriced',unitRub:null,label:'Укажите сумму и источник ручной цены',source:'Ручной ввод проекта'};
   if(product.price?.mode==='parametric') return parametricWindowPrice(product,tariffs.find(t=>t.id===product.price?.tariffId))||{mode:'unpriced',unitRub:null,label:'Нет подтверждённого параметрического тарифа',source:'Уточните тариф и производственные измерения'};
   const exact=windowReferenceMatch(product);
-  if(exact) return {mode:'historical_supplier_quote',unitRub:exact.priceRubExact,label:'Историческая цена поставщика',source:`Расчёт № ${windowQuote(exact).quoteId}${windowQuote(exact).issueDate?` от ${windowQuote(exact).issueDate}, стр. ${exact.sourcePage}. Отдельные комплектующие со стр. 8 не включены.`:'; дата не установлена, срок действия 3 рабочих дня'}`};
+  if(exact) return {mode:'historical_supplier_quote',sample:exact,unitRub:exact.priceRubExact,label:'Историческая цена поставщика',source:`Расчёт № ${windowQuote(exact).quoteId}${windowQuote(exact).issueDate?` от ${windowQuote(exact).issueDate}, стр. ${exact.sourcePage}. Отдельные комплектующие со стр. 8 не включены.`:'; дата не установлена, срок действия 3 рабочих дня'}`};
   const linkedEstimate=budget();if(linkedEstimate)return linkedEstimate;
   if(product.profile?.brand===basis.profileBrand&&product.profile?.system===basis.profileSystem&&product.profile?.installationDepthMm===60&&product.profile?.color==='white'&&product.glazing?.formula===basis.glazingFormula&&product.glazing?.thicknessMm===32&&product.sealColor==='black'&&product.glazingBead==='straight'&&Number(product.supportProfile?.heightMm)===30&&product.sections.every(s=>!s.hardwareSystem||['Vorne','Roto_NX'].includes(s.hardwareSystem))&&area>=.36&&area<=3.6) {
     return {mode:'preliminary',unitRub:round(4983.868694574176+4786.709802929846*area),label:'Предварительный ориентир',source:'Регрессия по 12 позициям расчёта № 273803; ошибка отдельных позиций до 31%; возможность изготовления подтвердить у поставщика'};

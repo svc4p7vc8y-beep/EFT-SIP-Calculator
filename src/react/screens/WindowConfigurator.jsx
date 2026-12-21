@@ -1,3 +1,4 @@
+import {LibraryPicker} from './WindowLibrary.jsx';
 import {windowInstallationRate} from '../calculations/window-installation.js';
 import {confirmWindowPrice} from '../state/window-price-confirmation.js';
 import {windowDivision} from '../state/window-choice.js';
@@ -9,7 +10,7 @@ import {synchronizeWindowOpening,replaceWindowForOpening} from '../state/window-
 import {resizeWindowProduct} from '../state/window-products.js';
 import React,{lazy,Suspense,useEffect,useMemo,useState} from 'react';
 import {useProject} from '../state/ProjectContext.jsx';
-import {createWindowFromDesign,createWindowFromReference,normalizeWindowTariffs,WINDOW_DESIGN_LIBRARY,WINDOW_OPENINGS,WINDOW_REFERENCE,WINDOW_REFERENCE_ITEMS,windowQuote,WINDOW_SHAPES,windowGeometry,windowPrice,windowTotals,validateWindow,sectionWidths} from '../state/window-products.js';
+import {glazingName,createWindowFromReference,normalizeWindowTariffs,WINDOW_OPENINGS,WINDOW_REFERENCE,WINDOW_SHAPES,windowGeometry,windowPrice,windowTotals,validateWindow,sectionWidths} from '../state/window-products.js';
 import WindowDiagram from './WindowDiagram.jsx';
 import OpeningMiniPlan from '../components/OpeningMiniPlan.jsx';
 import {calculateProject} from '../calculations/estimate-engine.js';
@@ -19,23 +20,7 @@ const StructuralWallEditor=lazy(()=>import('./StructuralWallEditor.jsx'));
 
 const rub=n=>new Intl.NumberFormat('ru-RU',{minimumFractionDigits:2,maximumFractionDigits:2}).format(n);
 const n=(value)=>Number(value)||0;
-const productName=item=>`№ ${item.number} · ${item.shape==='triangle'?'треугольник':item.shape==='trapezoid_sloped_top'?'трапеция':`${item.widthMm}×${item.heightMm}`}`;
 const OPTIONAL_LINES=[['installation','Монтаж окна · свой тариф вместо справочного','labor'],['mesh','Москитная сетка','material'],['sill','Подоконник','material'],['flashing','Отлив','material'],['reveal','Откосы','labor'],['foam','Пена монтажная','material'],['tapes','Монтажные ленты','material'],['fasteners','Крепёж','material'],['delivery','Доставка окон','labor']];
-const DESIGN_CARDS=WINDOW_DESIGN_LIBRARY.map(item=>({key:item.id,label:item.label,product:createWindowFromDesign(item),source:item,note:'Эскиз · ориентир по образцу'}));
-const REFERENCE_CARDS=WINDOW_REFERENCE_ITEMS.map(item=>({key:`${windowQuote(item).quoteId}-${item.number}`,label:`${productName(item)} · ${item.profile?`${item.profile.brand} ${item.profile.system} · ${windowQuote(item).quoteId}`:windowQuote(item).label||windowQuote(item).quoteId}`,product:createWindowFromReference(item),source:item,note:`№ ${windowQuote(item).quoteId}${windowQuote(item).issueDate?` · ${windowQuote(item).issueDate} · стр. ${item.sourcePage}`:""} · ${rub(item.priceRubExact)} ₽${item.kind==='door'?" · входная дверь, холодный порог":""}`}));
-
-function WindowChoiceGallery({onDesign,onReference,compact=false}) {
-  const [group,setGroup]=useState('design');
-  const [query,setQuery]=useState('');
-  const items=group==='design'?DESIGN_CARDS:REFERENCE_CARDS;
-  const visible=items.filter(item=>`${item.note} ${item.label} ${item.product.sections.map(section=>WINDOW_OPENINGS.find(mode=>mode.id===section.openingMode)?.label).join(' ')}`.toLocaleLowerCase('ru').includes(query.toLocaleLowerCase('ru')));
-  return <div className={`window-choice-gallery ${compact?'is-compact':''}`}>
-    <div className="window-gallery-toolbar" role="group" aria-label="Группа окон"><button type="button" aria-pressed={group==='design'} onClick={()=>setGroup('design')}>Варианты ({WINDOW_DESIGN_LIBRARY.length})</button><button type="button" aria-pressed={group==='reference'} onClick={()=>setGroup('reference')}>Образцы поставщика ({REFERENCE_CARDS.length})</button></div>
-    <input className="window-gallery-search" type="search" aria-label="Найти вариант окна" placeholder="Найти форму или открывание" value={query} onChange={event=>setQuery(event.target.value)}/>
-    <div className="window-gallery-cards">{visible.map(item=><button key={item.key} type="button" className="window-gallery-card" onClick={()=>group==='design'?onDesign(item.source):onReference(item.source)} aria-label={`Выбрать ${item.label}`}><WindowDiagram product={item.product} mark={group==='reference'?productName(item.source):item.label} dimensions={false}/><b>{item.label}</b><small>{item.product.widthMm} × {item.product.heightMm} мм · {item.product.sections.length} секц.</small><small>{item.note}</small></button>)}{!visible.length?<p>По запросу вариантов нет.</p>:null}</div>
-    <small className="window-gallery-note">Схемы показаны изнутри. Цена в проекте оценивается по площади близкого образца; комплектацию, размеры и изготовление подтвердите у поставщика.</small>
-  </div>;
-}
 
 function WindowPrintDocument({products,tariffs,priceMat,showPrices}) {
   const totals=windowTotals(products,tariffs,priceMat);
@@ -75,7 +60,7 @@ export default function WindowConfigurator({focusOpeningId=null,embedded=false,w
   const {project,commit}=studio||live;
   const products=project.windowProducts||[];
   const [selectedId,setSelectedId]=useState(()=>focusOpeningId||sessionStorage.getItem('eft-window-opening-focus')||'');
-  const [showPrintPrices,setShowPrintPrices]=useState(true),[libraryOpen,setLibraryOpen]=useState(false);
+  const [showPrintPrices,setShowPrintPrices]=useState(true);
   const [tariffError,setTariffError]=useState('');
   const [pdfBusy,setPdfBusy]=useState(false),[exportError,setExportError]=useState('');
   const [showFacade,setShowFacade]=useState(false);
@@ -88,17 +73,12 @@ export default function WindowConfigurator({focusOpeningId=null,embedded=false,w
   const errors=selected?validateWindow(selected):[];
   const update=patch=>commit(next=>{const item=next.windowProducts.find(product=>product.id===selected.id);Object.assign(item,resizeWindowProduct(item,patch));synchronizeWindowOpening(next,item);if(!['manual','parametric'].includes(item.price?.mode))Object.assign(item,fitWindowChoice(next,item));return next;});
   const edit=(key,value)=>update({[key]:value});
-  const add=(referenceItem,openingId=embedded?focusOpeningId:null)=>{
-    const product=createWindowFromReference(referenceItem,{openingId});
-    commit(next=>{replaceWindowForOpening(next,fitWindowChoice(next,product));return next;});
-    setSelectedId(product.id);setLibraryOpen(false);
+  const chooseProduct=product=>{
+    commit(next=>{replaceWindowForOpening(next,product);return next;});
+    setSelectedId(product.id);
     sessionStorage.removeItem('eft-window-opening-focus');
   };
-  const addDesign=(design,openingId=embedded?focusOpeningId:null)=>{
-    const product=createWindowFromDesign(design,{openingId});
-    commit(next=>{replaceWindowForOpening(next,fitWindowChoice(next,product));return next;});
-    setSelectedId(product.id);setLibraryOpen(false);
-  };
+
   const newForOpening=opening=>{
     const suggested=suggestWindowForOpening(project,opening.id);if(suggested){commit(next=>{replaceWindowForOpening(next,suggested);return next;});setSelectedId(suggested.id);return;}
     const first=WINDOW_REFERENCE.items[1];
@@ -160,12 +140,14 @@ export default function WindowConfigurator({focusOpeningId=null,embedded=false,w
   const installationSettings=<details className="window-compact-details"><summary>Монтаж окна · справочный тариф</summary><p className="window-hint">Автоматически включается для всех окон в смете: фактическая площадь изделия × количество × тариф. Подтверждённая ручная строка монтажа заменяет ориентир.</p><label>Тариф монтажа окон проекта, ₽/м²<input aria-label="Тариф монтажа окон проекта, ₽/м²" type="number" min="0" step="100" value={windowInstallationRate(project)} onChange={e=>{const value=Number(e.target.value);if(e.target.value!==''&&Number.isFinite(value)&&value>=0)commit(next=>{next.settings.windowInstallationRateRubM2=value;return next;});}}/></label></details>;
   const additionalEditor=selected?<>{installationSettings}<h3>Дополнительные материалы и работы</h3><p className="window-hint">Монтаж по площади уже включён справочно. Для остальных дополнений строка сметы появляется после включения и ввода тарифа. Свой подтверждённый монтаж заменяет справочный.</p><div className="window-extra-lines">{OPTIONAL_LINES.map(([id,name,kind])=>{const option=(selected.extraLines||[]).find(item=>item.id===id);const change=patch=>update({extraLines:[...(selected.extraLines||[]).filter(item=>item.id!==id),{id,name,kind,quantity:1,...option,...patch}]});return <div key={id}><label><input type="checkbox" checked={option?.enabled===true} onChange={e=>change({enabled:e.target.checked})}/>{name}</label><input aria-label={`Количество: ${name}`} type="number" min="0" step="0.1" value={option?.quantity??1} onChange={e=>change({quantity:n(e.target.value)})}/><input aria-label={`Тариф: ${name}`} type="number" min="0" step="0.01" placeholder="Тариф, ₽" value={option?.priceRub??''} onChange={e=>change({priceRub:e.target.value===''?null:n(e.target.value)})}/><input aria-label={`Источник: ${name}`} placeholder="Источник тарифа" value={option?.source||''} onChange={e=>change({source:e.target.value})}/></div>})}</div></>:null;
   if(showFacade&&!embedded)return <Suspense fallback={<p>Загрузка конструктора фасада…</p>}><StructuralWallEditor floor={project.plan.facades?.[0]?.floor||1} wallId={project.plan.facades?.[0]?.wallId} initialTool="facade" closeLabel="К окнам и дверям" onClose={()=>setShowFacade(false)}/></Suspense>;
+  const confirmPrice=selected?.geometryPriceReview?<button onClick={()=>{try{confirmWindowPrice(structuredClone(project),selected.id);commit(next=>confirmWindowPrice(next,selected.id));setExportError('');}catch(error){setExportError(error.message);}}}>Подтвердить цену</button>:null;
   if(embedded) return <section className="window-configurator window-config-embedded" aria-label="Библиотека и параметры окна">
     {exportError?<p role="alert">{exportError}</p>:null}{!workbench?<h3>Окно на плане</h3>:null}<details className="window-compact-details"><summary>Выгрузить окна на расчёт</summary><button type="button" disabled={pdfBusy||!products.length} onClick={()=>print({request:true})}>{pdfBusy?'Подготовка PDF…':'Запрос производителю · PDF'}</button><button type="button" onClick={()=>downloadWindowRequestWorkbook(project)}>Параметры окон · XLSX</button></details>
     {!workbench&&activeOpening?<p className="window-compact-opening">Проём: {Math.round(activeOpening.width*1000)} × {Math.round(activeOpening.height*1000)} мм · {activeOpening.floor} этаж</p>:null}
-    <details className="window-compact-library" open={!selected||libraryOpen} onToggle={e=>{if(selected)setLibraryOpen(e.currentTarget.open);}}><summary>Библиотека окон · выбрать вариант</summary><WindowChoiceGallery compact onDesign={addDesign} onReference={add}/></details>
+    {!studio&&selected&&<LibraryPicker project={project} current={selected} onChoose={chooseProduct}/>}
     {selected?<>
-      <div className="window-compact-preview"><WindowDiagram product={selected}/><div><b>{selected.mark||'Окно'}</b><small>{price?.label}{price?.unitRub!=null?` · ${rub(price.unitRub)} ₽/шт`:''}</small><details><summary>Расчёт цены</summary><small>{price?.source}</small></details></div></div>
+      {!studio&&confirmPrice}
+
       {errors.length?<div className="window-errors" role="alert">{errors.map(error=><p key={error}>{error}</p>)}</div>:null}
       {!studio&&<div className="window-compact-fields"><label>Ширина, мм<input type="number" min="0" step="50" value={selected.widthMm||selected.baseWidthMm||''} onChange={e=>update({widthMm:n(e.target.value),baseWidthMm:n(e.target.value)})}/></label><label>Высота, мм<input type="number" min="0" step="50" value={selected.heightMm||''} onChange={e=>edit('heightMm',n(e.target.value))}/></label><label>Количество<input type="number" min="1" step="1" value={selected.quantity} onChange={e=>edit('quantity',n(e.target.value))}/></label></div>}
       <details className="window-compact-details"><summary>Секции и открывание</summary><div>{sectionEditor}</div><button type="button" onClick={mirror}>Зеркально</button></details>
@@ -179,9 +161,9 @@ export default function WindowConfigurator({focusOpeningId=null,embedded=false,w
     <div className="window-config-head"><div><h2>Конфигуратор окон</h2><p>Схема показана изнутри. Габарит изделия и проём SIP хранятся отдельно.</p><button type="button" onClick={()=>setShowFacade(true)}>Конструктор витражного фасада</button></div><div className="window-config-totals"><b>{totals.quantity} шт</b><span>{totals.areaM2.toFixed(4)} м²</span><strong>{rub(totals.priceRub)} ₽</strong>{totals.unpriced?<small>{totals.unpriced} шт без цены</small>:null}</div></div>
     {products.some(p=>!p.openingId&&!includeWindowProductInEstimate(p,openings.length>0))?<p className="window-hint" role="status">Изделия без привязки к проёмам сохранены в библиотеке проекта и не добавляются в смету автоматически. Выберите изделие и включите его отдельно, если оно нужно сверх окон на плане.</p>:null}
     <div className="window-config-layout"><aside className="window-config-library">{embedded?<><h3>Окно на плане</h3><button type="button" onClick={()=>{const opening=openings.find(item=>item.id===focusOpeningId);if(opening)newForOpening(opening);}}>Создать изделие для этого проёма</button></>:<><h3>Проёмы на плане</h3>{openings.length?openings.map(opening=>{const linked=products.find(product=>product.openingId===opening.id);return <button key={opening.id} type="button" className={selected?.openingId===opening.id?'active':''} onClick={()=>linked?setSelectedId(linked.id):newForOpening(opening)}>{opening.floor} эт. · {Math.round(opening.width*1000)}×{Math.round(opening.height*1000)} мм <small>{linked?linked.mark:'Выбрать окно'}</small></button>}):<p>На плане пока нет оконных проёмов.</p>}</>}
-      <h3>Библиотека образцов</h3><WindowChoiceGallery onDesign={addDesign} onReference={add}/>{!embedded?<button type="button" onClick={loadReferenceSet}>Загрузить 12 образцов № 273803</button>:null}{project.windowPresets?.length?<><h3>Шаблоны проекта</h3>{project.windowPresets.map(preset=><div key={preset.id} className="window-preset-row"><button type="button" onClick={()=>addFromPreset(preset)}>{preset.label}<small>Добавить копию изделия</small></button><button type="button" aria-label={`Удалить шаблон ${preset.label}`} onClick={()=>commit(next=>{next.windowPresets=next.windowPresets.filter(item=>item.id!==preset.id);return next;})}>×</button></div>)}</>:null}
-    </aside><main className="window-config-main"><div className="window-product-tabs">{products.map(product=><button key={product.id} type="button" className={selected?.id===product.id?'active':''} onClick={()=>setSelectedId(product.id)}>{product.mark||'Окно'}</button>)}</div>
-    {selected?<><div className="window-preview"><WindowDiagram product={selected}/><div className="window-price-card"><b>{price.label}</b>{selected.geometryPriceReview?<button onClick={()=>{try{confirmWindowPrice(structuredClone(project),selected.id);commit(next=>confirmWindowPrice(next,selected.id));setExportError('');}catch(error){setExportError(error.message);}}}>Подтвердить цену для новых размеров</button>:null}{price.unitRub!=null?<strong>{rub(price.unitRub)} ₽ / шт</strong>:null}<span>{price.source}</span><span>Площадь: {windowGeometry(selected).areaM2.toFixed(4)} м² · периметр: {Math.round(windowGeometry(selected).perimeterMm)} мм</span>{selected.shape!=='rectangle'?<em>Техническую возможность изготовления проверяет поставщик.</em>:null}{selected.openingId&&!activeOpening?<em>Проём удалён: изделие не включено в смету. Выберите другой проём или отвяжите изделие.</em>:null}{activeOpening?<small>Проём SIP: {Math.round(activeOpening.width*1000)}×{Math.round(activeOpening.height*1000)} мм. Зазоры не назначены автоматически.</small>:null}<OpeningMiniPlan plans={[project.plan,...(project.upperFloors||[])]} selectedId={selected.openingId} title="Окно на плане" onSelect={opening=>{if(opening.type==='window'&&!products.some(product=>product.id!==selected.id&&product.openingId===opening.id)) edit('openingId',opening.id);}}/></div></div>
+      <h3>Библиотека окон и дверей</h3>{activeOpening&&<LibraryPicker project={project} current={selected} onChoose={chooseProduct}/>}<LibraryPicker project={project} onChoose={chooseProduct}/>{!embedded?<button type="button" onClick={loadReferenceSet}>Загрузить 12 образцов № 273803</button>:null}{project.windowPresets?.length?<><h3>Шаблоны проекта</h3>{project.windowPresets.map(preset=><div key={preset.id} className="window-preset-row"><button type="button" onClick={()=>addFromPreset(preset)}>{preset.label}<small>Добавить копию изделия</small></button><button type="button" aria-label={`Удалить шаблон ${preset.label}`} onClick={()=>commit(next=>{next.windowPresets=next.windowPresets.filter(item=>item.id!==preset.id);return next;})}>×</button></div>)}</>:null}
+    </aside><main className="window-config-main"><div className="window-product-tabs">{products.map(product=><button key={product.id} type="button" className={selected?.id===product.id?'active':''} onClick={()=>setSelectedId(product.id)}>{glazingName(product)}</button>)}</div>
+    {selected?<><div className="window-preview"><WindowDiagram product={selected}/><div className="window-price-card"><b>{price.label}</b>{confirmPrice}{price.unitRub!=null?<strong>{rub(price.unitRub)} ₽ / шт</strong>:null}<span>{price.source}</span><span>Площадь: {windowGeometry(selected).areaM2.toFixed(4)} м² · периметр: {Math.round(windowGeometry(selected).perimeterMm)} мм</span>{selected.shape!=='rectangle'?<em>Техническую возможность изготовления проверяет поставщик.</em>:null}{selected.openingId&&!activeOpening?<em>Проём удалён: изделие не включено в смету. Выберите другой проём или отвяжите изделие.</em>:null}{activeOpening?<small>Проём SIP: {Math.round(activeOpening.width*1000)}×{Math.round(activeOpening.height*1000)} мм. Зазоры не назначены автоматически.</small>:null}<OpeningMiniPlan plans={[project.plan,...(project.upperFloors||[])]} selectedId={selected.openingId} title="Окно на плане" onSelect={opening=>{if(opening.type==='window'&&!products.some(product=>product.id!==selected.id&&product.openingId===opening.id)) edit('openingId',opening.id);}}/></div></div>
       {exportError?<p role="alert">{exportError}</p>:null}<div className="window-actions"><button type="button" onClick={mirror}>Зеркально</button><button type="button" onClick={duplicate}>Дублировать</button><button type="button" onClick={saveTemplate}>Сохранить шаблон</button><button type="button" onClick={print}>Схемы / PDF</button><button type="button" disabled={pdfBusy||!products.length} onClick={()=>print({request:true})}>{pdfBusy?'Подготовка PDF…':'Запрос производителю · PDF'}</button><button type="button" onClick={()=>downloadWindowRequestWorkbook(project)}>Параметры окон · XLSX</button><button type="button" onClick={()=>downloadEstimateWorkbook(project,calculateProject(project))}>Excel</button><label className="window-print-choice"><input type="checkbox" checked={showPrintPrices} onChange={e=>setShowPrintPrices(e.target.checked)}/>С ценами</label><button type="button" className="danger" onClick={remove}>Удалить изделие</button></div>
       {errors.length?<div className="window-errors" role="alert">{errors.map(error=><p key={error}>{error}</p>)}</div>:null}
       {!selected.openingId?<label className="window-print-choice"><input type="checkbox" checked={includeWindowProductInEstimate(selected,openings.length>0)} onChange={e=>update({includeInEstimate:e.target.checked})}/>Включить в смету отдельным изделием без проёма на плане</label>:null}

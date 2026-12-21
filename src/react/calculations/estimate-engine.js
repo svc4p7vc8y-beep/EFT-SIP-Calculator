@@ -77,7 +77,7 @@ import { contourRoofOutline, contourRoofStrip, contourProjectedArea, facetedRoof
 import { pitchedContourRoof } from './pitched-contour-roof.js';
 import { sharedRoofFootprint } from './shared-roof-footprint.js';
 import { flatRoofFootprint, flatRoofParapetRuns, flatRoofProjectedArea } from './flat-roof-assembly.js';
-import { windowGeometry, windowPrice } from '../state/window-products.js';
+import { windowGeometry, windowPrice, glazingName, glazingKind } from '../state/window-products.js';
 import { screwPileKit } from '../data/foundation-kits.js';
 
 const round = (value, digits = 2) => {
@@ -3303,13 +3303,13 @@ function openingSection(project, index) {
     const area = windowGeometry(product).areaM2;
     lines.push({
       id:`openings:window-product-${product.id}`, section:'openings',
-      catalogId:price.catalogId||'MAT-240', name:`${product.mark||'Окно ПВХ'} · ${Math.round(Number(product.widthMm||product.baseWidthMm))}×${Math.round(Number(product.heightMm||Math.max(product.leftHeightMm||0,product.rightHeightMm||0)))} мм · ${area.toFixed(3)} м²`,
+      catalogId:price.catalogId||'MAT-240', name:`${glazingName(product)} · ${Math.round(Number(product.widthMm||product.baseWidthMm))}×${Math.round(Number(product.heightMm||Math.max(product.leftHeightMm||0,product.rightHeightMm||0)))} мм · ${area.toFixed(3)} м²`,
       unit:'шт',qty:quantity,price:price.unitRub??0,kind:'material',
       source:price.source||price.label,estimateGroup:'Оконные изделия по конфигуратору',...(price.estimated?{priceEstimated:true}:{}),
       ...(price.unitRub==null?{pricePending:true}:{}),
     });
     // A valid explicit installation replaces the reference row, never adds it twice.
-    if(!explicitWindowInstallation(product))lines.push(referenceWindowInstallation(project,{key:`window-installation-${product.id}`,areaM2:area,quantity,mark:product.mark||''}));
+    if(!explicitWindowInstallation(product))lines.push(referenceWindowInstallation(project,{key:`window-installation-${product.id}`,areaM2:area,quantity,mark:product.mark||'',glazing:glazingKind(product)}));
     // Accessories and confirmed manual installation remain project-specific.
     for (const option of product.extraLines||[]) {
       if (!option?.enabled || option.priceRub==null || option.priceRub==='' || !(Number(option.priceRub)>=0) || !option.name || !option.source?.trim()) continue;

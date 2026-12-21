@@ -6,7 +6,8 @@ import {calculateProductionCutting} from '../calculations/production-cutting.js'
 import {facadeEnvelope,facadeHeight,facadeLayout,removeFacade,resetFacadePanePositions,moveFacadeTransom} from '../calculations/facade-design.js';
 import {wallFacade,elevationOpenings} from '../calculations/elevation-workbench.js';
 import {elevationContext} from '../calculations/elevation-context.js';
-import {windowGeometry,windowPrice,sectionWidths} from '../state/window-products.js';
+import {createWindowFromDesign,WINDOW_DESIGN_LIBRARY,glazingKind,sectionWidths} from '../state/window-products.js';
+import {LibraryPicker} from './WindowLibrary.jsx';
 import {confirmWindowPrice} from '../state/window-price-confirmation.js';
 import {fitWindowChoice} from '../state/window-choice.js';
 import {clamp,floorOf,studioOpening,studioDraft,studioPreview,studioCost,postGap,freeRanges,fitRange,splitAxes,redistribute,movePost,ridgeDoor,sash,changeSplit,setSectionSize,deleteStudioWindow} from '../calculations/window-studio.js';
@@ -18,8 +19,8 @@ import './structural-wall-editor.css';
 import './window-studio.css';
 
 const money=n=>Math.round(n).toLocaleString('ru-RU')+' ₽';
-const modes=[['window','Окно','M10 5H38V31H10Z M24 5V31 M24 6L37 18L24 30'],['panorama','Панорама','M2 5H46V31H2Z M17 5V31 M31 5V31'],['facade','Витраж','M2 13L24 2L46 13V32H2Z M2 18H46 M16 6V32 M32 6V32 M24 2V18']];
-const openingNames={fixed:'Глухая',turn_left:'Левая',turn_right:'Правая',tilt:'Откидная',tilt_turn_left:'П/О левая',tilt_turn_right:'П/О правая',door_left:'Дверь Л',door_right:'Дверь П',bottom_hinged_transom:'Фрамуга'};
+const modes=[['window','Окно / дверь','M10 5H38V31H10Z M24 5V31 M24 6L37 18L24 30'],['panorama','Панорама','M2 5H46V31H2Z M17 5V31 M31 5V31'],['facade','Витраж','M2 13L24 2L46 13V32H2Z M2 18H46 M16 6V32 M32 6V32 M24 2V18']];
+const openingNames={fixed:'Глухая',turn_left:'Окно · петли слева',turn_right:'Окно · петли справа',tilt:'Откидная',tilt_turn_left:'П/О слева',tilt_turn_right:'П/О справа',door_left:'Дверь · петли слева',door_right:'Дверь · петли справа',bottom_hinged_transom:'Фрамуга'};
 function Field({id,name,value,set,min=0,max=50000,step=50}){
  const [typing,type]=useState(null);
  const update=v=>{type(null);if(Number.isFinite(v)&&v!==value)set(clamp(v,min,max));};
@@ -143,6 +144,11 @@ function Editor({project,report,wall,dirty,go,apply,target,applied,setApplied,sa
  const mode=target.mode||((current?.facadeId||(!current&&existing))?(existing?.fullHeight?'panorama':'facade'):'window');
  const [draft,update]=useState(()=>{
    const d=studioDraft(project,env,mode,current?.id,context.partitions);
+   if(target.glass&&d.box){
+     d.product=createWindowFromDesign(WINDOW_DESIGN_LIBRARY.find(i=>i.id==='glass-right'),{openingId:d.box.id});
+     const {widthMm:width,heightMm:height}=d.product;
+     d.box={...d.box,x:Math.round(d.box.x+(d.box.width-width)/2),width,height,sill:0};
+   }
    if(target.copy&&d.box){
      const {product:old,box}=target.copy;
      if(old&&box){
@@ -160,7 +166,7 @@ function Editor({project,report,wall,dirty,go,apply,target,applied,setApplied,sa
  const active=panes.find(p=>p.key===paneKey)||panes[0],product=active?.product;
  const section=Math.min(leaf,(product?.sections?.length||1)-1);
  const saved=!!(box?all.some(o=>o.id===box.id):existing);
- const prices=product&&windowPrice(product,project.windowTariffs,project.priceMat);
+
  const choose=(p,i=0)=>{selectKey(p.key);selectLeaf(i);if(c){const j=c.posts.findIndex(x=>x>p.x);setAxis(clamp(j,0,c.posts.length-1));}};
  const record=()=>{const h=history.current;h.past=[...h.past.slice(-39),draft];h.future=[];};
  function change(patch,continuous=false){
@@ -175,7 +181,7 @@ function Editor({project,report,wall,dirty,go,apply,target,applied,setApplied,sa
  function setBox(p){change({box:{...box,...p},product:product||draft.product});}
  function editProduct(pane,changes,continuous=false){
    const item={...pane.product,...changes};
-   if(changes.sections&&item.price?.mode==='manual')item.geometryPriceReview=true;
+   if(changes.sections&&['manual','parametric'].includes(item.price?.mode))item.geometryPriceReview=true;
    const fitted=changes.sections&&!['manual','parametric'].includes(item.price?.mode)?fitWindowChoice(next,item):item;
    if(!c)return change({product:fitted},continuous);
    const windowOverrides={...c.windowOverrides,[pane.key]:{...c.windowOverrides?.[pane.key],productTemplate:fitted}};
@@ -331,9 +337,13 @@ function Editor({project,report,wall,dirty,go,apply,target,applied,setApplied,sa
     <div className="ws-modes">{modes.map(([id,label,path])=><button key={id} aria-pressed={!idle&&draft.mode===id} onClick={()=>{if(idle||draft.mode!==id)go({wallId:wall.id,mode:id,id:id==='window'?all.find(o=>o.type==='window'&&!o.facadeId)?.id:undefined});}}>
      <svg viewBox="0 0 48 35"><path d={path} stroke="currentColor" strokeWidth="1.8" fill="#def0f1" strokeLinejoin="round"/></svg>{label}
     </button>)}</div>
-    <button onClick={()=>go({wallId:wall.id,mode:'wide'})}>＋ Панорамное окно без привязки к стойкам</button>
-    {all.some(o=>o.type==='window'&&!o.facadeId)&&<div className="ws-pills">{all.filter(o=>o.type==='window'&&!o.facadeId).map((o,i)=><button key={o.id} aria-pressed={box?.id===o.id} onClick={()=>{if(idle||box?.id!==o.id)go({wallId:wall.id,id:o.id});}}>ОК-{i+1} · {Math.round(o.width)}×{Math.round(o.height)}</button>)}</div>}
+    <div className="ws-pills">
+     <button onClick={()=>go({wallId:wall.id,mode:'window',glass:true,nonce:crypto.randomUUID()})}>＋ Стеклянная дверь</button>
+     <button onClick={()=>go({wallId:wall.id,mode:'wide'})}>＋ Панорама без стоек</button>
+    </div>
+    {all.some(o=>o.type==='window'&&!o.facadeId)&&<div className="ws-pills">{all.filter(o=>o.type==='window'&&!o.facadeId).map((o,i)=><button key={o.id} aria-pressed={box?.id===o.id} onClick={()=>{if(idle||box?.id!==o.id)go({wallId:wall.id,id:o.id});}}>{glazingKind(project.windowProducts.find(p=>p.openingId===o.id))==='window'?'ОК-':'Дверь '}{i+1} · {Math.round(o.width)}×{Math.round(o.height)}</button>)}</div>}
     {idle?<p>Выберите тип остекления или окно на развёртке.</p>:<>
+    {product&&next&&<LibraryPicker key={active.id} project={next} current={product} studio onChoose={item=>{editProduct(active,item);selectLeaf(0);notify('Эскиз выбран. Проверьте и примените изменения.');}}/>}
     <div className="ws-pills">
      {box&&product&&<button onClick={()=>{copyPane({box,product});notify('Скопировано · выберите стену и нажмите «Вставить копию»');}}><Copy size={15}/>Копировать</button>}
      <button className="ws-delete" onClick={discard}>{!saved?'Убрать эскиз':box?'Удалить окно':'Удалить фасад'}</button>
@@ -421,9 +431,6 @@ function Editor({project,report,wall,dirty,go,apply,target,applied,setApplied,sa
      const mode=e.target.value;
      editProduct(active,{sections:product.sections.map((s,i)=>i===section?{...s,...sash(mode,i),ratio:s.ratio,widthMm:s.widthMm}:s)});
     }}>{Object.entries(openingNames).map(([value,label])=><option key={value} value={value} disabled={value.startsWith('door')&&active.y>Math.max(50,c?.clearanceMm||0)}>{label}</option>)}</WindowChoices>
-    <div className="ws-info">{Math.round(active.width)} × {Math.round(active.height)} мм · {windowGeometry(product).areaM2.toFixed(2)} м² · {prices.unitRub==null?'Цена по запросу':money(prices.unitRub)}
-      <small>{prices.label}</small>
-    </div>
     {product.geometryPriceReview&&<button onClick={()=>advancedCommit(copy=>{confirmWindowPrice(copy,product.id);return copy;})}>Подтвердить цену</button>}
     {c&&<button onClick={repeatSettings}><Copy size={15}/>Скопировать настройки по ряду</button>}
     </>}
