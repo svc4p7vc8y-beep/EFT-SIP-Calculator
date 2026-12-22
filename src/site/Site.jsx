@@ -22,6 +22,7 @@ import { formatRussianPhone, isValidRussianPhone } from "../shared/phone.js";
 import { trackLeadSubmission } from "./analytics.js";
 
 import "./studio/launcher.css";
+import "./guide/home.css";
 
 const AlbumSheet = lazy(() => import("./studio/AlbumDrawing.jsx"));
 const CatalogPlan = lazy(() => import("./studio/CatalogPlan.jsx"));
@@ -552,6 +553,14 @@ export default function Site() {
             <Studio request={studioRequest} onDiscuss={(summary,plan)=>discuss(plan.album ? 'Дом № ' + plan.number + ' · ' + plan.title : plan.title,{summary,plan})}/>
           </Suspense> : studioPlaceholder}
         </section>
+        <aside className="eft-builder" aria-label="Конструктор домов">
+          <a href="./my-house.html">
+            <img src={asset("ladoga-render.webp")} loading="lazy" alt="" />
+            <div><small>4 проекта · 2 комплектации</small><h2>Соберите свой дом в 3D</h2>
+              <p>Примерьте фасад и кровлю. Сравните цены на комплект и сборку.</p></div>
+            <span>Открыть конструктор <ArrowUpRight size={18}/></span>
+          </a>
+        </aside>
         {collections.map((category) => (
           <ProjectCollection
             key={category.id}
@@ -627,6 +636,11 @@ export default function Site() {
             </div>
           </div>
         </section>
+        <nav className="eft-reading" aria-label="Полезное о строительстве">
+          <a href="./articles.html"><small>Статьи ЭФТ</small>Как выбрать дом и проверить смету ↗</a>
+          <a href="./sip-moskovskaya-oblast.html"><small>Офис в Наро-Фоминске</small>Московская область ↗</a>
+          <a href="./sip-kaluzhskaya-oblast.html"><small>Производство в Ермолино</small>Калужская область ↗</a>
+        </nav>
         <Contact
           cart={cart}
           selection={selection}
@@ -651,6 +665,11 @@ export default function Site() {
         </div>
         <nav aria-label="Навигация в подвале">
           <a href="#projects">Проекты</a>
+          <a href="./catalog.html">Каталог с планировками</a>
+          <a href="./my-house.html">Соберите свой дом в 3D</a>
+          <a href="./articles.html">Статьи</a>
+          <a href="./contacts.html">Контакты</a>
+          <a href="./consent.html">Обработка данных</a>
           <a href="#panels">СИП и товары</a>
           <a href="./EFT_client_questionnaire.html">Анкета</a>
           <a href="https://calc.eftsip.ru" rel="nofollow">Вход для сотрудников</a>

@@ -1,0 +1,71 @@
+/* Shared editorial pages and project comparisons */
+.guide, .project-notes, .try-house {color:#f6f3eb}
+.guide a:not(.tile,.button), .guide-links a {text-underline-offset:4px;text-decoration-thickness:1px}
+.guide a:not(.tile,.button):hover,.guide-links a:hover {color:#c3dfab}
+.guide h1, .guide h2, .guide h3, .project-notes h2, .try-house h2 {font:400 clamp(27px,2.65vw,42px)/1.1 Georgia,serif;letter-spacing:-.035em;text-wrap:balance}
+.guide h1 {font-size:clamp(34px,4.4vw,69px)}
+.guide h3,.guide .tile h2 {margin:8px 0 0;font-size:clamp(24px,2.15vw,34px)}
+.guide small, .try-house small, .project-notes small {display:block;color:#bcd3a2;font-size:11px;font-weight:bold;letter-spacing:.11em;text-transform:uppercase;line-height:1.55}
+.guide p,.project-notes p,.try-house p {margin:16px 0;color:#d4dcd3;text-wrap:pretty}
+.guide .lead {max-width:920px;margin:54px 0 40px}
+.guide .lead h1,.try-house h2,.project-notes h2 {margin-top:12px}
+.guide .lead p {font-size:clamp(17px,1.35vw,21px);max-width:64ch}
+.guide .has-photo {display:grid;grid-template-columns:1.15fr 1fr;gap:4%;align-items:center;max-width:none}
+.guide .lead img {width:100%;aspect-ratio:1.36;object-fit:cover;border-radius:20px}
+.guide .button,.try-house .button {border-radius:40px}
+.guide .button:hover,.try-house .button:hover {background:#d6eabb;color:#19251c}
+.guide section,.guide h2 {scroll-margin-top:24px}
+.guide>section {margin-top:60px}
+.guide .tiles {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px;margin-top:24px}
+.guide .tile, .next-plan, .place {border-radius:18px;border:1px solid #49584c;background:#2b352e;overflow:hidden;color:inherit;text-decoration:none}
+.guide .tile:hover,.next-plan:hover {border-color:#b8d5a5}
+.guide .tile img,.next-plan img {width:100%;aspect-ratio:1.65;object-fit:cover}
+.guide .tile div,.next-plan div {padding:24px}
+.guide .tile p,.next-plan p,.try-house p {margin-bottom:0}
+.guide .library {grid-template-columns:repeat(2,minmax(0,1fr))}
+.guide .library img {aspect-ratio:2}
+.guide .archive img {object-fit:contain;background:#1a211e}
+.guide .archive section:target {outline:3px solid #c8e39c}
+.guide .archive a:not(:has(img)),.guide summary {display:inline-block;margin:12px 18px 0 0;padding:6px 0;cursor:pointer}
+.guide summary {display:list-item}
+.guide .editorial,.guide .reading,.project-notes {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(26px,5vw,84px);border-top:1px solid #48554a;padding-top:46px;margin:58px 0;align-items:start}
+.guide .place {padding:clamp(20px,3vw,44px)}
+.guide .place h2 {font-size:clamp(24px,2.1vw,32px);line-height:1.2;margin:16px 0}
+.guide .rates {font-size:clamp(13px,1.2vw,16px)}
+.guide .rates>*:not(p) {display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;align-items:center;padding:17px 0;border-bottom:1px solid #48564b;text-decoration:none;font-variant-numeric:tabular-nums}
+.guide .rates div {color:#bdd8ab;font-weight:bold}
+.guide .rates strong span {display:block;font-weight:400;margin-top:5px;color:#c5cdbe}
+.guide .rates p {font-size:14px}
+.guide .reading {grid-template-columns:1fr 2.4fr}
+.guide .reading nav {display:grid;gap:20px;line-height:1.5;color:#d1ddc8}
+.guide .reading section {margin-bottom:42px}
+.guide .reading p,.legal {font-size:clamp(17px,1.4vw,20px);line-height:1.7}
+.guide .legal {max-width:760px;overflow-wrap:anywhere}
+.project-notes {grid-template-columns:1.4fr 1fr}
+.project-notes h2 {font-size:clamp(27px,3vw,40px)}
+.project-notes p {font-size:17px}
+.try-house {margin-top:58px;display:flex;align-items:center;justify-content:space-between;gap:32px;padding:clamp(22px,4vw,56px);background:linear-gradient(125deg,#304435,#1c312c);border:1px solid #516956;border-radius:20px}
+.try-house p {max-width:60ch}
+.try-house a {flex-shrink:0}
+.guide-links {display:flex;gap:22px;justify-content:center;flex-wrap:wrap;font-size:15px}
+.project-hero>div,.content-grid>div, .guide .lead>* {min-width:0}
+.project-hero h1,.guide h1,.guide h2,.guide h3 {overflow-wrap:anywhere}
+@media(max-width:950px) {
+  .guide .tiles {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .guide .editorial,.guide .reading,.project-notes {grid-template-columns:1fr}
+  .next-plan {display:grid;grid-template-columns:1fr 1.4fr;align-items:center}
+  .next-plan img {height:100%}
+  .try-house {flex-direction:column;align-items:flex-start}
+  .price-row {flex-wrap:wrap}
+}
+@media(max-width:700px) {
+  main {padding:22px 16px 48px}
+  .guide .lead {margin:28px 0}
+  .guide .tiles,.guide .has-photo,.next-plan {grid-template-columns:minmax(0,1fr);gap:16px}
+  .guide .lead img {aspect-ratio:1.7}
+  .guide .tile div {padding:18px}
+  .guide .editorial,.guide .reading,.project-notes {margin:36px 0;padding-top:28px}
+  .guide .rates>*:not(p) {grid-template-columns:.94fr 1.1fr 1.1fr;gap:4px;font-size:clamp(11px,3.2vw,15px)}
+  .try-house {gap:22px}
+  .try-house a {width:100%;text-align:center}
+}
