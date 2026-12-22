@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ArrowUpRight, ChevronDown, Mail, MapPin, Phone } from 'lucide-react';
 import { contacts } from './data.js';
+import ChannelLinks from './ChannelLinks.jsx';
 
 const phoneHref = (phone) => `tel:${phone.replace(/[^+\d]/g, '')}`;
 
@@ -38,6 +39,7 @@ export default function Locations() {
       {contacts.phones.map((phone) => <a key={phone} href={phoneHref(phone)}><Phone size={19} />{phone}</a>)}
       <a href={`mailto:${contacts.email}`}><Mail size={19} />{contacts.email}</a>
     </div>
+    <ChannelLinks />
     <LocationPrelude />
     <div className="locations-grid">{contacts.locations.map((location) => <LocationCard location={location} key={location.id} />)}</div>
   </section>;

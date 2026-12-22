@@ -13,6 +13,7 @@ import forest from "../../react/export/showcase/landscapes/forest-summer.webp";
 import { money, price, selection, packageName, track } from "./selection.js";
 import Request from "./Request.jsx";
 import Tour from "./Tour.jsx";
+import ChannelLinks from "../ChannelLinks.jsx";
 
 const asset = (name) => "./site-assets/" + name;
 const views = ["Фасад", "Планировка", "3D"];
@@ -226,6 +227,7 @@ export default function Landing({ catalog }) {
           </section>
         </div>
       </main>
+      <footer className="landing-channels"><ChannelLinks compact /></footer>
       <dialog
         ref={modal}
         className={panel === "media" ? "media" : ""}

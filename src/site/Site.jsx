@@ -16,6 +16,7 @@ import Panels from "./Panels.jsx";
 import HeroIntro from "./HeroIntro.jsx";
 import Escrow from "./Escrow.jsx";
 import Locations from "./Locations.jsx";
+import ChannelLinks from "./ChannelLinks.jsx";
 import { AnimatedLogo, ScrollProgress, useSiteMotion } from "./Motion.jsx";
 import { recordPublicVisit, submitPublicIntake } from "../shared/team-api.js";
 import { formatRussianPhone, isValidRussianPhone } from "../shared/phone.js";
@@ -681,6 +682,7 @@ export default function Site() {
             <br />
             Производство: Ермолино
           </small>
+          <ChannelLinks compact />
         </div>
         <div className="footer-bottom">
           <span>© {new Date().getFullYear()} ЭФТ</span>

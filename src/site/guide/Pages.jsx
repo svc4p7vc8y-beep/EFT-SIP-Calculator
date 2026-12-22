@@ -1,6 +1,7 @@
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { houses, contacts, projectCategories } from '../data.js';
+import ChannelLinks from '../ChannelLinks.jsx';
 import { articles } from './articles.js';
 import { advice } from './projects.js';
 import archive from './archive.json';
@@ -64,11 +65,12 @@ function Comparison({id}) {
   </div>;
 }
 
-function Foot() {
+function Foot({ showChannels = true }) {
   return <footer className="guide-links">
     <a href="/">ЭФТ</a><a href="/catalog.html">Все проекты</a><a href="/articles.html">Статьи</a>
     {regions.map((r,i)=><a key={r.file} href={officeLink(i)}>{r.name}</a>)}
     <a href="/contacts.html">Контакты</a><a href="/my-house.html">Соберите свой дом ↗</a>
+    {showChannels && <ChannelLinks compact />}
   </footer>;
 }
 export function extras(id) {
@@ -179,6 +181,7 @@ export function guidePages(consent) {
       intro:'Офис в Наро-Фоминске и производство СИП-панелей в Ермолино. Выберите удобное место встречи или отправьте вопросы о проекте на почту.',
       body:<><div className="actions">{contacts.phones.map(t=><a key={t} className="button secondary" href={'tel:'+t.replace(/[^+\d]/g,'')}>{t}</a>)}
       <a className="button primary" href={'mailto:'+contacts.email}>{contacts.email}</a></div>
+      <ChannelLinks/>
       <div className="editorial">{regions.map((r,i)=><div key={r.file}><Address i={i}/><p><a href={officeLink(i)}>{r.title} ↗</a></p></div>)}</div>
       <a href="/#contact">Оставить заявку на сайте ↗</a></>},
     {file:'archive',title:'Архив проектов ЭФТ',label:'Ранние проекты',
@@ -197,7 +200,7 @@ export function guidePages(consent) {
         <title>{title}</title><meta name="description" content={p.intro}/><link rel="canonical" href={url}/>
         <meta property="og:url" content={url}/><meta property="og:title" content={title}/><meta property="og:image" content={image}/>
         <meta property="og:description" content={p.intro}/><meta property="og:type" content={p.story?'article':'website'}/>
-        <link rel="icon" href="/icons/eft-favicon.svg"/><link rel="stylesheet" href="/project-page.css?v=guide1"/>
+        <link rel="icon" href="/icons/eft-favicon.svg"/><link rel="stylesheet" href="/project-page.css?v=channels1"/>
         <Json value={{'@type':p.story?'Article':'WebPage',name:p.title,headline:p.title,url,image,description:p.intro,publisher:organization,...(p.story?{author:organization}:{})}}/>
       </head><body>
         <header><a href="/" aria-label="На главную"><img src="/site-assets/eft-logo-dark.png" alt="ЭФТ"/></a>
@@ -208,7 +211,7 @@ export function guidePages(consent) {
           {p.image && <img src={image.slice(origin.length)} alt=""/>}</div>
           {p.body}
           {!legal && <Studio/>}
-        </main><Foot/>
+        </main><Foot showChannels={p.file !== 'contacts'}/>
       </body></html>)};
   });
 }

@@ -1,0 +1,88 @@
+.eft-channels {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 18px 26px;
+  padding: clamp(20px, 2.2vw, 32px);
+  color: #faf7ee;
+  background: linear-gradient(110deg, #314638, #21372f);
+  border: 1px solid #536a56;
+  border-radius: 20px;
+  text-align: left;
+}
+.eft-channels-label {
+  display: block;
+  color: #c4deac;
+  font: 600 11px/1.5 Arial, sans-serif;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+.eft-channels-title {
+  margin-top: 6px;
+  font: 400 clamp(23px, 2vw, 32px)/1.14 Georgia, serif;
+  letter-spacing: -.03em;
+  text-wrap: balance;
+}
+.eft-channel-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.eft-channels .eft-channel-buttons a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1 0 auto;
+  min-height: 46px;
+  gap: 9px;
+  padding: 10px 17px;
+  color: #f7f9ef;
+  border: 1px solid #8da78f;
+  border-radius: 50px;
+  font: 600 15px/1.25 Arial, sans-serif;
+  text-decoration: none;
+}
+.eft-channel-buttons svg:first-child { color: #c4deac; fill: currentColor; stroke: none }
+.eft-channels .eft-channel-buttons a:is(:hover, :focus-visible) {
+  background: #c4deac;
+  border-color: #c4deac;
+  color: #14281e;
+}
+.eft-channel-buttons a:is(:hover, :focus-visible) svg { color: inherit }
+.eft-channel-buttons a:focus-visible { outline: 2px solid #f7f9ef; outline-offset: 3px }
+.eft-channels.is-compact {
+  background: none;
+  border: 0;
+  padding: 0;
+  gap: 10px 20px;
+  justify-content: center;
+}
+.is-compact .eft-channel-buttons a { min-height: 44px; padding: 8px 13px; font-size: 14px; gap: 7px }
+.locations-section .eft-channels { margin-bottom: 28px }
+.footer-note .eft-channels { margin-top: 18px; flex-direction: column; align-items: flex-start }
+.footer-note .eft-channel-buttons { width: 100%; max-width: 450px }
+.max-chat-entry + .site-footer .footer-bottom {
+  min-height: 84px;
+  padding-right: 256px;
+  align-items: center;
+}
+.eft-channel-buttons a { scroll-margin-block: 130px }
+.guide-links .eft-channels { flex-basis: 100% }
+.guide > .eft-channels { margin: 28px 0 }
+.landing-channels { padding: 24px var(--pad) 36px }
+@media (max-width: 900px) {
+  .max-chat-entry + .site-footer .footer-bottom {
+    min-height: 0;
+    padding-right: 0;
+    padding-bottom: calc(78px + env(safe-area-inset-bottom));
+  }
+}
+@media (max-width: 720px) {
+  .eft-channels:not(.is-compact) { padding: 18px }
+  .eft-channel-buttons { width: 100%; gap: 8px; max-width: 350px }
+  .eft-channels .eft-channel-buttons a { padding: 9px; gap: 6px; font-size: 14px }
+}
+@media (max-width: 370px) {
+  .eft-channel-buttons svg:last-child { display: none }
+}
