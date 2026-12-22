@@ -11,6 +11,19 @@ export function partitionMaterialSettings(plan,a,b){
 }
 export function partitionMaterial(plan,a,b,fallback){return partitionMaterialSettings(plan,a,b).partitionType||fallback||plan.partitionDefaultType||([.124,.174,.224].includes(Number(plan.partitionThickness))?'sip':'frame');}
 export function splitPartitionMaterials(plan,runs){
- const anchors=partitionMaterialEdges(plan).filter(e=>['sip','frame'].includes(e.partitionType)).flatMap(e=>[e.a,e.b]);
- return runs.flatMap(([a,b])=>{const dx=b.x-a.x,dy=b.y-a.y,L=Math.hypot(dx,dy),cuts=[0,1];for(const p of anchors){const t=((p.x-a.x)*dx+(p.y-a.y)*dy)/(L*L||1);if(t>.0001&&t<.9999&&Math.abs(dx*(p.y-a.y)-dy*(p.x-a.x))/(L||1)<.001)cuts.push(t);}const ts=[...new Set(cuts)].sort((a,b)=>a-b);return ts.slice(1).map((t,i)=>[{x:a.x+dx*ts[i],y:a.y+dy*ts[i]},{x:a.x+dx*t,y:a.y+dy*t}]);});
+ const edges=partitionMaterialEdges(plan).filter(e=>['sip','frame'].includes(e.partitionType));
+ return runs.flatMap(([a,b])=>{
+   const dx=b.x-a.x,dy=b.y-a.y,L=Math.hypot(dx,dy),cuts=[0,1];
+   for(const e of edges){
+     // Section choices belong to one run. Do not cut the through wall
+     // at a T just because the abutting section now has a local profile.
+     if(e.partitionRunId&&Math.abs(dx*(e.b.y-e.a.y)-dy*(e.b.x-e.a.x))/(L||1)>.001)continue;
+     for(const p of [e.a,e.b]){
+       const t=((p.x-a.x)*dx+(p.y-a.y)*dy)/(L*L||1);
+       if(t>.0001&&t<.9999&&Math.abs(dx*(p.y-a.y)-dy*(p.x-a.x))/(L||1)<.001)cuts.push(t);
+     }
+   }
+   const ts=[...new Set(cuts)].sort((a,b)=>a-b);
+   return ts.slice(1).map((t,i)=>[{x:a.x+dx*ts[i],y:a.y+dy*ts[i]},{x:a.x+dx*t,y:a.y+dy*t}]);
+ });
 }

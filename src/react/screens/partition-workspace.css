@@ -1,0 +1,104 @@
+/* In-flow rails reserve their own rows. The SVG is the only flexible row. */
+.planner-canvas[data-partitions] {
+  container: partition-plan / inline-size;
+  --pd-line: #ceddd3; --pd-ink: #203931; --pd-green: #236942;
+  --pd-size: 37px;
+}
+.planner-canvas[data-partitions] .plan-svg {
+  user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; touch-action:none!important;
+  cursor:crosshair;
+}
+.planner-canvas[data-partitions] .plan-svg * {pointer-events:none!important}
+.planner-canvas[data-partitions] .plan-svg text,.pd-head,.pd-foot {font-family:Arial,sans-serif}
+.planner-canvas[data-partitions] .plan-svg text {font-weight:600}
+.planner-canvas[data-partitions] .outer-dimensions text {paint-order:stroke;stroke:white;stroke-width:4px;stroke-linejoin:round}
+.planner-canvas[data-partitions] .room-name {paint-order:stroke;stroke:white;stroke-width:3px;stroke-linejoin:round;fill:#162c25}
+.pd-head,.pd-foot {
+  position:static; flex:none; color:var(--pd-ink); background:var(--panel,#fff);
+  display:flex; flex-direction:column; padding:5px 6px; gap:4px;
+  box-sizing:border-box; width:100%; min-width:0; font-size:13px;
+  user-select:none; -webkit-user-select:none; font-variant-numeric:tabular-nums;
+}
+.pd-head {border-bottom:1px solid var(--pd-line)}
+.pd-foot {border-top:1px solid var(--pd-line)}
+.pd-actions,.pd-strip,.pd-commit,.pd-number,.pd-number label,.pd-opacity {
+  display:flex; gap:4px; align-items:center; min-width:0; max-width:100%;
+}
+.pd-actions {justify-content:space-between}
+.pd-strip,.pd-number {overflow-x:auto;overflow-y:hidden; white-space:nowrap; overscroll-behavior-x:contain;touch-action:pan-x;scrollbar-width:thin}
+.pd-strip {flex:1}
+.pd-commit {flex:none;padding-left:4px;border-left:1px solid var(--pd-line)}
+.pd-strip>*,.pd-actions>button,.pd-number>*,.pd-commit>* {flex-shrink:0}
+:is(.pd-head,.pd-foot) :is(button,select,input) {
+  font:inherit; font-weight:600; color:var(--pd-ink); background:#fff; margin:0;
+  border:1px solid var(--pd-line); border-radius:8px;
+  height:var(--pd-size); min-width:var(--pd-size); width:auto;
+  padding:0 8px; box-sizing:border-box;
+}
+:is(.pd-head,.pd-foot) button {display:inline-flex; justify-content:center; align-items:center; gap:5px; cursor:pointer;white-space:nowrap}
+:is(.pd-head,.pd-foot) button svg {width:18px;height:18px;flex-shrink:0}
+:is(.pd-head,.pd-foot) button:is([aria-pressed=true],.pd-axis) {
+  color:var(--tone,var(--pd-green));background:color-mix(in srgb,currentColor 8%,white);
+  border-color:color-mix(in srgb,currentColor 62%,white);box-shadow:inset 0 -2px currentColor;
+}
+:is(.pd-head,.pd-foot) button:hover:not(:disabled) {border-color:currentColor}
+:is(.pd-head,.pd-foot) button:disabled:not(.pd-axis){opacity:.42;cursor:default}
+.pd-foot button.pd-save {background:var(--pd-green);color:#fff;border-color:var(--pd-green)}
+.pd-foot .pd-number input {width:90px;user-select:text; -webkit-user-select:text}
+.pd-number button {font-size:16px}
+.pd-opacity {margin-left:auto;padding:0 5px}
+.pd-opacity input[type=range] {width:78px; padding:0; accent-color:var(--pd-green)}
+.pd-strip b,.pd-strip small {padding:0 4px;font-size:12px}
+.pd-note {padding:3px 6px;font-size:12px;line-height:1.32;color:#5a440f;background:#fff6dd;border-radius:4px}
+.pd-note[role=alert] {background:#fff0eb;color:#972a1b}
+@media (pointer:coarse) {
+  .planner-canvas[data-partitions]{--pd-size:44px}
+  .pd-foot input,.pd-foot select {font-size:16px}
+}
+@container partition-plan (max-width:900px) {
+  .pd-head [data-pd-layer] {flex:1; padding:0 5px}
+  .pd-head [data-pd-layer] {flex-direction:column;gap:1px!important;font-size:11px;padding-inline:1px!important}
+  .pd-head [data-pd-layer] svg {height:16px}
+  .pd-head .pd-actions .pd-strip button[aria-label="Расширенные настройки"] {font-size:0;gap:0}
+  .pd-foot .pd-strip button {padding-inline:6px}
+  .pd-foot .pd-axis svg {display:none}
+  .pd-opacity input[type=range] {width:64px}
+  .pd-head,.pd-foot {font-size:12px}
+}
+@container partition-plan (max-width:620px) {
+  .pd-opacity {padding-inline:0;gap:0}
+  .pd-opacity input[type=range] {width:48px}
+  .pd-head .pd-actions button[aria-label="Выйти из перегородок"] {font-size:0;gap:0}
+  .pd-foot .pd-strip[aria-label="Привязки и размеры"] {gap:3px;flex-wrap:wrap;font-size:11px}
+  .pd-foot .pd-strip[aria-label="Привязки и размеры"] button {padding-inline:4px}
+}
+@container partition-plan (max-width:560px) {
+  .pd-head [data-pd-layer] span {display:none}
+  .pd-head [data-pd-layer] svg {height:19px}
+}
+@container partition-plan (max-width:510px) {
+  .pd-actions>button,.pd-save,.pd-actions .pd-strip button {font-size:0!important;gap:0!important;padding:0 6px!important}
+  .pd-actions button[aria-label="Сечение"],.pd-actions button[aria-label="Групповой выбор"],.pd-actions button[aria-label="Новая линия"] {font-size:12px!important;gap:3px!important}
+  .pd-head,.pd-foot{padding:3px;gap:3px}
+  .pd-head [data-pd-layer]{min-width:38px}
+  .pd-opacity {font-size:0}
+  .pd-head .pd-strip:first-child {gap:2px}
+  .pd-foot .pd-strip[aria-label="Привязки и размеры"] {flex-wrap:nowrap;font-size:12px}
+  .pd-foot .pd-actions .pd-strip button[aria-label="Вся перегородка"] {min-width:40px}
+  .pd-head .pd-actions .pd-strip {padding-right:7px;mask-image:linear-gradient(to left,transparent,#000 9px)}
+  .pd-foot .pd-strip {padding-right:7px;mask-image:linear-gradient(to left,transparent,#000 9px)}
+  .pd-foot select{max-width:113px;padding-left:4px;padding-right:2px;font-size:14px}
+}
+@container partition-plan (min-width:511px) and (max-width:670px) {
+  .pd-foot .pd-actions .pd-strip button[aria-label="Вся перегородка"],.pd-foot .pd-save {
+    font-size:0;gap:0;padding:0 6px;
+  }
+  .pd-foot select {max-width:110px}
+}
+@media (max-height:550px){
+ .planner-canvas[data-partitions]{--pd-size:34px}
+ .pd-head,.pd-foot {padding-block:2px;gap:2px}
+ .pd-foot {max-height:40%;overflow-y:auto}
+ .pd-head {max-height:31%;overflow-y:auto}
+ .pd-head>.pd-strip,.pd-foot>.pd-strip {flex:none}
+}

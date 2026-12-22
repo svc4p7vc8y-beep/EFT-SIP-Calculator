@@ -1,4 +1,5 @@
 import {PartitionEditor} from './PartitionEditor.jsx';
+const PartitionWorkspace=lazy(()=>import('./PartitionWorkspace.jsx'));
 import {faceDepth,finishedRoom,wallAxis} from '../calculations/partition-layers.js';
 import {movePartition,wallClearances,lineWithProfile} from '../planner/partition-editing.js';
 import { newGate } from '../data/garage-gates.js';
@@ -271,7 +272,7 @@ const TOOLS = [
   ["delete", "Удалить", toolIcons.delete],
 ];
 
-function layoutFor(plan, view = VIEW) {
+function layoutFor(plan, view = VIEW, compact=false) {
   const sides = chooseDimensionSides(plan);
   const roomBounds = (plan.rooms || []).reduce(
     (result, room) => {
@@ -298,7 +299,7 @@ function layoutFor(plan, view = VIEW) {
     maxX: Math.max(result.maxX, Number(point.x) || 0),
     maxY: Math.max(result.maxY, Number(point.y) || 0),
   }), roomBounds);
-  const margin = 1.5;
+  const margin = compact ? .65 : 1.5;
   const minX = Math.min(0, bounds.minX) - margin;
   const minY = Math.min(0, bounds.minY) - margin;
   const maxX = Math.max(plan.house.w, bounds.maxX) + margin;
@@ -1372,7 +1373,7 @@ function RoofPlanCaption({ plan, roof, p, model }) {
   );
 }
 
-function PlanCanvas({wallDraft,showFaces,
+function PlanCanvas({wallDraft,showFaces,desk,onShiftPartition,
   balconies=[],
   frameProject,
   terraceEnabled=true,
@@ -1435,7 +1436,7 @@ function PlanCanvas({wallDraft,showFaces,
     const measure=()=>{
       const {width,height}=svg.getBoundingClientRect();
       if(!width||!height)return;
-      const adaptive=window.matchMedia('(max-width:700px)').matches ||
+      const adaptive=!!desk||window.matchMedia('(max-width:700px)').matches ||
         (svg.closest('.planner-shell[data-desktop]') && width/height<VIEW.width/VIEW.height);
       const next=adaptivePlanView(width,height,adaptive);
       setView(old=>Math.abs(old.width-next.width)<.5&&Math.abs(old.height-next.height)<.5?old:next);
@@ -1484,7 +1485,8 @@ function PlanCanvas({wallDraft,showFaces,
     ? {type:'pile',id:'moved-pile-'+gesture.id} : selected;
   const showPileDistances=activeLayer==='piles'&&visibleLayers.piles&&tool==='select'&&['pile','derivedPile','pileRow'].includes(pileSelection?.type);
   const shownIssues = useMemo(() => planIssues(shownPlan), [shownPlan]);
-  const warningScale=view.width/(svgRef.current?.getBoundingClientRect().width||view.width);
+  const viewportRect=svgRef.current?.getBoundingClientRect();
+  const warningScale=Math.max(view.width/(viewportRect?.width||view.width),view.height/(viewportRect?.height||view.height));
   const openingConflicts = shownIssues.filter(issue => issue.type === 'opening-overlap');
   const selectedPlatform = selected?.type === 'platform' ? (shownPlan.platforms || []).find(item => item.id === selected.id) : null;
   const [labelLayer,setLabelLayer]=useState(null);
@@ -1511,13 +1513,13 @@ function PlanCanvas({wallDraft,showFaces,
     [plan, floorOpenings, viewportZoom],
   );
   const layout = useMemo(() => {
-    const base = layoutFor(layoutPlan,view);
+    const base = layoutFor(layoutPlan,view,!!desk);
     return {
       ...base,
       ox: base.ox + (viewportPan?.x || 0),
       oy: base.oy + (viewportPan?.y || 0),
     };
-  }, [layoutPlan, viewportPan, view]);
+  }, [layoutPlan, viewportPan, view,!!desk]);
   const foundation = useMemo(
     () =>
       calculateFoundation(shownPlan, pileSettings),
@@ -1833,6 +1835,9 @@ function PlanCanvas({wallDraft,showFaces,
     }
   };
   const pointerDownCapture = (event) => {
+    if(onShiftPartition&&event.shiftKey&&event.button===0&&tool==='select'&&activeLayer==='plan'){
+      event.stopPropagation();event.preventDefault();onShiftPartition(rawPlanPoint(event));return;
+    }
     if(event.target.closest?.('.pile-dimensions,.pile-distance-dialog'))return;
     // The framing overlay owns its own selection/drag gesture. Do not leave
     // its captured touch pointers in the room editor's pinch state.
@@ -1857,6 +1862,7 @@ function PlanCanvas({wallDraft,showFaces,
       y: event.clientY,
     });
     if (activePointersRef.current.size === 2) {
+      desk?.cancel();
       pinchRef.current = beginPlanPinch([...activePointersRef.current.values()],viewportZoom ?? plan.zoom ?? 100,viewportPan,svgRef.current?.getScreenCTM?.(),view,viewportRotation);
       pendingTapRef.current=null;panGestureRef.current=null;
       pinchConsumedRef.current = true;
@@ -1865,6 +1871,15 @@ function PlanCanvas({wallDraft,showFaces,
       setHoverSnap(null);
       svgRef.current?.dispatchEvent(new Event('eft:plan-pinch'));
       event.preventDefault();event.stopPropagation();
+    }else if(desk&&event.button===0){
+      event.preventDefault();event.stopPropagation();
+      if(pinchConsumedRef.current)return;
+      svgRef.current?.setPointerCapture?.(event.pointerId);
+      const ctm=cameraRef.current?.getScreenCTM?.();
+      const px=ctm?Math.hypot(ctm.a,ctm.b):1;
+      if(!desk.down(event,rawPlanPoint(event),(event.pointerType==='touch'?21:11)/(px*layout.scale))){
+        panGestureRef.current={pointerId:event.pointerId,x:event.clientX,y:event.clientY,start:{...viewportPan},moved:false};
+      }
     }
   };
   const finishPointer = (event) => {
@@ -1989,6 +2004,7 @@ function PlanCanvas({wallDraft,showFaces,
       event.preventDefault();
       return;
     }
+    if(desk)return;
     const resolved = resolvePlanPoint(event);
     if (dimensionStart && tool === "dimension")
       setDimensionHover(resolved.point);
@@ -2242,7 +2258,7 @@ function PlanCanvas({wallDraft,showFaces,
   const textScale = Math.max(0.85, Math.min(3.2, layout.scale / 55));
   const roomNameSize = 30 * textScale;
   const technicalTextSize = 10.5 * textScale;
-  const dimensionTextSize = 34.5 * textScale;
+  const dimensionTextSize = Math.max(11*warningScale,Math.min((desk?15:23)*warningScale,34.5*textScale));
   const selectedRoom =
     selected?.type === "room"
       ? (shownPlan.rooms || []).find((room) => room.id === selected.id)
@@ -2343,13 +2359,14 @@ function PlanCanvas({wallDraft,showFaces,
       onPointerDownCapture={pointerDownCapture}
       onPointerDown={canvasDown}
       onPointerMoveCapture={event=>{if(pinchRef.current&&activePointersRef.current.size>=2){pointerMove(event);event.stopPropagation();}}}
-      onPointerMove={pointerMove}
+      onPointerMove={event=>{if(!desk||!desk.track(event,rawPlanPoint(event)))pointerMove(event)}}
       onPointerUpCapture={event=>{if(pinchConsumedRef.current){pointerUp(event);event.stopPropagation();}else if(event.target.closest?.('.structural-plan-layer'))finishPointer(event);}}
-      onPointerUp={pointerUp}
+      onPointerUp={event=>{if(desk)desk.up(event,rawPlanPoint(event));pointerUp(event)}}
       onPointerLeave={() => {
         if (!gestureRef.current) setHoverSnap(null);
       }}
       onPointerCancel={(event) => {
+        desk?.cancel();
         panGestureRef.current = null;
         pendingTapRef.current=null;pendingTouchSelectionRef.current=null;
         setIsViewportPanning(false);
@@ -2446,6 +2463,10 @@ function PlanCanvas({wallDraft,showFaces,
       {visibleLayers.plan || visibleLayers.roof || visibleLayers.piles || visibleLayers.binding
         ? (shownPlan.platforms || []).map((platform) => {
             const q = p(platform.x, platform.y);
+            const smallSide=Math.min(platform.w,platform.h)*layout.scale;
+            const rotateLabel=platform.h>platform.w*1.6;
+            const font=Math.min((desk?13:17)*warningScale,Math.max(platform.w,platform.h)*layout.scale/5,smallSide*.48);
+            const midX=q.x+platform.w*layout.scale/2,midY=q.y+platform.h*layout.scale/2;
             return (
               <g
                 key={platform.id}
@@ -2462,21 +2483,18 @@ function PlanCanvas({wallDraft,showFaces,
                   width={platform.w * layout.scale}
                   height={platform.h * layout.scale}
                 />
-                <text
-                  className="platform-label"
-                  x={q.x + (platform.w * layout.scale) / 2}
-                  y={q.y + (platform.h * layout.scale) / 2 - 10}
-                >
+                {shownPlan.showLabels!==false&&font>=9*warningScale&&<g transform={rotateLabel?'rotate(-90 '+midX+' '+midY+')':undefined}>
+                <text className="platform-label" style={{fontSize:font}} x={midX} y={midY+(desk||smallSide<font*2.7 ? .32 : -.3)*font}>
                   {platform.kind === "porch" ? "Крыльцо" : "Терраса"}
                 </text>
-                <text
+                {!desk&&smallSide>=font*2.7&&<text style={{fontSize:font*.85}}
                   className="platform-area"
                   x={q.x + (platform.w * layout.scale) / 2}
-                  y={q.y + (platform.h * layout.scale) / 2 + 20}
+                  y={midY+font*.85}
                 >
                   {formatNumber(platform.w * platform.h)} м²
-                </text>
-                {terraceEnabled && (visibleLayers.plan || visibleLayers.roof) && platform.roof?.shape !== 'continuation' ? <PlatformRoofOverlay platform={platform} house={shownPlan.house} p={p} mainRoof={roof} /> : null}
+                </text>}</g>}
+                {!desk && terraceEnabled && (visibleLayers.plan || visibleLayers.roof) && platform.roof?.shape !== 'continuation' ? <PlatformRoofOverlay platform={platform} house={shownPlan.house} p={p} mainRoof={roof} /> : null}
                 {visibleLayers.binding && platform.binding?.mode !== "none" ? (
                   <rect
                     className="binding-guide"
@@ -2504,16 +2522,9 @@ function PlanCanvas({wallDraft,showFaces,
       {houseDefined && visibleLayers.roof ? (
         <RoofPlanOverlay plan={shownPlan} roof={roof || {}} p={p} model={roofModel} />
       ) : null}
-      {terraceEnabled && (visibleLayers.plan || visibleLayers.roof) ? (shownPlan.platforms || []).filter(platform => platform.include !== false && platform.roof?.shape === 'continuation').map(platform =>
+      {!desk&&terraceEnabled && (visibleLayers.plan || visibleLayers.roof) ? (shownPlan.platforms || []).filter(platform => platform.include !== false && platform.roof?.shape === 'continuation').map(platform =>
         <PlatformRoofOverlay key={`roof-${platform.id}`} platform={platform} house={shownPlan.house} p={p} mainRoof={roof} />
       ) : null}
-      {(visibleLayers.plan || visibleLayers.roof) ? (shownPlan.platforms || []).filter(platform => platform.include !== false && platform.roof?.mode !== 'none' && platform.roof?.shape === 'continuation').map(platform => {
-        const q = p(platform.x + platform.w / 2, platform.y + platform.h / 2);
-        return <g key={`roof-label-${platform.id}`} className="planner-object" pointerEvents="none">
-          <text className="platform-label" x={q.x} y={q.y - 10}>{platform.kind === 'porch' ? 'Крыльцо' : 'Терраса'}</text>
-          <text className="platform-area" x={q.x} y={q.y + 20}>{formatNumber(platform.w * platform.h)} м²</text>
-        </g>;
-      }) : null}
       {visibleLayers.plan
         ? (shownPlan.rooms || []).map((room, roomIndex) => {
             const points = roomPoints(room);
@@ -2532,8 +2543,14 @@ function PlanCanvas({wallDraft,showFaces,
             const dimensionsLabel = clearBounds ? `${formatNumber(clearBounds.w,2)} × ${formatNumber(clearBounds.h,2)} м` : 'Размеры уточнить';
             const areaLabel = finished ? formatNumber(finished.area,2)+' м²' : clearArea != null ? `${formatNumber(clearArea,2)} м²` : 'Площадь уточнить';
             const fittedNameSize = Math.min(roomNameSize, labelWidth / Math.max(1, String(room.name).length * 0.62, dimensionsLabel.length * .75 * .56, areaLabel.length * .62), labelHeight / 5);
-            const roomLabelNameSize = Number(room.labelFontSize) || fittedNameSize;
+            const compactLabel = !!desk||(!room.labelFontSize&&fittedNameSize<12*warningScale);
+            const shortName=compactLabel&&labelWidth<room.name?.length*7*warningScale?
+              ({'Гардеробная':'Гардероб','Техническое помещение':'Тех.','Постирочная':'Постир.','Санузел':'С/У','Мастер-спальня':'Спальня'}[room.name]||room.name):room.name;
+            const roomLabelNameSize = (!desk&&Number(room.labelFontSize)) || (compactLabel
+              ? Math.min(14*warningScale,labelWidth/Math.max(1,String(shortName).length*.59),labelHeight*.75)
+              : fittedNameSize);
             const fittedMetaSize = roomLabelNameSize * .75;
+            const secondLight=room.ceilingMode==='open-rafter'&&compactLabel&&labelHeight>=3*roomLabelNameSize&&labelWidth>78*warningScale;
             const roomLabelHitWidth = Math.max(70, Math.min(labelWidth, String(room.name).length * roomLabelNameSize * .7));
             const roomLabelHitHeight = Math.max(54, roomLabelNameSize * (room.ceilingMode === "open-rafter" ? 4.8 : 3.8));
             const selectedNow =
@@ -2559,10 +2576,13 @@ function PlanCanvas({wallDraft,showFaces,
                 {foreground(<><PlanLabelLeader label={{x:room.labelX??bounds.x+bounds.w/2,y:room.labelY??bounds.y+bounds.h/2}} ring={points} p={p}/>
                 <g visibility={shownPlan.showLabels===false?"hidden":undefined} className={`room-label-object ${selected?.type === "roomLabel" && selected.id === room.id ? "selected" : ""}`} onPointerDown={(event) => objectDown(event, "roomLabel", room.id)}>
                   <rect className="room-label-hit" x={labelCenter.x - roomLabelHitWidth / 2} y={labelCenter.y - roomLabelHitHeight / 2} width={roomLabelHitWidth} height={roomLabelHitHeight} rx="7" />
-                  <text className="room-name" style={{ fontSize: roomLabelNameSize }} x={labelCenter.x} y={labelCenter.y - fittedMetaSize * 1.7}>{room.name}</text>
+                  {(!compactLabel||roomLabelNameSize>=9*warningScale)&&<text className="room-name" style={{ fontSize: roomLabelNameSize }} x={labelCenter.x} y={compactLabel?labelCenter.y+roomLabelNameSize*(secondLight?-.3:.3):labelCenter.y - fittedMetaSize * 1.7}>{shortName}</text>}
+                  {secondLight&&<text className="room-ceiling-mode" style={{fontSize:11*warningScale}} x={labelCenter.x} y={labelCenter.y+13*warningScale}>Второй свет</text>}
+                  {!compactLabel&&<>
                   <text className="room-dimensions" style={{ fontSize: fittedMetaSize }} x={labelCenter.x} y={labelCenter.y}>{dimensionsLabel}</text>
                   <text className="room-area" style={{ fontSize: roomLabelNameSize }} x={labelCenter.x} y={labelCenter.y + roomLabelNameSize * 1.15}>{areaLabel}</text>
                   {room.ceilingMode === "open-rafter" ? <text className="room-ceiling-mode" style={{ fontSize: fittedMetaSize }} x={labelCenter.x} y={labelCenter.y + roomLabelNameSize * 2}>Второй свет</text> : null}
+                  </>}
                 </g></>)}
                 {selectedNow
                   ? screen.map((point, index) => (
@@ -3062,6 +3082,7 @@ function PlanCanvas({wallDraft,showFaces,
             );
           })
         : null}
+      {desk?.render(p,warningScale)}
       {houseDefined && !showPileDistances && visibleLayers.plan && shownPlan.showDimensions !== false ? (
         <g
           className={`outer-dimensions ${selected?.type === "outerDimensions" ? "selected" : ""}`}
@@ -5333,6 +5354,8 @@ export default function PlanScreen({ openSections, onNavigate, planCommand, onPl
   const [wallDraft,setWallDraft]=useState(null);
   const [displayFaces,setDisplayFaces]=useState(true);
   const [wallSetup,setWallSetup]=useState(false);
+  const deskApi=useRef(null);
+  const [partitionPoint,setPartitionPoint]=useState(null);
   const [activeTool, setTool] = useState("select");
   const tool = planToolPhase(activeTool, project.plan);
   const [mobileToolLabel,setMobileToolLabel]=useState(''),mobileToolLabelTimer=useRef(null);
@@ -5407,7 +5430,7 @@ export default function PlanScreen({ openSections, onNavigate, planCommand, onPl
   const [plan3DPreferences,setPlan3DPreferences]=useState(null);
   const plan3DCameraRef=useRef(null);
   const planHeaderRootRef=useRef(null),plannerShellRef=useRef(null);
-  const desktop=useDesktopViews(plannerShellRef,!isPhone && viewMode==='plan',isPlanFullscreen);
+  const desktop=useDesktopViews(plannerShellRef,!isPhone && viewMode==='plan',isPlanFullscreen,tool==='partitionDesk');
   const planVisible=isPhone||desktop.visible.includes('plan');
   useLayoutEffect(()=>{
     const root=planHeaderRootRef.current,header=root?.querySelector(':scope > .screen-header');
@@ -5427,6 +5450,7 @@ export default function PlanScreen({ openSections, onNavigate, planCommand, onPl
   const [directEstimatePrint,setDirectEstimatePrint]=useState(false);
   const finishEstimatePrint=useCallback(()=>setDirectEstimatePrint(false),[]);
   const [showFullscreenInspector,setShowFullscreenInspector]=useState(()=>window.innerWidth>700);
+  useEffect(()=>{if(isPhone&&tool==='partitionDesk')setShowFullscreenInspector(false)},[isPhone,tool]);
   const inspectorVisible=isPhone?showFullscreenInspector:desktop.visible.includes('parameters');
 
   const [gridVisible, setGridVisible] = useState(true);
@@ -5440,7 +5464,7 @@ export default function PlanScreen({ openSections, onNavigate, planCommand, onPl
     const toolbar=planToolbarsRef.current,shell=plannerShellRef.current;if(!toolbar||!shell)return;
     const measure=()=>shell.style.setProperty('--plan-toolbar-height',`${Math.ceil(toolbar.getBoundingClientRect().height)}px`);
     const observer=new ResizeObserver(measure);observer.observe(toolbar);measure();return()=>observer.disconnect();
-  },[viewMode,isPhone,mobilePlanEditing,isPlanFullscreen]);
+  },[viewMode,isPhone,mobilePlanEditing,isPlanFullscreen,activeTool==='partitionDesk']);
   useEffect(() => {
     if (selected || activeLayer !== 'plan' || (polygonDraft.length && tool !== 'select')) setInspectorTab('element');
     else setInspectorTab('house');
@@ -5705,11 +5729,16 @@ export default function PlanScreen({ openSections, onNavigate, planCommand, onPl
         ? 'Шаг 2 из 2. Обведите пристройку от стены здания до этой же или соседней стены и нажмите «Присоединить».'
         : 'Начните и закончите пристройку на наружной стене. Затем нажмите «Присоединить».');
   }, [activeTool, tool, Boolean(plan.existingBuilding)]);
+  const openPartitions=(point=null)=>{
+    setPartitionPoint(point);setSceneSelection(null);setSelected(null);setPolygonDraft([]);
+    setActiveLayer('plan');setTool('partitionDesk');
+    if(isPhone){setShowFullscreenInspector(false);setFloatingModel(false);if(pair)choosePair(null)}
+  };
   const selectTool = (id,ready=false) => {
+    if(tool==='partitionDesk'&&deskApi.current&&!deskApi.current.mayLeave())return;
     if(id==='wall'&&ready!==true){
-      setWallDraft(old=>old||{partitionType:project.settings.sip.partitionType,frameProfile:project.settings.sip.partitionFrameSection,
-        sipThickness:project.settings.sip.partitionThickness,bearing:false,continuous:false});
-      setWallSetup(true);return;
+      if(tool==='partitionDesk')setTool('select');else openPartitions();
+      return;
     }
     setSceneSelection(null);
     if(id==='equalSpacing'){
@@ -6123,7 +6152,7 @@ export default function PlanScreen({ openSections, onNavigate, planCommand, onPl
   };
   useEffect(() => {
     const keydown = (event) => {
-      if(quickEstimateOpen)return;
+      if(quickEstimateOpen||deskApi.current)return;
       const editing =
         ["INPUT", "TEXTAREA", "SELECT"].includes(
           document.activeElement?.tagName,
@@ -6672,8 +6701,8 @@ export default function PlanScreen({ openSections, onNavigate, planCommand, onPl
       ) : null}
       <div className="plan-status-bar">
         <div className="plan-floor-switcher plan-status-floor-switcher" role="group" aria-label="Выбор этажа">
-          <button type="button" className={activeFloor === 1 ? "active" : ""} aria-pressed={activeFloor === 1} onClick={() => setActiveFloor(1)}>1 этаж</button>
-          {floorCount > 1 ? <button type="button" className={activeFloor === 2 ? "active" : ""} aria-pressed={activeFloor === 2} onClick={() => setActiveFloor(2)}>2 этаж</button>
+          <button type="button" className={activeFloor === 1 ? "active" : ""} aria-pressed={activeFloor === 1} onClick={() => {if(!deskApi.current||deskApi.current.mayLeave())setActiveFloor(1)}}>1 этаж</button>
+          {floorCount > 1 ? <button type="button" className={activeFloor === 2 ? "active" : ""} aria-pressed={activeFloor === 2} onClick={() => {if(!deskApi.current||deskApi.current.mayLeave())setActiveFloor(2)}}>2 этаж</button>
             : <button type="button" className="add-floor" onClick={addSecondFloor}><Plus /> 2 этаж</button>}
           {floorCount > 1 && activeFloor === 2 ? <>
             <button type="button" title="Очистить 2 этаж" aria-label="Очистить 2 этаж" onClick={clearSecondFloor}><Eraser /></button>
@@ -6709,10 +6738,11 @@ export default function PlanScreen({ openSections, onNavigate, planCommand, onPl
               ([id, label, Icon]) => (
                 <button
                   key={id}
-                  className={activeTool === id ? "active" : ""}
-                  aria-pressed={activeTool === id}
+                  className={activeTool===id||id==='wall'&&tool==='partitionDesk'?'active':''}
+                  aria-pressed={activeTool===id||id==='wall'&&tool==='partitionDesk'}
                   data-tool={id}
                   aria-label={label}
+                  title={label}
                   onClick={() => selectTool(id)}
                 >
                   <Icon />
@@ -6778,7 +6808,39 @@ export default function PlanScreen({ openSections, onNavigate, planCommand, onPl
               cameraRef={plan3DCameraRef} onSelectElement={handle3DSelection}/>}
           </Suspense>
         </PlanMobileModel>}
-        <div className="planner-canvas" data-pane={positionOf("plan")} ref={plannerCanvasRef}>
+        <div className="planner-canvas" data-pane={positionOf("plan")} ref={plannerCanvasRef} data-partitions={tool==='partitionDesk'||undefined}>
+          {tool==='partitionDesk'?<Suspense fallback={<p role="status">Готовлю перегородки…</p>}>
+            <PartitionWorkspace key={activeTabId+'-'+activeFloor} project={project} calculation={projectCalculation} floor={activeFloor}
+              plan={plan} initialPoint={partitionPoint} api={deskApi} history={{undo,redo,canUndo,canRedo}} zoom={viewportZoom} onZoom={setViewportZoom}
+              fit={()=>{setViewportZoom(100);setViewportPan({x:0,y:0});setViewportRotation(0)}}
+              onExit={()=>setTool('select')}
+              onMore={id=>{
+                if(id&&plan.walls.some(w=>w.id===id)){
+                  setTool('select');setSelected({type:'wall',id});setInspectorTab('element');
+                  if(isPhone)setShowFullscreenInspector(true);else revealCompanion('parameters');
+                }else{
+                  setWallDraft(old=>old||{partitionType:'frame',frameProfile:'50x100',bearingProfile:'50x150',
+                    sipThickness:project.settings.sip.partitionThickness,bearing:false,continuous:false});
+                  setWallSetup(true);
+                }
+              }}
+              onSave={edited=>commit(next=>{
+                const target=activeFloor===1?next.plan:next.upperFloors[activeFloor-2];
+                for(const key of ['walls','rooms','wallGaps','openings','layoutMode','partitionJunctions','roomLayoutBackup','wallLayoutIssue']){
+                  if(key in edited)target[key]=structuredClone(edited[key]);else delete target[key];
+                }
+                releasePlanLinkedQuantityOverrides(next);
+                return next;
+              })}>
+              {(shown,desk)=><PlanCanvas plan={shown} desk={desk} tool="select" visibleLayers={{plan:true}} polygonDraft={[]} issues={issues}
+                showFaces={displayFaces&&project.services.internalFinish&&project.services.partitions} roof={project.settings.roof}
+                pileSettings={project.settings.piles} platformRoofResults={projectCalculation.roof} floorKey={activeFloor}
+                windowProducts={project.windowProducts} terraceEnabled={project.services.terrace} balconies={activeFloor===2?projectCalculation.terrace.balconies:[]}
+                floorOpening={floorOpening} floorOpenings={stairOpenings} viewportZoom={viewportZoom} onViewportZoom={setViewportZoom}
+                viewportRotation={viewportRotation} onViewportRotation={setViewportRotation} viewportPan={viewportPan} onViewportPan={setViewportPan}
+                wheelZoomEnabled middlePanEnabled/>}
+            </PartitionWorkspace>
+          </Suspense>:<>
           <div className="plan-canvas-toolbars" ref={planToolbarsRef}>
           {pair&&<button type="button" className="eft-split-logo" aria-label="Вернуться к плану" aria-pressed
             onClick={()=>choosePair(null)}><img alt="ЭФТ" src="./icons/eft-logo.png"/></button>}
@@ -6842,6 +6904,7 @@ export default function PlanScreen({ openSections, onNavigate, planCommand, onPl
           </div>
 
           <PlanCanvas showFaces={displayFaces&&project.services.internalFinish&&project.services.partitions} wallDraft={wallDraft} onDistribute={setFoundationGridOpen} balconies={activeFloor===2?projectCalculation.terrace.balconies:[]} terraceEnabled={project.services.terrace} platformRoofResults={projectCalculation.roof} onMaterializeBinding={binding=>{commit(next=>{next.plan.bindingLines=[...projectCalculation.foundation.bindingLines,...(projectCalculation.foundation.platformBindingLines||[])].map(l=>({...l,auto:false}));next.settings.piles.autoSyncBinding=false;return next;});setSelected({type:'bindingLine',id:binding.id});}} windowProducts={project.windowProducts} frameProject={frameWall===null?project:null} frameSelection={activeLayer==='frame'?frameSelection:null} onSelectFrame={choice=>{setSceneSelection(null);setFrameSelection(choice);setActiveLayer('frame');setSelected(null);setInspectorTab('element');}} onFrameMessage={setTransferStatus} onOpenFrame={id=>setFrameWall(id)} minPanelWidthMm={project.settings.productionCutting.minPanelWidthMm}
+            onShiftPartition={openPartitions}
             roofAxes={activeFloor===floorCount?roofAxes:[]}
             onDrawRoofAxis={addRoofMember}
             onDrawRoofPost={point=>addRoofMember(point,point,'post')}
@@ -6899,6 +6962,7 @@ export default function PlanScreen({ openSections, onNavigate, planCommand, onPl
                 ? `${toolHint} Колесо мыши — масштаб, зажатое колесо — перемещение плана, Esc — выход.`
                 : toolHint}
           </div>
+          </>}
         </div>
         {!isPhone && desktop.visible.includes('model') && <aside className="plan-3d-pane" aria-label="Дом в 3D">
           <Suspense fallback={<p role="status">Загружаю 3D…</p>}>

@@ -631,7 +631,7 @@ function sipSection(project, metrics, index, inputs, roofResult) {
       : project.services,
     {...sip,partitionType:hasSipPartitions?"sip":"frame"},
     f,
-    {...metrics,partitionMaterialDefault:metrics.floorPlans.some(({plan})=>hasPartitionMaterials(plan))?sip.partitionType:null,firstFloorPartitionLength:sipPartitions[0]?.length||0,secondFloorPartitionLength:sipPartitions[1]?.length||0,firstFloorPartitionNetArea:sipPartitions[0]?.area||0,secondFloorPartitionNetArea:sipPartitions[1]?.area||0},
+    {...metrics,partitionMaterialDefault:metrics.floorPlans.some(({plan})=>hasPartitionMaterials(plan,sip.partitionType))?sip.partitionType:null,firstFloorPartitionLength:sipPartitions[0]?.length||0,secondFloorPartitionLength:sipPartitions[1]?.length||0,firstFloorPartitionNetArea:sipPartitions[0]?.area||0,secondFloorPartitionNetArea:sipPartitions[1]?.area||0},
     project.settings.productionCutting,
   );
   const consumables = calculateSipConsumables(cutting, joinery, sip, f);

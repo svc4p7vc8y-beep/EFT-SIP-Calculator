@@ -13,8 +13,8 @@ function Num({label,value,set,min=1,max=50000}){
     onBlur={e=>{const n=e.target.valueAsNumber;if(Number.isFinite(n)&&n>=min&&n<=max){if(n!==value)set(n);}else e.target.value=value;}}/></label>;
 }
 const presets=[
- ['Обычная',{frameProfile:'45x95'}],
- ['Под опору',{bearing:true,bearingProfile:'45x145',frameProfile:'45x145'}],
+ ['Обычная',{frameProfile:'50x100'}],
+ ['Под опору',{bearing:true,bearingProfile:'50x150',frameProfile:'50x150'}],
  ['С заполнением',{frameProfile:'50x100',fill:[{id:'MAT-051',mm:100}]}],
  ['Санузел',{frameProfile:'50x150',faces:{left:{...defaultFace,finish:'paint'},right:{...defaultFace,finish:'tile'}}}],
  ['SIP',{partitionType:'sip',sipThickness:124}]
@@ -55,7 +55,7 @@ export function PartitionEditor({plan,project,commitPlan,wall,draft,setDraft,onD
     <Choices title="Настройка" value={tab} choices={[[ 'main','Основа'],...options,...(wall?[['move','Размеры'],['sum','Смета']]:[])]} set={setTab}/>
     {tab==='main'&&<>
       <Choices title="Шаблоны" choices={[...presets,...(plan.partitionTemplates||[])].map(([n])=>[n,n])} set={name=>update({...defaultWall,...structuredClone([...presets,...(plan.partitionTemplates||[])].find(p=>p[0]===name)[1])})}/>
-      <Choices title="Назначение" choices={[[false,'Обычная'],[true,'Несущая']]} value={!!w.bearing} set={bearing=>update({bearing,bearingProfile:profile,frameProfile:profile})}/>
+      <Choices title="Назначение" choices={[[false,'Обычная'],[true,'Несущая']]} value={!!w.bearing} set={bearing=>{if(!!w.bearing!==bearing){const section=bearing?'50x150':'50x100';update(sip?{bearing}:{bearing,bearingProfile:section,frameProfile:section,partitionType:'frame'})}}}/>
       {w.bearing&&<small>Сечение, опоры и узлы требуют проверки по проекту.</small>}
       <Choices title="Конструкция" choices={[[false,'Каркас'],[true,'SIP']]} value={sip} set={v=>update({partitionType:v?'sip':'frame',frameProfile:profile,bearingProfile:profile})}/>
       {sip?<Choices title="Толщина, мм" choices={[124,174,224].map(n=>[n,n])} value={depth} set={sipThickness=>update({sipThickness})}/>:<>

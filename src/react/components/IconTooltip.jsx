@@ -27,6 +27,7 @@ export function IconTooltip() {
       const target = event.target.closest?.(controls);
       if (!target || target === current) return;
       hide();
+      if (target.closest('.pd-head,.pd-foot') && target.innerText.trim() && parseFloat(getComputedStyle(target).fontSize)) return;
       const label = target.dataset.iconLabel || target.getAttribute('aria-label') || target.title;
       if (!label || !target.querySelector('svg,i.project-symbol')) return;
       if (event.type === 'focusin' && !event.target.matches(':focus-visible')) return;

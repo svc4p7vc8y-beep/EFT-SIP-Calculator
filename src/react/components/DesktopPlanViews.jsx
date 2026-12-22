@@ -9,9 +9,14 @@ const titles = {plan:'План', model:'3D', estimate:'Смета', parameters:'
 const icons = {plan:navIcons.plan, model:Box, estimate:EstimateIcon, parameters:ListTree};
 const storageKey = 'eft-plan-pane-widths';
 
-export function useDesktopViews(shellRef, enabled, fullscreen) {
-  const [visible, setVisible] = useState(['plan','parameters']);
+export function useDesktopViews(shellRef, enabled, fullscreen, editingPartitions=false) {
+  const [normal, setNormal] = useState(['plan','parameters']);
+  const [editing, setEditing] = useState(null);
   const [width, setWidth] = useState(0);
+  const focus=editingPartitions&&width>0&&width<=1200;
+  const visible=focus?(editing||['plan']):normal;
+  const setVisible=updater=>focus?setEditing(old=>updater(old||['plan'])):setNormal(updater);
+  useLayoutEffect(()=>{if(!editingPartitions)setEditing(null)},[editingPartitions]);
   const [saved, setSaved] = useState(() => {
     try { return {inspector: Math.min(620,Math.max(280,Number(localStorage.getItem('eft-plan-inspector-width'))||360)),
       ...JSON.parse(localStorage.getItem(storageKey))}; } catch { return {}; }

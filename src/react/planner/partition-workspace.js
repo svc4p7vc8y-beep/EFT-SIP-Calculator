@@ -1,0 +1,274 @@
+import {houseContourPoints, pointInPolygon, partitionDepth} from './geometry.js';
+import {convertToWallLayout, rebuildWallRooms} from './wall-layout.js';
+import {wallAxis} from '../calculations/partition-layers.js';
+import {partitionProfileForSegment} from '../calculations/bearing-walls.js';
+import {uid} from '../utils/format.js';
+
+const eps=.001;
+const round=n=>Math.round(n*1000)/1000;
+const dot=(a,b)=>a.ux*b.ux+a.uy*b.uy;
+const at=(w,t)=>{const {ux,uy}=wallAxis(w);return {x:w.x1+t*ux,y:w.y1+t*uy}};
+const start=w=>({x:w.x1,y:w.y1}), end=w=>({x:w.x2,y:w.y2});
+const near=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)<eps;
+const length=w=>Math.hypot(w.x2-w.x1,w.y2-w.y1);
+const part=(w,a,b)=>({...w,x1:a.x,y1:a.y,x2:b.x,y2:b.y});
+const project=(w,p)=>{
+  const {ux,uy,len}=wallAxis(w),x=p.x-w.x1,y=p.y-w.y1;
+  return {t:x*ux+y*uy,d:y*ux-x*uy,len};
+};
+export function lineDistance(w,p){
+  const {t,d,len}=project(w,p);
+  return Math.hypot(d,Math.max(0,-t,t-len));
+}
+const parallel=(a,b)=>Math.abs(dot(wallAxis(a),wallAxis(b)))>.999999;
+const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
+const openings=p=>[...(p.openings||[]),...(p.wallGaps||[])].filter(o=>!o.outer);
+function apertureWall(walls,o){
+  const matching=walls.filter(w=>lineDistance(w,o)<.015);
+  return matching.find(w=>o.wallRef==='wall:'+w.id)||matching.find(w=>o.orientation===(Math.abs(w.x1-w.x2)>Math.abs(w.y1-w.y2)?'h':'v'))||matching[0];
+}
+
+export function preparePartitions(plan){
+  if(plan.layoutMode==='walls')return plan;
+  const copy=structuredClone(plan);
+  convertToWallLayout(copy,()=>uid('wall'));
+  const missing=plan.rooms.filter(r=>r.include!==false&&!copy.rooms.some(t=>t.id===r.id));
+  if(copy.wallLayoutIssue||missing.length)throw Error(copy.wallLayoutIssue||'Не замкнут контур комнат · '+missing.map(r=>r.name).join(', '));
+  const used=new Set();
+  for(const w of copy.walls){
+    if(used.has(w.id))w.id=uid('wall');
+    used.add(w.id);
+    const profile=partitionProfileForSegment(plan,start(w),end(w));
+    if(profile&&!w.frameProfile&&!w.bearing)Object.assign(w,{frameProfile:profile,partitionType:w.partitionType||'frame'});
+  }
+  for(const w of plan.walls||[])if(!used.has(w.id)){
+    if(w.include!==false)throw Error('Не удалось перенести отдельную стену. Проверьте наложения и внешние границы.');
+    copy.walls.push(structuredClone(w));
+  }
+  return copy;
+}
+
+// A tap selects the stretch between junctions. Splitting for hit testing must
+// never introduce extra studs, cut marks or material rows in the saved plan.
+export function partitionSections(plan){
+  const lines=plan.walls.filter(w=>w.include!==false&&length(w)>eps);
+  const items=openings(plan).map(o=>[o,apertureWall(lines,o)]);
+  const result=lines.flatMap(w=>{
+    const {ux,uy,len}=wallAxis(w);
+    const holes=items.filter(([,host])=>host===w).map(([o])=>({...o,t:project(w,o).t})).sort((a,b)=>a.t-b.t);
+    const cuts=[0,len];
+    for(const v of lines){
+      if(v===w||parallel(w,v))continue;
+      const a=project(w,start(v)),b=project(w,end(v));
+      const t=a.t+(b.t-a.t)*a.d/(a.d-b.d);
+      if(Math.min(a.d,b.d)>eps||Math.max(a.d,b.d)<-eps||cuts.some(c=>Math.abs(c-t)<eps)||t<=eps||t>=len-eps)continue;
+      if(!holes.some(o=>Math.abs(t-o.t)<o.width/2+eps))cuts.push(t);
+    }
+    cuts.sort((a,b)=>a-b);
+    return cuts.slice(1).map((b,j)=>{
+      const a=cuts[j],line=part(w,at(w,a),at(w,b)),spans=[];
+      const inside=holes.filter(o=>o.t>=a&&o.t<=b);
+      let from=a;
+      for(const o of inside){
+        if(o.t-o.width/2>from)spans.push([at(w,from),at(w,o.t-o.width/2)]);
+        from=Math.max(from,o.t+o.width/2);
+      }
+      if(b>from)spans.push([at(w,from),at(w,b)]);
+      return {id:w.id+'#'+j,host:w,line,ux,uy,holes:inside,spans,a,b,
+        group:w.partitionRunId||w.id};
+    });
+  });
+  const groups=new Map();
+  for(const s of result){
+    if(!groups.has(s.group))groups.set(s.group,[]);
+    groups.get(s.group).push(s);
+  }
+  let number=0;
+  for(const run of groups.values()){
+    number++;
+    run.forEach((s,j)=>{s.name='ПГ-'+number+(run.length>1?(j<32?String.fromCharCode(1072+j):'-'+(j+1)):'')});
+  }
+  return result;
+}
+
+function interval(w,v){
+  const a=project(w,start(v)),b=project(w,end(v));
+  return Math.min(a.len,Math.max(a.t,b.t))-Math.max(0,Math.min(a.t,b.t));
+}
+export function axisMatch(section,axes){
+  const w=section.line;
+  const hits=axes.filter(v=>parallel(w,v)&&interval(w,v)>eps)
+    .map(v=>({...v,delta:Math.round(1000*project(w,start(v)).d)}))
+    .sort((a,b)=>Math.abs(a.delta)-Math.abs(b.delta));
+  if(!hits.length)return null;
+  const names=[...new Set(hits.filter(v=>v.delta===hits[0].delta).map(v=>v.name))];
+  return {...hits[0],name:names.join(' / ')};
+}
+export function junctions(axes){
+  const out=[];
+  for(const w of axes)for(const p of [start(w),end(w)]){
+    if(out.some(q=>near(q,p)))continue;
+    const crossing=axes.filter(v=>lineDistance(v,p)<eps);
+    if(crossing.some(v=>!parallel(w,v))&&crossing.reduce((n,v)=>n+(near(start(v),p)||near(end(v),p)?1:2),0)>=3)out.push(p);
+  }
+  return out;
+}
+export function junctionSection(node,sections){
+  return sections.filter(s=>project(s.line,node).t>=0&&project(s.line,node).t<=length(s.line))
+    .sort((a,b)=>lineDistance(a.line,node)-lineDistance(b.line,node))[0];
+}
+export function holeAt(s,node){
+  const t=project(s.host,node).t;
+  return s.holes.find(o=>Math.abs(t-o.t)<=o.width/2);
+}
+
+function checkWalls(before,plan){
+  const contour=houseContourPoints(plan);
+  const walls=plan.walls.filter(w=>w.include!==false);
+  for(const w of walls){
+    const old=before.walls.find(v=>v.id===w.id);
+    if(old&&JSON.stringify(w)===JSON.stringify(old))continue;
+    if(length(w)<.05||old&&dot(wallAxis(old),wallAxis(w))<=0)throw Error('Слишком короткий участок или пересечение с соседней стеной');
+    for(const p of [start(w),end(w),at(w,length(w)/2)])
+      if(!pointInPolygon(p,contour)&&!contour.some((a,i)=>lineDistance(part({},a,contour[(i+1)%contour.length]),p)<eps))throw Error('Выход за наружный контур');
+    const half=partitionDepth(plan,start(w),end(w))/2;
+    for(const v of walls){
+      if(v===w||!parallel(w,v)||interval(w,v)<eps)continue;
+      if(Math.abs(project(w,start(v)).d)<half+partitionDepth(plan,start(v),end(v))/2-eps)throw Error('Перегородки накладываются друг на друга');
+    }
+    for(const o of [...(plan.openings||[]),...(plan.wallGaps||[])]){
+      if(o.outer){
+        const across=o.orientation==='v'?Math.abs(w.y2-w.y1)<eps:Math.abs(w.x2-w.x1)<eps;
+        if(!across)continue;
+        const {t,d,len}=project(w,o);
+        if(Math.min(Math.abs(t),Math.abs(t-len))<=(plan.wallThickness||.174)+eps&&Math.abs(d)<o.width/2+half-eps)throw Error('Участок заходит в наружный проём');
+      }else{
+        const host=apertureWall(walls,o);
+        if(!host)continue;
+        if(host===w){
+          const {t,len}=project(host,o);
+          if(Math.min(t,len-t)+eps<o.width/2)throw Error('Проём выходит за край перегородки');
+        }else if(!parallel(w,host)){
+          const {t,d,len}=project(w,o);
+          if(t>=-eps&&t<=len+eps&&Math.abs(d)<o.width/2+half-eps){
+            const name=partitionSections(plan).find(s=>s.host===host&&s.holes.some(h=>h.id===o.id))?.name;
+            throw Error('Участок попадает в проём '+Math.round(o.width*1000)+' мм'+(name?' на '+name:' другой перегородки')+'. Измените сдвиг или положение проёма.');
+          }
+        }
+      }
+    }
+  }
+  rebuildWallRooms(plan,()=>uid('room'));
+  if(plan.wallLayoutIssue)throw Error(plan.wallLayoutIssue);
+  const lost=before.rooms.find(r=>r.include!==false&&!plan.rooms.some(v=>v.id===r.id));
+  if(lost)throw Error('Разомкнётся помещение «'+lost.name+'». Выберите соседние участки вместе.');
+}
+
+export function editPartitions(before,selected,change){
+  const next=structuredClone(before);
+  const sections=partitionSections(before),targets=sections.filter(s=>selected.includes(s.id));
+  const first=sections.find(s=>s.id===selected[0]);
+  if(change.add){
+    const w={...change.add,id:uid('wall'),include:true};
+    w.partitionRunId=w.id;
+    next.walls.push(w);
+    checkWalls(before,next);
+    return {plan:next,ids:[w.id+'#0']};
+  }
+  if(!first)throw Error('Выберите участок перегородки');
+  const move=change.mm!==undefined;
+  if(move&&!Number.isFinite(change.mm))throw Error('Укажите целое число миллиметров');
+  const dx=move?-first.uy*change.mm/1000:0,dy=move?first.ux*change.mm/1000:0;
+  const affected=new Set(targets.filter(s=>!move||parallel(s.line,first.line)).map(s=>s.id));
+  const parts=[],owners=new Map();
+  for(const w of before.walls){
+    const pieces=sections.filter(s=>s.host===w);
+    if(!pieces.length){parts.push(structuredClone(w));continue}
+    const split=pieces.some(s=>affected.has(s.id))&&pieces.some(s=>!affected.has(s.id));
+    let group;
+    for(const s of pieces){
+      const on=affected.has(s.id);
+      if(!group||group.on!==on){
+        const id=group?uid('wall'):w.id;
+        const wall={...structuredClone(w),id};
+        if(split)wall.partitionRunId=w.partitionRunId||w.id;
+        group={on,wall,from:s.a,to:s.b};
+        parts.push(wall);
+      }
+      group.to=s.b;
+      const a=group.from?at(w,group.from):start(w),b=s.b<length(w)-eps?at(w,s.b):end(w);
+      Object.assign(group.wall,{x1:a.x,y1:a.y,x2:b.x,y2:b.y});
+      for(const o of s.holes)owners.set(o.id,group);
+      s.group=group;
+    }
+  }
+  next.walls=parts;
+  // Keep the existing room-based takeoff reference while the axes are
+  // identical. Dividing a line for a profile edit is not a geometry edit.
+  const saved=before.roomLayoutBackup?.axes;
+  if(!move&&saved?.length===before.walls.length&&before.walls.every((w,i)=>
+    [w.x1,w.y1,w.x2,w.y2].every((v,k)=>saved[i][k]===v))){
+    next.roomLayoutBackup.axes=parts.map(w=>[w.x1,w.y1,w.x2,w.y2]);
+  }
+  const moving=new Set(sections.filter(s=>affected.has(s.id)).map(s=>s.group.wall));
+  if(move){
+    // Solve both ends from the original node positions, once per joint. A
+    // collinear neighbour stays straight when only half a T is displaced.
+    const stationary=parts.filter(w=>w.include!==false&&!moving.has(w));
+    const changes=[];
+    for(const v of stationary){
+      if(parallel(first.line,v))continue;
+      for(const i of [1,2]){
+        const p=i===1?start(v):end(v);
+        if(![...moving].some(w=>lineDistance(w,p)<eps))continue;
+        const vx=i===1?v.x2-p.x:v.x1-p.x,vy=i===1?v.y2-p.y:v.y1-p.y;
+        const shared=stationary.some(w=>w!==v&&parallel(w,first.line)&&lineDistance(w,p)<eps);
+        if(shared&&dx*vx+dy*vy>=0)continue;
+        changes.push([v,i,p]);
+      }
+    }
+    for(const [v,i,p] of changes){v['x'+i]=round(p.x+dx);v['y'+i]=round(p.y+dy)}
+    for(const w of moving)for(const i of [1,2]){
+      w['x'+i]=round(w['x'+i]+dx);w['y'+i]=round(w['y'+i]+dy);
+    }
+  }else{
+    for(const w of moving){
+      w.partitionRunId ||= w.id;
+      const sip=(w.partitionType||before.partitionDefaultType||change.defaultType)==='sip';
+      if(sip&&!w.partitionType)w.partitionType='sip';
+      if(change.bearing!=null)w.bearing=change.bearing;
+      const profile=change.profile||(!sip&&(change.bearing?'50x150':'50x100'));
+      if(profile)Object.assign(w,{partitionType:'frame',frameProfile:profile,bearingProfile:profile});
+      if(change.sip)Object.assign(w,{partitionType:'sip',sipThickness:change.sip});
+    }
+  }
+  for(const o of openings(next)){
+    const owner=owners.get(o.id);
+    if(!owner)continue;
+    o.wallRef='wall:'+owner.wall.id;
+    if(move&&owner.on){o.x=round(o.x+dx);o.y=round(o.y+dy)}
+  }
+  checkWalls(before,next);
+  const result=partitionSections(next);
+  const ids=[first,...targets.filter(t=>t!==first)].map(s=>{
+    const mid=at(s.line,length(s.line)/2);
+    if(move&&s.group.on){mid.x+=dx;mid.y+=dy}
+    return result.find(r=>r.host===s.group.wall&&lineDistance(r.line,mid)<eps)?.id;
+  }).filter(Boolean);
+  return {plan:next,ids:[...new Set(ids)]};
+}
+
+export function snapPoint(p,plan,axes,threshold){
+  const result={x:round(p.x),y:round(p.y)};
+  const edges=houseContourPoints(plan),lines=[...plan.walls.filter(w=>w.include!==false),...edges.map((a,i)=>part({},a,edges[(i+1)%edges.length])),...axes];
+  const d={x:threshold,y:threshold};
+  for(const w of lines)for(const axis of ['x','y']){
+    const other=axis==='x'?'y':'x';
+    if(Math.abs(w[axis+'1']-w[axis+'2'])>eps)continue;
+    if(p[other]<Math.min(w[other+'1'],w[other+'2'])-threshold||p[other]>Math.max(w[other+'1'],w[other+'2'])+threshold)continue;
+    const delta=Math.abs(w[axis+'1']-p[axis]);
+    if(delta<d[axis]){d[axis]=delta;result[axis]=round(w[axis+'1'])}
+  }
+  result.x=clamp(result.x,0,plan.house.w); result.y=clamp(result.y,0,plan.house.h);
+  return result;
+}
