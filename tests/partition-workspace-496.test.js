@@ -73,3 +73,20 @@ test('Drawing a wall preserves prior rooms and the profile through a project rou
   assert.equal(restored.plan.walls.at(-1).frameProfile,'50x100');
   assert.equal(calculateProject(after).totals.total,calculateProject(restored).totals.total);
 });
+
+test('A profile change updates clear faces but preserves the second-light cut-out on its original axes',()=>{
+  const p=fixture([across]);
+  const room=p.plan.rooms.find(r=>r.y<1);
+  room.ceilingMode='open-rafter';
+  room.ceilingBoundaryPoints=[{x:.174,y:.174},{x:5.826,y:.174},{x:5.826,y:2},{x:.174,y:2}];
+  const initial=calculateProject(p).metrics.openCeilingArea;
+  assert.ok(initial>10);
+  const {plan}=editPartitions(p.plan,['a#0'],{sip:174});
+  const changed=plan.rooms.find(r=>r.id===room.id);
+  assert.ok(changed.h<room.h);
+  assert.deepEqual(changed.ceilingBoundaryPoints,room.ceilingBoundaryPoints);
+  const saved=migrateProject(JSON.parse(JSON.stringify({...p,plan})));
+  assert.equal(calculateProject(saved).metrics.openCeilingArea,initial);
+  const moved=editPartitions(plan,['a#0'],{mm:200}).plan;
+  assert.notEqual(calculateProject({...p,plan:moved}).metrics.openCeilingArea,initial);
+});

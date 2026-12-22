@@ -249,6 +249,14 @@ export function editPartitions(before,selected,change){
     if(move&&owner.on){o.x=round(o.x+dx);o.y=round(o.y+dy)}
   }
   checkWalls(before,next);
+  // The cut-out follows the saved construction axes. A change of section
+  // only adjusts the clear room faces, including returns at T-junctions.
+  if(!move){
+    for(const room of next.rooms){
+      const savedOpening=before.rooms.find(r=>r.id===room.id)?.ceilingBoundaryPoints;
+      if(savedOpening?.length>=3)room.ceilingBoundaryPoints=structuredClone(savedOpening);
+    }
+  }
   const result=partitionSections(next);
   const ids=[first,...targets.filter(t=>t!==first)].map(s=>{
     const mid=at(s.line,length(s.line)/2);
