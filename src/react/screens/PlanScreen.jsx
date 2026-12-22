@@ -16,6 +16,7 @@ import {DesktopPlanViews, useDesktopViews} from '../components/DesktopPlanViews.
 import Production3DWarnings from './Production3DWarnings.jsx';
 import {repeatedWindowOpening,addRepeatedWindow} from '../state/repeat-window.js';
 import PlatformBuildControls from './PlatformBuildControls.jsx';
+import {followPiles,followPlatformLinks,relinkMovedCorners} from '../planner/platform-anchors.js';
 import {addPlanOpening} from '../state/add-plan-opening.js';
 import {PLAN_VIEW,adaptivePlanView,svgPan,beginPlanPinch,movePlanPinch} from '../planner/mobile-viewport.js';
 import PileDimensions from './PileDimensions.jsx';
@@ -339,12 +340,22 @@ function previewPlan(source, gesture) {
   }
   if (gesture.kind === 'platformResize') {
     const item = itemFor('platforms');
-    if (item) Object.assign(item, resizePlatformCorner(item, gesture.index, end, axes));
+    if (item) {
+      const old={...item};
+      Object.assign(item, resizePlatformCorner(item, gesture.index, end, axes));
+      relinkMovedCorners(plan,item,old);
+    }
     return plan;
   }
   if(gesture.kind==='rowPile'){
     const row=(plan.pileRows||[]).find(item=>item.id===gesture.rowId);
-    if(row){const offset=pileOffsetAlongRow(row,gesture.index,end);if(offset!=null)row.pileOffsets={...(row.pileOffsets||{}),[gesture.index]:offset};}
+    if(row){
+      const offset=pileOffsetAlongRow(row,gesture.index,end),from=pileRowPoints(row)[gesture.index];
+      if(offset!=null){
+        row.pileOffsets={...(row.pileOffsets||{}),[gesture.index]:offset};
+        if(!followPiles(plan,[{from,to:pileRowPoints(row)[gesture.index]}]))return source;
+      }
+    }
     return plan;
   }
   if (gesture.kind === "vertex") {
@@ -357,6 +368,7 @@ function previewPlan(source, gesture) {
         const bounds = boundsOf(plan.house.points);
         plan.house.w = roundCoord(bounds.w);
         plan.house.h = roundCoord(bounds.h);
+        try{followPlatformLinks(plan,houseContourPoints(source),houseContourPoints(plan))}catch{return source}
       }
       return plan;
     }
@@ -414,6 +426,7 @@ function previewPlan(source, gesture) {
     const origin = snapPoint({ x: item.x + dx, y: item.y + dy }, axes);
     item.x = origin.x;
     item.y = origin.y;
+    relinkMovedCorners(plan,item,source.platforms.find(t=>t.id===item.id));
   } else if (gesture.type === "opening") {
     const item = itemFor("openings");
     if (item)
@@ -2563,6 +2576,7 @@ function PlanCanvas({wallDraft,showFaces,desk,onShiftPartition,
               >
                 <polygon
                   className={`room-fill room-tone-${roomIndex % 6} ${selectedNow ? "selected" : ""} ${issueRooms.has(room.id) ? "invalid" : ""} ${room.ceilingMode === "open-rafter" ? "open-rafter" : ""}`}
+                  style={{'--room-tint':'hsl('+Math.round((roomIndex*137.508+42)%360)+' 49% 92% / .88)'}}
                   points={screen
                     .map((point) => `${point.x},${point.y}`)
                     .join(" ")}
@@ -6826,7 +6840,15 @@ export default function PlanScreen({ openSections, onNavigate, planCommand, onPl
               }}
               onSave={edited=>commit(next=>{
                 const target=activeFloor===1?next.plan:next.upperFloors[activeFloor-2];
-                for(const key of ['walls','rooms','wallGaps','openings','layoutMode','partitionJunctions','roomLayoutBackup','wallLayoutIssue']){
+                for(const facade of edited.facades||[]){
+                  const old=target.facades?.find(f=>f.id===facade.id);
+                  if(!old?.anchor?.[0]||!facade.anchor?.[0])continue;
+                  const [dx,dy]=facade.anchor[0].map((n,i)=>n-old.anchor[0][i]);
+                  if(dx||dy)for(const m of next.settings.productionCutting.roofSupports.filter(t=>t.facadeId===facade.id)){
+                    for(const k of [1,2]){m['x'+k]+=dx;m['y'+k]+=dy}
+                  }
+                }
+                for(const key of ['house','facades','platforms','pileRows','bindingLines','foundationGrid','walls','rooms','wallGaps','openings','layoutMode','partitionJunctions','roomLayoutBackup','wallLayoutIssue']){
                   if(key in edited)target[key]=structuredClone(edited[key]);else delete target[key];
                 }
                 releasePlanLinkedQuantityOverrides(next);

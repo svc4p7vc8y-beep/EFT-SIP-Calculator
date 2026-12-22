@@ -13,7 +13,7 @@ import { bearingEdges } from './bearing-walls.js';
 import { roofDrawingData } from './roof-drawings.js';
 import {roofGeometrySignature} from './roof-detailing.js';
 import { sourceIdentity } from '../state/production-identities.js';
-import { rafterEndOutline } from './rafter-end-cuts.js';
+import { rafterEndOutline,fitGableEnds } from './rafter-end-cuts.js';
 import { roofAxonometricLines } from './roof-drawings.js';
 import { isAxisAlignedRectangleContour } from './roof-contour.js';
 import {roofProject,roofAt} from './roof-project.js';
@@ -406,6 +406,7 @@ export function calculateAssemblyPlan(project,calculation,settings) {
   applyLathOverhang(assembly,project,settings);
   platformRafterBearings(assembly);
   applyBearingTrusses(assembly,settings);
+  fitGableEnds(assembly,settings);
   assembly.bindingFloorAlignment=bindingFloorAlignment(assembly);
   assembly.bindingAlignment=bindingWallAlignment(assembly,Number(project.settings.sip.wallThickness)||174);
   assembly.showPlatforms=settings.showPlatforms!==false;

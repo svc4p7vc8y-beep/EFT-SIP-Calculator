@@ -56,10 +56,13 @@
   .pd-foot input,.pd-foot select {font-size:16px}
 }
 @container partition-plan (max-width:900px) {
+  .pd-actions .pd-strip button[aria-label="Наружные стены"],.pd-actions .pd-strip button[aria-label="Привязки площадок"] {font-size:12px!important;gap:3px!important;padding-inline:5px!important}
   .pd-head [data-pd-layer] {flex:1; padding:0 5px}
   .pd-head [data-pd-layer] {flex-direction:column;gap:1px!important;font-size:11px;padding-inline:1px!important}
   .pd-head [data-pd-layer] svg {height:16px}
-  .pd-head .pd-actions .pd-strip button[aria-label="Расширенные настройки"] {font-size:0;gap:0}
+  .pd-head .pd-actions .pd-strip button[aria-label="Расширенные настройки"],.pd-head .pd-actions button[aria-label="Выйти из перегородок"] {font-size:0;gap:0}
+  .pd-head .pd-actions .pd-strip button {padding-inline:5px}
+  .pd-number label {flex:none}
   .pd-foot .pd-strip button {padding-inline:6px}
   .pd-foot .pd-axis svg {display:none}
   .pd-opacity input[type=range] {width:64px}

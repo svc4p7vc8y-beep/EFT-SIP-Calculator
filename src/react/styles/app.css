@@ -2514,7 +2514,7 @@ select,
   grid-template-columns: repeat(6, minmax(0, 1fr));
 }
 .room-fill {
-  fill: rgba(249, 247, 226, 0.5);
+  fill: var(--room-tint,rgba(249, 247, 226, 0.5));
   stroke: none;
   cursor: pointer;
 }

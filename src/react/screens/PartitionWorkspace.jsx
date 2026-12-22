@@ -5,6 +5,7 @@ import {editPartitions,partitionSections,preparePartitions,lineDistance,axisMatc
 import {wallClearances} from '../planner/partition-editing.js';
 import {PARTITION_BOARD_PROFILES} from '../data/partition-profiles.js';
 import './partition-workspace.css';
+import ExteriorWallDesk from './ExteriorWallDesk.jsx';
 
 const fmt=v=>Math.round(v).toLocaleString('ru-RU')+' мм';
 const profileName=w=>w.partitionType==='sip'?'SIP '+w.sipThickness:(w.bearing?w.bearingProfile:w.frameProfile)?.replace('x','×');
@@ -69,7 +70,11 @@ function Strip({children,label}){
   return <div className="pd-strip" role="group" aria-label={label}>{children}</div>;
 }
 
-export default function PartitionWorkspace({project,plan,calculation,floor,initialPoint,api,onSave,onExit,onMore,history,fit,zoom,onZoom,children}){
+export default function PartitionWorkspace(props){
+  const [outside,setOutside]=useState(false);
+  return outside?<ExteriorWallDesk {...props} onBack={()=>setOutside(false)}/>:<InteriorDesk {...props} onOutside={()=>setOutside(true)}/>;
+}
+function InteriorDesk({project,plan,calculation,initialPoint,api,onSave,onExit,onMore,onOutside,history,fit,zoom,onZoom,children}){
   const sip=project.settings.sip;
   const setup=useMemo(()=>{
     try{return {base:preparePartitions(plan)}}catch(error){return {error:error.message}}
@@ -258,6 +263,7 @@ export default function PartitionWorkspace({project,plan,calculation,floor,initi
           <Action name="Выбор участка" icon={MousePointer2} pressed={mode==='pick'} onClick={()=>setTool('pick')}/>
           <Action name="Групповой выбор" icon={Scan} pressed={mode==='group'} onClick={()=>setTool('group')}>Группа</Action>
           <Action name="Новая линия" icon={Plus} pressed={draw} onClick={()=>setTool('draw')}>Линия</Action>
+          <Action name="Наружные стены" icon={House} disabled={plan.house.contourDefined===false} onClick={()=>{if(mayLeave())onOutside()}}>Стены</Action>
           <Action name="Вписать план" icon={Focus} onClick={fit}/>
           <Action name="Уменьшить" icon={Minus} onClick={()=>onZoom(Math.max(35,zoom-25))}/>
           <Action name="Увеличить" icon={Plus} onClick={()=>onZoom(Math.min(2000,zoom+25))}/>

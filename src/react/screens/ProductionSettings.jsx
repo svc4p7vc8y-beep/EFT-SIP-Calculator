@@ -27,7 +27,11 @@ export default function ProductionSettings({project,report,pending,settings,upda
       <NumberInput label="Шаг силового каркаса" value={settings.frameStepMm} min={100} max={2500} onChange={value => update({ frameStepMm: value })} />
       <NumberInput label="Чистый просвет стоек перегородок, мм · пусто: старая сетка" value={settings.partitionClearGapMm} min={100} max={1200} onChange={partitionClearGapMm=>update({partitionClearGapMm})}/>
       <NumberInput label="Чистый просвет стропил, мм · пусто: параметры кровли" value={settings.rafterClearGapMm} min={100} max={1200} onChange={rafterClearGapMm=>update({rafterClearGapMm})}/>
-      <label><input type="checkbox" checked={settings.rafterEndCuts} onChange={e=>update({rafterEndCuts:e.target.checked})}/>Торцы стропил: верх вертикальный, низ перпендикулярный. Врубки — по проекту.</label>
+      {!!report?.assembly?.ridgeChecks?.count&&<div>Вертикальный зарез по оси конька · {report.assembly.ridgeChecks.count} шт. Прогон под стропилами.
+        {!!report.assembly.ridgeChecks.missing.length&&<details><summary>Проверить торцы без встречной ноги · {report.assembly.ridgeChecks.missing.length}</summary>
+          <p>Оси не совпадают. Шаг сохранён. Проверьте опирание до изготовления.</p>
+          <p style={{overflowWrap:'anywhere'}}>{report.assembly.ridgeChecks.missing.join(', ')}</p></details>}</div>}
+      <label><input type="checkbox" checked={settings.rafterEndCuts} onChange={e=>update({rafterEndCuts:e.target.checked})}/>Вертикальный верхний торец и на остальных стропилах. Врубки по проекту.</label>
       <label><input type="checkbox" checked={settings.partitionSipAlignment} onChange={e=>update({partitionSipAlignment:e.target.checked})}/>Стыки SIP по примыканиям перегородок · минимальная панель 250 мм</label>
       <label><input type="checkbox" checked={settings.floorPartitionAlignment} onChange={e=>update({floorPartitionAlignment:e.target.checked})}/>Стыки панелей пола вдоль перегородок · соединитель по выбранному профилю, опирание проверить</label>
       <NumberInput label="Низ окон от пола по умолчанию" value={settings.windowSillMm} min={0} max={30000} onChange={value => update({ windowSillMm: value })} />

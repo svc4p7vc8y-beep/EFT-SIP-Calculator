@@ -1,3 +1,4 @@
+import {followPiles} from './platform-anchors.js';
 import {boundsOf,houseContourPoints,pointInPolygon} from './geometry.js';
 import {pileRowPoints,calculateFoundation} from '../calculations/foundation-model.js';
 const rounded=n=>Math.round(n*1000)/1000;
@@ -57,6 +58,23 @@ function moveGridAxis(plan,row,axis,dx,dy,settings){
  return plan;
 }
 export function moveFoundationRow(plan,id,dx,dy,key='pileRows',settings={}){
+ if(key!=='pileRows'||!plan.platforms?.some(t=>t.cornerLinks?.some(l=>l.kind==='pile')))
+   return moveRowGeometry(plan,id,dx,dy,key,settings);
+ const trial=structuredClone(plan);
+ moveRowGeometry(trial,id,dx,dy,key,settings);
+ const moves=[];
+ for(const [i,row] of plan.pileRows.entries()){
+   const points=pileRowPoints(trial.pileRows[i]);
+   pileRowPoints(row).forEach((from,k)=>{
+     const to=points[k];
+     if(to&&Math.hypot(to.x-from.x,to.y-from.y)>.0005)moves.push({from,to});
+   });
+ }
+ for(const [i,from] of plan.piles.entries())moves.push({from,to:trial.piles[i]});
+ if(followPiles(trial,moves))Object.assign(plan,trial);
+ return plan;
+}
+function moveRowGeometry(plan,id,dx,dy,key,settings){
  const row=(plan[key]||[]).find(r=>r.id===id);if(!row||![dx,dy].every(Number.isFinite))return plan;
  const axis=key==='pileRows'&&fieldAxis(plan,row);
  if(axis)return moveGridAxis(plan,row,axis,dx,dy,settings);
@@ -81,6 +99,7 @@ export function moveFoundationPile(plan,from,to,settings={}){
  const points=calculateFoundation(plan,settings).points;if(points.some(p=>Math.hypot(p.x-from.x,p.y-from.y)>.02&&Math.hypot(p.x-to.x,p.y-to.y)<.1))return null;
  if((plan.excludedPiles||[]).some(p=>Math.hypot(p.x-to.x,p.y-to.y)<.015&&
     !points.some(q=>Math.hypot(q.x-from.x,q.y-from.y)<.002&&q.bindingOrigin&&Math.hypot(q.bindingOrigin.x-p.x,q.bindingOrigin.y-p.y)<.002)))return null;
+ if(!followPiles(plan,[{from,to}]))return null;
  const manual=plan.piles?.find(p=>Math.hypot(p.x-from.x,p.y-from.y)<.002);
  if(manual){
    manual.bindingOrigin??={x:manual.x,y:manual.y};
