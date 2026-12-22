@@ -1,3 +1,8 @@
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+}
 :root {
   --ink: #13241c;
   --green: #cce59f;
