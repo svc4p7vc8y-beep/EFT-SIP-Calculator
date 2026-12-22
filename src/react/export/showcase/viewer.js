@@ -63,7 +63,9 @@ function sampleLevel(m,u,v,weight,color){
 function makeRenderer(canvas,model) {
   const ctx=canvas.getContext('2d',{alpha:true});
   const min=[Infinity,Infinity,Infinity], max=[-Infinity,-Infinity,-Infinity];
-  const meshes=model.meshes.map(([material,flags,points,indices,finish,zone])=>{
+  // Previously issued web links can still contain the old film meshes.
+  const meshes=model.meshes.filter(m=>m[4]!=='vapor'&&m[4]!=='wind').map(([material,flags,points,indices,finish,zone])=>{
+    if(zone==='gable')flags|=1;
     for(let i=0;i<points.length;i++){
       const n=i%3;
       min[n]=Math.min(min[n],points[i]);max[n]=Math.max(max[n],points[i]);

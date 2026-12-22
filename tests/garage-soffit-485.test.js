@@ -1,4 +1,6 @@
 import test from 'node:test';
+import {roofAt} from '../src/react/calculations/roof-project.js';
+import {showcaseModel} from '../src/react/export/showcase/model.js';
 import assert from 'node:assert/strict';
 import {createDefaultProject,migrateProject} from '../src/react/state/project-model.js';
 import {createPlanTransfer,projectFromPlanFile} from '../src/react/storage/plan-transfer.js';
@@ -64,7 +66,7 @@ test('mesh labour follows net layers and delivery is independently priced per tr
   Object.assign(settings,{meshEnabled:true,stoneThicknessMm:100,enabled:false});
   assert.deepEqual(get(p),[]);
 });
-test('shared five-face roof: six inclined verge strips, eaves and three covered recesses, no duplicated area',()=>{
+function fiveFaceProject(){
   const p=createDefaultProject();
   Object.assign(p.services,{externalFinish:true,roof:true,terrace:true});
   Object.assign(p.settings.external,{soffitEnabled:true,soffitType:'wood',soffitAlongRafters:false});
@@ -73,6 +75,10 @@ test('shared five-face roof: six inclined verge strips, eaves and three covered 
   const platforms=[[13.5,0,4.75,2.9],[0,0,8,1.4],[-.8,0,.8,9.74]].map(([x,y,w,h],i)=>({
     id:'test-'+i,x,y,w,h,kind:'terrace',roof:{mode:'shared',shape:'continuation',inheritMainRoof:true}}));
   Object.assign(p.plan,{house:{w:18.25,h:9.74,contourDefined:true,points},wallHeight:2.8,rooms:[],walls:[],openings:[],platforms});
+  return p;
+}
+test('shared five-face roof: six inclined verge strips, eaves and three covered recesses, no duplicated area',()=>{
+  const p=fiveFaceProject();
   const c=calculateProject(p),layout=c.exterior.auto.soffitLayout;
   assert.deepEqual([layout.overhang,layout.terraces,layout.projection,layout.area],[29.79,32.767,62.557,63.831]);
   assert.equal(c.lines.find(l=>l.id==='external:soffit-work').qty,layout.area);
@@ -97,4 +103,32 @@ test('shared five-face roof: six inclined verge strips, eaves and three covered 
   assert.equal(calculateProject(p).exterior.soffitArea,31.064);
   Object.assign(p.settings.external,{soffitAuto:false,soffitArea:11,soffitTrimLength:22});
   assert.equal(calculateProject(p).exterior.soffitArea,11);
+});
+
+test('gable trim stays below rafters and construction films are only in the working model',()=>{
+  const p=fiveFaceProject();
+  Object.assign(p.settings.external,{cladding:'bitumen',insulationEnabled:true,windEnabled:true,trimsEnabled:true});
+  p.settings.roof.rafterSection='50x150';
+  p.services.sipCeiling=false;
+  p.plan.rooms=[{id:'room',x:1,y:3,w:5,h:5,ceilingMode:'open-rafter'}];
+  const c=calculateProject(p),report=calculateProductionCutting(p,c);
+  const {panels}=productionScene(report,p,{includeFinishes:true,includeGableSamples:true});
+  for(const layer of ['roofMembrane','windBarrier','vaporBarrier','roofCover']){
+    assert.ok(panels.some(f=>f.layer===layer),layer);
+  }
+  const trims=panels.filter(f=>f.id.includes(':rake:'));
+  assert.ok(trims.some(f=>f.id.endsWith(':lip')));
+  for(const trim of trims){
+    const {origin,u,v}=trim.placement;
+    const offsets=trim.shape[0].flatMap(([a,b])=>{
+      const [x,y,z]=origin.map((n,i)=>n+a*u[i]+b*v[i]);
+      return roofAt(report.assembly.roofModel,x,y).map(hit=>(z-hit.z)*hit.face.normal[2]);
+    });
+    assert.ok(offsets.length && Math.max(...offsets)<=-75,trim.id);
+  }
+  const {meshes}=showcaseModel(p,c);
+  assert.ok(!meshes.some(m=>['vapor','wind'].includes(m[4])));
+  const gables=meshes.filter(m=>m[5]==='gable');
+  assert.ok(gables.length && gables.every(m=>m[1]&1));
+  assert.ok(meshes.some(m=>!(m[1]&1)&&m[4]==='bitumen'));
 });

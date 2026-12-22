@@ -1,3 +1,5 @@
+import {roofAt} from './roof-project.js';
+
 // Millimetres. Folded trim faces share a key and one run length.
 // The profile widths and display overlaps are never added to linear stock.
 const dot=(a,b)=>a.reduce((s,n,i)=>s+n*b[i],0);
@@ -123,9 +125,9 @@ function wallBands(result,sheet,from,to,lo,hi,family,rows){
   if(hi>0)band('finishLength',hi-55,hi,'Финишная планка · карниз');
 }
 
-// Fold a slim end flashing over the side of each slope. The open end of a
-// roof with no overhang otherwise exposes the plywood behind the cladding.
-function gableFlashing(result,g,covers,family,rows,reach){
+// This is the facade finish at the wall, not the verge trim on the roof edge.
+// Only move its display profile. Preserve the measured run and purchasing key.
+function gableFlashing(result,g,covers,family,rows,reach,model,undersideDrop){
   const link='external:'+family+'-finishLength';
   if(!rows.some(l=>l.id===link))return;
   const frame=g.placement,ring=g.shape[0],ends=bounds(ring);
@@ -140,23 +142,28 @@ function gableFlashing(result,g,covers,family,rows,reach){
     const face=eave.face,normal=face.placement.normal;
     const roofTop=eave.level-dot(normal,frame.u)*peak[0]/normal[2]+6;
     if(roofTop<peak[1]||roofTop-peak[1]>300)continue;
-    const end=x+sign*reach, z=roofTop-(run+reach)*slope;
     const front={...frame,origin:shift(frame.origin,frame.normal,10)};
+    const surface=model.faces.find(f=>face.id==='finish:'+f.id+':cover:0');
+    // Undo the normal offset of the roof skin before measuring the underside.
+    // On partial gables the peak may be a clipped point, not the roof ridge.
+    const skinRise=dot(sub(face.placement.origin,surface.origin),normal)/normal[2];
+    const trimTop=Math.min(peak[1],roofTop-6-skinRise)-undersideDrop-12;
+    const end=x+sign*reach, z=trimTop-(run+reach)*slope;
     const id=g.id+':rake:'+side;
     const length=(run+reach)*Math.hypot(1,slope);
     result.push({...panel(id,'facadeTrim',front,
-      [[peak[0],peak[1]-48],[end,h-slope*reach-48],[end,z],[peak[0],roofTop]],4,
+      [[peak[0],trimTop-48],[end,z-48],[end,z],[peak[0],trimTop]],4,
       trimColor[family],[link],'Финишная планка · фронтон'),detailKey:id,length});
     const down=unit([along[0],along[1],-slope]);
-    const origin=world(front,[peak[0],roofTop]);
-    const lip={origin,u:down,v:frame.normal.map(v=>-v),normal};
+    const origin=world(front,[peak[0],trimTop]);
+    const lip={layer:frame.layer,origin,u:down,v:frame.normal.map(v=>-v),normal};
     const depth=Math.max(65,reach+15);
     result.push({...panel(id+':lip','facadeTrim',lip,[[0,0],[length,0],[length,depth],[0,depth]],3,
       trimColor[family],[link],'Финишная планка · фронтон'),detailKey:id,length});
   }
 }
 
-export function exteriorDetails(report,finishes,rows,gableWalls,placements){
+export function exteriorDetails(report,finishes,rows,gableWalls,placements,undersideDrop){
   const result=[...ridgeCaps(report,finishes,rows),...roofEdgeTrims(finishes,rows)];
   const ext=report.visualEstimate?.exterior;
   if(!ext?.settings.trimsEnabled)return result;
@@ -230,7 +237,7 @@ export function exteriorDetails(report,finishes,rows,gableWalls,placements){
           // Per-wall assignments already span the full wall, whereas the
           // structural gable starts at the butt joint. Close just its tip.
           const inset=Math.max(0,along(q)-gap);
-          if(end===0)gableFlashing(result,g,covers,family,rows,along(q)+reach);
+          if(end===0)gableFlashing(result,g,covers,family,rows,along(q)+reach,model,undersideDrop);
           high=Math.max(height,base+h-slope*inset);
           low=Math.max(height,high-slope*(gap+reach));
           if(inset>1 && h>0){
@@ -256,6 +263,30 @@ export function exteriorDetails(report,finishes,rows,gableWalls,placements){
           [[from,bottom],[last,bottom],[last,low],[from,top]],5,trimColor[family],[link],'Наружный угол фасада'),
           detailKey:'corner:'+w.floor+':'+corner+':'+bottom,length:low-bottom,visualNote:'Закрывает стык облицовки и торец панели'});
       }
+    }
+  }
+  // At a valley the adjacent gable's extrapolated slope may be above the
+  // local roof. Stop the visible corner just inside the skin of that face.
+  // Keep the full measured stock lengths and manual overrides unchanged.
+  if(covers.length){
+    const skin=new Map(covers.map(c=>[c.id,c.placement]));
+    const roof={faces:model.faces.filter(f=>f.vertices?.length && skin.has('finish:'+f.id+':cover:0'))};
+    for(const detail of result){
+      if(detail.layer!=='facadeTrim'||!detail.id.includes(':corner:'))continue;
+      const frame=detail.placement;
+      if(frame.v[2]!==1)continue;
+      const ring=detail.shape[0];
+      const bottom=Math.min(...ring.map(q=>q[1]));
+      detail.shape=[ring.map(pt=>{
+        const [x,y,z]=world(frame,pt);
+        let limit=z;
+        for(const hit of roofAt(roof,x,y)){
+          const {normal,origin}=skin.get('finish:'+hit.face.id+':cover:0');
+          const margin=detail.thickness/2+8;
+          if(normal[2]>.01)limit=Math.min(limit,z+(dot(sub(origin,[x,y,z]),normal)-margin)/normal[2]);
+        }
+        return limit<z && pt[1]>bottom?[pt[0],Math.max(bottom,pt[1]+limit-z)]:pt;
+      })];
     }
   }
   // The cut must cover the longer wing of each folded corner.

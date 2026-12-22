@@ -7,8 +7,11 @@ import { beamFrame } from '../../calculations/beam-frame.js';
 import { productionScene } from '../../calculations/production-scene.js';
 import { calculateProductionCutting } from '../../calculations/production-cutting.js';
 
+// Films are construction inspection layers only. Leave their estimate entries
+// and the exposed waterproof covering of flat roofs intact.
+const films = new Set(['vaporBarrier','windBarrier','roofMembrane']);
 const overhead = new Set(['roof','roofSurface','platformRoof','sheetCover','roofCover','roofMembrane',
-  'roofTimbers','rafters','counterLaths','laths','flashing','ridgeCap','roofEdgeTrim','flatCsp','flatOsb',
+  'roofTimbers','rafters','counterLaths','laths','trussTemplates','flashing','ridgeCap','roofEdgeTrim','flatCsp','flatOsb',
   'waterproofing','drains','parapet','gables','ceiling','ceilingFinish','soffit','soffits','mauerlat']);
 const skins = new Set(['roofSurface','sheetCover','roofCover','roofMembrane','roofEdgeTrim','ridgeCap',
   'facadeFinish','facadeInsulation','windBarrier','facadeTrim','waterproofing','platformRoof','flatCsp','flashing']);
@@ -82,7 +85,7 @@ export function showcaseModel(project, calculation, adjusted=calculation) {
       meshes.push(['wall',7,geo.vertices,geo.faces,'','gable']);
       return;
     }
-    const top=overhead.has(item.layer) || item.name==='Мауэрлат';
+    const top=overhead.has(item.layer) || overhead.has(item.placement?.layer) || item.name==='Мауэрлат';
     const skin=skins.has(item.layer) || (!isBeam && !item.timber &&
       ['roof','walls','ceiling','gables','partitions'].includes(item.layer));
     const surface=isBeam && item.layer!=='drains' ? 'wood' : material(item);
@@ -103,6 +106,7 @@ export function showcaseModel(project, calculation, adjusted=calculation) {
     meshes.push(mesh);
   };
   for (const item of [...scene.panels,...scene.previews]) {
+    if(films.has(item.layer))continue;
     if(item.shape?.[0]?.length>=3 && item.placement && item.thickness>0)
       add(item,prism(item.shape,item.placement,item.thickness));
   }

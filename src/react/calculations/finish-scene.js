@@ -114,6 +114,13 @@ export function finishScene(report,project,placements,{beams=[],links=[],include
  const platformFaces=platforms.flatMap(platform=>(platform.faces||[]).map(face=>({...face,estimatePrefix:`roof:platform-${String(platform.id).replace(/[^a-zа-я0-9-]/gi,'-')}-`})));
  const faces=[...mainFaces.filter(f=>f.group==='main'),...platformFaces];
  const depth=(items,index)=>Number(String(items?.[0]?.profile||'').split(/[×xх]/)[index])||0;
+ // Use one vertical datum for sloping soffits and the gable profiles below
+ // them. Offsetting each face along its normal would open the valley joints.
+ const main=mainFaces.filter(f=>f.group==='main');
+ const undersideDrop=Math.max(0,...main.map(face=>{
+  const half=face.warm?Number(face.thickness||0)/2:depth(report.assembly.rafters,1)/2;
+  return (half+8)/Math.max(.01,Math.abs(face.normal[2]));
+ }));
  if(report.assembly.roofShape!=='flat')for(const face of faces){
   if(face.group!=='main'&&!project.services.terrace)continue;
   const main=!face.estimatePrefix,groupRows=rows.filter(l=>l.section==='roof'&&(main?!/terrace|platform/.test(l.id):l.id.startsWith(face.estimatePrefix))),coverRows=groupRows.filter(l=>/cover$/.test(l.id));
@@ -126,13 +133,9 @@ export function finishScene(report,project,placements,{beams=[],links=[],include
  if(ext){
   const settings=ext.settings,layout=ext.auto?.soffitLayout;
   const ids=find(l=>/^external:soffit(?:-wood)?$/.test(l.id));
-  const main=mainFaces.filter(f=>f.group==='main');
   if(layout && main.length && ids.length){
    const key={wood:'wood',metal:'c21','metal-st15':'st15'}[settings.soffitType]||'siding';
-   // Translate vertically, keeping the plan coordinates of the cut boundary.
-   // One datum for all eaves and terraces avoids steps and overlaps in valleys.
-   const drop=face=>((face.warm?Number(face.thickness)/2:depth(report.assembly.rafters,1)/2)+8)/Math.max(.01,Math.abs(face.normal[2]));
-   const offset=Math.max(...main.map(drop));
+   const offset=undersideDrop;
    const z=Math.min(...main.flatMap(f=>f.polygon.map(([x,y])=>f.origin[2]+f.u[2]*x+f.v[2]*y)))-offset;
    add('level:soffit','soffit',layout.level,{origin:[0,0,z],u:[1,0,0],v:[0,1,0],normal:[0,0,1]},12,key,ids,
     'Горизонтальная подшивка карнизов'+(settings.soffitTerraces!==false&&layout.terraces?' и террас под общей крышей.':'.'));
@@ -149,7 +152,7 @@ export function finishScene(report,project,placements,{beams=[],links=[],include
    add(`${wall.id}:plinth`,'plinthFinish',[rectangle(0,-height,wall.width,-10)],move(p,Number(wall.thickness)/2+25),12,settings.plinthMaterial==='brick'?'brick':settings.plinthMaterial==='metal-st15'?'st15':'c21',find(l=>l.id==='external:plinth-cover'));
   }
  }
- const details=exteriorDetails(report,result,rows,gableWalls,placements);
+ const details=exteriorDetails(report,result,rows,gableWalls,placements,undersideDrop);
  const all=result.concat(details,windowCasings(report,result,ext,rows));
  if(ext?.settings.sidingTone==='dark')for(const item of all)if(item.materialKey==='siding'&&['facadeFinish','facadeTrim'].includes(item.layer))item.visualColor='#454e56';
  return all.concat(samples);
