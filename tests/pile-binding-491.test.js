@@ -22,6 +22,12 @@ test('Сваю завершает оголовок под пакетом. Кли
     const parts=pileView=>productionScene(r,p,{pileView}).panels.filter(m=>m.pileDisplay);
     const [shaft,cap]=parts('working'),client=parts('client');
     assert.equal(parts('document').length,0);
+    const [preview,head]=parts('plan');
+    assert.equal(preview.thickness+head.thickness,600);
+    assert.deepEqual(head.placement,cap.placement);
+    assert.equal(preview.length,shaft.length);
+    assert.ok(shaft.length>preview.thickness+head.thickness);
+    assert.equal(preview.flightDiameter,shaft.flightDiameter);
     assert.equal(client.length,2*r.assembly.piles.length);
     assert.equal(cap.placement.origin[2]+cap.thickness/2,-p.settings.sip.floorThickness-150);
     assert.equal(shaft.placement.origin[2]+shaft.thickness/2,cap.placement.origin[2]-cap.thickness/2);

@@ -23,7 +23,9 @@ export function pileDisplay(supports,project,view){
     const total=manual!==''&&manual!=null&&Number.isFinite(Number(manual))?top-Number(manual):(concrete?3000:nominal);
     if(!(total>0))return [];
     const cap=Math.min(8,total/4);
-    const bottom=top-(view==='client'?Math.min(exposure,total):total);
+    // Clip only the plan preview. Keep shaft.length at the full design length.
+    const shown=view==='plan'?Math.min(600,total):view==='client'?Math.min(exposure,total):total;
+    const bottom=top-shown;
     const base={...support,referenceOnly:true,estimateIds:['foundation:piles'],pileDisplay:true};
     const part=(name,materialKey,shape,z1,z2)=>({
       ...base,name,visualName:name,materialKey,shape:[shape],thickness:z2-z1,
@@ -32,7 +34,7 @@ export function pileDisplay(supports,project,view){
     const name=concrete?'Железобетонная свая':'Винтовая свая';
     const shaft=part(name,concrete?'concrete':'steel',concrete?rectangle(width,depth):circle(width),bottom,top-cap);
     shaft.length=total;
-    if(!concrete&&view==='working'&&total>500)shaft.flightDiameter=width;
+    if(!concrete&&(view==='working'||view==='plan')&&shown>500)shaft.flightDiameter=width;
     const plate=part('Оголовок сваи · схема','steel',rectangle(headSize,headSize),top-cap,top);
     plate.id=support.id+':cap';
     return [shaft,plate];

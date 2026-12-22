@@ -24,13 +24,13 @@ import {planPointToThree,planDirectionToThree} from '../calculations/plan-3d-ori
 import { Box,Frame,Scan,Layers,RotateCcw,Camera,Download,Ruler,X,Trash2 } from 'lucide-react';
 
 const layers={blockers:'Ошибки раскроя',existingBuilding:'Существующее здание · справочно',foundation:'Фундамент',walls:'Стены',windows:'Окна',partitions:'Перегородки',gables:'Фронтоны',floor:'Пол',interfloor:'Межэтажное перекрытие',ceiling:'Потолок',roof:'SIP-крыша',roofSurface:'Плоскости холодных скатов',sheetCover:'Листовое покрытие плоской кровли',flatOsb:'Настил ОСБ',flatCsp:'Основание ЦСП',waterproofing:'Рулонная гидроизоляция',flashing:'Примыкание листовой кровли',parapet:'Парапет',drains:'Парапетные воронки · схема',rafters:'Стропила',mauerlat:'Мауэрлат',roofTimbers:'Конёк и ригели',laths:'Обрешётка',counterLaths:'Контробрешётка',supports:'Опоры',trussTemplates:'Фермы · эскиз',binding:'Обвязка',platforms:'Настил, ступени и стойки площадок',platformRoof:'Крыши площадок · схема'};
-Object.assign(layers,FINISH_LAYERS);
+Object.assign(layers,FINISH_LAYERS,{piles:'Сваи · показано до 600 мм'});
 layers.doors='Двери и ворота';
 const isWallPlate = item => item.name === 'Мауэрлат' || item.material?.startsWith('Мауэрлат');
 function sceneLayers(data) {
   const keys = new Set([...data.panels, ...data.previews, ...data.blockers].map(item => item.layer));
   for (const beam of data.beams) keys.add(isWallPlate(beam) ? 'mauerlat' : beam.layer);
-  if (data.foundation.some(p => !p.known)) keys.add('foundation');
+  if (!keys.has('piles')&&data.foundation.some(p => !p.known)) keys.add('foundation');
   const result=Object.fromEntries(Object.entries(layers).filter(([id]) => keys.has(id)));
   if(data.bases.length>1)data.bases.forEach((_,i)=>{result['storey'+(i+1)]=(i+1)+' этаж';});
   return result;
@@ -74,7 +74,7 @@ function beamGeometry(item,width,depth,length){
  const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
  geometry.setIndex([0,2,1,0,3,2,4,5,6,4,6,7,0,1,5,0,5,4,1,2,6,1,6,5,2,3,7,2,7,6,3,0,4,3,4,7]);geometry.computeVertexNormals();return geometry;
 }
-export default memo(function ProductionHouse3D({report,project,selected=[],onSelect,large=false,onExpand,controlsRef,captureRef,pan=false,initialZoom=1,showRoofStructureByDefault=false,showBearingPoints=false,viewerPreferences,onViewerPreferencesChange,savedViewRef,onScreenshot,screenshotBusy=false,onDimensionsChange}) {
+export default memo(function ProductionHouse3D({report,project,selected=[],onSelect,large=false,onExpand,controlsRef,captureRef,pan=false,initialZoom=1,planView=false,showRoofStructureByDefault=false,showBearingPoints=false,viewerPreferences,onViewerPreferencesChange,savedViewRef,onScreenshot,screenshotBusy=false,onDimensionsChange}) {
   const [scopeOpen,setScopeOpen]=useState(false),[picked,setPicked]=useState(null);
   const [measuring,setMeasuring]=useState(false),[points,setPoints]=useState([]),[dimensionsVisible,setDimensionsVisible]=useState(true);
   const measureRef=useRef(false);measureRef.current=measuring;
@@ -82,15 +82,16 @@ export default memo(function ProductionHouse3D({report,project,selected=[],onSel
   useEffect(()=>{setPoints([]);setMeasuring(false);},[project.meta?.projectNum]);
   useEffect(()=>{const escape=e=>{if(e.key==='Escape'){setMeasuring(false);setPoints([]);setScopeOpen(false);}};window.addEventListener('keydown',escape);return()=>window.removeEventListener('keydown',escape);},[]);
   const host=useRef(null),api=useRef(null),selection=useRef(selected),callback=useRef(onSelect),internalView=useRef(null),view=savedViewRef||internalView;
-  const [error,setError]=useState(''),[showLayers,setShowLayers]=useState(viewerPreferences?.showLayers||false),[hidden,setHidden]=useState(()=>viewerPreferences?.hidden?(viewerPreferences.materialLayersVersion===1?viewerPreferences.hidden:[...new Set([...viewerPreferences.hidden,'ceilingFinish','vaporBarrier','windBarrier','facadeInsulation','roofMembrane',...(viewerPreferences.hidden.includes('roofSurface')?['roofCover']:[])])]):['ceiling','ceilingFinish','vaporBarrier','windBarrier','facadeInsulation','roofMembrane','platformRoof',...roofCoverLayers.filter(layer=>layer!=='drains'&&(layer!=='roofCover'||showRoofStructureByDefault))]);
+  const [error,setError]=useState(''),[showLayers,setShowLayers]=useState(viewerPreferences?.showLayers||false),[hidden,setHidden]=useState(()=>viewerPreferences?.hidden?(viewerPreferences.materialLayersVersion===1?viewerPreferences.hidden:[...new Set([...viewerPreferences.hidden,'ceilingFinish','vaporBarrier','windBarrier','facadeInsulation','roofMembrane',...(viewerPreferences.hidden.includes('roofSurface')?['roofCover']:[])])]):[...(planView?['piles']:[]),'ceiling','ceilingFinish','vaporBarrier','windBarrier','facadeInsulation','roofMembrane','platformRoof',...roofCoverLayers.filter(layer=>layer!=='drains'&&(layer!=='roofCover'||showRoofStructureByDefault))]);
   const [display,setDisplay]=useState(viewerPreferences?.display||'solid');
   const [bearingsVisible,setBearingsVisible]=useState(viewerPreferences?.bearingsVisible??showBearingPoints);
   const [renderBusy,setRenderBusy]=useState(false),[renderStatus,setRenderStatus]=useState('');
   useEffect(()=>{onViewerPreferencesChange?.({showLayers,hidden,display,bearingsVisible,materialLayersVersion:1});},[showLayers,hidden,display,bearingsVisible,onViewerPreferencesChange]);
   const data=useMemo(()=>{
-    const scene=productionScene(report,project,{includeFinishes:true,pileView:'working'}),rows=activeMaterialRows(report);
+    const scene=productionScene(report,project,{includeFinishes:true,pileView:planView?'plan':'working'}),rows=activeMaterialRows(report);
     const links=openingVisualLinks(project);
     for(const item of scene.panels){
+      if(planView&&item.pileDisplay)item.layer='piles';
       // Detail pieces follow the existing layer switches, including saved views.
       if(item.layer==='facadeTrim'||(item.layer==='roofCover'&&item.id.includes(':roof-end:')))item.layer='facadeFinish';
       if(item.layer==='ridgeCap'||item.layer==='roofEdgeTrim')item.layer='roofCover';
@@ -103,7 +104,7 @@ export default memo(function ProductionHouse3D({report,project,selected=[],onSel
     }
     markStoreys(scene);
     return scene;
-  },[report,project]);
+  },[report,project,planView]);
   const availableLayers = useMemo(() => sceneLayers(data), [data]);
   const layerKeys = Object.keys(availableLayers);
   const materialItems = useMemo(() => [...data.panels, ...data.beams.filter(item => item.estimateIds)], [data]);
