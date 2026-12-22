@@ -823,6 +823,7 @@ export function App() {
                 <button
                   className={active === id ? "active" : ""}
                   data-icon-label={label}
+                  data-nav-id={id}
                   aria-label={label}
                   onClick={() => {
                     if(id === "plan-library") runPlanCommand("openLibrary");
@@ -902,7 +903,7 @@ export function App() {
       <nav className="mobile-bottom-nav" aria-label="Основные разделы">
         {[
           ['menu','Разделы',SectionsIcon],['plan','План',PlanIcon],['visualization','3D',Box],['estimate','Смета',EstimateIcon],
-        ].map(([id,label,Icon])=><button key={id} className={(id==='menu'?menuOpen:active===id)?'active':''} aria-label={label} aria-expanded={id==='menu'?menuOpen:undefined} aria-current={active===id?'page':undefined} onClick={()=>{announceMobileNav(label);if(id==='menu')setMenuOpen(v=>!v);else{setActive(id);setMenuOpen(false);}}}><Icon/><span>{label}</span></button>)}
+        ].map(([id,label,Icon])=><button key={id} data-nav-id={id} className={(id==='menu'?menuOpen:active===id)?'active':''} aria-label={label} aria-expanded={id==='menu'?menuOpen:undefined} aria-current={active===id?'page':undefined} onClick={()=>{announceMobileNav(label);if(id==='menu')setMenuOpen(v=>!v);else{setActive(id);setMenuOpen(false);}}}><Icon/><span>{label}</span></button>)}
       </nav>
       {saveFileOpen ? <div className="modal-backdrop project-save-backdrop" onMouseDown={event => { if (event.target === event.currentTarget && !saveFileBusy) setSaveFileOpen(false); }}>
         <form className="modal project-save-dialog" role="dialog" aria-modal="true" aria-label="Сохранить проект как" onSubmit={event => { event.preventDefault(); confirmSaveProject(); }}>
