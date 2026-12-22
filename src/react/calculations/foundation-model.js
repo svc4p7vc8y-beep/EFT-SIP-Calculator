@@ -1,3 +1,4 @@
+import {BINDING_STOCK_MM} from './binding-rows.js';
 import { foundationBlock } from './foundation-block.js';
 import {foundationAxisContour,clipAxisCandidate,bindingPackageWidthMm} from './foundation-reference.js';
 import { terraceAttachmentSide } from '../../calculations/terrace-model.js';
@@ -389,7 +390,7 @@ export function calculateFoundation(plan, settings = {}) {
   const boardWidth = bindingType==='timber'?0.15:Math.max(0.01, (Number(settings.bindingBoardWidthMm) || 50) / 1000);
   const boardHeight = bindingType==='timber'?0.15:Math.max(0.01, (Number(settings.bindingBoardHeightMm) || 150) / 1000);
   const bindingLayers = bindingType==='timber'?1:Math.max(1, Math.round(Number(settings.bindingLayers) || Math.round((Number(settings.boardVolumePerMeter) || 0.0225) / (boardWidth * boardHeight)) || 3));
-  const boardStockLength = 6;
+  const boardStockLength = BINDING_STOCK_MM/1000;
   const requiredBoardLength = bindingLength * bindingLayers;
   const boardCount = requiredBoardLength ? Math.ceil(requiredBoardLength / boardStockLength) : 0;
   const purchaseBoardLength = boardCount * boardStockLength;

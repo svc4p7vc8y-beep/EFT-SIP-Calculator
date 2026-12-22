@@ -34,7 +34,7 @@ export function reconcileCutting(report,calculation) {
   const panelRow=(family,thickness)=>get(`panel:${family}:${thickness}`,`SIP ${family.toUpperCase()} ${thickness} мм`,'шт.');
   for(const sheet of report.panelStock.sheets)panelRow(sheet.family,sheet.thickness).required++;
   for(const surface of report.surfaces||[])if(surface.blocked&&!surface.frameOnly)panelRow(surface.family,surface.thickness).incomplete=true;
-  for(const bar of report.timberStock.bars){const row=timberRow(bar.material,bar.profile);if(row)row.required+=report.settings.stockLengthMm*row.profile[0]*row.profile[1]/1e9;}
+  for(const bar of report.timberStock.bars){const row=timberRow(bar.material,bar.profile);if(row)row.required+=(bar.stockLengthMm||report.settings.stockLengthMm)*row.profile[0]*row.profile[1]/1e9;}
   const unplaced=new Set(report.timberStock.unplaced);
   for(const member of report.fabricationMembers||report.members||[])if(!member.excluded&&unplaced.has(member.id)){const row=timberRow(member.material,member.profile);if(row)row.pendingCount++;}
   for(const line of calculation.lines||[]){

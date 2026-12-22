@@ -1,3 +1,5 @@
+export const BINDING_STOCK_MM=6000;
+
 export function bindingPlanRows(m) {
  if(m.fabricationRows)return m.fabricationRows;
  const width=Number(String(m.profile).split(/[×xх]/)[0])||50,n=Number.isInteger(m.layers)&&m.layers>0?m.layers:1;

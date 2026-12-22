@@ -94,7 +94,7 @@ export function productionRegisters(report) {
 }
 export function groupStockMaps(stock,kind) {
   const groups=new Map();
-  for(const item of stock){const key=canonical([item.material,item.profile,item.family,item.thickness,item.width,item.height,item.parts.map(p=>kind==='panel'?[p.displayMark,p.x,p.y,p.width,p.height,p.rotated]:[p.displayMark,p.start,p.length])]);
+  for(const item of stock){const key=canonical([item.material,item.profile,item.stockLengthMm,item.family,item.thickness,item.width,item.height,item.parts.map(p=>kind==='panel'?[p.displayMark,p.x,p.y,p.width,p.height,p.rotated]:[p.displayMark,p.start,p.length])]);
     if(!groups.has(key))groups.set(key,{item,qty:0,ids:[]});const g=groups.get(key);g.qty++;g.ids.push(item.id);}
   return [...groups.values()];
 }

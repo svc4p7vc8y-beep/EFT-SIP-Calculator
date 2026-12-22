@@ -50,8 +50,8 @@ export function purchaseRows(report) {
   const groups=new Map();
   for(const sheet of report.panelStock.sheets){const key=`${sheet.family}:${sheet.thickness}:${sheet.width}:${sheet.height}`;
     const row=groups.get(key)||{id:key,name:`Панель ${sheet.thickness} мм`,profile:`${sheet.width}×${sheet.height}`,unit:'шт.',qty:0,ids:[]};row.qty++;row.ids.push(...sheet.parts.map(p=>p.id));groups.set(key,row);}
-  for(const bar of report.timberStock.bars){const key=`${bar.material}:${bar.profile}`;
-    const row=groups.get(key)||{id:key,name:bar.material,profile:`${bar.profile} · ${report.settings.stockLengthMm} мм`,unit:'шт.',qty:0,ids:[]};row.qty++;row.ids.push(...bar.parts.map(p=>p.id));groups.set(key,row);}
+  for(const bar of report.timberStock.bars){const key=`${bar.material}:${bar.profile}`+(bar.stockLengthMm?':'+bar.stockLengthMm:'');
+    const row=groups.get(key)||{id:key,name:bar.material,profile:`${bar.profile} · ${bar.stockLengthMm||report.settings.stockLengthMm} мм`,unit:'шт.',qty:0,ids:[]};row.qty++;row.ids.push(...bar.parts.map(p=>p.id));groups.set(key,row);}
   for(const slope of report.roofCover?.slopes||[])for(const sheet of slope.sheets){
     const key=`cover:${sheet.blankWidth}:${sheet.blankLength}`;
     const row=groups.get(key)||{id:key,name:'Кровельный лист',profile:`${sheet.blankWidth}×${sheet.blankLength}`,unit:'шт.',qty:0,ids:[]};

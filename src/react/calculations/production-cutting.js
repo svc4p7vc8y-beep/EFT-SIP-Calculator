@@ -36,7 +36,8 @@ import { fitSipSpline, fitSipEndBoard } from './sip-member-fit.js';
 import { fitSipTJunctions, sipMemberIntersections } from './sip-junctions.js';
 import {completeSipOpeningBoards} from './sip-opening-frame.js';
 import {sipOpeningInserts} from './sip-opening-inserts.js';
-import {bindingReview} from './binding-review.js';
+import {BINDING_STOCK_MM} from './binding-rows.js';
+import {bindingReview,usesPileBoards,supportStations} from './binding-review.js';
 import { stockJointPieces } from './member-stock-joints.js';
 import { roofFrameSource,FRAME_LAYOUT } from './roof-support-frame.js';
 import { effectiveRoofSupports } from './window-support-headers.js';
@@ -633,10 +634,11 @@ export function packPanelBlanks(parts, stockWidth, stockLength, kerf = 0, allowR
 export function packMembers(members, stockLength, kerf) {
   const bars = [], unplaced = [];
   for (const part of [...members].sort((a, b) => b.cutLength - a.cutLength || a.id.localeCompare(b.id))) {
-    if (part.cutLength > stockLength) { unplaced.push(part.id); continue; }
-    const candidates = bars.filter(b => b.profile === part.profile && b.material === part.material && b.used + kerf + part.cutLength <= stockLength).sort((a, b) => b.used - a.used);
+    const limit=part.stockLengthMm||stockLength;
+    if (part.cutLength > limit) { unplaced.push(part.id); continue; }
+    const candidates = bars.filter(b => b.profile === part.profile && b.material === part.material && (b.stockLengthMm||stockLength)===limit && b.used + kerf + part.cutLength <= limit).sort((a, b) => b.used - a.used);
     let bar = candidates[0];
-    if (!bar) { bar = { id: `Х-${bars.length + 1}`, profile: part.profile, material: part.material, used: 0, parts: [] }; bars.push(bar); }
+    if (!bar) { bar = { id: `Х-${bars.length + 1}`, profile: part.profile, material: part.material, ...(limit!==stockLength?{stockLengthMm:limit}:{}), used: 0, parts: [] }; bars.push(bar); }
     const start = bar.used + (bar.parts.length ? kerf : 0);
     bar.parts.push({ id: part.id, displayMark:part.displayMark, start, length: part.cutLength }); bar.used = start + part.cutLength;
   }
@@ -1296,11 +1298,48 @@ export function calculateProductionCutting(project, calculation, {envelopeOnly=f
   if(settings.roofSupports.some(s=>s.autoLayout===FRAME_LAYOUT)&&settings.roofFrameConfig?.sourceKey&&settings.roofFrameConfig.sourceKey!==roofFrameSource(project,assembly,settings))issue('STALE_ROOF_FRAME','Геометрия крыши или заготовка изменена после размещения каркаса. Откройте «Элементы» и повторно примените опорный каркас; ручные и закреплённые детали сохранятся.');
   for(const support of assembly.supports)support.displayMark=marked.get(support.mark)||support.mark;
   const panelStock = sip.panelStockMode==='mixed'?mixedPanelStock(parts,panelWidth,Number(settings.kerfMm||0),settings.allowRotation,packPanelBlanks,project.priceMat||[]):packPanelBlanks(parts, panelWidth, panelLength, Number(settings.kerfMm || 0), settings.allowRotation);
-  const fabrication=stockJointPieces(members,settings);
+  const supportsByPackage=new Map();
+  if(usesPileBoards(assembly,calculation.foundation)){
+    for(const line of assembly.binding)supportsByPackage.set(line.id,supportStations(line,assembly.piles));
+  }
+  const fabrication=stockJointPieces(members,settings,supportsByPackage);
+  const review=bindingReview(assembly,members,settings,calculation.foundation,
+    new Map(fabrication.issues.map(i=>[i.target,i.message])),supportsByPackage);
+  const held=new Set();
+  for(const entry of review.packages){
+    if(!entry.pendingManual&&!entry.blocked)continue;
+    const message=entry.pendingManual?'подтвердите рабочий узел совпадающих стыков в «Обвязке»':entry.issues.join(' · ');
+    if(entry.confirmed.length){
+      issue('BINDING_NODE',entry.id+' · '+message,entry.confirmed[0].key);
+      held.add(entry.id);
+    }
+  }
+  if(held.size){
+    fabrication.pieces=fabrication.pieces.filter(m=>!held.has(m.bindingId));
+    fabrication.pieces.push(...members.filter(m=>!m.excluded&&held.has(m.bindingId)));
+  }
+  const bindingIds=new Set();
+  fabrication.pieces=fabrication.pieces.map(piece=>{
+    if(!supportsByPackage.has(piece.bindingId))return piece;
+    bindingIds.add(piece.id);
+    return {...piece,stockLengthMm:BINDING_STOCK_MM};
+  });
   issues.push(...fabrication.issues);
   const timberStock = packMembers(fabrication.pieces, settings.stockLengthMm, Number(settings.kerfMm || 0));
+  if(bindingIds.size&&!held.size&&!review.packages.some(p=>p.blocked||p.options.length)&&
+      !timberStock.unplaced.some(id=>bindingIds.has(id))){
+    const bars=timberStock.bars.filter(bar=>bar.parts.some(part=>bindingIds.has(part.id)));
+    review.purchase={cut:bars.length,axes:calculation.foundation.boardCount,
+      preliminary:settings.kerfMm===''||settings.endAllowanceMm===''};
+  }
   if (panelStock.unplaced.length) issue('PANEL_SIZE', `Не помещаются в заготовку: ${panelStock.unplaced.join(', ')}`);
-  if (timberStock.unplaced.length) issue('MEMBER_SIZE', `Длиннее хлыста: ${timberStock.unplaced.join(', ')}. Нужен проект стыковки или другая длина заготовки.`);
+  if(timberStock.unplaced.length){
+    const unplaced=new Set(timberStock.unplaced);
+    const binding= new Set(fabrication.pieces.filter(m=>supportsByPackage.has(m.bindingId)&&unplaced.has(m.id)).map(m=>m.id));
+    if(binding.size)issue('MEMBER_SIZE','Обвязка · доски 6 м. Проверьте и подтвердите стыки над сваями в «Раскрой → Обвязка» — '+[...binding].join(', '));
+    const other=timberStock.unplaced.filter(id=>!binding.has(id));
+    if(other.length)issue('MEMBER_SIZE',`Длиннее хлыста: ${other.join(', ')}. Нужен проект стыковки или другая длина заготовки.`);
+  }
   if (!surfaces.length && !members.length) issue('EMPTY', 'Нет включённых SIP-конструкций. Задайте план и состав домокомплекта.');
   const { approval, ...revisionSettings } = settings;
   delete revisionSettings.markRegistry; // Derived metadata does not change geometry approval.
@@ -1331,8 +1370,9 @@ export function calculateProductionCutting(project, calculation, {envelopeOnly=f
   report.ceilingSupportChecks=surfaces.filter(s=>s.horizontal&&s.supportFloor).flatMap(s=>members.filter(m=>m.surfaceId===s.id&&m.seam&&!m.excluded).map(m=>connectorSupportCheck(m,s,plans[s.supportFloor-1],settings)));
   report.partitionFasteners=(calculation.lines||[]).filter(l=>/^(?:sip-)?partitions(?:SecondFloor)?$/.test(l.source)&&/саморез|крепёж|скоб/i.test(l.name)&&l.kind!=='labor').map(l=>({id:l.id,name:l.name,unit:l.unit,qty:l.qty,catalogId:l.catalogId}));
   report.fabricationMembers=fabrication.pieces;
-  report.bindingReview=bindingReview(assembly,members,settings,calculation.foundation,new Set(fabrication.issues.map(i=>i.target)));
-  for(const entry of report.bindingReview.packages){
+  report.bindingReview=review;
+  for(const entry of review.packages){
+    if(held.has(entry.id))continue;
     const line=assembly.binding.find(m=>m.id===entry.id);
     for(const joint of entry.confirmed){
       const row=line?.fabricationRows?.find(r=>line.id+'-'+(r.row+1)===joint.id);

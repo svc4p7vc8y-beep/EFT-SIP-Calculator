@@ -1,5 +1,5 @@
 // Fabrication lengths only. Assembly geometry and structural members stay intact.
-export function stockJointPieces(members,settings) {
+export function stockJointPieces(members,settings,supportsByPackage=new Map()) {
   const pieces=[],issues=[];
   for(const member of members){
     if(member.excluded)continue;
@@ -11,6 +11,15 @@ export function stockJointPieces(members,settings) {
     if(!valid||!String(value.nodeRef||'').trim()||crossesNotch){
       issues.push({code:'STOCK_JOINT',message:`${member.id}: для стыков задайте возрастающие отметки внутри длины детали и рабочий узел; стык не должен пересекать врезку.`,target:member.key});
       pieces.push(member);continue;
+    }
+    const stations=supportsByPackage.get(member.bindingId);
+    if(stations){
+      const outside=stops.filter(d=>!stations.includes(d));
+      if(outside.length||member.geometricLength!==member.length){
+        const reason=outside.length?'нет оси сваи под стыком на отметке '+outside.join(' / ')+' мм':'изменена длина доски, проверьте привязку к торцу';
+        issues.push({code:'BINDING_SUPPORT',message:member.id+' · '+reason+'. Исправьте стыки в раскрое обвязки.',target:member.key});
+        pieces.push(member);continue;
+      }
     }
     const points=[0,...stops,member.length],allowance=Number(settings.endAllowanceMm)||0;
     for(let i=0;i<points.length-1;i++){

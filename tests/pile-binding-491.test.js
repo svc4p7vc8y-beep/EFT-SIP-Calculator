@@ -64,7 +64,9 @@ test('Оси и закупка неизменны. Только подтверж
   assert.equal(review.total,r.members.filter(m=>m.bindingId).reduce((s,m)=>s+m.length,0));
   const [a,b]=entry.options;
   assert.ok(a.stops.every(n=>!b.stops.includes(n)));
-  assert.ok(entry.issues.length);
+  assert.ok(entry.requiresReview);
+  assert.equal(entry.options.length,3);
+  assert.ok(entry.shared.length>0);
   assert.ok(!r.fabricationMembers.some(m=>m.assemblyMemberId===a.id));
   const override=p.settings.productionCutting.memberOverrides[a.key]={stockBreaksMm:a.stops.join(' ')};
   assert.equal(run(p).bindingReview.packages[0].confirmed.length,0);
