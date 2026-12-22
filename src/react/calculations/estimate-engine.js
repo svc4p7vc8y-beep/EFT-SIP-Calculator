@@ -22,7 +22,9 @@ import {partitionTopFit,partitionProfileArea,partitionProfileTopLength} from './
 import { SIP_ORDER_SECTION, SIP_ORDER_TITLE, sipPanelOrderLines } from './sip-panel-order.js';
 import {sipPartitionShares} from './partition-sip-selection.js';
 import {partitionLayers,shapeAreaM2} from './partition-layers.js';
-import {roofStockMinimum,budgetBinding,packMembers,calculateProductionCutting} from './production-cutting.js';
+import {roofStockMinimum,budgetBinding,packMembers,calculateProductionCutting,portalStock} from './production-cutting.js';
+import {calculateAssemblyPlan} from './production-assembly.js';
+import {normalizeProductionCutting} from '../state/production-cutting.js';
 import {roofProject} from './roof-project.js';
 import {
   calculateGridContourCutLength,
@@ -3823,6 +3825,25 @@ export function calculateProject(project, { nodeTypeRules = {}, stockCandidate =
         key:part+'stock-balance-'+catalogId,catalogId,unit,exactQuantity:true,digits:8,
         name:(part?'Балконы · ':'')+title+' '+profile+' мм · добор до '+count+' шт. по 6 м'+(layout?.pending?' · предварительно, уточнить стыки ('+layout.pending+')':''),
       }));
+    }
+  }
+  if(project.settings.productionCutting?.openingPortal){
+    const config=normalizeProductionCutting(project.settings.productionCutting);
+    const assembly=calculateAssemblyPlan(project,{metrics,inputs,foundation:foundation.foundation,sip,roof,terrace},config);
+    if(assembly.portalError)roof.portalError=assembly.portalError;
+    const stock=portalStock(assembly,config);
+    if(stock.unplaced.length||stock.bars.some(b=>!['50×150','50×200'].includes(b.profile)))
+      roof.portalError='Сверьте ручные изменения усиления. За пределами 6 м или при нестандартном сечении цену нужно задать отдельно.';
+    for(const [type,profile,catalogId,volume] of [['post','50×150','MAT-023',.045],['beam','50×200','MAT-024',.06]]){
+      const count=stock.bars.filter(b=>b.profile===profile).length;
+      if(!count)continue;
+      const line=makeLine(index,'roof',catalogId,count*volume,{
+        key:'portal-b-'+type,catalogId,unit:'м³',digits:6,exactQuantity:true,estimateGroup:'Усиление прохода Б',
+        name:'Доска '+profile+' мм · усиление прохода Б · '+(type==='beam'?'балка':'стойки')+' · '+count+' шт × 6 м · предварительно',
+        source:'Раскрой усиления по 6 м с пропилом и припусками. Сборка входит в монтаж каркаса. Узел требует расчёта конструктора.'
+      });
+      if(!line.price)line.pricePending=true;
+      roof.lines.push(line);
     }
   }
   const delivery = deliverySection(project, index, inputs);

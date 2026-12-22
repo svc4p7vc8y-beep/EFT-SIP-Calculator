@@ -17,6 +17,10 @@ export function resolvePlan3DSelection(report,project,id){
   return {id,name:'СИП-парапет',length:shapeWidth,height:shapeHeight,thickness:visual.thickness,
    material:visual.family==='csp-pps'?'ЦСП':'ОСБ',floor:project.meta.floors};
  }
+ if(visual?.portal){
+  return {id,name:visual.visualName,mark:visual.displayMark,description:visual.visualNote,material:'Доска · усиление прохода Б',
+   length:visual.length,width:dims[0],height:dims[1],profile,a,b,member,floor:1,surfaceName:visual.visualName};
+ }
  if(visual?.visualFinish){
   const rows=activeMaterialRows(report).filter(l=>visual.estimateIds?.includes(l.id));
   const length=visual.length||0;

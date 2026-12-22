@@ -10,7 +10,7 @@ const groups=[
   ['Фундамент',toolIcons.pile,['foundation','piles','binding','plinthFinish']],
   ['Стены и проёмы',navIcons.plan,['walls','partitions','gables','windows','doors','existingBuilding']],
   ['Перекрытия',PanelTop,['floor','interfloor','ceiling']],
-  ['Каркас кровли',Triangle,['supports','mauerlat','roofTimbers','rafters','trussTemplates','roof','counterLaths','laths']],
+  ['Каркас кровли',Triangle,['supports','portalB','mauerlat','roofTimbers','rafters','trussTemplates','roof','counterLaths','laths']],
   ['Покрытие кровли',navIcons.roof,['roofSurface','roofMembrane','roofCover','sheetCover','flatOsb','flatCsp','waterproofing','flashing','parapet','drains','soffit']],
   ['Террасы и крыльцо',toolIcons.terrace,['platforms','platformRoof']],
   ['Отделка и изоляция',Paintbrush,['facadeFinish','facadeInsulation','windBarrier','vaporBarrier','interiorFinish','floorFinish','ceilingFinish']],

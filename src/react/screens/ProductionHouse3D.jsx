@@ -26,6 +26,7 @@ import { Box,Frame,Scan,Layers,RotateCcw,Camera,Download,Ruler,X,Trash2 } from '
 const layers={blockers:'Ошибки раскроя',existingBuilding:'Существующее здание · справочно',foundation:'Фундамент',walls:'Стены',windows:'Окна',partitions:'Перегородки',gables:'Фронтоны',floor:'Пол',interfloor:'Межэтажное перекрытие',ceiling:'Потолок',roof:'SIP-крыша',roofSurface:'Плоскости холодных скатов',sheetCover:'Листовое покрытие плоской кровли',flatOsb:'Настил ОСБ',flatCsp:'Основание ЦСП',waterproofing:'Рулонная гидроизоляция',flashing:'Примыкание листовой кровли',parapet:'Парапет',drains:'Парапетные воронки · схема',rafters:'Стропила',mauerlat:'Мауэрлат',roofTimbers:'Конёк и ригели',laths:'Обрешётка',counterLaths:'Контробрешётка',supports:'Опоры',trussTemplates:'Фермы · эскиз',binding:'Обвязка',platforms:'Настил, ступени и стойки площадок',platformRoof:'Крыши площадок · схема'};
 Object.assign(layers,FINISH_LAYERS,{piles:'Сваи · показано до 600 мм'});
 layers.doors='Двери и ворота';
+layers.portalB='Усиление прохода Б';
 const isWallPlate = item => item.name === 'Мауэрлат' || item.material?.startsWith('Мауэрлат');
 function sceneLayers(data) {
   const keys = new Set([...data.panels, ...data.previews, ...data.blockers].map(item => item.layer));
@@ -84,9 +85,10 @@ export default memo(function ProductionHouse3D({report,project,selected=[],onSel
   const host=useRef(null),api=useRef(null),selection=useRef(selected),callback=useRef(onSelect),internalView=useRef(null),view=savedViewRef||internalView;
   const [error,setError]=useState(''),[showLayers,setShowLayers]=useState(viewerPreferences?.showLayers||false),[hidden,setHidden]=useState(()=>viewerPreferences?.hidden?(viewerPreferences.materialLayersVersion===1?viewerPreferences.hidden:[...new Set([...viewerPreferences.hidden,'ceilingFinish','vaporBarrier','windBarrier','facadeInsulation','roofMembrane',...(viewerPreferences.hidden.includes('roofSurface')?['roofCover']:[])])]):[...(planView?['piles']:[]),'ceiling','ceilingFinish','vaporBarrier','windBarrier','facadeInsulation','roofMembrane','platformRoof',...roofCoverLayers.filter(layer=>layer!=='drains'&&(layer!=='roofCover'||showRoofStructureByDefault))]);
   const [display,setDisplay]=useState(viewerPreferences?.display||'solid');
+  const [previousLayers,setPreviousLayers]=useState(null);
   const [bearingsVisible,setBearingsVisible]=useState(viewerPreferences?.bearingsVisible??showBearingPoints);
   const [renderBusy,setRenderBusy]=useState(false),[renderStatus,setRenderStatus]=useState('');
-  useEffect(()=>{onViewerPreferencesChange?.({showLayers,hidden,display,bearingsVisible,materialLayersVersion:1});},[showLayers,hidden,display,bearingsVisible,onViewerPreferencesChange]);
+  useEffect(()=>{if(!previousLayers)onViewerPreferencesChange?.({showLayers,hidden,display,bearingsVisible,materialLayersVersion:1});},[showLayers,hidden,display,bearingsVisible,onViewerPreferencesChange,previousLayers]);
   const data=useMemo(()=>{
     const scene=productionScene(report,project,{includeFinishes:true,pileView:planView?'plan':'working'}),rows=activeMaterialRows(report);
     const links=openingVisualLinks(project);
@@ -102,11 +104,37 @@ export default memo(function ProductionHouse3D({report,project,selected=[],onSel
       if(item.layer==='sheetCover')item.estimateIds=rows.filter(l=>l.id==='roof:cover').map(l=>l.id);
       if(item.layer==='waterproofing')item.estimateIds=rows.filter(l=>l.section==='roof'&&/waterproof|flat.*membrane|flat.*bitumen/.test(l.id)).map(l=>l.id);
     }
+    for(const beam of scene.beams)if(beam.portal)beam.layer='portalB';
     markStoreys(scene);
     return scene;
   },[report,project,planView]);
   const availableLayers = useMemo(() => sceneLayers(data), [data]);
   const layerKeys = Object.keys(availableLayers);
+  function isolatePortal(){
+    const viewer=api.current;
+    if(!viewer)return;
+    const {camera,controls,meshes}=viewer;
+    if(previousLayers){
+      setHidden(previousLayers.hidden);
+      setDisplay(previousLayers.display);
+      camera.position.copy(previousLayers.position);
+      controls.target.copy(previousLayers.target);
+      setPreviousLayers(null);
+    }else{
+      const bounds=new THREE.Box3();
+      for(const m of meshes)if(m.userData.layer==='portalB')bounds.expandByObject(m);
+      if(bounds.isEmpty())return;
+      setPreviousLayers({hidden,display,position:camera.position.clone(),target:controls.target.clone()});
+      const size=bounds.getSize(new THREE.Vector3());
+      bounds.getCenter(controls.target);
+      controls.target.y-=.35;
+      const distance=1.55*Math.max(size.y+1.5,(size.x+1.2)/camera.aspect);
+      camera.position.copy(controls.target).addScaledVector(new THREE.Vector3(-.35,.24,-1).normalize(),distance);
+      setHidden(layerKeys.filter(k=>!['portalB','piles','foundation','binding','roofTimbers','storey1','floor'].includes(k)));
+      setDisplay('solid');
+    }
+    controls.update();
+  }
   const materialItems = useMemo(() => [...data.panels, ...data.beams.filter(item => item.estimateIds)], [data]);
   const scopeRows=useMemo(()=>{const ids=new Set(materialItems.flatMap(item=>item.estimateIds||[]));return activeMaterialRows(report).map(row=>({...row,represented:ids.has(row.id)}));},[materialItems,report]);
   const pickedItem=useMemo(()=>materialItems.find(item=>item.id===picked),[materialItems,picked]);
@@ -243,7 +271,7 @@ export default memo(function ProductionHouse3D({report,project,selected=[],onSel
     catch(error){setRenderStatus(`Пакет не создан: ${error.message}`);}finally{setRenderBusy(false);}
   };
   return <section className={`production-3d ${large?'is-large':''}`} aria-label="Интерактивный 3D домокомплекта">
-    <div className="production-3d-toolbar"><button type="button" aria-label="Измерить в 3D" aria-pressed={measuring} onClick={()=>{setMeasuring(!measuring);setPoints([]);}}><toolIcons.dimension size={26}/></button><AllLayersCheckbox compact label="Все слои 3D" count={layerKeys.filter(key=>!hidden.includes(key)).length} total={layerKeys.length} onChange={visible=>setHidden(old=>toggleLayerGroup(old,layerKeys,visible))}/><div className="production-3d-layer-menu"><button type="button" aria-label="Слои 3D" aria-expanded={showLayers} onClick={()=>setShowLayers(!showLayers)}><modelIcons.layers size={28}/></button>{showLayers&&<ModelLayers layers={availableLayers} hidden={hidden} setHidden={setHidden} display={display} setDisplay={setDisplay} close={()=>setShowLayers(false)}>
+    <div className="production-3d-toolbar"><button type="button" aria-label="Измерить в 3D" aria-pressed={measuring} onClick={()=>{setMeasuring(!measuring);setPoints([]);}}><toolIcons.dimension size={26}/></button>{(availableLayers.portalB||previousLayers)&&<button type="button" aria-pressed={!!previousLayers} onClick={isolatePortal}>{previousLayers?"Вернуть слои":"Усиление Б"}</button>}<AllLayersCheckbox compact label="Все слои 3D" count={layerKeys.filter(key=>!hidden.includes(key)).length} total={layerKeys.length} onChange={visible=>setHidden(old=>toggleLayerGroup(old,layerKeys,visible))}/><div className="production-3d-layer-menu"><button type="button" aria-label="Слои 3D" aria-expanded={showLayers} onClick={()=>setShowLayers(!showLayers)}><modelIcons.layers size={28}/></button>{showLayers&&<ModelLayers layers={availableLayers} hidden={hidden} setHidden={setHidden} display={display} setDisplay={setDisplay} close={()=>setShowLayers(false)}>
       {scopeRows.length > 0 && <button type="button" className="layer-materials" onClick={()=>{setShowLayers(false);setScopeOpen(true);}}>Сверить материалы со сметой</button>}
       {hasColdRoofSurface && availableLayers.rafters?<label title="Показать стропила без покрытия и обрешётки"><input type="checkbox" checked={hidden.includes('roofSurface')} onChange={()=>setHidden(old=>old.includes('roofSurface')?old.filter(layer=>!roofCoverLayers.includes(layer)||!availableLayers[layer]):[...new Set([...old,...roofCoverLayers.filter(id=>availableLayers[id])])])}/><span>Стропильный каркас без покрытия</span></label>:null}</ModelLayers>}</div><span className="production-blocked-legend" title="Красные поверхности показывают контур, для которого раскрой заблокирован. Причина — в списке предупреждений.">{blockedPreviews.length?'Красный — раскрой заблокирован':''}</span>{taperedRoof&&slopeLayers.length&&(display==='frame'||slopeLayers.every(layer=>hidden.includes(layer)))?<button type="button" title="Разуклонка находится над горизонтальным SIP-основанием. Показать наклонное покрытие; конструкция и цены не изменятся." onClick={()=>{setHidden(old=>old.filter(layer=>!slopeLayers.includes(layer)));setDisplay('solid');}}>Показать уклон кровли</button>:null}<Production3DWarnings warnings={warnings} onOpen={()=>setShowLayers(false)} onFocus={id=>{setHidden(old=>old.filter(layer=>layer!=='blockers'));api.current?.focus(id);}}/><button aria-label="Сбросить 3D вид" title="Сбросить 3D вид" onClick={()=>api.current?.reset()}><RotateCcw size={18}/></button>{onScreenshot?<button type="button" aria-label="Сохранить квадратный снимок 3D" title="Квадратный снимок → Файлы / Скриншоты" disabled={screenshotBusy} onClick={onScreenshot}><Camera size={18}/></button>:null}<button type="button" className="render-package-button" aria-label="Пакет для рендера" title="Скачать ZIP: GLB, проект, render.json и PNG" disabled={renderBusy} onClick={makeRenderPackage}><Download size={18}/><span>{renderBusy?'Готовлю…':'Пакет для рендера'}</span></button>{onExpand?<button onClick={onExpand}>Крупнее</button>:null}</div>
     {scopeOpen?createPortal(<div className="material-scope-backdrop" onClick={e=>{if(e.target===e.currentTarget)setScopeOpen(false);}}><div className="material-scope-panel" role="dialog" aria-modal="true" aria-label="Материалы и смета 3D"><div className="material-scope-heading"><strong>Материалы и смета</strong><button type="button" autoFocus aria-label="Закрыть материалы и смету" onClick={()=>setScopeOpen(false)}><X size={20}/></button></div><p>Слои отделки и плёнок можно включать отдельно в «Слои 3D». Нажмите материал, чтобы найти его на модели. Это количество по всей строке сметы, а не на одной поверхности.</p><div className="material-scope-list">{scopeRows.filter(row=>row.represented).map(row=><button key={row.id} type="button" onClick={()=>showMaterial(row)}><span>✓ {row.name}</span><span>{Number(row.qty).toLocaleString('ru-RU')} {row.unit} · {Number(row.price).toLocaleString('ru-RU')} ₽/{row.unit}{!Number(row.price)?' · цена не задана':''}</span></button>)}</div><details><summary>Другие материалы сметы без привязки к поверхности ({scopeRows.filter(row=>!row.represented).length})</summary><p>Здесь также крепёж и конструктив. Наличие в списке не означает отсутствия в 3D; для этих позиций пока нет прямой связи «поверхность — строка».</p>{scopeRows.filter(row=>!row.represented).map(row=><div key={row.id}>{row.name} · {Number(row.qty).toLocaleString('ru-RU')} {row.unit}</div>)}</details></div></div>,document.body):null}

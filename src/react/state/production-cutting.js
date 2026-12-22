@@ -22,6 +22,7 @@ export function normalizeProductionCutting(value = {}) {
   const record = source => source && typeof source === 'object' && !Array.isArray(source) ? Object.fromEntries(Object.entries(source).slice(0, 2000).map(([key, item]) => [key, item !== '' && item != null && Number.isFinite(Number(item)) && Number(item) >= 0 && Number(item) <= 30000 ? Number(item) : ''])) : {};
   const jointTolerance = value.bindingJointToleranceMm;
   return {
+    ...(value.openingPortal&&typeof value.openingPortal.gapId==='string'?{openingPortal:{...value.openingPortal}}:{}),
     timberProcurement:normalizeTimberProcurement(value.timberProcurement),
     markRegistry: normalizeMarkRegistry(value.markRegistry),
     constructionSources: normalizeConstructionSources(value.constructionSources),

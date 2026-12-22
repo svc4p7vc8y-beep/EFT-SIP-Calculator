@@ -1,5 +1,4 @@
 import {PartitionEditor} from './PartitionEditor.jsx';
-const PartitionWorkspace=lazy(()=>import('./PartitionWorkspace.jsx'));
 import {faceDepth,finishedRoom,wallAxis} from '../calculations/partition-layers.js';
 import {movePartition,wallClearances,lineWithProfile} from '../planner/partition-editing.js';
 import { newGate } from '../data/garage-gates.js';
@@ -44,6 +43,7 @@ import {windowSupportHeaders} from '../calculations/window-support-headers.js';
 
 import {planLayerVisibility} from '../planner/plan-layer-visibility.js';
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useId } from "react";
+const PartitionWorkspace=lazy(()=>import('./PartitionWorkspace.jsx'));
 const FramePlatformInspector=lazy(()=>import('./FramePlatformInspector.jsx'));
 import { DraftText } from './CuttingControls.jsx';
 import { createPortal } from 'react-dom';

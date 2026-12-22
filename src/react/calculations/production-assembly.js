@@ -1,4 +1,5 @@
 import { foundationBlock } from './foundation-block.js';
+import {addPortalToAssembly} from './opening-portal.js';
 import {repeatedWarmBattenIds} from './roof-batten-source.js';
 import {applyLathOverhang} from './roof-lath-overhang.js';
 import {bindingRuns,bindingPlanRows,fitRectangularBindingRows} from './binding-rows.js';
@@ -407,6 +408,7 @@ export function calculateAssemblyPlan(project,calculation,settings) {
   platformRafterBearings(assembly);
   applyBearingTrusses(assembly,settings);
   fitGableEnds(assembly,settings);
+  addPortalToAssembly(assembly,project,settings);
   assembly.bindingFloorAlignment=bindingFloorAlignment(assembly);
   assembly.bindingAlignment=bindingWallAlignment(assembly,Number(project.settings.sip.wallThickness)||174);
   assembly.showPlatforms=settings.showPlatforms!==false;

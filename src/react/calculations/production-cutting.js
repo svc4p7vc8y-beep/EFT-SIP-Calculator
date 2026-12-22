@@ -647,6 +647,12 @@ function applyMemberOverrides(members,surfaces,settings,issue,overrideKeys){
   }
 }
 
+export function portalStock(assembly,settings){
+  const parts=assembly.members.filter(m=>m.portal).map(m=>({...m}));
+  applyMemberOverrides(parts,[],settings,()=>{},new Set());
+  return packMembers(parts.filter(m=>!m.excluded),6000,Number(settings.kerfMm)||0);
+}
+
 export function packMembers(members, stockLength, kerf) {
   const bars = [], unplaced = [];
   for (const part of [...members].sort((a, b) => b.cutLength - a.cutLength || a.id.localeCompare(b.id))) {
