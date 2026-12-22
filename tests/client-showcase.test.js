@@ -63,7 +63,7 @@ test('Вырез под окно совпадает для зашивки и п�
 
 test('Шапка автономной презентации содержит встроенный логотип и публичные контакты ЭФТ',()=>{
   const logo='data:image/webp;base64,'+readFileSync(new URL('../public/site-assets/eft-logo.webp',import.meta.url)).toString('base64');
-  const html=clientHtml({},source('template.html'),'','','','','','',logo);
+  const html=clientHtml({},source('template.html'),'',{logo});
   assert.ok(html.includes('src="'+logo+'"'));
   assert.ok(html.includes('href="tel:+74957459911"')&&html.includes('href="tel:+79015232311"'));
   assert.match(html,/Наро-Фоминск, площадь Свободы, 10/);
@@ -145,21 +145,37 @@ test('Окружение и материал фасада встраиваютс
   const asData = name => 'data:image/webp;base64,' + readFileSync(
     new URL('../src/react/export/showcase/'+name, import.meta.url)
   ).toString('base64');
-  const photo = asData('clearing.webp');
+  const landscapes = ['village','forest','lake'].map(place =>
+    ['spring','summer','autumn','winter'].map(season => asData('landscapes/'+place+'-'+season+'.webp'))
+  );
   const timber = asData('cedar.webp');
   const template = source('template.html');
-  const day = asData('day.webp');
   const atlas = asData('../../screens/surface-atlas.webp');
   const patterns = source('../../screens/surface-patterns.js');
-  const html = clientHtml({}, template, source('gpu.js')+'\n'+source('viewer.js'), photo, timber, day, atlas, patterns);
+  const html = clientHtml({}, template, source('gpu.js')+'\n'+source('viewer.js'), {landscapes, cedar:timber, atlas, patterns});
   assert.ok(html.includes('data-src="'+atlas+'"'));
   assert.doesNotThrow(() => new Script(html.split('<script>')[1].split('</script>')[0]));
-  assert.ok(html.includes('data-src="'+day+'"'));
-  assert.ok(html.includes('data-src="'+photo+'"'));
+  assert.deepEqual(JSON.parse(html.split('id="landscapes">')[1].split('</script>')[0]),landscapes);
+  assert.equal(new Set(landscapes.flat()).size,12);
   assert.ok(html.includes('data-src="'+timber+'"'));
-  assert.equal((html.match(/data:image\/webp;base64,/g)||[]).length, 4);
-  const unsafe = clientHtml({}, template, '', 'https://example.org/photo.webp', '" onload="alert(1)');
-  assert.doesNotMatch(unsafe, /example\.org|onload=|\/\*(?:CEDAR|CLEARING|DAY|ATLAS|PATTERNS)\*\//);
+  assert.equal((html.match(/data:image\/webp;base64,/g)||[]).length, 14);
+  const unsafe = clientHtml({}, template, '', {landscapes:[['https://example.org/photo.webp']], cedar:'" onload="alert(1)'});
+  assert.doesNotMatch(unsafe, /example\.org|onload=|\/\*(?:CEDAR|LANDSCAPES|ATLAS|PATTERNS)\*\//);
+});
+
+test('Время суток меняет свет и не изменяет исходные пиксели пейзажа',()=>{
+  const script=source('viewer.js').split('function makeRenderer(')[0];
+  const illuminate=new Script(script+'\n;illuminate').runInNewContext({});
+  const sourceTexture={width:80,height:45,pixels:new Uint8ClampedArray(80*45*4).fill(150)};
+  const original=sourceTexture.pixels.slice();
+  for(let place=0;place<3;place++)for(let season=0;season<4;season++){
+    const shots=[0,1,2,3].map(hour=>illuminate(sourceTexture,place,season,hour));
+    assert.equal(new Set(shots.map(frame=>frame.pixels[0])).size,4);
+    assert.equal(new Set(shots.map(frame=>frame.light.sun[0])).size,4);
+    assert.deepEqual(shots[1].pixels,original);
+    assert.ok(shots[3].light.glow>shots[2].light.glow);
+    assert.deepEqual(sourceTexture.pixels,original);
+  }
 });
 
 test('Все материалы визуальной сметы имеют текстуру и размер повторения', () => {

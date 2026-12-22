@@ -52,6 +52,7 @@ function createShowcaseGpu({meshes,faces,center,diameter,W,D,wallMin,span,entran
     uniform mat3 sun;
     uniform highp sampler2D shadows;
     uniform sampler2D photo,baseMap,accentMap;
+    uniform vec3 lightTint,illumination;
     uniform bool outside,day,glass,panel,gable;
     uniform vec2 footprint;
     uniform vec3 start,span,door,center,tint;
@@ -116,8 +117,8 @@ function createShowcaseGpu({meshes,faces,center,diameter,W,D,wallMin,span,entran
       float incidence=abs(dot(N,ray));
       float exposure=lit(p);
       float beam=max(0.,dot(N,sun[2]))*exposure;
-      float ambient=(day?.67:.56)+.13*N.z;
-      float level=(ambient+.55*beam)*(.69+.31*smoothstep(0.,1100.,p.z-floorZ));
+      float ambient=illumination.x+.13*N.z;
+      float level=(ambient+illumination.y*beam)*(.69+.31*smoothstep(0.,1100.,p.z-floorZ));
       vec3 rgb=tint;
       bool across=abs(n.x)<abs(n.y);
       if(outside&&glass){
@@ -127,6 +128,10 @@ function createShowcaseGpu({meshes,faces,center,diameter,W,D,wallMin,span,entran
         vec3 glazing=day?vec3(.17,.28,.34):vec3(.18,.19,.205);
         rgb=mix(glazing,texture(photo,uv).rgb,fresnel)+vec3(.05,.07,.09)*uv.y;
         if(!day)rgb+=vec3(.07,.04,.019);
+        float along=across?world.x:world.y;
+        float folds=.84+.075*sin(along*.045)+.04*sin(along*.019);
+        float glow=illumination.z*(1.-.46*fresnel)*folds*(.78+.34*fract(world.z/3100.));
+        rgb=mix(rgb,vec3(1.,.725,.388),glow);
         level=.94+.15*exposure;
       }else if(baseSize.x>0.){
         vec2 coord=local;
@@ -149,6 +154,7 @@ function createShowcaseGpu({meshes,faces,center,diameter,W,D,wallMin,span,entran
       }else if(glass){
         level=.72+.36*fract(world.z/3100.);
       }
+      if(!glass)rgb*=lightTint;
       rgb*=level*vec3(1.+(day?.025:.12)*beam,1.,day?1.05-.06*beam:1.08-.22*beam);
       color=vec4(rgb+vec3(3.,3.,5.)/255.,1.);
     }
@@ -225,8 +231,8 @@ function createShowcaseGpu({meshes,faces,center,diameter,W,D,wallMin,span,entran
   const depth=gl.createTexture();
   int('shadows',0);int('photo',1);int('baseMap',2);int('accentMap',3);
   texture(2);texture(3);
-  let lastShadow=-1;
-  return function paint({ctx,width,height,scale,cx,cy,invCamera,b,sun,shadowKey,shadows,landscape,back,floorZ,day,mode,choice}){
+  let lastShadow=-1,lastPhoto=null;
+  return function paint({ctx,width,height,scale,cx,cy,invCamera,b,sun,shadowKey,shadows,landscape,back,floorZ,lighting,day,mode,choice}){
     if(gl.isContextLost())throw Error('WebGL context lost');
     if(target.width!==width||target.height!==height){
       target.width=width;target.height=height;
@@ -240,7 +246,14 @@ function createShowcaseGpu({meshes,faces,center,diameter,W,D,wallMin,span,entran
       gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
       lastShadow=shadowKey;
     }
+    if(lastPhoto&&landscape!==lastPhoto){
+      gl.deleteTexture(uploads.get(lastPhoto));
+      uploads.delete(lastPhoto);
+    }
+    lastPhoto=landscape;
     texture(1,landscape||blank);
+    gl.uniform3fv(loc('lightTint'),lighting.tint);
+    gl.uniform3f(loc('illumination'),lighting.ambient,lighting.beam,lighting.glow);
     gl.uniformMatrix3fv(loc('view'),false,b);gl.uniformMatrix3fv(loc('sun'),false,sun);
     gl.uniform2f(loc('size'),width,height);gl.uniform2f(loc('focus'),cx,cy);
     gl.uniform4fv(loc('back'),back);

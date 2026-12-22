@@ -145,11 +145,9 @@ footer p{font-size:12px;color:#d4e4d7;margin-top:5px}
 .stage.expanded{position:fixed;inset:0;z-index:10;display:flex;background:white}
 .stage.expanded .scene.expanded{position:relative;inset:auto;height:auto}
 .stage .scene-top{gap:9px}
-#above,#lighting{display:flex;border-radius:30px;background:#fffffff2;box-shadow:0 2px 8px #14251821;padding:3px}
+#above{display:flex;border-radius:30px;background:#fffffff2;box-shadow:0 2px 8px #14251821;padding:3px}
 #above{height:40px;padding:0 15px;border:1px solid #36504066}
-#lighting button{padding:0 12px;font-size:14px;gap:5px;min-height:35px;border-radius:22px}
-#lighting svg{width:17px;height:17px}
-#lighting [aria-pressed=true],#above[aria-pressed=true],#asBuilt[aria-pressed=true]{background:var(--green);color:white}
+#above[aria-pressed=true],#asBuilt[aria-pressed=true]{background:var(--green);color:white}
 #finishes{background:#fff;padding:10px 3% 9px;border:1px solid var(--line);border-left:0;border-bottom:0}
 .palette-row,#collections{display:flex;align-items:center;gap:7px}
 .palette-row{justify-content:space-between;margin-bottom:8px}
@@ -178,8 +176,6 @@ footer p{font-size:12px;color:#d4e4d7;margin-top:5px}
 @container(max-width:510px){
  .stage .scene-top{left:3%;right:3%;gap:5px}
  #setting,.scene-top #spin,.scene-top .circle{width:35px;height:35px}
- #lighting button{min-height:31px;font-size:13px;padding:0 9px}
- #lighting svg{display:none}
  #finishes{padding:9px 3%}#finishNote{font-size:12px}
  #collections button,#asBuilt{font-size:12px;padding:0 6px}
  #collections{flex:1;justify-content:space-between}
@@ -190,7 +186,6 @@ footer p{font-size:12px;color:#d4e4d7;margin-top:5px}
 }
 @container(max-width:355px){
  #collections button,#asBuilt{font-size:11px;padding:0 4px}
- #lighting button{padding:0 6px}
  .stage .scene-top{gap:3px}
 }
 @media print{.stage,.stage.expanded{display:block;position:relative;container-type:normal}#finishes{border:none}.palette-row,#samples,#custom{display:none}}
@@ -199,6 +194,39 @@ footer p{font-size:12px;color:#d4e4d7;margin-top:5px}
  .scene .hint{display:none}
 }
 @media(max-height:520px){.stage.expanded .hint{display:none}.stage.expanded .scene-top{top:6px}.stage.expanded .controls{bottom:6px}}
+#weather{border-radius:24px;padding:0 14px;min-height:41px;font-size:14px;font-weight:600;gap:7px;white-space:nowrap}
+#weather small{border-left:1px solid #cad4c9;padding-left:9px;font-size:13px;font-weight:400}
+#weather svg:last-child{width:15px}
+#weather[aria-expanded=true] svg:last-child{transform:rotate(180deg)}
+#world{display:grid;grid-template-columns:1fr 1fr 36px;grid-template-rows:auto auto 1fr;gap:6px 12px;align-items:center;color:var(--green);background:#fafbf8;padding:10px 3%;border-top:1px solid var(--line);flex:none}
+#world:not([hidden])+#finishes{display:none}
+#world #locations{grid-column:1/3;grid-row:1}
+#world #seasons{grid-column:1;grid-row:3}
+#world #lighting{grid-column:2/4;grid-row:3}
+#world b:last-of-type{grid-column:2/4}
+.world-title{grid-column:3;grid-row:1;font-size:0}
+#dismiss{width:36px;height:36px;margin-right:-7px}
+#world b{display:block;font-size:12px;margin:0}
+#world [role=group]{display:flex;gap:4px;padding:3px;border-radius:13px;background:#e9eee7}
+#world [role=group] button{flex:1;min-height:38px;border-radius:11px;font-size:14px}
+#world [role=group] button:not([aria-pressed=true]):hover{background:#fffc}
+#world [role=group] [aria-pressed=true]{background:var(--green);color:white;box-shadow:0 2px 6px #19342324}
+#world #locations button{gap:6px;padding:0}
+#locations svg{width:30px}
+@container(max-width:610px){#weather small{display:none}#weather{padding:0 10px;min-height:36px;font-size:13px;gap:4px}}
+@container(max-width:660px){
+ #world{grid-template-columns:1fr 36px;grid-template-rows:auto auto auto auto auto;gap:4px}
+ #world #locations,#world b:last-of-type{grid-column:1}
+ #world #seasons,#world #lighting{grid-column:1/3;grid-row:auto}
+ #world b{padding-top:4px}
+ .world-title{grid-column:2}
+ #world [role=group] button{font-size:13px}
+ #locations svg{width:20px}
+}
+@container(max-width:375px){#weather svg:first-child,#locations svg{display:none}}
+@media(max-height:520px){.stage.expanded #world{max-height:42dvh;overflow:auto}}
+
+@media print{#world{display:none}}
 </style>
 </head>
 <body>
@@ -213,10 +241,10 @@ footer p{font-size:12px;color:#d4e4d7;margin-top:5px}
  <section class="scene" aria-label="Интерактивная модель дома">
   <div class="scene-top">
    <button id="spin" aria-pressed="false" title="Автоматическое вращение"><svg viewBox="0 0 32 32"><path d="M10 10C-2 12 0 25 16 25s18-13 6-15m2-3-4 3 3 4M8 6l4 4-4 4"/></svg><span>Обзор 360°</span></button>
-   <div id="lighting" role="group" aria-label="Освещение">
-    <button type="button" aria-pressed="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>День</button>
-    <button type="button" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M20 14A9 9 0 0 1 10 4a8.8 8.8 0 1 0 10 10Z"/></svg>Вечер</button>
-   </div>
+   <button id="weather" hidden aria-expanded="false" aria-controls="world" title="Окружение, сезон и время суток">
+    <svg viewBox="0 0 24 24"><circle cx="7" cy="7" r="3"/><path d="m2 19 6-8 3 4 5-9 6 13Z"/></svg>
+    <span>Посёлок</span><small>Лето · День</small><svg viewBox="0 0 16 16"><path d="m4 6 4 4 4-4"/></svg>
+   </button>
    <button id="above" hidden aria-pressed="false">Сверху</button>
    <button id="setting" hidden title="Переключить окружение дома"><svg viewBox="0 0 24 24"><path d="M9 2L3 11h3l-4 7h14l-4-7h3L9 2Zm0 16v4m8-16 4 7h-2l3 5h-4"/></svg><span>В студию</span></button>
    <span id="mapTitle" hidden></span>
@@ -234,6 +262,18 @@ footer p{font-size:12px;color:#d4e4d7;margin-top:5px}
    </div>
   </div>
  </section>
+  <section id="world" hidden aria-label="Окружение дома">
+   <div class="world-title">Окружение<button id="dismiss" aria-label="Закрыть настройки"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></svg></button></div>
+   <div id="locations" role="group" aria-label="Место">
+    <button aria-pressed="true" aria-label="Коттеджный посёлок"><svg viewBox="0 0 32 24"><path d="M1 12 11 3l10 9M4 10v11h14V10M9 21v-7h4v7m4-13 5-4 9 8m-3-2v11h-7"/></svg>Посёлок</button>
+    <button aria-pressed="false" aria-label="Лесная усадьба"><svg viewBox="0 0 32 24"><path d="M11 1 4 11h3l-5 8h18l-5-8h3Zm0 18v4m9-14 3-5 5 8h-2l4 7h-7m0 0v4"/></svg>В лесу</button>
+    <button aria-pressed="false"><svg viewBox="0 0 32 24"><path d="m1 13 8-9 8 9m-3-4 5-6 10 10M2 16q3-2 7 0t7 0 7 0 7 0M2 21q3-2 7 0t7 0 7 0 7 0"/></svg>У озера</button>
+   </div>
+   <b>Время года</b>
+   <div id="seasons" role="group" aria-label="Время года"><button>Весна</button><button aria-pressed="true">Лето</button><button>Осень</button><button>Зима</button></div>
+   <b>Время суток</b>
+   <div id="lighting" role="group" aria-label="Время суток"><button>Утро</button><button aria-pressed="true">День</button><button>Закат</button><button>Ночь</button></div>
+  </section>
  <div id="finishes">
   <div class="palette-row">
    <button id="asBuilt" aria-pressed="false">По проекту</button>
@@ -262,9 +302,8 @@ footer p{font-size:12px;color:#d4e4d7;margin-top:5px}
  </aside>
 </main>
 <img id="atlas" hidden alt="" data-src="/*ATLAS*/">
-<img id="day" hidden alt="" data-src="/*DAY*/">
 <img id="cedar" hidden alt="" data-src="/*CEDAR*/">
-<img id="clearing" hidden alt="" data-src="/*CLEARING*/">
+<script type="application/json" id="landscapes">/*LANDSCAPES*/</script>
 <script type="application/json" id="snapshot">/*DATA*/</script>
 <script>/*PATTERNS*/
  /*VIEWER*/</script>

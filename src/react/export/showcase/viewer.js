@@ -60,6 +60,74 @@ function sampleLevel(m,u,v,weight,color){
   color[1]+=(p[i00+1]*a+p[i10+1]*bb+p[i01+1]*c+p[i11+1]*d)*weight;
   color[2]+=(p[i00+2]*a+p[i10+2]*bb+p[i01+2]*c+p[i11+2]*d)*weight;
 }
+// Shared by the software and WebGL renderers. Elevation changes the length
+// of the projected shadows, while the tint controls the facade and glazing.
+const lightPresets=[
+  {sun:[-.13,.34],ambient:.63,beam:.57,tint:[1.06,1,.97],glow:0},
+  {sun:[1.32,.97],ambient:.67,beam:.55,tint:[1,1,1],glow:0},
+  {sun:[1.92,.25],ambient:.49,beam:.61,tint:[1.13,.91,.78],glow:.62},
+  {sun:[.44,.68],ambient:.33,beam:.19,tint:[.77,.91,1.22],glow:1},
+  {sun:[.51,.42],ambient:.56,beam:.55,tint:[1,1,1],glow:0}
+];
+
+function illuminate(source,place,season,hour){
+  const {width,height}=source;
+  const light=lightPresets[hour];
+  const pixels=hour===1?source.pixels:source.pixels.slice();
+  const result={width,height,pixels,light,place,season,hour};
+  if(hour===1)return result;
+  // Grade only on selection. Preserve the unlit pixels for the next change.
+  const dawn=hour===0,night=hour===3;
+  for(let y=0,i=0;y<height;y++){
+    const v=y/height;
+    const haze=Math.max(0,1-Math.abs(v-.35)*2.8);
+    for(let x=0;x<width;x++,i+=4){
+      const r=pixels[i],g=pixels[i+1],b=pixels[i+2];
+      const brightness=(r+2*g+b)*.25;
+      if(night){
+        pixels[i]=r*.12+brightness*.054+4;
+        pixels[i+1]=g*.19+brightness*.067+6;
+        pixels[i+2]=b*.32+brightness*.12+10;
+        continue;
+      }
+      const u=x/width;
+      const sun=1/(1+12*(u-(dawn?.21:.81))**2);
+      const sky=v<.4 || (place===2&&v<.6) ? Math.min(1,Math.max(0,(b-r+9)/58))*Math.min(1,brightness/150) : 0;
+      const wash=haze*(.45+.55*sun);
+      if(dawn){
+        pixels[i]=r*.94+wash*(53+sky*68)+7;
+        pixels[i+1]=g*.86+wash*41+8;
+        pixels[i+2]=b*.84+wash*25+17;
+      }else{
+        pixels[i]=r*.84+wash*(53+sky*142)+brightness*.09;
+        pixels[i+1]=g*.57+wash*(27+sky*36)+brightness*.06;
+        pixels[i+2]=b*.62+12-wash*sky*62;
+      }
+    }
+  }
+  // The three bollards in the village plates keep their position all year.
+  if(place===0&&light.glow){
+    // Window panes in the distant cottages. Leave their mullions dark.
+    for(const [left,right] of [[.064,.077],[.08,.09],[.891,.911],[.914,.927],[.93,.944]]){
+      for(let y=Math.round(.366*height);y<.392*height;y++)for(let x=Math.round(left*width);x<right*width;x++){
+        const i=4*(y*width+x);
+        const intensity=light.glow*(.55+.45*source.pixels[i+1]/255);
+        pixels[i]+=224*intensity;pixels[i+1]+=142*intensity;pixels[i+2]+=51*intensity;
+      }
+    }
+    for(const u of [.244,.553,.877]){
+      const x0=Math.round(u*width),y0=Math.round(.522*height),radius=Math.round(.042*height);
+      for(let y=y0-radius;y<=y0+radius;y++)for(let x=x0-radius;x<=x0+radius;x++){
+        const d=((x-x0)**2+(y-y0)**2)/(radius*radius);
+        const strength=light.glow*(255*Math.exp(-d*95)+105*Math.exp(-d*5));
+        const i=4*(y*width+x);
+        pixels[i]+=strength;pixels[i+1]+=.76*strength;pixels[i+2]+=.4*strength;
+      }
+    }
+  }
+  return result;
+}
+
 function makeRenderer(canvas,model) {
   const ctx=canvas.getContext('2d',{alpha:true});
   const min=[Infinity,Infinity,Infinity], max=[-Infinity,-Infinity,-Infinity];
@@ -239,9 +307,10 @@ function makeRenderer(canvas,model) {
       canvas.width=width;canvas.height=height;
       img=null;
     }
-    const shadowKey=mode*4+Number(day)*2+Number(sampling);
+    const lighting=landscape?.light||lightPresets[4];
+    const shadowKey=mode*16+(landscape?.hour??4)*2+Number(sampling);
     if(shadowKey!==shadowMode){
-      sun=day?basis(1.32,.97):basis(.51,.42);
+      sun=basis(...lighting.sun);
       raster(sun,lightScale,shadowSize,shadowSize,shadows,null,mode,shadowSize/2);
       shadowMode=shadowKey;
     }
@@ -281,12 +350,14 @@ function makeRenderer(canvas,model) {
     const edge=Math.max(-height*.5,Math.min(.61*height,groundLine*(1-horizonBlend)+(horizon+height*.09)*horizonBlend));
     const backScale=Math.min(.94*tw/width,.60*th/Math.max(1,edge));
     const maxShift=(tw-width*backScale)/2;
-    const shift=.92*maxShift*Math.sin(yaw-.97);
+    // In portrait framing keep a cottage or the jetty to the left of the house.
+    const bias=landscape?.place===1?0:Math.min(.86,Math.max(0,1.55-width/height));
+    const shift=maxShift*((.93-bias)*Math.sin(yaw-.97)-bias);
     const groundScale=.34*th/Math.max(1,height-edge);
     if(gpu){
       try{
         return gpu({ctx,width,height,scale,cx,cy,invCamera,b,sun,shadowKey,shadows,landscape,
-          back:[edge,backScale,shift,groundScale],floorZ,day,mode,choice});
+          back:[edge,backScale,shift,groundScale],floorZ,lighting,day,mode,choice});
       }catch(error){
         gpu=null;
         console.warn('3D: software renderer',error);
@@ -356,7 +427,7 @@ function makeRenderer(canvas,model) {
           const occlusion=Math.min(1,Math.max(0,(Z-floorZ)/1150));
           let r,g,b;
           const directSun=direct*light;
-          let level=((day ? .67 : .56)+.13*up+.55*directSun)*(.69+.31*occlusion);
+          let level=(lighting.ambient+.13*up+lighting.beam*directSun)*(.69+.31*occlusion);
           if(landscape&&mat==='glass') {
             const rx=zx-X*invCamera,ry=zy-Y*invCamera,rz=zz-Z*invCamera;
             const len=Math.hypot(rx,ry,rz),dot=nx*rx+ny*ry+nz*rz;
@@ -367,6 +438,10 @@ function makeRenderer(canvas,model) {
             r=tex[t]*fresnel+(day?43:46)*(1-fresnel)+13*ty+(day?0:18);
             g=tex[t+1]*fresnel+(day?71:48)*(1-fresnel)+18*ty+(day?0:10);
             b=tex[t+2]*fresnel+(day?87:52)*(1-fresnel)+23*ty+(day?0:5);
+            const along=acrossX?worldX:worldY;
+            const folds=.84+.075*Math.sin(along*.045)+.04*Math.sin(along*.019);
+            const glow=lighting.glow*(1-.46*fresnel)*folds*(.78+.34*fract(worldZ/3100));
+            r+=(255-r)*glow;g+=(185-g)*glow;b+=(99-b)*glow;
             level=.94+.18*light;
           } else {
             const texel=key&&(used[key]??=materialMap(key));
@@ -407,6 +482,7 @@ function makeRenderer(canvas,model) {
             const near=(depth[i-a]>d)+(depth[i+a]>d)+(depth[i-c]>d)+(depth[i+c]>d);
             level*=1-.115*near;
           }
+          if(mat!=='glass'){r*=lighting.tint[0];g*=lighting.tint[1];b*=lighting.tint[2]}
           pixels[idx]=r*level*(1+(day ? .025 : .14)*directSun)+3;
           pixels[idx+1]=g*level+3;
           pixels[idx+2]=b*level*(day?1.06-.07*directSun:1.1-.26*directSun)+5;
@@ -485,7 +561,7 @@ set('footer p',priced ? data.localPrices ? 'Расчёт по локальным
 const canvas=$('#model'),scene=$('.scene'),map=$('#map');
 const draw=makeRenderer(canvas,data.model);
 let mode=0,zoom=1,pitch=.117,yaw=.94,spinning=false,plan=false,frame=0,last=0;
-let landscape=null,outdoor=true,finish='cedar',day=false,overhead=false;
+let landscape=null,outdoor=true,finish='cedar',overhead=false;
 const stage=$('.stage');
 // Render small previews and the house from the same source textures.
 const atlas=$('#atlas'),woodMap=$('#cedar');
@@ -600,26 +676,76 @@ if(atlas.dataset.src)atlas.src=atlas.dataset.src;
 if(woodMap.dataset.src)woodMap.src=woodMap.dataset.src;
 row(facts,'Фасад по смете',projectCaption);
 if(data.model.filtered)note('#spec','В клиентской смете отключена часть позиций. Несущие конструкции показаны для ориентира.');
-const dayPhoto=$('#day');
-let daylight=null;
-dayPhoto.onload=()=>{daylight=readTexture(dayPhoto);updateScene();queue()};
-if(dayPhoto.dataset.src)dayPhoto.src=dayPhoto.dataset.src;
-all('#lighting button').forEach((button,i)=>button.onclick=()=>{
-  day=i===0;choose('#lighting button',i);queue();
-});
+const world=$('#world'),weather=$('#weather');
+const plates=JSON.parse($('#landscapes').textContent);
+const groups=['#locations','#seasons','#lighting'];
+let selection=[0,1,1],original=null,request=0;
+function showPanel(open){
+  world.hidden=!open;
+  weather.setAttribute('aria-expanded',String(open));
+}
+weather.onclick=()=>{
+  showPanel(world.hidden);
+  if(!world.hidden&&world.getBoundingClientRect().bottom>innerHeight)world.scrollIntoView({block:'nearest'});
+};
+$('#dismiss').onclick=()=>{showPanel(false);weather.focus()};
+function syncWeather(){
+  const labels=groups.map((group,index)=>{
+    const selector=group+' button';
+    choose(selector,selection[index]);
+    return all(selector)[selection[index]].textContent.trim();
+  });
+  set('#weather span',labels[0]);
+  set('#weather small',labels.slice(1).join(' · '));
+  weather.setAttribute('aria-label','Окружение. '+labels.join(', '));
+}
+async function loadLandscape(){
+  const token=++request;
+  const [place,season,hour]=selection;
+  syncWeather();
+  weather.setAttribute('aria-busy','true');
+  try{
+    // Only the active location and season need decoded pixel buffers.
+    if(!original||landscape.place!==place||landscape.season!==season){
+      const img=new Image();
+      const url=plates[place]?.[season];
+      if(!url)throw Error('Missing landscape');
+      img.src=url;
+      await img.decode();
+      if(token!==request)return;
+      original=readTexture(img);
+    }
+    landscape=illuminate(original,place,season,hour);
+  }catch{
+    if(token!==request)return;
+    if(landscape){
+      selection=[landscape.place,landscape.season,landscape.hour];
+      syncWeather();
+    }else{outdoor=false;pitch=defaultPitch()}
+  }
+  weather.removeAttribute('aria-busy');
+  updateScene();queue();
+}
+groups.forEach((group,index)=>all(group+' button').forEach((button,i)=>{
+  button.onclick=()=>{
+    if(selection[index]===i)return;
+    selection[index]=i;
+    loadLandscape();
+  };
+}));
 $('#spin').setAttribute('aria-label','Автоматическое вращение');
 $('#above').onclick=()=>{
   overhead=!overhead;
   yaw=overhead?0:.64;pitch=overhead?Math.PI/2:defaultPitch();zoom=1;
   updateScene();spin(false);
 };
-const photo=$('#clearing');
 const setting=$('#setting');
 function updateScene() {
   const active=mode===0&&!plan&&!!landscape;
   scene.classList.toggle('outdoor',active&&outdoor);
   setting.hidden=!active;
-  $('#lighting').hidden=!active||!outdoor||!daylight;
+  weather.hidden=!active||!outdoor;
+  if(weather.hidden)showPanel(false);
   $('#finishes').hidden=mode!==0||plan;
   $('#above').hidden=mode===0||plan;
   $('#above').setAttribute('aria-pressed',String(overhead));
@@ -631,17 +757,11 @@ function defaultPitch(){return mode===1 ? 1.05 : mode===0&&outdoor&&landscape ? 
 setting.onclick=()=>{
   outdoor=!outdoor;updateScene();pitch=defaultPitch();zoom=1;spin(false);
 };
-photo.onload=()=>{
-  landscape=readTexture(photo);
-  updateScene();queue();
-};
-photo.onerror=()=>{outdoor=false;pitch=defaultPitch();queue()};
-if(photo.dataset.src)photo.src=photo.dataset.src;
-else {outdoor=false;pitch=.32}
+loadLandscape();
 function render() {
-  if(plan||outdoor&&!landscape&&!photo.complete)return;
+  if(plan||outdoor&&!landscape&&mode===0)return;
   const onSite=mode===0&&outdoor&&landscape;
-  draw(yaw,pitch,zoom,mode,onSite?(day?daylight:landscape):null,finish,!!onSite&&day,overhead);
+  draw(yaw,pitch,zoom,mode,onSite||null,finish,onSite?.hour===1,overhead);
 }
 function tick(time) {
   frame=0;
@@ -674,7 +794,10 @@ function expand(){
   document.body.style.overflow=yes?'hidden':'';queue();
 }
 $('#expand').onclick=expand;
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&scene.classList.contains('expanded'))expand()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){
+  if(!world.hidden)$('#dismiss').click();
+  else if(scene.classList.contains('expanded'))expand();
+}});
 canvas.onkeydown=e=>{
   if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','+','=','-','Home'].includes(e.key))return;
   e.preventDefault();spin(false);
