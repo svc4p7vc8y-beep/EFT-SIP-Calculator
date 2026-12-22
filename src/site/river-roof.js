@@ -16,3 +16,16 @@ export function seamPeriod(count) {
   const step = (310 * pitch - 31) / (count * (1 + pitch * pitch));
   return { x1: 782, y1: 450, x2: 782 + pitch * step, y2: 450 + step };
 }
+// The open frame photo has longer overhangs than the finished house.
+// Project the two ends of each timber to the same station on the two
+// supporting lines. Even the first and last timbers reach the ridge.
+const planes = {
+  frame: [[740, 463], [1063, 433], [878, 393], [1303, 318]],
+  drawing: [[782, 450], [1092, 419], [920, 395], [1302, 316]],
+};
+export function rafterRun(index, bays, plane = "frame") {
+  const [e0, e1, r0, r1] = planes[plane];
+  const t = index / (bays + .32 * (bays - index));
+  const project = (a, b) => a.map((v, i) => round(v + (b[i] - v) * t));
+  return [...project(e0, e1), ...project(r0, r1)];
+}

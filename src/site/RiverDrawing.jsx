@@ -1,4 +1,4 @@
-import { roofRun } from "./river-roof.js";
+import { rafterRun } from "./river-roof.js";
 
 // Coordinates refer to the unscaled 1672 × 941 photograph, including the lens.
 const detail = [
@@ -28,37 +28,20 @@ for (const [a,b] of [[1023,1090],[1106,1121],[1440,1467],[1472,1488]]) {
 
 function Roof({ compact }) {
   const bays = compact ? 8 : 14;
-  const ribs = compact ? 10 : 20;
   return (
     <g className={compact ? "roof-small" : "roof-large"}>
       <g className="roof-frame">
-        {Array.from({ length:bays }, (_,i) => {
-          const [x,y,a,b] = roofRun((i+.5)/bays);
-          const breadth=compact?8:5;
+        {Array.from({ length:bays + 1 }, (_,i) => {
+          const [x,y,a,b] = rafterRun(i,bays,"drawing");
+          const breadth=(compact?7:4) * (.76 + .24*i/bays);
           return <g key={i} style={{ "--place": .063 + i / bays * .15 }}>
             <path fill="#d1a878" d={`M${x} ${y}L${a} ${b}v7L${x} ${y+7}Z`} />
-            <path fill="#f3dfb9" d={`M${x} ${y}L${a} ${b}h${breadth}L${x+breadth} ${y}Z`} />
-            <path fill="#b58756" d={`M${x} ${y}h${breadth}v7h-${breadth}Z`} />
+            <path fill="#f3dfb9" d={`M${x} ${y}L${a} ${b}h-${breadth}L${x-breadth} ${y}Z`} />
+            <path fill="#b58756" d={`M${x} ${y}h-${breadth}v7h${breadth}Z`} />
           </g>;
         })}
         <path fill="#e1c096" d="M1092 420L1302 316 1492 435V445L1302 328 1092 431Z"/>
         <path fill="#d5aa73" d="M782 457L1092 426V433L782 464Z"/>
-      </g>
-      <g className="roof-skin">
-        <path fill="url(#river-metal)" d="M782 450L920 395 1302 316 1092 419Z"/>
-        {Array.from({length:ribs-1}, (_,i)=>{
-          const [x,y,a,b] = roofRun((i+1)/ribs);
-          const d = `M${x} ${y}L${a} ${b}`;
-          return <g key={i}>
-            <path d={d} stroke="#475358" strokeWidth={compact?2:1.55}/>
-            <path d={d} stroke="#fffaf0" strokeWidth={compact?1.35:1} transform="translate(0 1.45)"/>
-          </g>;
-        })}
-        <path d="M782 450L1092 419 1302 316M920 395L1302 316" strokeWidth="2.4"/>
-      </g>
-      <g className="roof-wing">
-        <path d="M1302 316L1492 435" strokeWidth="2.4"/>
-        <path d="M1490 440L1573 463 1490 459ZM1490 446L1550 462M1490 452L1526 461"/>
       </g>
     </g>
   );
@@ -68,13 +51,6 @@ export default function RiverDrawing() {
   return (
     <svg viewBox="0 0 1672 941" className="river-drawing" fill="none"
       stroke="#493f33" strokeWidth="1" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">
-      <defs>
-        <linearGradient id="river-metal" x2=".28" y2="1">
-          <stop stopColor="#829197"/>
-          <stop offset=".52" stopColor="#e0e1d9"/>
-          <stop offset="1" stopColor="#98a5a6"/>
-        </linearGradient>
-      </defs>
       {detail.map(([d,start,width]) => (
         <path key={d} d={d} pathLength="1" strokeWidth={width} style={{ "--start":start }} />
       ))}

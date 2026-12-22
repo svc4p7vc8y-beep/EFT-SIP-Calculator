@@ -15,6 +15,7 @@ import { asset } from "./data.js";
 
 import RiverDrawing from "./RiverDrawing.jsx";
 import RiverRoof from "./RiverRoof.jsx";
+import RiverFrame from "./RiverFrame.jsx";
 
 const stages = [
   ["morning", "Утро", "06:30", Sunrise],
@@ -175,6 +176,7 @@ function WinterCloud() {
 export default function HeroIntro({ children }) {
   const hero = useRef(null),
     frame = useRef(null),
+    lens = useRef(null),
     drag = useRef(null);
   const evening = useRef(null),
     sketch = useRef(null);
@@ -199,7 +201,7 @@ export default function HeroIntro({ children }) {
     hero.current?.classList.remove("revealed");
   }
   function locate(u, v) {
-    const el = frame.current;
+    const el = lens.current;
     const w = el.clientWidth,
       h = el.clientHeight;
     const px = Math.min(0.943, Math.max(0.382, u)) * w,
@@ -227,8 +229,10 @@ export default function HeroIntro({ children }) {
     const root = hero.current;
     const layout = () => {
       const size = frameSize(root.clientWidth, root.clientHeight);
-      for (const [name, n] of Object.entries(size))
-        frame.current.style.setProperty("--" + name, n + "px");
+      for (const layer of [frame.current, lens.current]) {
+        for (const [name, n] of Object.entries(size))
+          layer.style.setProperty("--" + name, n + "px");
+      }
       hide();
     };
     layout();
@@ -351,7 +355,6 @@ export default function HeroIntro({ children }) {
                   />
                 ),
             )}
-            {!missing.includes("evening") && <RiverRoof light={stages[scene][0]} />}
             <div className="river-paper">
               <img
                 ref={sketch}
@@ -363,25 +366,7 @@ export default function HeroIntro({ children }) {
               />
               <RiverDrawing />
             </div>
-          </div>
-          <div className="river-glass">
-            <div className="river-glassScene">
-              <div
-                className="river-glassSky"
-                style={{
-                  backgroundImage: "url(" + photo(stages[scene][0]) + ")",
-                }}
-              />
-              <img
-                className="river-bones"
-                fetchPriority="low"
-                src={photo("structure-rafters")}
-                alt=""
-                onError={() => failed("structure")}
-              />
-            </div>
-            <div className="reticle" />
-            <span className="river-part">СИП-панели</span>
+            {!missing.includes("evening") && <RiverRoof light={stages[scene][0]} />}
           </div>
           {!missing.includes("structure") && (
             <div
@@ -426,6 +411,28 @@ export default function HeroIntro({ children }) {
         </div>
       </div>
       <div className="shade" aria-hidden="true" />
+      <div className="river-lens" aria-hidden="true" ref={lens}>
+        <div className="river-glass">
+          <div className="river-glassScene">
+            <div
+              className="river-glassSky"
+              style={{
+                backgroundImage: "url(" + photo(stages[scene][0]) + ")",
+              }}
+            />
+            <img
+              className="river-bones"
+              fetchPriority="low"
+              src={photo("structure-rafters")}
+              alt=""
+              onError={() => failed("structure")}
+            />
+            <RiverFrame />
+          </div>
+          <div className="reticle" />
+          <span className="river-part">СИП-панели</span>
+        </div>
+      </div>
       {children}
       <WinterCloud />
       <div className="copy">

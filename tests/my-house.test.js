@@ -1,4 +1,4 @@
-import { roofRun, seamPeriod } from "../src/site/river-roof.js";
+import { rafterRun, roofRun, seamPeriod } from "../src/site/river-roof.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -8,7 +8,28 @@ import { estimatePlans } from "../src/site/studio/estimate-plans.js";
 import { houseAssets } from "../scripts/my-house.mjs";
 import { buildInquiry, selection } from "../src/site/my-house/selection.js";
 
-test("Rafters and seams run parallel and terminate exactly at both outlines", () => {
+test("Every rafter spans from the eaves to the ridge, including both ends", () => {
+  for (const [view, count, back, front] of [
+    ["frame", 14, [740,463,878,393], [1063,433,1303,318]],
+    ["drawing", 14, [782,450,920,395], [1092,419,1302,316]],
+    ["drawing", 8, [782,450,920,395], [1092,419,1302,316]],
+  ]) {
+    assert.deepEqual(rafterRun(0, count, view), back);
+    assert.deepEqual(rafterRun(count, count, view), front);
+    let last = back;
+    for (let i=1; i<=count; i++) {
+      const current = rafterRun(i, count, view);
+      const [x,y,a,b] = current;
+      assert.ok(x - last[0] > 15 && a - last[2] > 19);
+      assert.ok(a - x >= 138 && y - b >= 55);
+      const t = (x-back[0])/(front[0]-back[0]);
+      current.forEach((v,j) => assert.ok(Math.abs(v-back[j]-(front[j]-back[j])*t)<.02));
+      last = current;
+    }
+  }
+});
+
+test("Metal seams run parallel and terminate exactly at both outlines", () => {
   for (const n of [8, 10, 14, 20]) {
     const { x1, y1, x2, y2 } = seamPeriod(n);
     const dx = x2 - x1, dy = y2 - y1;

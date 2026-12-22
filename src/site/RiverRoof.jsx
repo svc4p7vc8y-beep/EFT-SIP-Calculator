@@ -53,18 +53,26 @@ export default function RiverRoof({ light }) {
           <stop offset="1" stopColor="var(--steel)" />
         </linearGradient>
       </defs>
-      <path d={slope} fill="url(#eft-fold)" className="roof-large" />
-      <path d={slope} fill="url(#eft-fold-small)" className="roof-small" />
-      <path d={slope} fill="url(#eft-sky-reflection)" />
-      <path d={wing} fill="url(#eft-wing)" />
-      <path d={wing} fill="#071125" opacity=".19" />
-      <path d="M1489 439L1575 463" stroke="var(--glint)" />
-      <path d="M1488 460L1575 463" stroke="var(--fold)" strokeWidth="2" />
-      <path d="M782 450L1092 419 1302 316 1491 434" stroke="var(--fold)" strokeWidth="5" />
-      <path d="M782 449L1092 418 1302 315 1491 433" stroke="var(--steel)" strokeWidth="1.6" />
-      <path d="M782 450L920 395 1302 316" stroke="var(--fold)" strokeWidth="3.5" />
-      <path d="M782 449L920 394 1302 315" stroke="url(#eft-ridge)" strokeWidth="1.8" />
-      <path d="M1092 419L1302 316" stroke="url(#eft-ridge)" opacity=".55" />
+      {/* Keep one opaque sheet above the drawing, pencil plate and photograph.
+          Only the light on the metal changes during the dissolve. */}
+      <g className="roof-skin">
+        <path d={slope} fill="url(#eft-fold)" className="roof-large" />
+        <path d={slope} fill="url(#eft-fold-small)" className="roof-small" />
+        <path d={slope} fill="url(#eft-sky-reflection)" />
+        <path d="M782 450L1092 419 1302 316" stroke="var(--fold)" strokeWidth="5" />
+        <path d="M782 449L1092 418 1302 315" stroke="var(--steel)" strokeWidth="1.6" />
+        <path d="M782 450L920 395 1302 316" stroke="var(--fold)" strokeWidth="4" />
+        <path d="M782 449L920 394 1302 315" stroke="url(#eft-ridge)" strokeWidth="1.8" />
+        <path d="M1092 419L1302 316" stroke="url(#eft-ridge)" opacity=".55" />
+      </g>
+      <g className="roof-wing">
+        <path d={wing} fill="url(#eft-wing)" />
+        <path d={wing} fill="#071125" opacity=".19" />
+        <path d="M1489 439L1575 463" stroke="var(--glint)" />
+        <path d="M1488 460L1575 463" stroke="var(--fold)" strokeWidth="2" />
+        <path d="M1302 316L1491 434" stroke="var(--fold)" strokeWidth="5" />
+        <path d="M1302 315L1491 433" stroke="var(--steel)" strokeWidth="1.6" />
+      </g>
     </svg>
   );
 }

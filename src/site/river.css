@@ -71,6 +71,7 @@
 .river-hero .river-drawing,
 .river-hero .river-house,
 .river-hero .river-glassSky,
+.river-hero .river-timber,
 .river-hero .river-bones,
 .river-hero .reticle {
   position: absolute;
@@ -84,12 +85,15 @@
   user-select: none;
   -webkit-user-select: none;
 }
-.river-hero .river-frame {
+.river-hero .river-frame,
+.river-hero .river-lens {
   position: absolute;
   left: var(--left);
   top: var(--top);
   width: var(--w);
   height: var(--h);
+}
+.river-hero .river-frame {
   perspective: 1600px;
   perspective-origin: 72% 46%;
 }
@@ -105,6 +109,7 @@
 .river-hero .plate.lit {
   opacity: 1;
 }
+.river-hero.opening:not(.run) .river-finish { visibility: hidden; }
 .river-hero .river-finish {
   --fold: #0c1120;
   --steel: #304468;
@@ -190,14 +195,14 @@
 }
 @keyframes river-rafters {
   0%, 4% { opacity: 0; }
-  7%, 44% { opacity: 1; }
+  7%, 46% { opacity: 1; }
   48%, 100% { opacity: 0; }
 }
 /* Follow the seams from back to front. The clipping edge is parallel to
    the 103:210 pitch in the 520 × 134 drawing bounds. */
 @keyframes river-cladding {
-  0%, 31% { clip-path: polygon(0 0, 51% 0, -1.55% 100%, 0 100%); }
-  46%, 100% { clip-path: polygon(0 0, 101% 0, 48.45% 100%, 0 100%); }
+  0%, 31% { clip-path: polygon(0 0, 49% 0, -4% 100%, 0 100%); }
+  46%, 100% { clip-path: polygon(0 0, 104% 0, 51% 100%, 0 100%); }
 }
 @keyframes river-wing {
   0%, 45% { opacity: 0; }
@@ -220,14 +225,14 @@
 }
 @keyframes river-fillDrawing {
   0%,
-  39% {
+  48% {
     opacity: 0;
     mask-position: 100% 0;
   }
-  48% {
+  53% {
     opacity: 1;
   }
-  59%,
+  61%,
   100% {
     opacity: 1;
     mask-position: 0 0;
@@ -235,7 +240,7 @@
 }
 @keyframes river-develop {
   0%,
-  56% {
+  60% {
     opacity: 1;
   }
   72%,
@@ -1001,7 +1006,9 @@
 .river-hero .brand .logo-sketch path {
   stroke: #d6e5c9;
 }
-.river-hero .river-frame {
+.river-hero .river-lens {
+  z-index: 4;
+  pointer-events: none;
   --focusX: 66.3%;
   --focusY: 49.4%;
   --x: 66.3%;
