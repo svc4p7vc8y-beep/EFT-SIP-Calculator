@@ -4,6 +4,17 @@ import { resolve } from 'node:path';
 
 export default defineConfig({
   plugins: [react(), {
+    name: 'eft-landing-preview',
+    apply: 'serve',
+    async transformIndexHtml(html, context) {
+      if (context.path !== '/my-house.html') return html;
+      const {buildLandingCatalog} = await context.server.ssrLoadModule('/scripts/my-house.mjs');
+      const {estimatePlans} = await context.server.ssrLoadModule('/src/site/studio/estimate-plans.js');
+      const catalog = await buildLandingCatalog(estimatePlans());
+      return [{tag:'script', attrs:{type:'application/json',id:'landing-data'},
+        children:JSON.stringify(catalog).replaceAll('<','\\u003c'),injectTo:'body-prepend'}];
+    },
+  }, {
     name: 'eft-standalone-build-marker',
     generateBundle() {
       if (process.env.VITE_EFT_STANDALONE === 'true') this.emitFile({ type: 'asset', fileName: 'standalone-build.json', source: JSON.stringify({ standalone: true }) });

@@ -1,6 +1,6 @@
 // Embedded in the offline presentation. Keep the CPU camera, visibility and
 // light-space depth map so switching devices doesn't change the composition.
-function createShowcaseGpu({meshes,faces,center,diameter,W,D,wallMin,span,entrance,visible,shadowSize}){
+function createShowcaseGpu({meshes,faces,center,diameter,W,D,wallMin,span,entrance,bands,visible,shadowSize}){
   const target=document.createElement('canvas');
   const gl=target.getContext('webgl2',{alpha:true,antialias:true,premultipliedAlpha:false});
   if(!gl)return null;
@@ -58,7 +58,8 @@ function createShowcaseGpu({meshes,faces,center,diameter,W,D,wallMin,span,entran
     uniform vec3 start,span,door,center,tint;
     uniform vec4 back,baseSize,accentSize;
     uniform float floorZ,gain;
-    uniform int pattern;
+    uniform int pattern,bandCount;
+    uniform highp sampler2D windowData;
 
     // Interpolate the comparison results, not the blocker depths.
     float lit(vec3 point){
@@ -96,6 +97,18 @@ function createShowcaseGpu({meshes,faces,center,diameter,W,D,wallMin,span,entran
     bool accent(vec3 world,bool across){
       vec3 relative=(world-start)/span;
       float u=across?relative.x:relative.y,h=relative.z;
+      if(pattern==9){
+        if(gable)return false;
+        for(int i=0;i<bandCount;i++){
+          vec4 axis=texelFetch(windowData,ivec2(0,i),0);
+          vec3 bounds=texelFetch(windowData,ivec2(1,i),0).xyz;
+          if(world.z>bounds.y&&world.z<bounds.z)continue;
+          vec2 offset=world.xy-axis.xy,normal=vec2(axis.w,-axis.z);
+          if(abs(dot(n.xy,normal))<.98||abs(dot(offset,normal))>310.)continue;
+          if(abs(dot(offset,axis.zw))<=bounds.x)return true;
+        }
+        return false;
+      }
       if(pattern==1)return across;
       if(pattern==2)return u<.21||u>.79;
       if(pattern==3)return h<.34;
@@ -231,8 +244,16 @@ function createShowcaseGpu({meshes,faces,center,diameter,W,D,wallMin,span,entran
   const depth=gl.createTexture();
   int('shadows',0);int('photo',1);int('baseMap',2);int('accentMap',3);
   texture(2);texture(3);
+  // One pair of texels per window, independent of the number of wall panels.
+  int('bandCount',bands.length);int('windowData',4);
+  gl.activeTexture(gl.TEXTURE4);
+  gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA32F,2,bands.length||1,0,gl.RGBA,gl.FLOAT,
+    bands.length?new Float32Array(bands.flat()):null);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
   let lastShadow=-1,lastPhoto=null;
-  return function paint({ctx,width,height,scale,cx,cy,invCamera,b,sun,shadowKey,shadows,landscape,back,floorZ,lighting,day,mode,choice}){
+  return function paint({ctx,width,height,scale,cx,cy,invCamera,b,sun,shadowKey,shadows,landscape,back,floorZ,lighting,day,mode,choice,cover}){
     if(gl.isContextLost())throw Error('WebGL context lost');
     if(target.width!==width||target.height!==height){
       target.width=width;target.height=height;
@@ -263,12 +284,12 @@ function createShowcaseGpu({meshes,faces,center,diameter,W,D,wallMin,span,entran
     gl.disable(gl.DEPTH_TEST);
     int('ground',true);gl.drawArrays(gl.TRIANGLES,0,3);
     int('ground',false);gl.enable(gl.DEPTH_TEST);
-    int('pattern',choice?.secondary?['','ends','wings','base','upper','band','entry','gable','corner'].indexOf(choice.layout):0);
+    int('pattern',choice?.secondary?['','ends','wings','base','upper','band','entry','gable','corner','windows'].indexOf(choice.layout):0);
     for(const {start,count,mesh} of batches.values()){
       if(!visible(mesh,mode))continue;
       const mat=mesh.material,gable=mesh.zone==='gable';
       const preview=!!choice&&canClad(mesh);
-      const key=preview?choice.primary:mesh.finish;
+      const key=preview?choice.primary:cover&&roofFinish(mesh)?cover:mesh.finish;
       int('preview',preview);int('glass',mat==='glass');int('gable',gable);int('panel',key==='osb');
       vec('tint',faces[mesh.offset].rgb.map(c=>c/255));
       scalar('gain',mat==='door'?.68:mat==='roof'?.92:choice&&key==='timber'&&(mesh.flags&1)?.3:1);

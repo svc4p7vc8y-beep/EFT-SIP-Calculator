@@ -1,3 +1,4 @@
+import { buildLandingCatalog } from './my-house.mjs';
 import {views,interior} from '../src/site/project-views.js';
 import { publicProjects } from '../src/site/project-feed.js';
 import { createHash } from 'node:crypto';
@@ -94,12 +95,21 @@ try {
   const { default: Site } = await server.ssrLoadModule('/src/site/Site.jsx');
   const { houses } = await server.ssrLoadModule('/src/site/data.js');
   const markup = renderToString(createElement(Site));
+  if (markup.includes('src="/src/')) throw new Error('Public markup references a development asset');
   const indexPath = resolve(output, 'index.html');
   const index = await readFile(indexPath, 'utf8');
   if (!index.includes('<div id="root"></div>') || !markup.includes('<h1')) {
     throw new Error('Public site prerendering did not produce the expected page');
   }
   await writeFile(indexPath, withMetrica(index.replace('<div id="root"></div>', `<div id="root">${markup}</div>`)));
+  const catalog = await buildLandingCatalog(plans, output);
+  const { default: Landing } = await server.ssrLoadModule('/src/site/my-house/Landing.jsx');
+  const landingPath = resolve(output, 'my-house.html');
+  const html = await readFile(landingPath, 'utf8');
+  const landing = renderToString(createElement(Landing, {catalog}));
+  const payload = JSON.stringify(catalog).replaceAll('<','\\u003c');
+  await writeFile(landingPath, withMetrica(html.replace('<div id="root"></div>', () =>
+    `<div id="root">${landing}</div><script type="application/json" id="landing-data">${payload}</script>`)));
   const questionnairePath = resolve(output, 'EFT_client_questionnaire.html');
   await writeFile(questionnairePath, withMetrica(await readFile(questionnairePath, 'utf8')));
   await writeFile(resolve(output, 'robots.txt'), 'User-agent: *\nAllow: /\n\nSitemap: https://eftsip.ru/sitemap.xml\n');
@@ -145,7 +155,7 @@ try {
     await writeFile(resolve(output, 'projects', `${project.id}.html`), renderProjectPage(project));
   }
   await writeFile(resolve(output,'projects/dom-14x11.html'), '<!doctype html><meta charset="utf-8"><link rel="canonical" href="https://eftsip.ru/projects/briz.html"><meta http-equiv="refresh" content="0;url=/projects/briz.html"><a href="/projects/briz.html">Бриз</a>');
-  const urls = [siteOrigin + '/', `${siteOrigin}/EFT_client_questionnaire.html`, ...houses.map(projectUrl)];
+  const urls = [siteOrigin + '/', siteOrigin + '/my-house.html', `${siteOrigin}/EFT_client_questionnaire.html`, ...houses.map(projectUrl)];
   await writeFile(resolve(output, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((url) => `  <url><loc>${escapeHtml(url)}</loc></url>`).join('\n')}\n</urlset>\n`);
 } finally {
   await server.close();

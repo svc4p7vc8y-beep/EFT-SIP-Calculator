@@ -90,10 +90,10 @@
   width: var(--w);
   height: var(--h);
   perspective: 1600px;
-  perspective-origin: 68% 32%;
+  perspective-origin: 72% 46%;
 }
 .river-hero .river-camera {
-  transform-origin: 68% 32%;
+  transform-origin: 72% 46%;
   pointer-events: none;
 }
 .river-hero .plate {
@@ -116,7 +116,7 @@
   visibility: visible;
 }
 .river-hero.opening .river-camera {
-  transform: translateZ(780px);
+  transform: translateZ(var(--approach, 375px));
 }
 .river-hero.run .river-camera {
   animation: river-retreat var(--duration) cubic-bezier(0.44, 0.02, 0.21, 1)
@@ -125,11 +125,11 @@
 .river-hero.run .river-drawing {
   animation: river-fadeLines var(--duration) ease both;
 }
-.river-hero.run .river-drawing path {
+.river-hero.run .river-drawing > path {
   stroke-dasharray: 1;
   stroke-dashoffset: 1;
-  animation: river-draw calc(var(--duration) * 0.17) ease-out
-    calc(var(--duration) * var(--i) * 0.028) forwards;
+  animation: river-draw calc(var(--duration) * 0.118) ease-out
+    calc(var(--duration) * var(--start)) forwards;
 }
 .river-hero.run .river-pencil {
   animation: river-fillDrawing var(--duration) ease both;
@@ -139,6 +139,26 @@
 .river-hero.run .river-paper {
   animation: river-develop var(--duration) ease both;
 }
+.river-hero .roof-small { display: none; }
+@media (max-width: 930px) {
+  .river-hero .roof-small { display: inline; }
+  .river-hero .roof-large { display: none; }
+}
+.river-hero.run .roof-frame {
+  animation: river-rafters var(--duration) ease-in-out both;
+}
+.river-hero.run .roof-skin {
+  animation: river-cladding var(--duration) ease-in-out both;
+}
+@keyframes river-rafters {
+  0%, 5% { clip-path: inset(0 100% 0 0); }
+  17%, 28% { clip-path: inset(0); opacity: 1; }
+  32%, 100% { clip-path: inset(0); opacity: 0; }
+}
+@keyframes river-cladding {
+  0%, 23% { clip-path: inset(0 100% 0 0); }
+  36%, 100% { clip-path: inset(0); }
+}
 @keyframes river-draw {
   to {
     stroke-dashoffset: 0;
@@ -146,24 +166,24 @@
 }
 @keyframes river-fadeLines {
   0%,
-  30% {
+  39% {
     opacity: 1;
   }
-  46%,
+  49%,
   100% {
     opacity: 0;
   }
 }
 @keyframes river-fillDrawing {
   0%,
-  12% {
+  24% {
     opacity: 0;
     mask-position: 100% 0;
   }
-  29% {
+  35% {
     opacity: 1;
   }
-  48%,
+  51%,
   100% {
     opacity: 1;
     mask-position: 0 0;
@@ -171,18 +191,18 @@
 }
 @keyframes river-develop {
   0%,
-  39% {
+  48% {
     opacity: 1;
   }
-  62%,
+  67%,
   100% {
     opacity: 0;
   }
 }
 @keyframes river-retreat {
   0%,
-  54% {
-    transform: translateZ(780px);
+  59% {
+    transform: translateZ(var(--approach, 375px));
   }
   100% {
     transform: translateZ(0);
@@ -216,18 +236,9 @@
 .river-hero .river-house,
 .river-hero .river-bones {
   clip-path: polygon(
-    38.1% 49.3%,
-    46% 47.4%,
-    54.6% 41.5%,
-    70.2% 36.3%,
-    70.2% 31%,
-    71.8% 31%,
-    71.8% 35.1%,
-    78% 33%,
-    89.6% 46.5%,
-    94.6% 49.6%,
-    94.1% 65.6%,
-    38.6% 65.6%
+    37.9% 49.2%, 44.6% 47.4%, 51.3% 42%, 70% 35.6%,
+    70% 31%, 71.9% 31%, 71.9% 35.1%, 78% 33%,
+    89.6% 46.5%, 94.6% 49.6%, 94.1% 67%, 38.6% 67%
   );
 }
 .river-hero .river-house {
@@ -262,18 +273,20 @@
   position: absolute;
   width: var(--w);
   height: var(--h);
-  left: calc(var(--d) / 2 - var(--x));
-  top: calc(var(--d) / 2 - var(--y));
-  transform-origin: var(--x) var(--y);
-  transform: scale(1.24);
+  --focus: min(var(--focusX), var(--w) - var(--d) / (2 * var(--zoom, 1.58)));
+  left: calc(var(--d) / 2 - var(--focus));
+  top: calc(var(--d) / 2 - var(--focusY));
+  transform-origin: var(--focus) var(--focusY);
+  transform: scale(var(--zoom, 1.58));
 }
 .river-hero .river-glassSky {
   background: center/100% 100%;
 }
 .river-hero .reticle {
-  border: 2px solid #ffe3b6;
+  border: 1.5px solid #f9e6c6;
+  background: linear-gradient(145deg, #fff4, transparent 34%);
   border-radius: 50%;
-  box-shadow: inset 0 0 30px #17201244;
+  box-shadow: inset 0 0 0 5px #0f201e57, inset 0 0 32px #0d141bb3;
 }
 .river-hero .reticle:before,
 .river-hero .reticle:after {
@@ -295,11 +308,13 @@
 }
 .river-hero .river-part {
   position: absolute;
-  bottom: 11%;
+  bottom: 14%;
   left: 50%;
   transform: translateX(-50%);
   white-space: nowrap;
-  background: #151c21db;
+  background: #12221eed;
+  color: #fff9ee;
+  font-weight: 500;
   border: 1px solid #ffffff3b;
   padding: 0.35em 0.8em;
   border-radius: 30px;
@@ -921,7 +936,7 @@
   --h: 100%;
   --left: 0px;
   --top: 0px;
-  --duration: 7050ms;
+  --duration: 7650ms;
 }
 .river-hero .copy em {
   font-family: inherit;
@@ -943,6 +958,8 @@
   stroke: #d6e5c9;
 }
 .river-hero .river-frame {
+  --focusX: 66.3%;
+  --focusY: 49.4%;
   --x: 66.3%;
   --y: 49.4%;
 }
@@ -965,6 +982,7 @@
   min-height: 40px;
 }
 .river-hero .river-bones {
+  mask-image: linear-gradient(transparent 30%, black 32% 64%, transparent 67%);
   max-width: none;
 }
 .river-hero .river-paper {
@@ -972,7 +990,9 @@
 }
 @media (max-aspect-ratio: 6/5), (max-width: 740px) and (orientation: portrait) {
   .river-hero {
-    --duration: 5400ms;
+    --duration: 6550ms;
+    --approach: 190px;
+    --zoom: 1.95;
     --w: 176%;
     --left: -68%;
     --h: 99vw;
@@ -990,7 +1010,9 @@
 @media (prefers-reduced-motion: reduce) {
   .river-hero.run .river-camera,
   .river-hero.run .river-drawing,
-  .river-hero.run .river-drawing path,
+  .river-hero.run .river-drawing > path,
+  .river-hero.run .roof-frame,
+  .river-hero.run .roof-skin,
   .river-hero.run .river-pencil,
   .river-hero.run .river-paper {
     animation-name: var(--replay-name) !important;
@@ -1004,11 +1026,13 @@
   .river-hero.run .river-drawing {
     --replay-name: river-fadeLines;
   }
-  .river-hero.run .river-drawing path {
+  .river-hero.run .river-drawing > path {
     --replay-name: river-draw;
-    --replay-duration: calc(var(--duration) * 0.17);
-    animation-delay: calc(var(--duration) * var(--i) * 0.028) !important;
+    --replay-duration: calc(var(--duration) * 0.118);
+    animation-delay: calc(var(--duration) * var(--start)) !important;
   }
+  .river-hero.run .roof-frame { --replay-name: river-rafters; }
+  .river-hero.run .roof-skin { --replay-name: river-cladding; }
   .river-hero.run .river-pencil {
     --replay-name: river-fillDrawing;
   }

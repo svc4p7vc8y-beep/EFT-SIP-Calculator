@@ -1,5 +1,8 @@
 // Project once into physical millimetres. Neither camera direction nor
 // screen dimensions affect grain direction or the positions of seams.
+function roofFinish(face){
+  return face.material==='roof'&&['c21','metalTile','shingle','zinc','st15','copper'].includes(face.finish);
+}
 function canClad(face){
   return face.material==='wall'||face.zone==='gable'||['mineral','wind'].includes(face.finish)&&face.material!=='roof';
 }
@@ -128,6 +131,42 @@ function illuminate(source,place,season,hour){
   return result;
 }
 
+// Window glass is a prism with two parallel rings in world millimetres.
+// Project the long horizontal span onto the wall, including the frame that
+// productionScene insets by min(60, width/8, height/8) on each side.
+function windowBands(meshes){
+  const bands=[];
+  for(const mesh of meshes){
+    if(mesh.material!=='glass')continue;
+    const p=mesh.points, half=p.length/2;
+    let low=Infinity,high=-Infinity,a=0,b=0,width=0;
+    for(let i=0;i<half;i+=3){
+      low=Math.min(low,p[i+2]);high=Math.max(high,p[i+2]);
+      for(let j=0;j<i;j+=3){
+        const d=Math.hypot(p[i]-p[j],p[i+1]-p[j+1]);
+        if(d>width){width=d;a=i;b=j}
+      }
+    }
+    if(width<1||high<=low)continue;
+    const border=Math.min(60,width/6,(high-low)/6);
+    bands.push([(p[a]+p[b]+p[a+half]+p[b+half])/4,
+      (p[a+1]+p[b+1]+p[a+half+1]+p[b+half+1])/4,
+      (p[a]-p[b])/width,(p[a+1]-p[b+1])/width,
+      width/2+border,low-border,high+border,0]);
+  }
+  return bands;
+}
+
+function overWindow(bands,x,y,z,nx,ny){
+  for(const [cx,cy,tx,ty,r,low,high] of bands){
+    if(z>low&&z<high)continue;
+    if(Math.abs(nx*ty-ny*tx)<.98)continue;
+    if(Math.abs((x-cx)*ty-(y-cy)*tx)>310)continue;
+    if(Math.abs((x-cx)*tx+(y-cy)*ty)<=r)return true;
+  }
+  return false;
+}
+
 function makeRenderer(canvas,model) {
   const ctx=canvas.getContext('2d',{alpha:true});
   const min=[Infinity,Infinity,Infinity], max=[-Infinity,-Infinity,-Infinity];
@@ -166,6 +205,7 @@ function makeRenderer(canvas,model) {
       }
     }
   }
+  const bands=windowBands(meshes);
   const span=wallMax.map((end,i)=>Math.max(1,end-wallMin[i]));
   function facadeChoice(choice,face,x,y,z,acrossX) {
     if(!choice.secondary)return choice.primary;
@@ -173,6 +213,7 @@ function makeRenderer(canvas,model) {
     const u=(pos-wallMin[axis])/span[axis],h=(z-wallMin[2])/span[2];
     let accent=false;
     switch(choice.layout){
+      case 'windows': accent=face.zone!=='gable'&&overWindow(bands,x,y,z,face.nx,face.ny);break;
       case 'ends': accent=acrossX;break;
       case 'wings': accent=u<.21||u>.79;break;
       case 'base': accent=h<.34;break;
@@ -287,7 +328,7 @@ function makeRenderer(canvas,model) {
     return lit/9;
   }
   const fract=x=>x-Math.floor(x);
-  return function draw(yaw,pitch,zoom,mode,landscape,finish,day,overhead) {
+  return function draw(yaw,pitch,zoom,mode,landscape,finish,day,overhead,cover) {
     const choice=mode===0&&finish!=='project'?currentChoice():null;
     sampling=!!choice;
     const used=Object.create(null);
@@ -296,7 +337,7 @@ function makeRenderer(canvas,model) {
     if(gpu===undefined){
       gpu=null;
       if(typeof createShowcaseGpu==='function'){
-        try{gpu=createShowcaseGpu({meshes,faces,center,diameter,W,D,wallMin,span,entrance,visible,shadowSize})}
+        try{gpu=createShowcaseGpu({meshes,faces,center,diameter,W,D,wallMin,span,entrance,bands,visible,shadowSize})}
         catch(error){console.warn('3D: software renderer',error)}
       }
     }
@@ -357,11 +398,11 @@ function makeRenderer(canvas,model) {
     if(gpu){
       try{
         return gpu({ctx,width,height,scale,cx,cy,invCamera,b,sun,shadowKey,shadows,landscape,
-          back:[edge,backScale,shift,groundScale],floorZ,lighting,day,mode,choice});
+          back:[edge,backScale,shift,groundScale],floorZ,lighting,day,mode,choice,cover});
       }catch(error){
         gpu=null;
         console.warn('3D: software renderer',error);
-        return draw(yaw,pitch,zoom,mode,landscape,finish,day,overhead);
+        return draw(yaw,pitch,zoom,mode,landscape,finish,day,overhead,cover);
       }
     }
     if(!img){
@@ -418,7 +459,7 @@ function makeRenderer(canvas,model) {
         const acrossX=Math.abs(nx)<Math.abs(ny);
         const worldX=X+center[0],worldY=Y+center[1],worldZ=Z+center[2];
         const cladding=canClad(face);
-        const key=choice&&cladding ? facadeChoice(choice,face,worldX,worldY,worldZ,acrossX) : face.finish;
+        const key=choice&&cladding ? facadeChoice(choice,face,worldX,worldY,worldZ,acrossX) : cover&&roofFinish(face)?cover:face.finish;
         {
           // The reflection samples the same trees as the background, using the
           // reflected viewing ray rather than a decal attached to the window.
@@ -566,14 +607,40 @@ const stage=$('.stage');
 // Render small previews and the house from the same source textures.
 const atlas=$('#atlas'),woodMap=$('#cedar');
 const textures=new Map();
+const roofTypes=[['c21','Профлист'],['zinc','Фальц'],['metalTile','Металлочерепица'],['shingle','Гибкая черепица']];
+const tones=[['Графит',[68,77,85]],['Серебро',[164,173,179]],['Терракота',[160,71,47]],['Шоколад',[95,66,54]],['Хвоя',[46,88,76]]];
+let roofPreview=null;
+// Keep seams, relief and grain from the existing texture. Work on a private
+// canvas so the wall swatches and the original project textures never change.
+function roofPattern(base,tone){
+  const source=surfacePattern(base,atlas);
+  const c=document.createElement('canvas');
+  c.width=source.width;c.height=source.height;
+  const g=c.getContext('2d');
+  g.drawImage(source,0,0);
+  const image=g.getImageData(0,0,c.width,c.height),p=image.data;
+  const rgb=tones[tone][1];
+  let total=0;
+  for(let i=0;i<p.length;i+=4)total+=p[i]+2*p[i+1]+p[i+2];
+  const mean=total/p.length;
+  for(let i=0;i<p.length;i+=4){
+    const value=(p[i]+2*p[i+1]+p[i+2])*.25;
+    const gain=value/mean;
+    for(let j=0;j<3;j++)p[i+j]=rgb[j]*gain+Math.max(0,value-mean)*.22;
+  }
+  g.putImageData(image,0,0);
+  return c;
+}
 function materialMap(key,gpuOnly=false){
-  if(!Object.hasOwn(surfaceSizes,key))return null;
+  if(!key)return null;
+  const [base,tone]=key.split(':');
+  if(!Object.hasOwn(surfaceSizes,base))return null;
   if(textures.has(key)&&(gpuOnly||textures.get(key).maps.length>1))return textures.get(key);
-  const photo=key==='cedar'&&woodMap.naturalWidth?woodMap:surfacePattern(key,atlas);
-  const [width,height]=photo===woodMap?[3260,3630]:surfaceSizes[key];
+  const photo=tone!==undefined?roofPattern(base,tone):key==='cedar'&&woodMap.naturalWidth?woodMap:surfacePattern(key,atlas);
+  const [width,height]=photo===woodMap?[3260,3630]:surfaceSizes[base];
   const maps=[readTexture(photo)];
   if(!gpuOnly)for(let i=1;i<=7;i++)maps.push(readTexture(photo,2**i));
-  const metal=['st15','c21','metalTile','steel','zinc','copper','roller','sectional'].includes(key);
+  const metal=['st15','c21','metalTile','steel','zinc','copper','roller','sectional'].includes(base);
   const entry={width,height,maps,metal,density:maps[0].width/width};
   if(textures.size>=22)textures.delete(textures.keys().next().value);
   textures.set(key,entry);
@@ -598,7 +665,7 @@ const collections=[
     ['graphiteBrick','Тёмный кирпич и рейки','slats','wings'],['concrete','Бетон и дерево','cedar','entry']
   ]
 ];
-const layouts=[['entry','У входа'],['ends','Разные стены'],['corner','Угол'],['upper','Верх'],['base','Низ'],['wings','По краям'],['band','Полоса'],['gable','Фронтон и верх']];
+const layouts=[['windows','Над и под окнами'],['entry','У входа'],['ends','Разные стены'],['corner','Угол'],['upper','Верх'],['base','Низ'],['wings','По краям'],['band','Полоса'],['gable','Фронтон и верх']];
 const finishes=[...collections[0],...collections[1],['limestone','Известняк'],['graphiteBrick','Тёмный кирпич'],['concrete','Бетон']];
 const projectFacade=data.model.facade?.join(', ')||'Без финишной облицовки';
 const projectCaption=projectFacade+(data.model.approximate?' · границы зон условные':'');
@@ -608,8 +675,9 @@ function changeChoice(primary,title,secondary,layout){
   chosen={primary,secondary,layout};
   finish=primary;
   const original=primary==='project';
-  $('#asBuilt').setAttribute('aria-pressed',String(original));
+  $('#asBuilt').setAttribute('aria-pressed',String(original&&!roofPreview));
   choose('#samples button',activeIndex);
+  $('#windowAccent').setAttribute('aria-pressed',String(layout==='windows'&&groupIndex===2));
   set('#finishNote',original?projectCaption+'. Оттенки условные.':title+' · примерка без изменения сметы');
   queue();
 }
@@ -621,6 +689,7 @@ function pick(index){
 function drawSamples(){
   const box=$('#samples');
   box.replaceChildren();
+  if(groupIndex===4){drawRoof();return}
   if(groupIndex===3)return;
   for(const [index,[key,title,accent]] of collections[groupIndex].entries()){
     const button=add(box,'button','');
@@ -642,7 +711,8 @@ function drawSamples(){
 function customChoice(){
   const a=$('#primary'),b=$('#secondary');
   if(a.value===b.value)b.value=a.value==='cedar'?'graphite':'cedar';
-  changeChoice(a.value,a.selectedOptions[0].text+' + '+b.selectedOptions[0].text,b.value,$('#layout').value);
+  const layout=$('#layout');
+  changeChoice(a.value,a.selectedOptions[0].text+' + '+b.selectedOptions[0].text+' · '+layout.selectedOptions[0].text,b.value,layout.value);
 }
 for(const [id,values,initial] of [['primary',finishes,'graphite'],['secondary',finishes,'cedar'],['layout',layouts,'entry']]){
   const node=$('#'+id);
@@ -653,12 +723,68 @@ for(const [id,values,initial] of [['primary',finishes,'graphite'],['secondary',f
     customChoice();
   };
 }
+const hasWindows=data.model.meshes.some(mesh=>mesh[0]==='glass');
+$('#layout option[value=windows]').disabled=!hasWindows;
+$('#windowAccent').onclick=()=>{
+  activeIndex=-1;
+  $('#primary').value='plaster';
+  $('#secondary').value='cedar';
+  $('#layout').value='windows';
+  customChoice();
+};
+const originalRoof=data.model.meshes.find(([material,,,,finish])=>roofFinish({material,finish}))?.[4];
+$('#roofTab').hidden=!originalRoof;
+function selectRoof(key,tone){
+  roofPreview=key?key+':'+tone:null;
+  $('#asBuilt').setAttribute('aria-pressed',String(finish==='project'&&!roofPreview));
+  set('#roofNote',key?'Крыша — '+roofTypes.find(([k])=>k===key)[1].toLowerCase()+', '+tones[tone][0].toLowerCase()+'. Без изменения сметы.':'');
+  if(groupIndex===4)drawRoof();
+  queue();
+}
+function drawRoof(){
+  const [key,tone]=roofPreview?.split(':')||[null,'0'];
+  const materials=$('#roofTypes'),colors=$('#roofColors');
+  if(!materials.children.length){
+    for(const [k,name] of roofTypes){
+      const button=add(materials,'button','');
+      const swatch=add(button,'canvas','');
+      swatch.width=160;swatch.height=52;
+      add(button,'span',name);
+      button.title=name;
+    }
+  }
+  for(const [i,button] of [...materials.children].entries()){
+    const [k]=roofTypes[i];
+    button.setAttribute('aria-pressed',String(key===k));
+    button.onclick=()=>selectRoof(k,tone);
+    const swatch=button.firstElementChild;
+    swatch.getContext('2d').drawImage(surfacePattern(k,atlas),0,0,160,120);
+  }
+  const fallback=roofTypes.some(([k])=>k===originalRoof)?originalRoof:'zinc';
+  if(!colors.children.length){
+    for(const [name,rgb] of tones){
+      const chip=add(colors,'button','');
+      chip.title=name;chip.setAttribute('aria-label',name);
+      chip.style.background='rgb('+rgb.join(',')+')';
+    }
+  }
+  for(const [i,chip] of [...colors.children].entries()){
+    chip.onclick=()=>selectRoof(key||fallback,i);
+    chip.setAttribute('aria-pressed',String(!!key&&Number(tone)===i));
+  }
+  $('#roofReset').disabled=!key;
+}
+$('#roofReset').onclick=()=>selectRoof(null);
 function showCollection(index){
   groupIndex=index;
   activeIndex=-1;
   choose('#collections button',index);
+  $('#windowAccent').hidden=index!==2||!hasWindows;
+  $('#windowAccent').setAttribute('aria-pressed',String(chosen?.layout==='windows'));
   $('#custom').hidden=index!==3;
-  $('#samples').hidden=index===3;
+  $('#samples').hidden=index>=3;
+  $('#roofOptions').hidden=index!==4;
+  if(index===4&&mode===0&&pitch<.32){pitch=.32;queue()}
   drawSamples();
 }
 all('#collections button').forEach((el,i)=>el.onclick=()=>{
@@ -666,6 +792,7 @@ all('#collections button').forEach((el,i)=>el.onclick=()=>{
   if(i===3)customChoice();
 });
 $('#asBuilt').onclick=()=>{
+  if(roofPreview)selectRoof(null);
   activeIndex=-1;
   choose('#collections button',-1);
   changeChoice('project');
@@ -761,7 +888,7 @@ loadLandscape();
 function render() {
   if(plan||outdoor&&!landscape&&mode===0)return;
   const onSite=mode===0&&outdoor&&landscape;
-  draw(yaw,pitch,zoom,mode,onSite||null,finish,onSite?.hour===1,overhead);
+  draw(yaw,pitch,zoom,mode,onSite||null,finish,onSite?.hour===1,overhead,mode===0?roofPreview:null);
 }
 function tick(time) {
   frame=0;

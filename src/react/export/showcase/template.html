@@ -161,6 +161,33 @@ footer p{font-size:12px;color:#d4e4d7;margin-top:5px}
 #samples span{position:absolute;inset:0;display:flex;align-items:end;padding:5px 6px;color:white;font:500 12px/1.1 Arial;text-shadow:0 1px 4px #000;background:linear-gradient(transparent 4%,#111e18cd)}
 #samples button:is([aria-pressed=true],:hover){box-shadow:0 0 0 2px var(--green)}
 #samples button[aria-pressed=true]::after{content:"✓";position:absolute;top:3px;right:3px;font:700 12px/17px Arial;width:17px;text-align:center;border-radius:50%;color:#fff;background:var(--green)}
+#roofTypes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+#roofTypes button{position:relative;overflow:hidden;border-radius:8px;min-width:0;font:500 13px/1.1 Arial}
+#roofTypes canvas{display:block;width:100%;height:48px}
+#roofTypes span{position:absolute;inset:0;display:flex;align-items:end;justify-content:center;padding:5px;color:white;background:linear-gradient(transparent,#0b171bdf)}
+#roofTypes button:is(:hover,[aria-pressed=true]),#roofColors button:is(:hover,[aria-pressed=true]){outline:2px solid var(--green);outline-offset:1px}
+.roof-row,#roofColors{display:flex;align-items:center;gap:8px}
+.roof-row{margin-top:8px;justify-content:space-between}
+#roofColors button{width:32px;height:32px;border-radius:50%;border:2px solid white;color:white;text-shadow:0 1px 3px #000}
+#roofColors button[aria-pressed=true]:after{content:"✓"}
+#roofReset{color:var(--green);font-size:13px;min-height:32px}
+#roofReset:disabled{opacity:.55}
+#roofNote:not(:empty){font-size:12px;margin-top:3px;color:var(--green)}
+@container(max-width:570px){
+ #roofTypes{grid-template-columns:1fr 1fr}
+ #roofTypes canvas{height:33px}
+ #roofTypes span{align-items:center;background:#0916186b}
+ #collections button,#asBuilt{padding:0 5px}
+}
+@container(max-width:420px){
+ #finishes #collections button,#finishes #asBuilt{padding:0 4px;font-size:11px}
+ #roofReset{font-size:11px}
+ #roofColors{gap:4px}
+}
+@container(max-width:350px){
+ .palette-row{flex-wrap:wrap}
+ #roofColors button{width:27px;height:27px}
+}
 #finishNote{margin-top:7px;font-size:13px;line-height:1.25;color:var(--muted)}
 #custom{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
 #custom label{min-width:0;font-size:12px;color:#526254}
@@ -188,7 +215,7 @@ footer p{font-size:12px;color:#d4e4d7;margin-top:5px}
  #collections button,#asBuilt{font-size:11px;padding:0 4px}
  .stage .scene-top{gap:3px}
 }
-@media print{.stage,.stage.expanded{display:block;position:relative;container-type:normal}#finishes{border:none}.palette-row,#samples,#custom{display:none}}
+@media print{.stage,.stage.expanded{display:block;position:relative;container-type:normal}#finishes{border:none}.palette-row,#samples,#custom,#roofOptions{display:none}}
 @media(max-height:690px) and (min-width:861px){
  #samples canvas{height:35px}#samples span{font-size:11px}#finishes{padding-top:6px;padding-bottom:6px}
  .scene .hint{display:none}
@@ -227,6 +254,9 @@ footer p{font-size:12px;color:#d4e4d7;margin-top:5px}
 @media(max-height:520px){.stage.expanded #world{max-height:42dvh;overflow:auto}}
 
 @media print{#world{display:none}}
+#windowAccent{width:100%;margin-bottom:7px;min-height:36px;border-radius:9px;background:#edf2eb;font-weight:600;color:var(--green)}
+#windowAccent[aria-pressed=true]{background:var(--green);color:white}
+@media print{#windowAccent{display:none}}
 </style>
 </head>
 <body>
@@ -278,16 +308,25 @@ footer p{font-size:12px;color:#d4e4d7;margin-top:5px}
   <div class="palette-row">
    <button id="asBuilt" aria-pressed="false">По проекту</button>
    <div id="collections" role="group" aria-label="Варианты отделки">
-    <button>Прайс</button><button>Дизайн</button><button>Комби</button><button>Свой</button>
+    <button>Прайс</button><button>Дизайн</button><button>Комби</button><button>Свой</button><button id="roofTab" hidden>Крыша</button>
    </div>
   </div>
+  <button id="windowAccent" type="button" aria-pressed="false" hidden><svg viewBox="0 0 24 24"><path d="M5 8h14v8H5zM5 3h14M5 21h14M12 8v8"/></svg>Над и под окнами</button>
   <div id="samples" role="group" aria-label="Примерка отделки фасада"></div>
   <div id="custom" hidden>
    <label>Основа<select id="primary"></select></label>
    <label>Акцент<select id="secondary"></select></label>
    <label>Расположение<select id="layout"></select></label>
   </div>
+  <div id="roofOptions" hidden>
+   <div id="roofTypes" role="group" aria-label="Покрытие крыши"></div>
+   <div class="roof-row">
+    <div id="roofColors" role="group" aria-label="Цвет крыши"></div>
+    <button id="roofReset">Вернуть кровлю</button>
+   </div>
+  </div>
   <div id="finishNote" role="status"></div>
+  <div id="roofNote" role="status"></div>
  </div>
  </div>
  <aside>

@@ -27,6 +27,7 @@ export default defineConfig({
     sourcemap: true,
     rollupOptions: {
       input: {
+        myHouse: resolve(import.meta.dirname, "my-house.html"),
         site: resolve(import.meta.dirname, "index.html"),
         questionnaire: resolve(
           import.meta.dirname,

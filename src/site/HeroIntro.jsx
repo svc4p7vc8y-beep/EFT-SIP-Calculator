@@ -13,6 +13,8 @@ import {
 } from "lucide-react";
 import { asset } from "./data.js";
 
+import RiverDrawing from "./RiverDrawing.jsx";
+
 const stages = [
   ["morning", "Утро", "06:30", Sunrise],
   ["day", "День", "14:00", Sun],
@@ -20,14 +22,7 @@ const stages = [
   ["night", "Ночь", "23:45", Moon],
 ];
 const photo = (name) => asset("river-v1/" + name + ".webp");
-const outline = [
-  "M640 467L1088 420 1302 316 1498 438M649 477L1092 433 1301 338 1489 447",
-  "M1313 314L920 395 781 452M1180 342V303H1197V339M1485 438L1580 468",
-  "M654 470V576L1571 572V471L1488 457M652 584L1570 579",
-  "M1092 421V574M1119 420V568L1434 568 1434 427M1488 436V576M1118 443L1435 453",
-  "M701 474V567M814 456V573M857 453V566M964 440V576M1016 440V567M1189 393V569M1248 362V569M1337 369V567M1387 402V568",
-  "M1013 455L858 466V570M1460 450V568M1560 478V554M727 562v-21h72v21M750 538v-6h44v8M1281 348v121m-16 7q16-26 32 0z",
-];
+
 const portrait =
   "(max-aspect-ratio:6/5), (max-width:740px) and (orientation:portrait)";
 
@@ -48,17 +43,23 @@ function frameSize(w, h) {
     h: (width * 941) / 1672,
     left,
     top,
-    d: Math.min(w * 0.6, h * 0.39, width * 0.246, 480),
+    d: Math.min(w * 0.6, h * 0.43, width * 0.31, 480),
   };
 }
 
 function partName(u, v) {
-  const edge = u > 0.772 ? 0.34 + (u - 0.777) * 1.1 : 0.34 + (0.777 - u) * 0.44;
-  if (v > 0.606) return "Свайный фундамент";
-  if (v > 0.575) return "Перекрытие";
-  if (v < edge + 0.058) return "Конструкция крыши";
-  if (u < 0.51) return "Терраса";
-  return u > 0.68 && u < 0.848 ? "Каркас" : "СИП-панели";
+  const x = u*1672, y = v*941;
+  if (y >= 595) return "Винтовые сваи";
+  if (y >= 574) return "Обвязка";
+  if (x >= 1170 && x <= 1199 && y <= 342) return "Дымоход";
+  if (x < 780 && y <= 488) return "Навес террасы";
+  const eave = x < 1092 ? 484-(x-640)*.077 :
+    x <= 1302 ? 452-(x-1092)*.49 : x < 1490 ? 349+(x-1302)*.61 : 484;
+  if (y <= eave) return "Стропила";
+  if (x < 850) return "Терраса";
+  if ((x >= 1015 && x <= 1118) || (x >= 1433 && x <= 1470)) return "СИП-панели";
+  if (x > 1100 && y > 455 && y < 475) return "Ригель";
+  return "Каркас";
 }
 
 function TimeRail({ scene, select, playing }) {
@@ -200,8 +201,8 @@ export default function HeroIntro({ children }) {
     const el = frame.current;
     const w = el.clientWidth,
       h = el.clientHeight;
-    const px = Math.min(0.937, Math.max(0.395, u)) * w,
-      py = Math.max(0.338, Math.min(0.64, v)) * h;
+    const px = Math.min(0.943, Math.max(0.382, u)) * w,
+      py = Math.max(0.312, Math.min(0.66, v)) * h;
     const radius = parseFloat(el.style.getPropertyValue("--d")) / 2,
       left = el.offsetLeft;
     const center = Math.min(
@@ -210,10 +211,10 @@ export default function HeroIntro({ children }) {
     );
     el.style.setProperty("--x", center + "px");
     el.style.setProperty("--y", py + "px");
-    el.querySelector(".river-glassScene").style.translate =
-      (center - px) * 0.19 + "px 0";
+    el.style.setProperty("--focusX", px + "px");
+    el.style.setProperty("--focusY", py + "px");
     const label = el.querySelector(".river-part"),
-      text = partName(u, v);
+      text = partName(px / w, py / h);
     if (label.textContent !== text) label.textContent = text;
     hero.current.classList.add("revealed");
   }
@@ -358,18 +359,7 @@ export default function HeroIntro({ children }) {
                 alt=""
                 onError={() => failed("sketch")}
               />
-              <svg
-                viewBox="0 0 1672 941"
-                className="river-drawing"
-                fill="none"
-                stroke="#483f35"
-                strokeWidth="1.8"
-                strokeLinecap="round"
-              >
-                {outline.map((d, i) => (
-                  <path key={d} d={d} pathLength="1" style={{ "--i": i }} />
-                ))}
-              </svg>
+              <RiverDrawing />
             </div>
           </div>
           <div className="river-glass">
@@ -383,7 +373,7 @@ export default function HeroIntro({ children }) {
               <img
                 className="river-bones"
                 fetchPriority="low"
-                src={photo("structure")}
+                src={photo("structure-rafters")}
                 alt=""
                 onError={() => failed("structure")}
               />
@@ -401,7 +391,7 @@ export default function HeroIntro({ children }) {
                   if (Math.hypot(e.clientX - start.x, e.clientY - start.y) > 6)
                     start.moved = true;
                   point(e);
-                } else if (e.pointerType === "mouse") point(e);
+                } else if (!pinned && e.pointerType === "mouse") point(e);
               }}
               onPointerDown={(e) => {
                 if (playing || e.button !== 0 || !e.isPrimary) return;
@@ -447,8 +437,8 @@ export default function HeroIntro({ children }) {
           <br /> и Калужской областях.
         </p>
         <div className="actions">
-          <a href="#projects">
-            Найти свой дом <ArrowUpRight />
+          <a href="./my-house.html">
+            Собрать свой дом <ArrowUpRight />
           </a>
           <a href="#house-estimate">
             Рассчитать стоимость <ArrowUpRight />
@@ -464,7 +454,7 @@ export default function HeroIntro({ children }) {
             if (pinned) hide();
             else {
               setPinned(true);
-              locate(0.663, 0.494);
+              locate(0.654, 0.409);
             }
           }}
         >
