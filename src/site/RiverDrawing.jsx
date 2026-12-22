@@ -35,7 +35,7 @@ function Roof({ compact }) {
         {Array.from({ length:bays }, (_,i) => {
           const [x,y,a,b] = roofRun((i+.5)/bays);
           const breadth=compact?8:5;
-          return <g key={i}>
+          return <g key={i} style={{ "--place": .063 + i / bays * .15 }}>
             <path fill="#d1a878" d={`M${x} ${y}L${a} ${b}v7L${x} ${y+7}Z`} />
             <path fill="#f3dfb9" d={`M${x} ${y}L${a} ${b}h${breadth}L${x+breadth} ${y}Z`} />
             <path fill="#b58756" d={`M${x} ${y}h${breadth}v7h-${breadth}Z`} />
@@ -54,7 +54,10 @@ function Roof({ compact }) {
             <path d={d} stroke="#fffaf0" strokeWidth={compact?1.35:1} transform="translate(0 1.45)"/>
           </g>;
         })}
-        <path d="M782 450L1092 419 1302 316 1492 435M920 395L1302 316" strokeWidth="2.4"/>
+        <path d="M782 450L1092 419 1302 316M920 395L1302 316" strokeWidth="2.4"/>
+      </g>
+      <g className="roof-wing">
+        <path d="M1302 316L1492 435" strokeWidth="2.4"/>
         <path d="M1490 440L1573 463 1490 459ZM1490 446L1550 462M1490 452L1526 461"/>
       </g>
     </g>

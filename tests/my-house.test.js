@@ -1,4 +1,4 @@
-import { roofRun } from "../src/site/river-roof.js";
+import { roofRun, seamPeriod } from "../src/site/river-roof.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -10,12 +10,19 @@ import { buildInquiry, selection } from "../src/site/my-house/selection.js";
 
 test("Rafters and seams run parallel and terminate exactly at both outlines", () => {
   for (const n of [8, 10, 14, 20]) {
+    const { x1, y1, x2, y2 } = seamPeriod(n);
+    const dx = x2 - x1, dy = y2 - y1;
     let previous;
     for (let i=0; i<=n; i++) {
       const [x,y,a,b] = roofRun(i/n);
       assert.ok(Math.abs(y - (450 - (x-782)/10)) < .01);
       const ridge = a<920 ? 450-(a-782)*55/138 : 395-(a-920)*79/382;
       assert.ok(Math.abs(b-ridge)<.01);
+      // Each seam on the final roof must land on the corresponding drawn line.
+      for (const [px,py] of [[x,y],[a,b]]) {
+        const period = ((px-x1)*dx+(py-y1)*dy)/(dx*dx+dy*dy);
+        assert.ok(Math.abs(period-i)<.002);
+      }
       const offset = y + x*103/210;
       assert.ok(Math.abs(offset - b - a*103/210) < .02);
       if (i) assert.ok(offset - previous > 6);

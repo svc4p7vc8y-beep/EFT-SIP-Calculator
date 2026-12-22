@@ -65,6 +65,7 @@
 .river-hero .shade,
 .river-hero .river-camera,
 .river-hero .plate,
+.river-hero .river-finish,
 .river-hero .river-paper,
 .river-hero .river-pencil,
 .river-hero .river-drawing,
@@ -104,6 +105,32 @@
 .river-hero .plate.lit {
   opacity: 1;
 }
+.river-hero .river-finish {
+  --fold: #0c1120;
+  --steel: #304468;
+  --pan: #41567d;
+  --glint: #738ab0;
+}
+.river-hero .river-finish[data-light="morning"] {
+  --fold: #272938;
+  --steel: #626878;
+  --pan: #9799a2;
+  --glint: #f0c797;
+}
+.river-hero .river-finish[data-light="day"] {
+  --fold: #394458;
+  --steel: #8696ad;
+  --pan: #b6c4d5;
+  --glint: #e7f2ff;
+}
+.river-hero .river-finish[data-light="night"] {
+  --fold: #050a15;
+  --steel: #17273f;
+  --pan: #21395c;
+  --glint: #446589;
+}
+.river-hero .river-finish stop { transition: stop-color .85s ease-in-out; }
+.river-hero .river-finish path { transition: stroke .85s ease-in-out, fill .85s ease-in-out; }
 .river-hero .river-paper {
   visibility: hidden;
   background: #fcf7ee;
@@ -145,19 +172,36 @@
   .river-hero .roof-large { display: none; }
 }
 .river-hero.run .roof-frame {
-  animation: river-rafters var(--duration) ease-in-out both;
+  animation: river-rafters var(--duration) linear both;
+}
+.river-hero.run .roof-frame > g {
+  animation: river-seat calc(var(--duration) * .042) ease-out
+    calc(var(--duration) * var(--place)) both;
 }
 .river-hero.run .roof-skin {
-  animation: river-cladding var(--duration) ease-in-out both;
+  animation: river-cladding var(--duration) linear both;
+}
+.river-hero.run .roof-wing {
+  animation: river-wing var(--duration) ease both;
+}
+@keyframes river-seat {
+  from { opacity: 0; transform: translateY(-9px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 @keyframes river-rafters {
-  0%, 5% { clip-path: inset(0 100% 0 0); }
-  17%, 28% { clip-path: inset(0); opacity: 1; }
-  32%, 100% { clip-path: inset(0); opacity: 0; }
+  0%, 4% { opacity: 0; }
+  7%, 44% { opacity: 1; }
+  48%, 100% { opacity: 0; }
 }
+/* Follow the seams from back to front. The clipping edge is parallel to
+   the 103:210 pitch in the 520 × 134 drawing bounds. */
 @keyframes river-cladding {
-  0%, 23% { clip-path: inset(0 100% 0 0); }
-  36%, 100% { clip-path: inset(0); }
+  0%, 31% { clip-path: polygon(0 0, 51% 0, -1.55% 100%, 0 100%); }
+  46%, 100% { clip-path: polygon(0 0, 101% 0, 48.45% 100%, 0 100%); }
+}
+@keyframes river-wing {
+  0%, 45% { opacity: 0; }
+  48%, 100% { opacity: 1; }
 }
 @keyframes river-draw {
   to {
@@ -166,24 +210,24 @@
 }
 @keyframes river-fadeLines {
   0%,
-  39% {
+  51% {
     opacity: 1;
   }
-  49%,
+  59%,
   100% {
     opacity: 0;
   }
 }
 @keyframes river-fillDrawing {
   0%,
-  24% {
+  39% {
     opacity: 0;
     mask-position: 100% 0;
   }
-  35% {
+  48% {
     opacity: 1;
   }
-  51%,
+  59%,
   100% {
     opacity: 1;
     mask-position: 0 0;
@@ -191,17 +235,17 @@
 }
 @keyframes river-develop {
   0%,
-  48% {
+  56% {
     opacity: 1;
   }
-  67%,
+  72%,
   100% {
     opacity: 0;
   }
 }
 @keyframes river-retreat {
   0%,
-  59% {
+  65% {
     transform: translateZ(var(--approach, 375px));
   }
   100% {
@@ -936,7 +980,7 @@
   --h: 100%;
   --left: 0px;
   --top: 0px;
-  --duration: 7650ms;
+  --duration: 9600ms;
 }
 .river-hero .copy em {
   font-family: inherit;
@@ -990,7 +1034,7 @@
 }
 @media (max-aspect-ratio: 6/5), (max-width: 740px) and (orientation: portrait) {
   .river-hero {
-    --duration: 6550ms;
+    --duration: 8800ms;
     --approach: 190px;
     --zoom: 1.95;
     --w: 176%;
@@ -1012,6 +1056,8 @@
   .river-hero.run .river-drawing,
   .river-hero.run .river-drawing > path,
   .river-hero.run .roof-frame,
+  .river-hero.run .roof-frame > g,
+  .river-hero.run .roof-wing,
   .river-hero.run .roof-skin,
   .river-hero.run .river-pencil,
   .river-hero.run .river-paper {
@@ -1030,6 +1076,12 @@
     --replay-name: river-draw;
     --replay-duration: calc(var(--duration) * 0.118);
     animation-delay: calc(var(--duration) * var(--start)) !important;
+  }
+  .river-hero.run .roof-wing { --replay-name: river-wing; }
+  .river-hero.run .roof-frame > g {
+    --replay-name: river-seat;
+    --replay-duration: calc(var(--duration) * .042);
+    animation-delay: calc(var(--duration) * var(--place)) !important;
   }
   .river-hero.run .roof-frame { --replay-name: river-rafters; }
   .river-hero.run .roof-skin { --replay-name: river-cladding; }

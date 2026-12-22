@@ -14,6 +14,7 @@ import {
 import { asset } from "./data.js";
 
 import RiverDrawing from "./RiverDrawing.jsx";
+import RiverRoof from "./RiverRoof.jsx";
 
 const stages = [
   ["morning", "Утро", "06:30", Sunrise],
@@ -272,7 +273,7 @@ export default function HeroIntro({ children }) {
     let active = true;
     const timer = setTimeout(
       () => setPhase("done"),
-      phase === "loading" ? 10000 : 8000,
+      phase === "loading" ? 10000 : 12000,
     );
     if (phase === "loading") {
       Promise.all([evening.current.decode(), sketch.current.decode()]).then(
@@ -350,6 +351,7 @@ export default function HeroIntro({ children }) {
                   />
                 ),
             )}
+            {!missing.includes("evening") && <RiverRoof light={stages[scene][0]} />}
             <div className="river-paper">
               <img
                 ref={sketch}
