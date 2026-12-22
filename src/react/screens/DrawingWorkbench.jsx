@@ -21,6 +21,7 @@ import {RoofProjectDrawing} from './RoofProjectDrawing.jsx';
 import { approvalLabels, Reconciliation, CuttingApprovalControls, DraftText } from './CuttingControls.jsx';
 import '../styles/drawing-workbench.css';
 import PartitionProcurement from './PartitionProcurement.jsx';
+import BindingReview from './BindingReview.jsx';
 import BindingRuleCheck from './BindingRuleCheck.jsx';
 import ProductionIdentityInfo from './ProductionIdentityInfo.jsx';
 import DrawingInspector from './DrawingInspector.jsx';
@@ -183,6 +184,7 @@ export default function DrawingWorkbench({project,calculation,report,pending,err
     {surface?.blocked?<p role="alert">{surface.name}: раскладка неполная. Контур показан, но отсутствующие детали не включены в закупочную сверку. Откройте кнопку «Замечания».</p>:null}
     {surface?.automaticDirection?<p className="inspector-note">Автоматическая раскладка: направление панелей изменено для обхода узких деталей. Размеры конструкции и проёмов сохранены; опирание соединителей проверяется отдельно.</p>:null}
     {editedLabel?.viewKey===viewKey?<fieldset><legend>Подпись на чертеже</legend><DraftText label="Текст подписи" value={labels[editedLabel.key]?.text??editedLabel.text} onChange={text=>saveLabel(editedLabel.key,{text})}/><p>Подпись можно перетащить мышью или пальцем. Изменяется только надпись этого вида; техническая марка и спецификация сохраняются.</p><button onClick={()=>{const next={...labels};delete next[editedLabel.key];update({drawingLabels:{...settings.drawingLabels,[viewKey]:next}});}}>Сбросить подпись и положение</button><button onClick={()=>setEditedLabel(null)}>Закрыть</button></fieldset>:null}
+    {category === 'binding' && <BindingReview review={report.bindingReview} settings={settings} update={update} pending={pending}/>}
     {category === 'binding' ? <BindingRuleCheck result={report.constructionRuleChecks?.bindingStraightSupport} value={settings.bindingJointToleranceMm} update={update} NumberInput={NumberInput} pending={pending}/> : null}
     </div><fieldset className={`drawing-content ${pending?'is-pending':''}`}>
       <div className="drawing-editor-grid" hidden={workMode==='checks'} onTouchStart={onViewTouchStart} onTouchEnd={onViewTouchEnd}>

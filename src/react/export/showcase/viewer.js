@@ -341,7 +341,7 @@ function makeRenderer(canvas,model) {
         cy=height*.5-20*ratio-scale*(top+bottom)/2;
       }
     }
-    const floorZ=-H/2-14;
+    const floorZ=-H/2-(meshes.some(m=>m.material==='stone'&&m.finish==='steel')?0:14);
     const [xx,xy,,yx,yy,yz,zx,zy,zz]=b;
     const tw=landscape?.width||0,th=landscape?.height||0,tex=landscape?.pixels;
     const groundLine=cy+scale*(.56*H-.41*fitWidth*zz);
@@ -545,7 +545,7 @@ for(const block of data.specs) {
 }
 const note=(s,text)=>add($(s),'p',text,'subtle');
 note('#spec','Участок, освещение и отделка показаны для примера. Состав поставки указан на вкладке «Состав».');
-if(data.model.axesOnly)note('#spec','Часть опор скрыта, так как их размеры или высотные отметки не заданы.');
+if(data.model.axesOnly)note('#spec','Опоры показаны схематично. Размеры и высотные отметки уточняются по проекту.');
 if(data.model.incomplete)note('#spec','Часть конструкций показана упрощённо или отсутствует. Геометрия требует уточнения.');
 for(const block of data.sections) {
   const list=group($('#scope'),block.title,block.cost);

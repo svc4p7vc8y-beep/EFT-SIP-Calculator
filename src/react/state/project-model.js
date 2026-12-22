@@ -590,6 +590,7 @@ export function createDefaultProject() {
       piles: {
         pileType: "screw",
         screwPileVariant: "108-2500",
+        pileExposureMm: 300,
         blockDimensions: blockDimensions(),
         blockInstallation: true,
         blocksPerSupport: 1,

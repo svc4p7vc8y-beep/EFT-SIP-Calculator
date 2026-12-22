@@ -14,7 +14,7 @@ import {createWindowFromDesign,supplierAreaEstimate} from '../state/window-produ
 import {cornerPlanStations} from './corner-rafters.js';
 import clipping from 'polygon-clipping';
 import {wallProfileArea} from './second-light-wall.js';
-import {facadeExclusionArea,facadeExclusionShape} from './facade-area.js';
+import {facadeExclusionArea,facadeExclusionShape,facadeCladdingShape} from './facade-area.js';
 import {openingShapeArea} from '../../calculations/opening-shape.js';
 import {mainRoofModel,sharedGableProfile} from './shared-roof-supports.js';
 import { hasSeparateOverhangs, roofOverhangValue } from './roof-overhangs.js';
@@ -418,7 +418,7 @@ function calculateBuildingMetrics(project) {
       const gross=plan.house?.contourDefined===false?0:walls.reduce((s,w)=>s+wallProfileArea(w),0);
       const facadeBase=(plan.openings||[]).filter(o=>o.facadeId&&o.include!==false&&o.subtractFromSip!==false).reduce((s,o)=>s+openingShapeArea(o,0,exteriorHeight(plan)),0);
       const facadeExcluded=walls.reduce((s,w)=>s+facadeExclusionArea(plan,`Э${index+1}-С${w.index+1}`,[[[[0,0],[w.length*1000,0],...(w.topProfile||[[0,w.heightStart],[w.length,w.heightEnd]]).toReversed().map(p=>p.map(v=>v*1000))]]]),0);
-      return {...original,exteriorWallGrossArea:round(gross),exteriorWallNetArea:round(Math.max(0,gross-original.exteriorOpeningsArea+facadeBase-facadeExcluded)),wallConstruction:walls};
+      return {...original,exteriorCladdingArea:round(Math.max(0,gross-original.exteriorOpeningsArea)),exteriorWallGrossArea:round(gross),exteriorWallNetArea:round(Math.max(0,gross-original.exteriorOpeningsArea+facadeBase-facadeExcluded)),wallConstruction:walls};
     })(),
   }));
   const base = floorPlans[0].metrics;
@@ -452,6 +452,7 @@ function calculateBuildingMetrics(project) {
     unassignedArea: sum("unassignedArea"),
     exteriorWallGrossArea: sum("exteriorWallGrossArea"),
     exteriorWallNetArea: sum("exteriorWallNetArea"),
+    exteriorCladdingArea: sum("exteriorCladdingArea"),
     exteriorOpeningsArea: sum("exteriorOpeningsArea"),
     partitionLength: sum("partitionLength"),
     partitionGrossArea: sum("partitionGrossArea"),
@@ -3691,7 +3692,7 @@ export function calculateProject(project, { nodeTypeRules = {}, stockCandidate =
       envelope={report,...envelopeGeometry(report,project)};
       if(roof.gableFinish==='facade')ends=envelope.links
         .filter(l=>l.wall?.exterior || (!l.stale && l.gable.gableAnchor?.exterior))
-        .map(({gable,wall})=>({id:gable.id,wallId:wall?.id,area:shapeArea(gable.geometry)/1e6}));
+        .map(({gable,wall})=>({id:gable.id,wallId:wall?.id,area:shapeArea(facadeCladdingShape(gable))/1e6}));
     } catch (error) {
       // Invalid cutting settings must not prevent opening and repairing the project.
       roof.gableFinishWarning='Не удалось рассчитать отделку фронтонов. Проверьте раскрой. '+error.message;

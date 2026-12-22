@@ -2,7 +2,6 @@ import clipping from 'polygon-clipping';
 import {openingPolygon,shapeArea} from '../../calculations/opening-shape.js';
 import {exteriorWallConstruction} from './wall-construction.js';
 import {openingWallCandidates} from './wall-geometry-adapter.js';
-import {facadeExclusionShape} from './facade-area.js';
 
 export const FACADE_MATERIALS=['none','siding','wood','metal','metal-st15','brick','bitumen'];
 const mm=v=>Math.round((Number(v)||0)*1000);
@@ -32,7 +31,7 @@ export function facadeWallSurfaces(project,plansOverride){
    const at=x=>{const pair=x<=local[0][0]?local.slice(0,2):x>=local.at(-1)[0]?local.slice(-2):local.slice(local.findIndex((p,i)=>i<local.length-1&&x>=p[0]&&x<=local[i+1][0]),local.findIndex((p,i)=>i<local.length-1&&x>=p[0]&&x<=local[i+1][0])+2);return pair[0][1]+(pair[1][1]-pair[0][1])*(x-pair[0][0])/(pair[1][0]-pair[0][0]||1);};
    const profile=[[0,at(0)],...local.filter(p=>p[0]>0&&p[0]<width),[width,at(width)]];
    const height=Math.max(...profile.map(p=>p[1]));if(width<=0||height<=0)return [];
-   const grossShape=[[[0,0],[width,0],...profile.toReversed()]],reserved=facadeExclusionShape(plan,edge.id,grossShape),cuts=[...holes.get(edge.id),...(reserved.length?[reserved]:[])];
+   const grossShape=[[[0,0],[width,0],...profile.toReversed()]],cuts=holes.get(edge.id);
    const geometry=cuts.length?clipping.difference(grossShape,clipping.union(...cuts)):clipping.union(grossShape);
    return [{id:edge.id,name:`${fi+1} этаж · Стена С${edge.index+1}`,floor:fi+1,width,height,planStart:[mm(edge.a.x),mm(edge.a.y)],planEnd:[mm(edge.b.x),mm(edge.b.y)],grossShape,geometry,areaM2:shapeArea(geometry)/1e6}];
   });

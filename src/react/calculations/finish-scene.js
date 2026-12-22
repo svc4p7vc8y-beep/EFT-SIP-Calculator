@@ -1,3 +1,4 @@
+import {facadeCladdingShape} from './facade-area.js';
 import {openingPolygon} from '../../calculations/opening-shape.js';
 import {insetWindowRing} from './window-frame-geometry.js';
 import {exteriorDetails} from './exterior-details.js';
@@ -31,6 +32,12 @@ export function finishScene(report,project,placements,{beams=[],links=[],include
   const p=placements.get(s.id);if(!p)continue;
   const parent=gableWalls.get(s.id),gable=p.layer==='gables'&&(parent||s.gableAnchor?.exterior);
   const outer=gable?gableDisplayDepth(s,p,beams):Number(s.thickness)/2;
+  const panorama=s.managedFacade||s.openings?.some(o=>o.facadeId);
+  const skin=facadeCladdingShape(s);
+  if(includeGableSamples&&panorama&&s.exterior&&p.layer==='walls'){
+   for(const [i,shape] of skin.entries())samples.push({id:'sample:'+s.id+':'+i,layer:'walls',
+     shape,placement:move(p,outer+2),thickness:2,sampleOnly:true,referenceOnly:true});
+  }
   if(gable){
    // The cold frame's OSB is a roof item, independent of decorative cladding.
    // Use the same cut polygons as the gable, including all glazing voids.
@@ -39,7 +46,7 @@ export function finishScene(report,project,placements,{beams=[],links=[],include
       'Обшивка каркасного фронтона · ОСБ-3 12 мм');
    }
    if(includeGableSamples){
-    for(const [i,shape] of s.geometry.entries())if(shape[0]?.length>=3){
+    for(const [i,shape] of skin.entries())if(shape[0]?.length>=3){
      samples.push({id:'sample:'+s.id+':'+i,layer:'gables',shape,placement:move(p,outer+2),
        thickness:2,sampleOnly:true,referenceOnly:true});
     }
@@ -60,7 +67,7 @@ export function finishScene(report,project,placements,{beams=[],links=[],include
    const note=gable?'Облицовка фронтона по контуру раскроя, за вычетом проёмов.':'';
    const assigned=ext.layout?.walls.find(w=>w.id===s.id),assignedPieces=assigned?.pieces.filter(piece=>piece.material!=='none')||[];
    const alongOffset=assigned?assigned.planStart.reduce((sum,v,i)=>sum+(v-s.planStart[i])*p.u[i],0):0,facadePlacement=assigned?{...p,origin:p.origin.map((v,i)=>v+p.u[i]*alongOffset)}:p;
-   const surface=ext.layout&&!gable?(assignedPieces.length?clipping.union(...assignedPieces.map(piece=>piece.geometry)):[]):s.geometry,half=Number(s.thickness)/2,insulation=ext.settings.insulationEnabled?50:0,vent=ext.settings.counterEnabled?25:0;
+   const surface=ext.layout&&!gable?(assignedPieces.length?clipping.union(...assignedPieces.map(piece=>piece.geometry)):[]):skin,half=Number(s.thickness)/2,insulation=ext.settings.insulationEnabled?50:0,vent=ext.settings.counterEnabled?25:0;
    const claddingDepth=Math.max(outer,half+insulation+vent)+6;
    add(`${s.id}:insulation`,'facadeInsulation',surface,move(facadePlacement,half+25),50,'mineral',find(l=>l.id==='external:insulation'));
    add(`${s.id}:wind`,'windBarrier',surface,move(facadePlacement,half+insulation+2),1,'wind',find(l=>l.id==='external:wind'));
@@ -177,9 +184,9 @@ function windowCasings(report,finishes,ext,rows){
  for(const panel of finishes){
    if(panel.layer!=='facadeFinish')continue;
    const s=walls.get(panel.id.split(':')[1]);
-   if(!s?.planStart)continue;
+   if(!s?.planStart&&!s?.openings?.some(o=>o.facadeId))continue;
    const p=panel.placement;
-   const dx=p.u.reduce((n,v,i)=>n+v*(p.origin[i]-(s.planStart[i]??0)),0);
+   const dx=!s.planStart?0:p.u.reduce((n,v,i)=>n+v*(p.origin[i]-(s.planStart[i]??0)),0);
    const tone=ext.settings.openingTone;
    const visualColor=tone==='dark'?'#343c40':tone==='light'?'#ffffff':({wood:'#996f43',st15:'#3b464b',c21:'#3b464b',bitumen:'#594740'}[panel.materialKey]||'#f3f1ec');
    for(const o of s.openings||[]){

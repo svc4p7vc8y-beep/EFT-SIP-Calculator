@@ -170,10 +170,10 @@ export function deriveLinkedInputs(project, metrics) {
       doors: Math.round(value(links.internalFinishFromPlan, interiorDoors, settings.internal.doors))
     },
     external: {
-      facadeArea: value(links.externalFinishFromPlan, metrics.exteriorWallNetArea, settings.external.facadeArea),
-      windArea: value(links.externalFinishFromPlan, metrics.exteriorWallNetArea, settings.external.windArea),
-      insulationArea: value(links.externalFinishFromPlan, metrics.exteriorWallNetArea, settings.external.insulationArea),
-      metalArea: value(links.externalFinishFromPlan, metrics.exteriorWallNetArea, settings.external.metalArea),
+      facadeArea: value(links.externalFinishFromPlan, metrics.exteriorCladdingArea ?? metrics.exteriorWallNetArea, settings.external.facadeArea),
+      windArea: value(links.externalFinishFromPlan, metrics.exteriorCladdingArea ?? metrics.exteriorWallNetArea, settings.external.windArea),
+      insulationArea: value(links.externalFinishFromPlan, metrics.exteriorCladdingArea ?? metrics.exteriorWallNetArea, settings.external.insulationArea),
+      metalArea: value(links.externalFinishFromPlan, metrics.exteriorCladdingArea ?? metrics.exteriorWallNetArea, settings.external.metalArea),
       soffitArea: value(links.externalFinishFromPlan, metrics.perimeter * 0.6, settings.external.soffitArea)
     },
     delivery: {

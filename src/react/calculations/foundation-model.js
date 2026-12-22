@@ -88,11 +88,22 @@ function platformRows(plan, platform, settings, spacing, kind) {
 
 export function platformBindingLines(plan, settings = {}) {
   if (settings.includePlatforms === false) return [];
-  return (plan.platforms || []).filter(p => p.include !== false && p.binding?.mode !== 'none').flatMap(p => {
+  const generated=(plan.platforms || []).filter(p => p.include !== false && p.binding?.mode !== 'none').flatMap(p => {
     return platformRows(plan,p,settings,2.5,'binding').map(r => ({
       ...r, id:`platform-binding-${p.id}-${r.side}`,name:`${p.kind === 'porch' ? 'Крыльцо' : 'Терраса'} · ${r.side}`,
       platformId:p.id, include:true, auto:true
     })).filter(r=>!(plan.bindingLines||[]).some(l=>l.id===r.id&&l.group==='platform'));
+  });
+  if(!settings.alignSharedPlatforms||!settings.unifySharedBinding||settings.layoutReference!=='floorEdges')return generated;
+  // Only for the explicitly confirmed alignment. Adjacent terraces can
+  // acquire the exact same edge after snapping to the house axes.
+  const shared=new Set((plan.platforms||[]).filter(p=>p.binding?.mode==='shared').map(p=>p.id));
+  const edges=[];
+  return generated.flatMap(line=>{
+    if(!shared.has(line.platformId))return [line];
+    const parts=uncoveredSegments(line,edges);
+    edges.push(...parts);
+    return parts;
   });
 }
 

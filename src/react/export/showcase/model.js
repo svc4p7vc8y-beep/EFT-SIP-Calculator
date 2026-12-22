@@ -71,7 +71,7 @@ export function showcaseModel(project, calculation, adjusted=calculation) {
   const options=project.settings.print||{};
   const lines=adjusted.sections.flatMap(s=>s.lines.filter(l=>isClientLineIncluded(s,l,options)));
   const visualEstimate={...report.visualEstimate,lines};
-  const scene=productionScene({...report,visualEstimate},project,{includeFinishes:true,includeGableSamples:true});
+  const scene=productionScene({...report,visualEstimate},project,{includeFinishes:true,includeGableSamples:true,pileView:'client'});
   const cladding=new Set();
   const surfaces=new Map(report.surfaces.map(s=>[s.id,s]));
   let approximate=false;
@@ -82,7 +82,7 @@ export function showcaseModel(project, calculation, adjusted=calculation) {
     if (!geo?.faces.length || !geo.vertices.every(Number.isFinite)) return;
     // Bit 4: a preview-only skin. It is never a priced or structural panel.
     if(item.sampleOnly){
-      meshes.push(['wall',7,geo.vertices,geo.faces,'','gable']);
+      meshes.push(item.layer==='gables'?['wall',7,geo.vertices,geo.faces,'','gable']:['wall',6,geo.vertices,geo.faces]);
       return;
     }
     const top=overhead.has(item.layer) || overhead.has(item.placement?.layer) || item.name==='Мауэрлат';

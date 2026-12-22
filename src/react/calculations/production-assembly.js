@@ -1,7 +1,7 @@
 import { foundationBlock } from './foundation-block.js';
 import {repeatedWarmBattenIds} from './roof-batten-source.js';
 import {applyLathOverhang} from './roof-lath-overhang.js';
-import {fitRectangularBindingRows,bindingPlanRows} from './binding-rows.js';
+import {bindingRuns,bindingPlanRows,fitRectangularBindingRows} from './binding-rows.js';
 import {foundationAxisContour} from './foundation-reference.js';
 import {bindingWallAlignment,bindingFloorAlignment,bindingPackageWidthMm} from './foundation-reference.js';
 import {applyBearingTrusses} from './bearing-truss.js';
@@ -70,19 +70,22 @@ export function calculateAssemblyPlan(project,calculation,settings) {
   const eave=Math.max(0,mm(g.roofSpan||span/1000)-span)/2,gable=Math.max(0,mm(g.roofLength||axisLength/1000)-axisLength)/2;
   const at=(along,across)=>axis==='x'?[bounds.x+along,bounds.y+across]:[bounds.x+across,bounds.y+along];
   const rafters=[],members=[],issues=[];
-  const binding=[];
+  const axes=[];
   issues.push(...(calculation.foundation?.bindingIssues||[]));
   if(project.services.foundation){for(const [index,line] of [...(calculation.foundation?.bindingLines||project.plan.bindingLines||[]),...(calculation.foundation?.platformBindingLines||[])].filter(l=>l.include!==false).entries()){
     const a=[mm(line.x1),mm(line.y1)],b=[mm(line.x2),mm(line.y2)],length=Math.round(Math.hypot(b[0]-a[0],b[1]-a[1]));
     if(!length)continue;const profile=calculation.foundation?.bindingProfile||'50×150',layers=calculation.foundation?.bindingLayers||3;
-    binding.push({id:`ОБ-${index+1}`,a,b,length,profile,layers,group:line.group||'house',platformId:line.platformId,auto:line.auto});
+    axes.push({id:`ОБ-${index+1}`,a,b,length,profile,layers,group:line.group||'house',platformId:line.platformId,auto:line.auto});
 
   }}
   let axisContour=[];
   if(['wallAxes','floorEdges'].includes(project.settings.piles.layoutReference))try{axisContour=foundationAxisContour(project.plan,project.settings.piles.layoutReference==='floorEdges'?bindingPackageWidthMm(project.settings.piles):project.settings.sip.wallThickness).map(p=>[mm(p.x),mm(p.y)]);}catch(error){issues.push(error.message);}
-  for(const [i,line]of binding.entries()){
-    if(axisContour.length&&line.group!=='platform')line.fabricationRows=fitRectangularBindingRows(binding,i,axisContour);
-    for(const [j,row]of bindingPlanRows(line).entries()){const length=line.fabricationRows?Math.ceil(Math.hypot(row.b[0]-row.a[0],row.b[1]-row.a[1])):line.length;members.push({id:`${line.id}-${j+1}`,a:row.a,b:row.b,material:line.layers===1?'Брус обвязки':'Доска пакета обвязки',profile:line.profile,length,cutLength:length+2*Number(settings.endAllowanceMm||0),surface:'Обвязка',source:line.fabricationRows?'Обвязка: геометрия торцевого стыка пакетов':'Линии обвязки плана',panels:[],processing:'Стыки на опорах и соединения по рабочему проекту'});}
+  const packages=calculation.foundation?.bindingType==='boards'&&['screw','reinforcedConcrete'].includes(calculation.foundation?.foundationType);
+  const binding=packages?bindingRuns(axes,{fitAxes:axisContour.length>0}):axes;
+  for(const [i,line] of binding.entries()){
+    if(!packages&&axisContour.length&&line.group!=='platform')line.fabricationRows=fitRectangularBindingRows(binding,i,axisContour);
+    if(line.shortNode)issues.push(line.id+' · между узлами нет места для пакета, проверьте опоры.');
+    for(const [j,row]of bindingPlanRows(line).entries()){const length=line.fabricationRows?Math.ceil(Math.hypot(row.b[0]-row.a[0],row.b[1]-row.a[1])):line.length;members.push({id:`${line.id}-${j+1}`,bindingId:line.id,ply:j,a:row.a,b:row.b,material:line.layers===1?'Брус обвязки':'Доска пакета обвязки',profile:line.profile,length,cutLength:length+2*Number(settings.endAllowanceMm||0),surface:'Обвязка',source:line.fabricationRows?'Обвязка: геометрия торцевого стыка пакетов':'Линии обвязки плана',panels:[],processing:'Стыки на опорах и соединения по рабочему проекту'});}
   }
   const simple=['gable','flat','tiered'].includes(roof.mainRoofShape);
   const rectangular=!roof.footprint?.included.length&&isAxisAlignedRectangleContour(contour);

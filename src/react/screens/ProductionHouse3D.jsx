@@ -38,6 +38,23 @@ function sceneLayers(data) {
 const roofCoverLayers=['roofCover','roofMembrane','roofSurface','sheetCover','flatOsb','flatCsp','waterproofing','flashing','drains','laths','counterLaths'];
 const vector=point=>new THREE.Vector3(...planPointToThree(point));
 const direction=point=>new THREE.Vector3(...planDirectionToThree(point));
+
+// A schematic screw flight in the shaft's local coordinates (metres).
+// Its dimensions are for recognition only. The client mesh ends at grade.
+function addPileFlight(mesh,item){
+  const inner=item.flightDiameter/2000,outer=inner*2.7;
+  const vertices=[],indices=[];
+  for(let i=0;i<=36;i++){
+    const angle=2*Math.PI*i/36,z=-item.thickness/2000+.1+.12*i/36;
+    for(const radius of [inner,outer])vertices.push(radius*Math.cos(angle),radius*Math.sin(angle),z);
+    const j=i*2;
+    if(i)indices.push(j-2,j-1,j,j,j-1,j+1);
+  }
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
+  geo.setIndex(indices);geo.computeVertexNormals();
+  mesh.add(new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:'#39464d',roughness:.7,side:THREE.DoubleSide})));
+}
 function beamGeometry(item,width,depth,length){
  if(item.layer==='rafters'&&item.bearingStatus==='geometry-only'&&item.bearingPoint&&item.bearingNotchMm>0){
   const frame=beamFrame(item.a,item.b,item.normal),delta=item.bearingPoint.map((value,index)=>value-item.a[index]);
@@ -71,7 +88,7 @@ export default memo(function ProductionHouse3D({report,project,selected=[],onSel
   const [renderBusy,setRenderBusy]=useState(false),[renderStatus,setRenderStatus]=useState('');
   useEffect(()=>{onViewerPreferencesChange?.({showLayers,hidden,display,bearingsVisible,materialLayersVersion:1});},[showLayers,hidden,display,bearingsVisible,onViewerPreferencesChange]);
   const data=useMemo(()=>{
-    const scene=productionScene(report,project,{includeFinishes:true}),rows=activeMaterialRows(report);
+    const scene=productionScene(report,project,{includeFinishes:true,pileView:'working'}),rows=activeMaterialRows(report);
     const links=openingVisualLinks(project);
     for(const item of scene.panels){
       // Detail pieces follow the existing layer switches, including saved views.
@@ -128,7 +145,8 @@ export default memo(function ProductionHouse3D({report,project,selected=[],onSel
       if(textureKey){material.map=textures.get(textureKey);if(!['osb','st15','c21','metalTile'].includes(textureKey)){material.bumpMap=material.map;material.bumpScale=.0008;}material.roughness=['st15','c21','metalTile','sectional','roller'].includes(textureKey)?.62:.9;}
       const mesh=new THREE.Mesh(geo,material),p=item.placement;mesh.matrix.makeBasis(direction(p.u),direction(p.v),direction(p.normal));mesh.matrix.setPosition(vector(p.origin));mesh.matrixAutoUpdate=false;mesh.userData={id:item.preview?item.surfaceId:item.id,layer:item.layer,storey:item.storey,color,render:{exportable:!item.preview&&!item.blocker,id:item.id,sourceRef:item.surfaceId||item.id,layer:item.layer,color,materialKey:textureKey,estimateIds:item.estimateIds||[],windowGlass:!!item.windowGlass,windowOpeningMark:!!item.windowOpeningMark,profile:item.profile||null,surface:{shape:item.shape,placement:item.placement,outer:item.layer==='walls'}}};
       if(item.blocker){mesh.material.transparent=true;mesh.material.opacity=.4;mesh.material.depthTest=false;mesh.renderOrder=25;}mesh.userData.panel=!item.timber&&!item.blocker;mesh.userData.preview=!!item.preview;mesh.userData.referencePlane=referencePlane;mesh.userData.windowGlass=!!item.windowGlass;mesh.userData.windowOpeningMark=!!item.windowOpeningMark;if(item.windowOpeningMark)mesh.renderOrder=20;else if(item.windowGlass)mesh.renderOrder=10;
-      if(!item.windowOpeningMark)mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo),new THREE.LineBasicMaterial({color:referencePlane?'#7d8790':'#253229'})));model.add(mesh);meshes.push(mesh);
+      if(!item.windowOpeningMark)mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo,item.flightDiameter?25:1),new THREE.LineBasicMaterial({color:referencePlane?'#7d8790':'#253229'})));model.add(mesh);meshes.push(mesh);
+      if(item.flightDiameter)addPileFlight(mesh,item);
       if(item.notchContours?.length){const vertices=[];for(const ring of item.notchContours)for(let i=0;i<ring.length;i++){const a=ring[i],b=ring[(i+1)%ring.length],z=item.notchFaceOffsetMm/1000+.001;vertices.push(a[0]/1000,a[1]/1000,z,b[0]/1000,b[1]/1000,z);}const contours=new THREE.BufferGeometry();contours.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));mesh.add(new THREE.LineSegments(contours,new THREE.LineBasicMaterial({color:'#666666'})));}
       if(item.id.endsWith(':deck')){const ring=item.shape[0],xs=ring.map(p=>p[0]),ys=ring.map(p=>p[1]),vertices=[],minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);for(let x=minX+145;x<maxX&&vertices.length<12000;x+=145)vertices.push(x/1000,minY/1000,item.thickness/2000+.001,x/1000,maxY/1000,item.thickness/2000+.001);const lines=new THREE.BufferGeometry();lines.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));mesh.add(new THREE.LineSegments(lines,new THREE.LineBasicMaterial({color:'#735838'})));}
     }
@@ -137,7 +155,8 @@ export default memo(function ProductionHouse3D({report,project,selected=[],onSel
     }
 
     for(const m of meshes.filter(m=>!m.userData.panel&&!m.userData.bearing))if(!m.children.length)m.add(new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry),new THREE.LineBasicMaterial({color:'#493921'})));
-    for(const p of data.foundation.filter(p=>!p.known)){const marker=new THREE.Mesh(new THREE.SphereGeometry(.06,8,6),new THREE.MeshStandardMaterial({color:'#777',roughness:1}));marker.position.copy(vector(p.axis));marker.userData={id:p.id,layer:'foundation',color:'#777',render:{exportable:false}};model.add(marker);meshes.push(marker);}
+    const rendered=new Set(data.panels.filter(item=>item.pileDisplay).map(item=>item.id));
+    for(const p of data.foundation.filter(p=>!p.known&&!rendered.has(p.id))){const marker=new THREE.Mesh(new THREE.SphereGeometry(.06,8,6),new THREE.MeshStandardMaterial({color:'#777',roughness:1}));marker.position.copy(vector(p.axis));marker.userData={id:p.id,layer:'foundation',color:'#777',render:{exportable:false}};model.add(marker);meshes.push(marker);}
     scene.add(new THREE.HemisphereLight(0xffffff,0x8a9c85,2));const light=new THREE.DirectionalLight(0xffffff,2);light.position.set(10,20,15);scene.add(light);
     const box=new THREE.Box3().setFromObject(model),center=box.isEmpty()?new THREE.Vector3():box.getCenter(new THREE.Vector3()),span=box.isEmpty()?5:Math.max(...box.getSize(new THREE.Vector3()).toArray(),1);
     const camera=new THREE.PerspectiveCamera(42,1,Math.max(.02,Math.min(.1,span/100)),span*30),controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.minDistance=.15;controls.maxDistance=span*8;

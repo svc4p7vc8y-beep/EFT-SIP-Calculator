@@ -9,7 +9,7 @@ export function resolvePlan3DSelection(report,project,id){
  const binding=report.assembly.binding.find(m=>id===m.id||id.startsWith(m.id+':'));
  const item=member||panel||support||binding;
  // Some visual objects (deck, glass, foundation) are adapters of saved data.
- const scene=productionScene(report,project,{includeFinishes:id.startsWith('finish:')}),visual=[...scene.beams,...scene.panels,...scene.foundation].find(m=>m.id===id);
+ const scene=productionScene(report,project,{includeFinishes:id.startsWith('finish:'),pileView:'working'}),visual=[...scene.beams,...scene.panels,...scene.foundation].find(m=>m.id===id);
  const profile=item?.profile||visual?.profile||'',dims=profile.split(/[×xх]/).map(Number);
  const a=item?.worldA||item?.a||visual?.a||visual?.axis,b=item?.worldB||item?.b||visual?.b;
  const coords=visual?.shape?.flat()||[],shapeWidth=coords.length?Math.max(...coords.map(p=>p[0]))-Math.min(...coords.map(p=>p[0])):0,shapeHeight=coords.length?Math.max(...coords.map(p=>p[1]))-Math.min(...coords.map(p=>p[1])):0;
@@ -25,7 +25,7 @@ export function resolvePlan3DSelection(report,project,id){
     purchase:rows.map(l=>l.qty.toLocaleString('ru-RU')+' '+l.unit).join(', '),
     width:length?0:shapeWidth,height:length?0:shapeHeight};
  }
- const length=item?.length||(visual?.layer==='foundation'?visual.thickness:0)||(a&&b?Math.hypot(...a.map((n,k)=>b[k]-n)):0);
+ const length=item?.length||(visual?.layer==='foundation'?visual.length||visual.thickness:0)||(a&&b?Math.hypot(...a.map((n,k)=>b[k]-n)):0);
  const width=panel?.width||surface?.width||shapeWidth||(dims[0]||0)*(binding?.layers||1),height=panel?.height||surface?.height||shapeHeight||dims[1]||0,thickness=panel?.thickness||surface?.thickness||visual?.thickness||0;
  const name=platform&&(id.endsWith(':deck')||id.includes(':frame:')||id.includes(':post:'))?id.endsWith(':deck')?(platform.kind==='balcony'?'Настил балкона':'Настил террасы'):item?.name||item?.material||visual?.name||'Каркас террасы':item?.name||item?.material||surface?.name||visual?.name||({binding:'Обвязка',foundation:'Опора фундамента',windows:'Окно'}[visual?.layer])||'Элемент 3D';
  return {id,name,mark:item?.displayMark||item?.mark||'',profile,length,width,height,thickness,a,b,material:panel?.family||item?.material||'',surfaceName:surface?.name||platform?.name||item?.surface||'',member,platformId:platform?.parentPlatformId||platform?.id,floor:platform?.kind==='balcony'?2:surface?.floor||1,bundleLayers:binding?.layers||0,referenceOnly:visual?.referenceOnly||item?.referenceOnly||false};

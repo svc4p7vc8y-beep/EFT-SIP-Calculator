@@ -10,6 +10,7 @@ import clipping from 'polygon-clipping';
 import {openingPolygon} from '../../calculations/opening-shape.js';
 import { boardSectionLayers,framingDepth,framingNormalOffset,spatialNotches } from './partition-geometry.js';
 import { bindingPlanRows } from './binding-rows.js';
+import {pileDisplay} from './pile-display.js';
 import {bindingTopMm,foundationGeometry} from './foundation-geometry.js';
 import { flatRoofParapetRuns } from './flat-roof-assembly.js';
 import { clipFlatRoofBeam, flatRoofDisplayContour, flatRoofLocalContour, flatRoofPlaneZ } from './flat-roof-visual.js';
@@ -17,7 +18,7 @@ import {sectionWidths} from '../state/window-products.js';
 
 // Millimetres, right-handed model coordinates X/Y = plan, Z = height.
 // This adapter only places existing production geometry; it never creates stock.
-export function productionScene(report,project,{includePlatforms=report.settings.showPlatforms!==false,includeFinishes=false,includeGableSamples=false}={}) {
+export function productionScene(report,project,{includePlatforms=report.settings.showPlatforms!==false,includeFinishes=false,includeGableSamples=false,pileView='document'}={}) {
   const {plans,bases,roofBase,defaultRoofBase,links,placements,missing,roofRise,flatFace,beams:roofBeams}=envelopeGeometry(report,project);
   const world=(p,x,y)=>p.origin.map((n,i)=>n+p.u[i]*x+p.v[i]*y);
   const roofFaces=new Map(report.surfaces.map(s=>[s.id,s.roofFaceId]));
@@ -36,7 +37,11 @@ export function productionScene(report,project,{includePlatforms=report.settings
       if((opening.facadeId||opening.productShape||windowProducts.has(opening.id)&&opening.displayOutline)&&opening.type==='window'){
         const outer=openingPolygon({...opening,outline:opening.displayOutline||opening.outline,width:width/1000,height:height/1000},1000,x,y),ring=outer[0];
         const inset=insetWindowRing(ring,border),inner=inset.length?[inset]:[],envelope=surface.grossShape||rect(0,0,surface.width,surface.height);
-        const glass=clipping.intersection(inner,envelope),frame=clipping.intersection(clipping.difference(outer,inner),envelope);
+        // A panorama product is inset inside its installation opening. Draw
+        // the perimeter flashing over the gap, never over the glass.
+        const rough=opening.facadeId&&opening.displayOutline&&opening.outline
+          ?openingPolygon({...opening,width:width/1000,height:height/1000},1000,x,y):outer;
+        const glass=clipping.intersection(inner,envelope),frame=clipping.intersection(clipping.difference(rough,inner),envelope);
         const product=windowProducts.get(opening.id),mullions=[];let cursor=0;if(product)for(const size of sectionWidths(product).slice(0,-1)){cursor+=size;const horizontal=product.sectionAxis==='horizontal',ratio=cursor/Number(horizontal?product.heightMm:product.widthMm);mullions.push(...clipping.intersection(rect(horizontal?x:x+width*ratio-border/2,horizontal?y+height*(1-ratio)-border/2:y,horizontal?x+width:x+width*ratio+border/2,horizontal?y+height*(1-ratio)+border/2:y+height),outer,envelope));}frame.push(...mullions);
         const overlays=windowOpeningOverlays({product,outer,envelope,face,id:`${id}:${surface.id}`});
         return [...overlays,...glass.map((shape,i)=>({id:`${id}:${surface.id}:glass:${i}`,layer:'windows',shape,placement:face,thickness:6,referenceOnly:true,windowGlass:true})),...frame.map((shape,i)=>({id:`${id}:${surface.id}:frame:${i}`,layer:'windows',shape,placement:face,thickness:35,referenceOnly:true,windowFrame:true}))];
@@ -248,5 +253,5 @@ export function productionScene(report,project,{includePlatforms=report.settings
     return length>1?{id:`existing:${host.id||'building'}:wall:${i}`,layer:'existingBuilding',referenceOnly:true,shape:[[[0,0],[length,0],[length,hostHeight||40],[0,hostHeight||40]]],placement:{origin:[a.x*1000,a.y*1000,hostBase],u:[dx/length,dy/length,0],v:[0,0,1],normal:[dy/length,-dx/length,0]},thickness:20}:null;
   }).filter(Boolean):[];
   const sceneBeams=beams.filter(visible).flatMap(item=>displayContour&&['rafters','laths','counterLaths'].includes(item.layer)?clipFlatRoofBeam(item,displayContour):[item]);
-  return {surfaces:report.surfaces,panels:[...concrete,...panels.filter(visible),...windowPanels,...(includeFinishes?finishScene(report,project,placements,{beams:sceneBeams,links,includeGableSamples}):[]),...coldRoofSurfaces,...roofSheetPanels,...flatSheetCover,...parapetPanels,...edgePanels,...boards.filter(visible),...platformPanels,...foundation.filter(p=>p.known).map(p=>({...p,timber:true})),...hostPanels],foundation,previews,blockers,beams:[...sceneBeams,...flatLathBeams,...drainBeams,...platforms.flatMap(p=>[...p.posts,...p.ties,...p.frameMembers,...p.stringers,...(p.railing?.members||[])])],bearingPoints,parapetRequirement,platforms,missing,world,roofBase,bases,placements};
+  return {surfaces:report.surfaces,panels:[...concrete,...panels.filter(visible),...windowPanels,...(includeFinishes?finishScene(report,project,placements,{beams:sceneBeams,links,includeGableSamples}):[]),...coldRoofSurfaces,...roofSheetPanels,...flatSheetCover,...parapetPanels,...edgePanels,...boards.filter(visible),...platformPanels,...pileDisplay(foundation,project,pileView),...hostPanels],foundation,previews,blockers,beams:[...sceneBeams,...flatLathBeams,...drainBeams,...platforms.flatMap(p=>[...p.posts,...p.ties,...p.frameMembers,...p.stringers,...(p.railing?.members||[])])],bearingPoints,parapetRequirement,platforms,missing,world,roofBase,bases,placements};
 }

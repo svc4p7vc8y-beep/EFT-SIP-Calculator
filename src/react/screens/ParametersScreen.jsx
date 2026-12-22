@@ -1,3 +1,4 @@
+import SharedBinding from './SharedBinding.jsx';
 import { newGate } from '../data/garage-gates.js';
 import GarageGateControls from '../components/GarageGateControls.jsx';
 import WindowHeaderControls from '../components/WindowHeaderControls.jsx';
@@ -741,6 +742,11 @@ export default function PlanParameters({ onOpenFoundation, openStudio, studioFlo
             /> : null}
             {project.settings.piles.pileType !== 'slab' ? <>
               {onOpenFoundation && studioFloor===1 && <button type="button" className="button primary" onClick={onOpenFoundation}>Сваи и обвязка</button>}
+            {['screw','reinforcedConcrete'].includes(project.settings.piles.pileType) && <>
+              <SharedBinding project={project} calculation={calculation} commit={commit}/>
+              {fields([{ path:'settings.piles.pileExposureMm', label:'Свая над землёй в 3D для клиента', suffix:'мм', min:10, step:50 }])}
+              <p className="inspector-note">Высота от земли до низа обвязки. По умолчанию для показа принято 300 мм. Оголовки и лопасти условные. На смету и рабочие отметки это не влияет.</p>
+            </>}
             {project.settings.piles.pileType === 'screw' ? <>
               {fields([{ path: 'settings.piles.screwPileVariant', label: 'Комплект винтовой сваи', type: 'select', options: [...SCREW_PILE_KITS, {value:'legacy',label:'Старая схема · раздельный расчёт'}] }])}
               <p className="inspector-note">Комплект включает сваю, монтаж, оголовок и пескобетон. Разбивка осей фундамента остаётся отдельной позицией по числу свай.</p>
