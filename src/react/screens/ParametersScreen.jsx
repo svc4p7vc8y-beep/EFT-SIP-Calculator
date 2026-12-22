@@ -149,7 +149,7 @@ function AutoLink({ label, checked, onChange, hint }) {
   );
 }
 
-export default function PlanParameters({ onOpenFoundation, openStudio, studioFloor = 1, estimatePreview, suppliedCalculation = null, activeSection = '', navigationKey, onSectionChange, editingPartitions = false, partitionPlanControls = null, roofPlanControls = null, productionPlanControls = null }) {
+export default function PlanParameters({ onOpenFoundation, openStudio, studioFloor = 1, estimatePreview, suppliedCalculation = null, activeSection = '', navigationKey, onSectionChange, editingPartitions = false, wallBuilder = null, partitionPlanControls = null, roofPlanControls = null, productionPlanControls = null }) {
   const [focusedOpeningId, setFocusedOpeningId] = useState('');
   const { project, commit, checkpoint,undo,redo,canUndo,canRedo } = useProject();
   const [presetOpen, setPresetOpen] = useState(false);
@@ -1003,6 +1003,7 @@ export default function PlanParameters({ onOpenFoundation, openStudio, studioFlo
             active={activeSection === 'partitions'}
           >
             {!services.partitions && scopeLink('Перегородки остаются на плане. В смету они не включены.')}
+            {wallBuilder}
             {partitionPlanControls && <ParameterGroup title="Выбранные участки на плане" icon={toolIcons.wall} expanded={editingPartitions}>
               {partitionPlanControls}
             </ParameterGroup>}

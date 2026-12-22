@@ -31,6 +31,26 @@ export const ASSEMBLY_TYPES={purlin:'Прогон',post:'Стойка опоры
 export const productionMark=id=>id&&typeof id==='object'?(id.displayMark||productionMark(id.id)):String(id).replace(/-P(\d+)/g,'-П$1').replace(/-upperFirst/g,'-ВЕРХ-1').replace(/-upperSecond/g,'-ВЕРХ-2').replace(/-lowerFirst/g,'-НИЗ-1').replace(/-lowerSecond/g,'-НИЗ-2').replace(/-inner/g,'-ВНУТР').replace(/-С(\d+)-(left|right)-[\d.]+$/,(_,index,side)=>`-СТП${index}-${side==='left'?'Л':'П'}`);
 export const productionFamily=family=>({'pps':'ППС','mineral-wool':'Минвата','csp-pps':'ЦСП / ППС'}[family]||family);
 const mm=value=>Math.round(Number(value)*1000);
+export function buildBinding(project,calculation,settings,members,issues){
+  const axes=[];
+  issues.push(...(calculation.foundation?.bindingIssues||[]));
+  if(project.services.foundation){for(const [index,line] of [...(calculation.foundation?.bindingLines||project.plan.bindingLines||[]),...(calculation.foundation?.platformBindingLines||[])].filter(l=>l.include!==false).entries()){
+    const a=[mm(line.x1),mm(line.y1)],b=[mm(line.x2),mm(line.y2)],length=Math.round(Math.hypot(b[0]-a[0],b[1]-a[1]));
+    if(!length)continue;const profile=calculation.foundation?.bindingProfile||'50×150',layers=calculation.foundation?.bindingLayers||3;
+    axes.push({id:`ОБ-${index+1}`,a,b,length,profile,layers,group:line.group||'house',platformId:line.platformId,auto:line.auto});
+
+  }}
+  let axisContour=[];
+  if(['wallAxes','floorEdges'].includes(project.settings.piles.layoutReference))try{axisContour=foundationAxisContour(project.plan,project.settings.piles.layoutReference==='floorEdges'?bindingPackageWidthMm(project.settings.piles):project.settings.sip.wallThickness).map(p=>[mm(p.x),mm(p.y)]);}catch(error){issues.push(error.message);}
+  const packages=calculation.foundation?.bindingType==='boards'&&['screw','reinforcedConcrete'].includes(calculation.foundation?.foundationType);
+  const binding=packages?bindingRuns(axes,{fitAxes:axisContour.length>0}):axes;
+  for(const [i,line] of binding.entries()){
+    if(!packages&&axisContour.length&&line.group!=='platform')line.fabricationRows=fitRectangularBindingRows(binding,i,axisContour);
+    if(line.shortNode)issues.push(line.id+' · между узлами нет места для пакета, проверьте опоры.');
+    for(const [j,row]of bindingPlanRows(line).entries()){const length=line.fabricationRows?Math.ceil(Math.hypot(row.b[0]-row.a[0],row.b[1]-row.a[1])):line.length;members.push({id:`${line.id}-${j+1}`,bindingId:line.id,ply:j,a:row.a,b:row.b,material:line.layers===1?'Брус обвязки':'Доска пакета обвязки',profile:line.profile,length,cutLength:length+2*Number(settings.endAllowanceMm||0),surface:'Обвязка',source:line.fabricationRows?'Обвязка: геометрия торцевого стыка пакетов':'Линии обвязки плана',panels:[],processing:'Стыки на опорах и соединения по рабочему проекту'});}
+  }
+  return binding;
+}
 const finite=value=>value!=='' && value!=null && Number.isFinite(Number(value));
 const pointDistance=(p,a,b)=>{
   const dx=b[0]-a[0],dy=b[1]-a[1],t=Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dy)/(dx*dx+dy*dy||1)));
@@ -70,23 +90,7 @@ export function calculateAssemblyPlan(project,calculation,settings) {
   const eave=Math.max(0,mm(g.roofSpan||span/1000)-span)/2,gable=Math.max(0,mm(g.roofLength||axisLength/1000)-axisLength)/2;
   const at=(along,across)=>axis==='x'?[bounds.x+along,bounds.y+across]:[bounds.x+across,bounds.y+along];
   const rafters=[],members=[],issues=[];
-  const axes=[];
-  issues.push(...(calculation.foundation?.bindingIssues||[]));
-  if(project.services.foundation){for(const [index,line] of [...(calculation.foundation?.bindingLines||project.plan.bindingLines||[]),...(calculation.foundation?.platformBindingLines||[])].filter(l=>l.include!==false).entries()){
-    const a=[mm(line.x1),mm(line.y1)],b=[mm(line.x2),mm(line.y2)],length=Math.round(Math.hypot(b[0]-a[0],b[1]-a[1]));
-    if(!length)continue;const profile=calculation.foundation?.bindingProfile||'50×150',layers=calculation.foundation?.bindingLayers||3;
-    axes.push({id:`ОБ-${index+1}`,a,b,length,profile,layers,group:line.group||'house',platformId:line.platformId,auto:line.auto});
-
-  }}
-  let axisContour=[];
-  if(['wallAxes','floorEdges'].includes(project.settings.piles.layoutReference))try{axisContour=foundationAxisContour(project.plan,project.settings.piles.layoutReference==='floorEdges'?bindingPackageWidthMm(project.settings.piles):project.settings.sip.wallThickness).map(p=>[mm(p.x),mm(p.y)]);}catch(error){issues.push(error.message);}
-  const packages=calculation.foundation?.bindingType==='boards'&&['screw','reinforcedConcrete'].includes(calculation.foundation?.foundationType);
-  const binding=packages?bindingRuns(axes,{fitAxes:axisContour.length>0}):axes;
-  for(const [i,line] of binding.entries()){
-    if(!packages&&axisContour.length&&line.group!=='platform')line.fabricationRows=fitRectangularBindingRows(binding,i,axisContour);
-    if(line.shortNode)issues.push(line.id+' · между узлами нет места для пакета, проверьте опоры.');
-    for(const [j,row]of bindingPlanRows(line).entries()){const length=line.fabricationRows?Math.ceil(Math.hypot(row.b[0]-row.a[0],row.b[1]-row.a[1])):line.length;members.push({id:`${line.id}-${j+1}`,bindingId:line.id,ply:j,a:row.a,b:row.b,material:line.layers===1?'Брус обвязки':'Доска пакета обвязки',profile:line.profile,length,cutLength:length+2*Number(settings.endAllowanceMm||0),surface:'Обвязка',source:line.fabricationRows?'Обвязка: геометрия торцевого стыка пакетов':'Линии обвязки плана',panels:[],processing:'Стыки на опорах и соединения по рабочему проекту'});}
-  }
+  const binding=buildBinding(project,calculation,settings,members,issues);
   const simple=['gable','flat','tiered'].includes(roof.mainRoofShape);
   const rectangular=!roof.footprint?.included.length&&isAxisAlignedRectangleContour(contour);
   const frame=roof.rafterStructure||{};

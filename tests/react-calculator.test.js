@@ -1625,7 +1625,7 @@ test('SIP partitions use their selected panel family and thickness', () => {
   assert.equal(result.lines.some((line) => line.id === 'sip:partition-board'), false);
 });
 
-test('frame partitions can use 50x150 boards with proportional volume and the existing labor rate', () => {
+test('frame partitions can use 50x150 boards with proportional volume and section-specific labor', () => {
   const project = createDefaultProject();
   project.settings.sip.partitionType = 'frame';
   project.settings.sip.partitionFrameSection = '50x100';
@@ -1639,7 +1639,9 @@ test('frame partitions can use 50x150 boards with proportional volume and the ex
   assert.equal(standardBoard.catalogId, 'MAT-027');
   assert.equal(deepBoard.catalogId, 'MAT-023');
   assert.equal(Math.round(deepBoard.quantity * 1000), Math.round(standardBoard.quantity * 1500));
-  assert.equal(deepLabor.price, standardLabor.price);
+  assert.equal(standardLabor.price,2000);
+  assert.equal(deepLabor.catalogId,'LAB-018');
+  assert.equal(deepLabor.price,2300);
   assert.match(deepBoard.name, /50×150/);
   assert.match(deepBoard.name, /шт × 6 м/);
 });

@@ -18,7 +18,8 @@ test('no deck board survives migration and removes deck material, fitting screws
  assert.ok(r.assembly.platforms[0].frameMembers.length>0);assert.ok(r.assembly.platforms[0].posts.length>0);
  assert.equal(r.assembly.platforms[0].deckEnabled,false);assert.ok(!scene.panels.some(m=>m.id==='platform:t:deck'));
  assert.equal(JSON.stringify(p.plan),plan);assert.equal(JSON.stringify(p.priceMat),prices);
- const removed=before.lines.filter(l=>['terrace:deck','terrace:deck-work','terrace:screws'].includes(l.id));
+ assert.ok(!c.lines.some(l=>l.id==='terrace:stock-balance-MAT-028'));
+ const removed=before.lines.filter(l=>['terrace:deck','terrace:deck-work','terrace:screws','terrace:stock-balance-MAT-028'].includes(l.id));
  assert.ok(before.totals.total>c.totals.total);
  assert.deepEqual(c.lines.filter(l=>l.section==='terrace'),before.lines.filter(l=>l.section==='terrace'&&!removed.some(r=>r.id===l.id)));
 });

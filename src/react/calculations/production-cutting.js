@@ -19,7 +19,7 @@ import { houseContourPoints, roomPoints, unifiedWallSegments, lineEndpoints, pla
 import { sipTimberProfile } from './sip-joinery.js';
 import { normalizeProductionCutting } from '../state/production-cutting.js';
 import { cuttingRevision, validateProductionSettings, parseManualPanel, reconcileCutting } from './production-controls.js';
-import { calculateAssemblyPlan, calculateCutOperations, gableFrameMembers } from './production-assembly.js';
+import { buildBinding, calculateAssemblyPlan, calculateCutOperations, gableFrameMembers } from './production-assembly.js';
 import { roofCoverLayout } from './roof-cover-layout.js';
 import {roofChecks} from './roof-checks.js';
 import {roofFacet} from './roof-project.js';
@@ -631,6 +631,22 @@ export function packPanelBlanks(parts, stockWidth, stockLength, kerf = 0, allowR
   return { sheets, unplaced, remnants, wastePercent: stockArea ? 100 * (1 - parts.filter(p => !unplaced.includes(p.id)).reduce((sum,p)=>sum+(p.area ?? p.width*p.height),0)/stockArea) : 0 };
 }
 
+function applyMemberOverrides(members,surfaces,settings,issue,overrideKeys){
+  for(const member of members.filter(m=>!m.key&&m.source!=='Ручная деталь'&&m.source!=='Проектная опора')){
+    const owner=surfaces.find(s=>s.id===member.surfaceId);
+    member.key=`detail:${member.id}:${cuttingRevision([owner?.layoutKey,member.a,member.b,member.profile,member.length,member.source])}`;
+    overrideKeys.add(member.key);member.geometricLength=member.length;member.estimateProfile=member.profile;
+    const override=settings.memberOverrides[member.key]||{};
+    if(override.profile && (typeof override.profile!=='string'||!/^\d+(?:[×хx]\d+)+$/.test(override.profile.trim())||override.profile.trim().split(/[×хx]/).some(v=>Number(v)<=0))){issue('MEMBER_OVERRIDE',`${member.id}: неверное сечение`,member.key);member.excluded=true;continue;}
+    const length=presentNumber(override.length)?Number(override.length):member.length;
+    if(!(length>0&&length<=100000)){issue('MEMBER_OVERRIDE',`${member.id}: неверная производственная длина`,member.key);member.excluded=true;continue;}
+    if((override.exclude||override.profile||presentNumber(override.length))&&!override.nodeRef?.trim())issue('MEMBER_NODE',`${member.id}: для изменения или исключения укажите рабочий узел`,member.key);
+    const endCutExtra=member.endCutOutline&&!presentNumber(override.length)?Math.max(...member.endCutOutline.map(p=>p[0]))-Math.min(...member.endCutOutline.map(p=>p[0]))-member.length:0;
+    member.length=length;member.cutLength=Math.ceil(length+Math.max(0,endCutExtra))+2*Number(settings.endAllowanceMm||0);
+    member.profile=override.profile?.trim()||member.profile;member.nodeRef=override.nodeRef||member.nodeRef||'';member.processing=override.processing||member.processing||'';member.excluded=override.exclude===true;
+  }
+}
+
 export function packMembers(members, stockLength, kerf) {
   const bars = [], unplaced = [];
   for (const part of [...members].sort((a, b) => b.cutLength - a.cutLength || a.id.localeCompare(b.id))) {
@@ -643,6 +659,73 @@ export function packMembers(members, stockLength, kerf) {
     bar.parts.push({ id: part.id, displayMark:part.displayMark, start, length: part.cutLength }); bar.used = start + part.cutLength;
   }
   return { bars, unplaced };
+}
+
+// Price provisional layouts without authorising any saw cut or changing the project.
+// Price the same pieces as the shop list, without releasing unfinished joints.
+export function roofStockMinimum(project,calculation,existing){
+  const settings=normalizeProductionCutting(project.settings.productionCutting);
+  const assembly=existing||calculateAssemblyPlan(project,calculation,settings);
+  const groups=new Map();
+  for(const m of assembly.members){
+    if(m.excluded||m.lathPreview)continue;
+    const id=m.profile==='25×100'&&m.material==='Обрешётка'?'MAT-025':
+      m.profile==='100×150'&&m.material==='Мауэрлат'?'MAT-018':
+      m.profile==='50×150'&&m.material==='Мауэрлат'?'MAT-023':
+      m.profile==='150×100'&&m.id.startsWith('platform:')&&/мауэрлат/i.test(m.material)?'MAT-020':'';
+    if(!id)continue;
+    if(!groups.has(id))groups.set(id,[]);
+    groups.get(id).push({...m});
+  }
+  const minimum=new Map();
+  for(const [id,items] of groups){
+    applyMemberOverrides(items,[],settings,()=>{},new Set());
+    const pieces=stockJointPieces(items,settings,new Map()).pieces.filter(m=>!m.excluded);
+    const stock=packMembers(pieces,6000,Number(settings.kerfMm)||0);
+    const pending=pieces.filter(m=>m.cutLength>6000);
+    const usable=Math.max(1,6000-2*(Number(settings.endAllowanceMm)||0));
+    const extra=pending.reduce((n,m)=>n+Math.ceil(m.length/usable),0);
+    minimum.set(id,{count:stock.bars.length+extra,pending:pending.length});
+  }
+  return minimum;
+}
+
+export function budgetBinding(project,foundation){
+  if(foundation.bindingType!=='boards'||!['screw','reinforcedConcrete'].includes(foundation.foundationType))return;
+  const settings=normalizeProductionCutting(project.settings.productionCutting);
+  const members=[],issues=[];
+  const binding=buildBinding(project,{foundation},settings,members,issues);
+  const piles=foundation.points.map(p=>[Math.round(p.x*1000),Math.round(p.y*1000)]);
+  const assembly={binding,piles,foundationType:foundation.foundationType};
+  applyMemberOverrides(members,[],settings,(_,message)=>issues.push(message),new Set());
+  const stations=new Map(binding.map(l=>[l.id,supportStations(l,piles)]));
+  const checked=stockJointPieces(members,settings,stations);
+  const review=bindingReview(assembly,members,settings,foundation,new Map(checked.issues.map(i=>[i.target,i.message])),stations);
+  const proposed=new Map(review.packages.filter(e=>!e.blocked).flatMap(e=>[...e.options,...e.confirmed].map(row=>[row.key,row.lengths])));
+  const allowance=Math.max(0,Number(settings.endAllowanceMm)||0)*2;
+  const stock=review.stock;
+  const pieces=[];let unresolved=0;
+  for(const m of members){
+    if(m.excluded)continue;
+    if(m.profile!==foundation.bindingProfile)issues.push(m.id+' · изменено сечение, проверьте цену');
+    const lengths=proposed.get(m.key)||[m.length];
+    lengths.forEach((length,i)=>{
+      const cutLength=Math.ceil(length)+allowance;
+      if(cutLength>stock){unresolved+=Math.ceil(length/Math.max(1,stock-allowance));return;}
+      pieces.push({...m,id:m.id+'/'+i,cutLength});
+    });
+  }
+  const bars=packMembers(pieces,stock,Math.max(0,Number(settings.kerfMm)||0)).bars;
+  const cut=bars.length+unresolved,axes=foundation.boardCount,count=Math.max(axes,cut);
+  const [width,height]=foundation.bindingProfile.split('×').map(Number);
+  foundation.axisBoardCount=axes;
+  foundation.boardCount=count;
+  foundation.boardVolume=Number((count*stock*width*height/1e9).toFixed(9));
+  foundation.purchaseBoardLength=count*stock/1000;
+  foundation.boardWasteLength=Number((foundation.purchaseBoardLength-foundation.requiredBoardLength).toFixed(3));
+  foundation.bindingBudget={axes,cut,count,unresolved,issues,
+    preliminary:!!(issues.length||review.conflicts.length||unresolved||settings.kerfMm===''||settings.endAllowanceMm===''||
+      review.packages.some(p=>p.options.length||p.requiresReview||p.blocked))};
 }
 
 export function calculateProductionCutting(project, calculation, {envelopeOnly=false}={}) {
@@ -788,7 +871,7 @@ export function calculateProductionCutting(project, calculation, {envelopeOnly=f
       if(!edge.outer&&partitionMaterialSettings(plan,edge.a,edge.b).partitionType==='frame')source.thickness=Math.round(partitionDepth(plan,edge.a,edge.b)*1000);
       if(partitionSip){const selected=Math.round(partitionDepth(plan,edge.a,edge.b)*1000);source.thickness=[124,174,224].includes(selected)?selected:Number(sip.partitionThickness);}
       addSurface({ beforeHeaderPockets, headerClearances:headerPockets.length?headerClearances:undefined, id: edge.id, name: `${edge.outer ? 'Стена' : 'Перегородка'} ${edge.id}`, floor, horizontal: false, planStart: [mm((edge.outer?(edge.start||edge.a):edge.a).x), mm((edge.outer?(edge.start||edge.a):edge.a).y)], planEnd: [mm((edge.outer?(edge.end||edge.b):edge.b).x), mm((edge.outer?(edge.end||edge.b):edge.b).y)], externalLength:edge.outer?mm(edge.externalLength):width,heightStart:topProfile?.[0][1]??heightStart,heightEnd:topProfile?.at(-1)[1]??heightEnd,requestedHeight:baseHeight+addition, thickness: Number(edge.outer ? sip.wallThickness : sip.partitionThickness), family: edge.outer ? sip.wallPanelFamily : sip.partitionPanelFamily, geometry, width, height, blocked, openings: selectedOpenings,
-        baseZMm:productionLevels(project,plans.length).bases[floorIndex]||0,managedFacade:(plan.facades||[]).some(f=>f.wallId===edge.id),grossShape:clipping.union(wallShape),exterior:!!edge.outer,topProfile,...source,...(!edge.outer?{...partitionBacking(plan,edge.a,edge.b),junctionStuds:partitionJunctionStuds(plan,edge.a,edge.b),roofTrussSupports:floorIndex===plans.length-1?settings.roofSupports.filter(m=>m.bearingTruss&&!m.referenceOnly):[]}:{}),topPlateLayers:Math.max(1,Math.round(Number(f.partitionTopPlateLayers) || 1)),frameOnly:!edge.outer&&!partitionSip,partitionFrame:!edge.outer&&!partitionSip,bearing:!!bearing,frameProfile:(partitionProfileForSegment(plan,edge.a,edge.b)||(!edge.outer&&localWallSettings(plan,edge.a,edge.b)?.frameProfile)||sip.partitionFrameSection||'50x100').replace(/[xх]/g,'×') });
+        baseZMm:productionLevels(project,plans.length).bases[floorIndex]||0,managedFacade:(plan.facades||[]).some(f=>f.wallId===edge.id),grossShape:clipping.union(wallShape),exterior:!!edge.outer,topProfile,...source,...(!edge.outer?{...partitionBacking(plan,edge.a,edge.b),junctionStuds:partitionJunctionStuds(plan,edge.a,edge.b),roofTrussSupports:floorIndex===plans.length-1?settings.roofSupports.filter(m=>m.bearingTruss&&!m.referenceOnly):[]}:{}),topPlateLayers:Math.max(1,Math.round(Number(f.partitionTopPlateLayers) || 1)),studStep:!edge.outer?localWallSettings(plan,edge.a,edge.b)?.studStep:undefined,frameOnly:!edge.outer&&!partitionSip,partitionFrame:!edge.outer&&!partitionSip,bearing:!!bearing,frameProfile:(partitionProfileForSegment(plan,edge.a,edge.b)||(!edge.outer&&localWallSettings(plan,edge.a,edge.b)?.frameProfile)||sip.partitionFrameSection||'50x100').replace(/[xх]/g,'×') });
     }
     if ((floorIndex === 0 && services.sipFloor) || (floorIndex > 0 && services.sipSecondFloor)) {
       const stairs=floorIndex>0?floorOpenings(plan):[];
@@ -1260,21 +1343,11 @@ export function calculateProductionCutting(project, calculation, {envelopeOnly=f
   assembly.panelConnectors=members.filter(m=>m.a&&m.b&&(m.surfaceId?.endsWith('-ПТ')||m.surfaceId?.endsWith('-ПОЛ'))&&!m.excluded);
   assembly.nodes=settings.assemblyNodes;
   members.push(...assembly.members);
+  for(const b of calculation.internal?.layers?.boards||[])members.push({...b,stockLengthMm:6000,panels:[],source:'Обрешётка перегородок',processing:'По стороне перегородки'});
+  for(const message of calculation.internal?.layers?.warnings||[])issue('PARTITION_LAYERS',message);
   // Extend the existing production override mechanism to frame/roof/binding pieces.
   // Coordinates are retained: a manufacturing length override is not a moved support.
-  for(const member of members.filter(m=>!m.key&&m.source!=='Ручная деталь'&&m.source!=='Проектная опора')){
-    const owner=surfaces.find(s=>s.id===member.surfaceId);
-    member.key=`detail:${member.id}:${cuttingRevision([owner?.layoutKey,member.a,member.b,member.profile,member.length,member.source])}`;
-    overrideKeys.add(member.key);member.geometricLength=member.length;member.estimateProfile=member.profile;
-    const override=settings.memberOverrides[member.key]||{};
-    if(override.profile && (typeof override.profile!=='string'||!/^\d+(?:[×хx]\d+)+$/.test(override.profile.trim())||override.profile.trim().split(/[×хx]/).some(v=>Number(v)<=0))){issue('MEMBER_OVERRIDE',`${member.id}: неверное сечение`,member.key);member.excluded=true;continue;}
-    const length=presentNumber(override.length)?Number(override.length):member.length;
-    if(!(length>0&&length<=100000)){issue('MEMBER_OVERRIDE',`${member.id}: неверная производственная длина`,member.key);member.excluded=true;continue;}
-    if((override.exclude||override.profile||presentNumber(override.length))&&!override.nodeRef?.trim())issue('MEMBER_NODE',`${member.id}: для изменения или исключения укажите рабочий узел`,member.key);
-    const endCutExtra=member.endCutOutline&&!presentNumber(override.length)?Math.max(...member.endCutOutline.map(p=>p[0]))-Math.min(...member.endCutOutline.map(p=>p[0]))-member.length:0;
-    member.length=length;member.cutLength=Math.ceil(length+Math.max(0,endCutExtra))+2*Number(settings.endAllowanceMm||0);
-    member.profile=override.profile?.trim()||member.profile;member.nodeRef=override.nodeRef||member.nodeRef||'';member.processing=override.processing||member.processing||'';member.excluded=override.exclude===true;
-  }
+  applyMemberOverrides(members,surfaces,settings,issue,overrideKeys);
   applyStructuralOffsets(members,surfaces,settings,issue);
   applyManualWallFrames(members,surfaces,settings,issue);
   members.splice(0,members.length,...expandMemberPackages(members,settings));
@@ -1329,7 +1402,7 @@ export function calculateProductionCutting(project, calculation, {envelopeOnly=f
   if(bindingIds.size&&!held.size&&!review.packages.some(p=>p.blocked||p.options.length)&&
       !timberStock.unplaced.some(id=>bindingIds.has(id))){
     const bars=timberStock.bars.filter(bar=>bar.parts.some(part=>bindingIds.has(part.id)));
-    review.purchase={cut:bars.length,axes:calculation.foundation.boardCount,
+    review.purchase={cut:bars.length,axes:calculation.foundation.axisBoardCount??calculation.foundation.boardCount,
       preliminary:settings.kerfMm===''||settings.endAllowanceMm===''};
   }
   if (panelStock.unplaced.length) issue('PANEL_SIZE', `Не помещаются в заготовку: ${panelStock.unplaced.join(', ')}`);
@@ -1370,6 +1443,7 @@ export function calculateProductionCutting(project, calculation, {envelopeOnly=f
   report.ceilingSupportChecks=surfaces.filter(s=>s.horizontal&&s.supportFloor).flatMap(s=>members.filter(m=>m.surfaceId===s.id&&m.seam&&!m.excluded).map(m=>connectorSupportCheck(m,s,plans[s.supportFloor-1],settings)));
   report.partitionFasteners=(calculation.lines||[]).filter(l=>/^(?:sip-)?partitions(?:SecondFloor)?$/.test(l.source)&&/саморез|крепёж|скоб/i.test(l.name)&&l.kind!=='labor').map(l=>({id:l.id,name:l.name,unit:l.unit,qty:l.qty,catalogId:l.catalogId}));
   report.fabricationMembers=fabrication.pieces;
+  review.budget=calculation.foundation?.bindingBudget;
   report.bindingReview=review;
   for(const entry of review.packages){
     if(held.has(entry.id))continue;

@@ -35,7 +35,10 @@ test('old files retain lying 100 × 150 wall plate; board choice changes only it
   assert.equal(boardLine.catalogId, 'MAT-023');
   assert.equal(boardLine.qty, 0.36);
   assert.equal(board.calculation.roof.mauerlatLength, timber.calculation.roof.mauerlatLength);
-  assert.equal(board.calculation.totals.total, timber.calculation.totals.total - 9504);
+  // Both variants reserve two additional blanks for runs without confirmed joints.
+  assert.equal(timber.calculation.lines.find(l=>l.id==='roof:stock-balance-MAT-018').qty,.18);
+  assert.equal(board.calculation.lines.find(l=>l.id==='roof:stock-balance-MAT-023').qty,.09);
+  assert.equal(board.calculation.totals.total, timber.calculation.totals.total - 10*1188);
   assert.ok(board.scene.beams.filter(item => item.name === 'Мауэрлат').every(item => item.profile === '50×150' && item.flat));
 });
 

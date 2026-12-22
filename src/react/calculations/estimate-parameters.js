@@ -42,6 +42,10 @@ function foundationRows(foundation, find, piles) {
   if (find('binding-board')) rows.push(['Обвязка', join(
     foundation.bindingType === 'timber' ? 'Брус' : 'Доска в ' + foundation.bindingLayers + ' сл.',
     profile(foundation.bindingProfile), formatNumber(foundation.bindingLength, 2) + ' м')]);
+  if(find('binding-board')&&foundation.bindingBudget){
+    const b=foundation.bindingBudget;
+    rows.push(['Закупка обвязки',join(b.count+' шт × 6 м','по осям '+b.axes+' шт',b.preliminary&&'предварительно · проверить узлы')]);
+  }
   return rows;
 }
 
@@ -87,6 +91,12 @@ function sipRows(project, calculation, section, lines) {
   if (frame.length) partitions.push(['Каркас', profile(unique(frame.map(l => l.id.match(/\d+[×xх]\d+/)?.[0] || size(l) || s.partitionFrameSection)))]);
   if (lines.some(l => l.id.startsWith('sip:partition-reinforcement'))) partitions.push(['Усиление', 'Включено']);
   if (!partitions.length && lines.some(l => /перегород/i.test(l.estimateGroup))) partitions.push(['Перегородки', coverage(lines.filter(l => /перегород/i.test(l.estimateGroup)))]);
+  for(const p of calculation.internal?.layers?.panels||[]){
+    const fill=p.core.map(l=>l.mm).join(' + ');
+    if(fill||p.faces.length)partitions.push([p.id,join(fill&&'Заполнение '+fill+' мм',...p.faces.map(f=>join(f.group,
+      f.film!=='none'&&'плёнка',f.batten!=='none'&&('обрешётка '+(f.batten==='metal'?'металл':profile(f.batten))),
+      ({timber:'имитация бруса',tile:'ГКЛВ + плитка',paint:'ГКЛ + окраска',wallpaper:'ГКЛ + обои',drywall:'ГКЛ',none:'без обшивки'})[f.finish])))]);
+  }
   return { rows, partitions };
 }
 

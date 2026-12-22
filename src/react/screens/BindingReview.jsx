@@ -41,9 +41,15 @@ export default function BindingReview({review,settings,pending,update}){
   const count=conflicts.length+packages.reduce((n,p)=>n+p.issues.length+Number(p.requiresReview),0);
   return <details className="binding-rule-check">
     <summary>Обвязка · по осям {metres(axis)} · детали {metres(total)} · разница {difference>0?'+':''}{metres(difference)}{count?' · проверить '+count:''}</summary>
-    <p>Закупка в смете рассчитана по осям. Длины деталей учитывают торцы пакетов до припусков и распила.</p>
-    {review.purchase&&<p><b>Доски 6 м · смета {review.purchase.axes} шт. · по картам {review.purchase.cut} шт.</b>
-      {review.purchase.cut>review.purchase.axes&&<strong style={{color:'#903a14'}}> Дополнительно по картам {review.purchase.cut-review.purchase.axes} шт.</strong>}
+    {review.budget&&<aside>
+      <b>Смета · {review.budget.count} досок по 6 м</b>
+      <p>По осям {review.budget.axes} шт. По раскладке {review.budget.cut} шт. Для закупки взято большее количество.</p>
+      {review.budget.preliminary&&<p>Предварительно. Проверьте узлы, припуски, пропил и пересечения до заказа.</p>}
+      {review.budget.unresolved>0&&<strong>Без схемы стыков зарезервировано {review.budget.unresolved} шт. Точное количество требует проверки.</strong>}
+      {review.budget.issues.map((m,i)=><p key={i}>{m}</p>)}
+    </aside>}
+    {review.purchase&&<p><b>Доски 6 м · по осям {review.purchase.axes} шт. · по картам {review.purchase.cut} шт.</b>
+      {review.purchase.cut>(review.budget?.count??review.purchase.axes)&&<strong style={{color:'#903a14'}}> Дополнительно по картам {review.purchase.cut-(review.budget?.count??review.purchase.axes)} шт.</strong>}
       {review.purchase.preliminary&&' Предварительно. Укажите пропил и припуск торца.'}
     </p>}
     {conflicts.length>0&&<><strong>Пересечения пакетов</strong>

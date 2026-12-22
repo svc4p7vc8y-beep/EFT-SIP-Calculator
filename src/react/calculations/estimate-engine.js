@@ -21,7 +21,8 @@ import { hasSeparateOverhangs, roofOverhangValue } from './roof-overhangs.js';
 import {partitionTopFit,partitionProfileArea,partitionProfileTopLength} from './partition-top-fit.js';
 import { SIP_ORDER_SECTION, SIP_ORDER_TITLE, sipPanelOrderLines } from './sip-panel-order.js';
 import {sipPartitionShares} from './partition-sip-selection.js';
-import {calculateProductionCutting} from './production-cutting.js';
+import {partitionLayers,shapeAreaM2} from './partition-layers.js';
+import {roofStockMinimum,budgetBinding,packMembers,calculateProductionCutting} from './production-cutting.js';
 import {roofProject} from './roof-project.js';
 import {
   calculateGridContourCutLength,
@@ -862,21 +863,29 @@ function sipSection(project, metrics, index, inputs, roofResult) {
           },
         ),
       );
-      lines.push(
-        makeLine(
-          index,
-          "sip",
-          "Возведение перегородок из доски 100х50",
-          area,
-          {
-            key: `partition-work${suffix}`,
-            kind: "labor",
-            source: key,
-            estimateGroup: groupNames[key],
-            name: `Монтаж каркасных перегородок · доска ${partitionFrameSection.replace("x", "×")} мм`,
-          },
-        ),
-      );
+      // Net faces (doors and gaps removed) determine the area charged at each rate.
+      // Keep the original line key on the default section for saved price overrides.
+      const weights=new Map();
+      if(shares.length>1)partitionReinforcements(project,metrics.floorPlans[floorIndex].plan,floorIndex+1,false,metrics.partitionFitContext,({s,geometry,isSip})=>{
+        if(isSip)return;
+        const id=s.frameProfile.replace(/[×х]/g,'x');
+        const extra=s.topProfile?partitionProfileArea(s.topProfile)-s.width*s.height/1e6:0;
+        weights.set(id,(weights.get(id)||0)+Math.max(0,shapeAreaM2(geometry)+extra));
+      });
+      const sum=[...weights.values()].reduce((s,n)=>s+n,0);
+      const groups=sum>0?Array.from(weights,([profile,n])=>({profile,share:n/sum})):shares;
+      groups.sort((a,b)=>Number(b.profile===partitionFrameSection)-Number(a.profile===partitionFrameSection));
+      let allocated=0;
+      groups.forEach(({profile,share},i)=>{
+        const net=i===groups.length-1?round(area-allocated,2):round(area*share,2);
+        allocated+=net;
+        lines.push(makeLine(index,'sip','Возведение перегородок из доски 100х50',net,{
+          key:'partition-work'+suffix+(i?'-'+profile:''),
+          catalogId:profile==='50x150'?'LAB-018':'LAB-020',
+          kind:'labor',source:key,estimateGroup:groupNames[key],
+          name:'Монтаж каркасных перегородок · доска '+profile.replace('x','×')+' мм',
+        }));
+      });
     });
     const extras=new Map();
     for(const item of metrics.floorPlans)for(const member of partitionReinforcements(project,item.plan,item.floor,detailed,metrics.partitionFitContext)){
@@ -1115,6 +1124,7 @@ function foundationSection(project, index, inputs) {
       }),
     ]) };
   }
+  budgetBinding(project,foundation);
   const count = foundation.totalPiles;
   const concretePiles = project.settings.piles?.pileType === 'reinforcedConcrete';
   const blocks = project.settings.piles?.pileType === 'concreteBlock';
@@ -1178,9 +1188,9 @@ function foundationSection(project, index, inputs) {
         foundation.boardVolume,
         {
           key: "binding-board",
-          unit: "м³",
-          digits: 3,
-          name: `${foundation.bindingType==='timber'?'Брус':'Доска'} обвязки ${foundation.bindingProfile} мм · ${foundation.boardCount} шт × 6 м`,
+          digits: 9, unit: "м³",
+          exactQuantity: true,
+          name: `${foundation.bindingType==='timber'?'Брус':'Доска'} обвязки ${foundation.bindingProfile} мм · ${foundation.boardCount} шт × 6 м${foundation.bindingBudget?.preliminary?" · предварительно":""}`,
         },
       ),
       makeLine(
@@ -3179,6 +3189,17 @@ function terraceItems(project,index,inputs,roof,foundation,platforms,balcony) {
   const savedFrameNorm=Number(inputs.formulas.terraceFrameBoardM3PerM2);
   const frameVolume=Math.abs(savedFrameNorm-.024)>.000001
     ? perimeter*.05*.15+frameArea*savedFrameNorm : geometricVolume;
+  // Same grade, section and supplier code on deck rims, joists and stair stringers.
+  const allowance=Math.max(0,Number(project.settings.productionCutting.endAllowanceMm)||0)*2;
+  const blanks=layouts.flatMap(layout=>[...layout.members,...layout.stringers]).map(item=>({
+    ...item,material:'MAT-023',cutLength:item.length+allowance
+  }));
+  const mapped=packMembers(blanks,6000,Number(project.settings.productionCutting.kerfMm)||0);
+  const long=blanks.filter(item=>item.cutLength>6000);
+  const provisional=long.reduce((s,b)=>s+Math.ceil(b.length/Math.max(1,6000-allowance)),0);
+  const budgeted=round(frameVolume,3)+round(stringerVolume,3);
+  const required=Math.max(mapped.bars.length+provisional,Math.ceil((budgeted-1e-8)/.045));
+  const stockExtra=Math.abs(savedFrameNorm-.024)>.000001?0:round(required*.045-budgeted,6);
   return {
     area: round(area),
     lines: compact([
@@ -3192,6 +3213,10 @@ function terraceItems(project,index,inputs,roof,foundation,platforms,balcony) {
             unit:'м³', digits:6, name:`Наружные стойки ${profile} мм · ${matching.length} шт.` });
       }) : []),
       ...['base','pile'].map(mode=>{const qty=posts.filter(p=>platformPostAnchor(p,foundation)===mode).length,id=mode==='base'?'MAT-POST-BASE-ANCHOR':'MAT-POST-PILE-ANCHOR',catalog=project.priceMat.find(r=>r.id===id);return {id:`terrace:post-anchor-${mode}`,section:'terrace',kind:'material',catalogId:id,name:mode==='base'?'Крепление столба к основанию':'Крепление столба к свае',unit:'шт',qty,price:Number(catalog?.price??(mode==='base'?4000:1500)),source:'Цена пользователя от 19.11.2026: основание 4000 ₽/шт., свая 1500 ₽/шт. Тип крепления задаётся для каждого столба; авто — по совпадению со сваей в пределах 100 мм.'};}).filter(line=>line.qty>0),
+      stockExtra>0&&makeLine(index,'terrace','Доска 50×150',stockExtra,{
+        key:'deck-stock-balance',catalogId:'MAT-023',unit:'м³',digits:6,exactQuantity:true,
+        name:'Доска 50×150 мм · добор до '+required+' досок по 6 м для каркаса и тетив'+(long.length?' · предварительно, уточнить стыки ('+long.length+')':''),
+      }),
       makeLine(index, "terrace", "Монтаж каркаса террасы", frameArea, {
         key: "frame-work",
         kind: "labor",
@@ -3477,7 +3502,9 @@ function engineeringSection(project, index, inputs, metrics) {
 function finishSections(project, index, inputs, metrics) {
   const internal = project.services.doors !== false ? inputs.internal : {...inputs.internal,doors:0};
   const external = inputs.external;
-  const internalCalculation = calculateInternal(project, metrics, {...inputs,internal});
+  const layers=partitionLayers(project,metrics);
+  const internalCalculation = calculateInternal(project, metrics, {...inputs,internal},layers);
+  internalCalculation.layers=layers;
   const internalLines = project.services.internalFinish && internalCalculation.mode === 'rooms'
     ? compact(internalCalculation.lines.map(item => makeLine(index, 'internal', item.description, item.qty, {
         key: item.key,
@@ -3723,6 +3750,24 @@ export function calculateProject(project, { nodeTypeRules = {}, stockCandidate =
     }
   }
   const finishes = finishSections(project, index, inputs, metrics);
+  const layers=finishes.internalCalculation.layers;
+  for(const item of layers.lines){
+    const row=makeLine(index,item.section,item.description||item.catalogId,item.qty,{
+      catalogId:item.catalogId,key:item.key,name:item.name,estimateGroup:item.group,
+      source:'partition-layer',digits:6,exactQuantity:true
+    });
+    if(row)(item.section==='sip'?sip.lines:finishes.internalLines).push(row);
+  }
+  for(const id of new Set(layers.boards.map(b=>b.catalog))){
+    const items=layers.boards.filter(b=>b.catalog===id);
+    const stock=packMembers(items,6000,Number(project.settings.productionCutting.kerfMm)||0);
+    const count=stock.bars.length+items.filter(b=>b.cutLength>6000).reduce((n,b)=>n+Math.ceil(b.cutLength/6000),0);
+    const profile=items[0].profile,[w,h]=profile.split('×').map(Number);
+    if(stock.unplaced.length)layers.warnings.push('Обрешётка · согласуйте стыки длиннее 6 м');
+    finishes.internalLines.push(makeLine(index,'internal',id,count*w*h*6/1e6,{catalogId:id,key:'wall-stock-'+id,
+      digits:6,exactQuantity:true,estimateGroup:'Обрешётка перегородок',source:'partition-layer',
+      name:'Брусок '+profile+' мм · '+count+' шт × 6 м'}));
+  }
   if(envelope && exterior.settings.assemblyVersion !== 0 && exterior.settings.trimAuto && exterior.settings.trimsEnabled && exterior.area>0){
     // Use the pre-reserve dimensions of distinct physical runs. Reapply the
     // normal pack sizes, project waste and labour rates only once.
@@ -3753,6 +3798,32 @@ export function calculateProject(project, { nodeTypeRules = {}, stockCandidate =
   } else {
     // A new plinth must not silently switch a saved legacy facade to the new assembly.
     finishes.externalLines.push(...exterior.lines.filter(line => line.id.startsWith('external:plinth-')));
+  }
+  // Pool equal stock only inside its catalog identity and section. Keep the
+  // geometric quantity on its source row so the last offcut is not paid twice.
+  let minimum=new Map();
+  if(roof.lines.some(l=>l.id==='roof:mauerlat-timber'||['MAT-025','MAT-020'].includes(l.catalogId))){
+    try{
+      minimum=roofStockMinimum(project,{metrics,inputs,foundation:foundation.foundation,sip,roof,terrace},envelope?.report.assembly);
+    }catch(error){
+      roof.stockWarning='Сверка с раскроем недоступна · '+error.message;
+    }
+  }
+  for(const [section,rows,part] of [['roof',roof.lines,''],['terrace',terrace.lines,''],['terrace',terrace.lines,'balcony-']]){
+    const profiles=section==='roof'?[['MAT-020','150×100',.09,'м³','Брус'],['MAT-018','100×150',.09,'м³','Мауэрлат'],['MAT-023','50×150',.045,'м³','Мауэрлат'],['MAT-025','25×100',.015,'м³','Обрешётка']]:
+      [['MAT-020','150×100',.09,'м³','Брус'],['MAT-028','45×145',.03915,'м³','Доска террасная'],['MAT-TERRACE-BOARD-28-145','28×145',6,'м.п.','Доска террасная']];
+    for(const [catalogId,profile,each,unit,title] of profiles){
+      const group=rows.filter(l=>l.catalogId===catalogId&&l.unit.replace('3','³')===unit&&l.id.startsWith('terrace:balcony-')===!!part
+        &&(title!=='Мауэрлат'||l.id==='roof:mauerlat-timber'));
+      if(!group.length)continue;
+      const qty=group.reduce((n,l)=>n+l.qty,0);
+      const layout=section==='roof'?minimum.get(catalogId):null;
+      const count=Math.max(layout?.count||0,Math.ceil(qty/each-1e-8)),balance=round(count*each-qty,8);
+      if(balance>0)rows.push(makeLine(index,section,catalogId,balance,{
+        key:part+'stock-balance-'+catalogId,catalogId,unit,exactQuantity:true,digits:8,
+        name:(part?'Балконы · ':'')+title+' '+profile+' мм · добор до '+count+' шт. по 6 м'+(layout?.pending?' · предварительно, уточнить стыки ('+layout.pending+')':''),
+      }));
+    }
   }
   const delivery = deliverySection(project, index, inputs);
   const sections = applyProjectEstimateEdits(project, [

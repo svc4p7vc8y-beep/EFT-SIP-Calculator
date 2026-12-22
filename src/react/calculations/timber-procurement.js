@@ -27,6 +27,10 @@ function stockRows(report) {
 }
 function boardQuote(project,input,item,thickness,width,finish){
   const direct=!item.packed&&Number.isFinite(Number(input.price))&&input.price>0?input:null;
+  // Railings can use an equivalent length of a different reference section.
+  if(direct&&input.materialVolumeM3>0&&input.materialVolumeBasisQty>0){
+    return {rate:Math.round(direct.price*input.materialVolumeBasisQty/input.materialVolumeM3*100)/100,name:direct.name,id:direct.catalogId};
+  }
   const candidates=direct?[direct]:(project.priceMat||[]).filter(c=>{
     const p=materialProfile(c.name);return p?.length===2&&Math.min(...p)===thickness&&Math.max(...p)===width&&!compound(c.name)&&!/СИП-панел|SIP-панел|имитация|уголок/i.test(c.name)&&(/террасн/i.test(c.name)===/террасн/i.test(input.name))&&(finish!=='строганая'||/строган/i.test(c.name))&&c.price>0;
   });
@@ -68,6 +72,14 @@ export function timberProcurement(project,calculation,report,{source='estimate',
   }
   const rows=[...groups.values()].map(r=>{const pieces=source==='cutting'?r.sources.reduce((n,s)=>n+s.boards,0):Math.ceil(round(r.lengthM/r.stockLengthM)-1e-7),orderLengthM=round(pieces*r.stockLengthM),orderVolumeM3=round(orderLengthM*r.thicknessMm*r.widthMm/1e6);return {...r,lengthM:round(r.lengthM),volumeM3:round(r.volumeM3),pieces,orderLengthM,orderVolumeM3,amount:r.priceM3==null?null:orderVolumeM3*r.priceM3};}).sort((a,b)=>a.thicknessMm-b.thicknessMm||a.widthMm-b.widthMm||a.finish.localeCompare(b.finish));
   const warnings=source==='cutting'&&report?.timberStock?.unplaced?.length?[`В раскрое не размещено деталей: ${report.timberStock.unplaced.length}. Ведомость содержит только размещённые хлысты.`]:[];
+  if(source==='estimate'){
+    if(calculation?.roof?.stockWarning)warnings.push(calculation.roof.stockWarning);
+    const amounts=new Map(inputs.map(l=>[l.id,l.qty*l.price]));
+    for(const row of rows){
+      const budget=row.sources.reduce((s,item)=>s+(amounts.get(item.id)||0),0);
+      if(row.amount!=null&&row.amount>budget+.01)warnings.push(row.name+' · на целые заготовки по выбранным строкам не хватает '+Math.ceil(row.amount-budget)+' ₽. Проверьте количество, цену и ручные правки.');
+    }
+  }
   const missing=new Map();for(const row of unresolved){const key=`${row.name}:${row.reason}`;const previous=missing.get(key);missing.set(key,{...row,occurrences:(previous?.occurrences||0)+1});}
   const unplacedMembers=source==='cutting'?(report.fabricationMembers||report.members||[]).filter(m=>report.timberStock?.unplaced?.includes(m.id)).map(m=>({id:m.id,mark:m.displayMark||m.id,name:m.material,profile:m.profile,lengthMm:m.cutLength,volumeM3:(Number(m.cutLength)||0)*String(m.profile).split(/[×xх]/).map(Number).reduce((n,v)=>n*v,1)/1e9})):[];
   return {source,rows,detailRows:source==='cutting'?timberMaterialSummary(report.scopeMembers||report.members||[]):[],unplacedMembers,compositions:[...compositions.values()],unresolved:[...missing.values()],warnings,totalLengthM:round(rows.reduce((n,r)=>n+r.lengthM,0)),totalVolumeM3:round(rows.reduce((n,r)=>n+r.volumeM3,0)),settings};

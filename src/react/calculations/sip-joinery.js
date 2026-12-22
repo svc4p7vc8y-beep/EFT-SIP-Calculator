@@ -274,7 +274,12 @@ export const detectSipTJunctions = (plan, tolerance = 0.05) => {
     );
     if (!onOuter) rawSegments.push({ start, end });
   };
-  (plan?.rooms || []).forEach((room) => {
+  // Conversion alone must not change the takeoff. Once an axis changes, derive
+  // junctions only from wall centerlines, never from both room finish faces.
+  const backup=plan.roomLayoutBackup;
+  const sameAxes=plan.layoutMode==='walls'&&backup?.axes?.length===plan.walls.length&&
+    plan.walls.every((w,i)=>w.include!==false&&[w.x1,w.y1,w.x2,w.y2].every((v,k)=>v===backup.axes[i][k]));
+  (plan?.layoutMode==='walls'?(sameAxes?backup.rooms:[]):(plan?.rooms || [])).forEach((room) => {
     const points = roomPoints(room);
     points.forEach((point, index) =>
       addSegment(point, points[(index + 1) % points.length]),

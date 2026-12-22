@@ -1,0 +1,24 @@
+.pg-modal{width:min(420px,95vw);max-height:88dvh;overflow:auto;overscroll-behavior:contain;color:#20382c;background:white;border:1px solid #bbd0b6;border-radius:16px;padding:0 16px 16px;box-shadow:0 18px 70px #112f2144;margin:auto}
+.pg-modal::backdrop{background:#15281d55}
+.pg-modal>header{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;background:white;padding:10px 0;font-size:17px}
+.pg-modal>header button{background:#f0f5ee;border:0;border-radius:9px;font-size:23px;width:40px;height:40px}
+.pg-editor{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;min-width:0;font-size:13px;overflow-wrap:anywhere;line-height:1.4;padding-bottom:8px}
+.pg-editor small{display:block;color:#526557;font-size:12px}
+.pg-editor button,.pg-choices>button{color:#29412d;background:#fff;border:1px solid #c1d4bc;border-radius:8px;padding:7px;min-height:36px;font:inherit;cursor:pointer;white-space:normal;overflow-wrap:anywhere}
+.pg-choices{display:flex;flex-wrap:wrap;gap:4px;padding-block:4px;font-size:13px}
+.pg-choices>button{flex:1 1 auto;max-width:100%}
+.pg-choices>button[aria-pressed=true]{background:#e5f3d9;border-color:#548232;color:#245425;font-weight:650}
+.pg-editor .pg-go{position:sticky;bottom:0;background:#366631;color:white;font-weight:700;min-height:44px}
+.pg-editor button:disabled{opacity:.5}
+.pg-editor label{display:flex;align-items:center;gap:6px;justify-content:space-between;margin:3px 0}
+.pg-editor input[type=number]{width:90px}
+.pg-editor select,.pg-editor input[type=number]{min-width:0;max-width:100%;border-radius:8px;border:1px solid #b7c8b3;padding:7px;background:white;color:#1f3828;font-size:16px}
+.pg-editor input[type=checkbox]{width:18px;height:18px;accent-color:#38682a}
+.pg-note,.pg-section,.pg-stack{background:#f1f6ef;border-radius:10px;padding:10px;display:grid;gap:5px}
+.pg-note{background:#fff4db}
+.pg-cut{display:flex;min-height:38px;gap:2px;text-align:center;align-items:stretch}
+.pg-cut span{display:grid;place-items:center;min-width:31px;border:1px solid #bb9966;background:#f1dcbe;font-weight:700;font-size:12px}
+.pg-cut .fill{background:repeating-linear-gradient(45deg,#f9df97,#f9df97 6px,#ffedc5 6px,#ffedc5 10px)}
+.pg-cut .sip{background:#dce8f4;border-inline:5px solid #bc9662}
+.pg-cut .skin{background:#d9e8d9;border-color:#9bb49d}
+.pg-editor [role=alert]{color:#a03920}

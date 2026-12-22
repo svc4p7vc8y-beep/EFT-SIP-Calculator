@@ -1,3 +1,4 @@
+import {partitionMaterialSettings} from './partition-material.js';
 import clipping from 'polygon-clipping';
 import { houseContourPoints, partitionRuns, partitionDepth, roomPoints, roomWallSegments, lineEndpoints, boundsOf } from './geometry.js';
 import { bearingForSegment } from '../calculations/bearing-walls.js';
@@ -35,7 +36,8 @@ export function convertToWallLayout(plan,idFactory){
   if((plan.rooms||[]).some(r=>r.extension))throw new Error('Сначала выделите пристройки в отдельный контур. Автоматическое преобразование отменено.');
   const before=structuredClone(plan),runs=partitionRuns(plan,true);
   plan.roomLayoutBackup={rooms:before.rooms,walls:before.walls};
-  plan.walls=runs.map(([a,b])=>{const local=localWallSettings(before,a,b),bearing=bearingForSegment(before,a,b);return {...local,id:local?.id||idFactory(),x1:a.x,y1:a.y,x2:b.x,y2:b.y,include:true,bearing:!!bearing,bearingProfile:bearing?.profile||'',frameProfile:local?.frameProfile||''};});
+  plan.walls=runs.map(([a,b])=>{const local=localWallSettings(before,a,b),bearing=bearingForSegment(before,a,b);const inherited=partitionMaterialSettings(before,a,b);return {...(inherited.partitionType?{partitionType:inherited.partitionType,sipThickness:inherited.sipThickness}:{}),...local,id:local?.id||idFactory(),x1:a.x,y1:a.y,x2:b.x,y2:b.y,include:true,bearing:!!bearing,bearingProfile:bearing?.profile||'',frameProfile:local?.frameProfile||''};});
+  plan.roomLayoutBackup.axes=plan.walls.map(({x1,y1,x2,y2})=>[x1,y1,x2,y2]);
   plan.layoutMode='walls';
   plan.partitionJunctions='butt';
   for(const key of ['openings','wallGaps'])for(const o of plan[key]||[]){
@@ -44,11 +46,31 @@ export function convertToWallLayout(plan,idFactory){
     if(matches.length===1)o.wallRef=`wall:${matches[0].id}`;
   }
   rebuildWallRooms(plan,idFactory);
+  for(const room of plan.rooms){
+    const original=before.rooms.find(r=>r.id===room.id);
+    // Keep the construction opening measured to the original axes, separate from room clear area.
+    if(original&&['open-rafter','second-light','open'].includes(original.ceilingMode))
+      room.ceilingBoundaryPoints=roomPoints(original).map(({x,y})=>({x,y}));
+  }
 }
 
 export function clearFloorGeometry(plan,excluded=[]) {
   const contour=houseContourPoints(plan),t=Number(plan.wallThickness)||.174;
   const bands=[...contour.map((a,i)=>band(a,contour[(i+1)%contour.length],t)),...partitionRuns(plan).map(([a,b])=>band(a,b,wallDepth(plan,a,b)/2))].filter(Boolean);
+  // Close the inside return at a re-entrant corner. Two rectangular bands
+  // otherwise leave a wall-thickness square connecting unrelated rooms.
+  const winding=Math.sign(contour.reduce((sum,p,i)=>{const q=contour[(i+1)%contour.length];return sum+p.x*q.y-p.y*q.x;},0));
+  for(let i=0;i<contour.length;i++){
+    const a=contour[(i+contour.length-1)%contour.length],b=contour[i],c=contour[(i+1)%contour.length];
+    const ux=b.x-a.x,uy=b.y-a.y,vx=c.x-b.x,vy=c.y-b.y;
+    const cross=ux*vy-uy*vx;
+    if(winding*cross>=-1e-8)continue;
+    const offset=(x,y)=>({x:b.x-winding*t*y/Math.hypot(x,y),y:b.y+winding*t*x/Math.hypot(x,y)});
+    const p=offset(ux,uy),q=offset(vx,vy);
+    const d=((q.x-p.x)*vy-(q.y-p.y)*vx)/cross;
+    const join={x:p.x+d*ux,y:p.y+d*uy};
+    bands.push(shape(Math.hypot(join.x-b.x,join.y-b.y)<4*t?[b,p,join,q]:[b,p,q]));
+  }
   return clipping.difference(shape(contour),clipping.union(...bands,...excluded));
 }
 
@@ -62,6 +84,7 @@ export function rebuildWallRooms(plan,idFactory){
     const points=poly[0].slice(0,-1).map(([x,y])=>({x,y}));
     const candidates=old.filter(r=>!used.has(r.id)).map(r=>({r,overlap:area(clipping.intersection(shape(roomPoints(r)),[poly]))})).sort((a,b)=>b.overlap-a.overlap||String(a.r.id).localeCompare(String(b.r.id)));
     const match=candidates[0]?.overlap>.001?candidates[0].r:null;if(match)used.add(match.id);
-    return {...match,id:match?.id||idFactory(),name:match?.name||'Комната',points,...boundsOf(points),bearing:false,bearingWalls:{}};
+    const unchanged=match?.ceilingBoundaryPoints&&Math.abs(area([poly])-candidates[0].overlap)<1e-6&&Math.abs(area([shape(roomPoints(match))])-candidates[0].overlap)<1e-6;
+    return {...match,...(match?.ceilingBoundaryPoints&&!unchanged?{ceilingBoundaryPoints:undefined}:{}),id:match?.id||idFactory(),name:match?.name||'Комната',points,...boundsOf(points),bearing:false,bearingWalls:{}};
   });
 }

@@ -17,7 +17,7 @@ export function exteriorCeilingOpening(points,contour,thickness){
 export function ceilingOpenings(plan,{boundary='outer-wall'}={}){
  const contour=ring(houseContourPoints(plan)),footprint=clipping.union([contour]),holes=[],original=[],issues=[];
  for(const room of plan.rooms||[]){if(room.include===false||room.extension||!['open','open-rafter','second-light'].includes(room.ceilingMode)||room.openCeilingArea!=null&&Number(room.openCeilingArea)===0)continue;
-  const points=ring(roomPoints(room));if(points.length<3||!points.every(p=>p.every(Number.isFinite))){issues.push({code:'CEILING_OPENING',room:room.name||room.id,message:'не задан корректный контур открытого потолка'});continue;}
+  const points=ring(plan.layoutMode==='walls'&&room.ceilingBoundaryPoints?.length>=3?room.ceilingBoundaryPoints:roomPoints(room));if(points.length<3||!points.every(p=>p.every(Number.isFinite))){issues.push({code:'CEILING_OPENING',room:room.name||room.id,message:'не задан корректный контур открытого потолка'});continue;}
   const shape=clipping.union([points]),area=polygonSummary(shape).area,configured=room.openCeilingArea==null?area:Number(room.openCeilingArea);
   if(!Number.isFinite(configured)||configured<area-.001){issues.push({code:'CEILING_OPENING',room:room.name||room.id,message:'задана только площадь открытого потолка; нужен его контур'});continue;}
   if(polygonSummary(clipping.difference(shape,footprint)).area>1e-6||configured>area+.001){issues.push({code:'CEILING_BOUNDS',room:room.name||room.id,message:'контур или площадь открытого потолка выходит за границы комнаты / дома'});continue;}

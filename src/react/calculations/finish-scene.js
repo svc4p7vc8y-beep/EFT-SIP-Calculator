@@ -4,10 +4,11 @@ import {insetWindowRing} from './window-frame-geometry.js';
 import {exteriorDetails} from './exterior-details.js';
 import {gableDisplayDepth,roofCoverCenterOffset} from './roof-display-clearance.js';
 import {EXTERIOR_TYPES} from './exterior-model.js';
+import {battenDepth,liningDepth} from './partition-layers.js';
 import {roomPoints} from '../planner/geometry.js';
 import clipping from 'polygon-clipping';
 
-export const FINISH_LAYERS={facadeFinish:'Отделка · фасад',facadeInsulation:'Утеплитель · фасад',windBarrier:'Плёнка · ветрозащита фасада',interiorFinish:'Отделка · внутренние стены',floorFinish:'Отделка · пол',ceilingFinish:'Отделка · потолок',vaporBarrier:'Плёнка · пароизоляция',roofMembrane:'Плёнка · гидроветрозащита кровли',roofCover:'Покрытие скатов',soffit:'Подшивка свесов',plinthFinish:'Отделка · цоколь'};
+export const FINISH_LAYERS={partitionFill:'Перегородки · заполнение',partitionRails:'Перегородки · обрешётка',partitionFilm:'Перегородки · плёнки',facadeFinish:'Отделка · фасад',facadeInsulation:'Утеплитель · фасад',windBarrier:'Плёнка · ветрозащита фасада',interiorFinish:'Отделка · внутренние стены',floorFinish:'Отделка · пол',ceilingFinish:'Отделка · потолок',vaporBarrier:'Плёнка · пароизоляция',roofMembrane:'Плёнка · гидроветрозащита кровли',roofCover:'Покрытие скатов',soffit:'Подшивка свесов',plinthFinish:'Отделка · цоколь'};
 export const MATERIAL_LABELS={osb:'ОСБ-3 · обшивка каркасного фронтона 12 мм',st15:'ST-15 · широкая панель, узкие рёбра',c21:'Профлист С-21',siding:'Виниловый сайдинг',wood:'Строганая доска / имитация бруса',brick:'Фасадные панели под кирпич',bitumen:'Битумная фасадная плитка',shingle:'Гибкая черепица',metalTile:'Металлочерепица',wind:'Ветрозащитная мембрана',vapor:'Пароизоляция',mineral:'Минеральная вата',tile:'Керамогранит / плитка',laminate:'Ламинат',drywall:'Листовая облицовка',paint:'Окрашенная поверхность',waterproof:'Рулонная гидроизоляция',csp:'ЦСП',sectional:'Секционные тёплые ворота',roller:'Роллетные ворота'};
 export const roofTexture=cover=>({'profile-st15':'st15','metal-tile':'metalTile',soft:'shingle'}[cover]||'c21');
 export function activeMaterialRows(report){return (report.visualEstimate?.lines||[]).filter(l=>l.kind!=='labor'&&Number(l.qty)>0&&l.include!==false&&l.excluded!==true);}
@@ -86,6 +87,27 @@ export function finishScene(report,project,placements,{beams=[],links=[],include
   }
  }
  const rooms=report.visualEstimate?.internal?.rooms||[],plans=[project.plan,...(project.upperFloors||[])];
+ const custom=new Map();
+ for(const panel of report.visualEstimate?.internal?.layers?.panels||[]){
+   const s=report.surfaces.find(s=>s.id===panel.id),p=placements.get(panel.id);
+   if(!s||!p)continue;
+   for(const core of panel.core)add(panel.id+core.suffix,'partitionFill',core.shape,move(p,core.offset),core.mm,'mineral',find(l=>l.id==='sip:'+panel.key+'-'+core.suffix));
+   for(const f of panel.faces){
+     const sign=f.sign*Math.sign(-p.u[1]*p.normal[0]+p.u[0]*p.normal[1]);
+     custom.set(panel.id+'/'+sign,true);
+     const links=suffix=>find(l=>l.id==='internal:'+f.prefix+'-'+suffix);
+     const depth=panel.depth/2,t=battenDepth(f),cross=f.direction==='cross'&&f.batten!=='metal';
+     add(f.prefix+'film','partitionFilm',s.geometry,move(p,sign*(depth+.5)),1,f.film==='wind'?'wind':'vapor',links('film'),f.group);
+     add(f.prefix+'extra','partitionFill',s.geometry,move(p,sign*(depth+t/2)),t,'mineral',links('extra'),f.group);
+     const ids=find(l=>l.id==='internal:wall-stock-'+(f.batten==='25x50'?'MAT-213':'MAT-102'));
+     f.rails.forEach((r,i)=>add(f.prefix+'rail'+i,'partitionRails',intersect(s.geometry,r.shape),move(p,sign*(depth+t/2+(cross&&!r.vertical?t:0))),t,'wood',ids,f.group));
+     const lining=liningDepth(f);
+     if(lining){
+       const mat={paint:'paint',tile:'tile',timber:'wood'}[f.finish]||'drywall';
+       add(f.prefix+'lining','interiorFinish',s.geometry,move(p,sign*(depth+t*(cross?2:1)+lining/2)),lining,mat,find(l=>l.id.startsWith('internal:'+panel.floor+'-'+f.prefix+'-')),f.group);
+     }
+   }
+ }
  for(const room of rooms){
   const setting=room.settings,plan=plans[room.floor-1],source=plan?.rooms?.find(r=>r.id===room.id);
   if(!source||setting.enabled===false||setting.sauna?.enabled)continue;
@@ -108,6 +130,7 @@ export function finishScene(report,project,placements,{beams=[],links=[],include
      if(Math.max(Math.abs(dist(a)),Math.abs(dist(b)))>Number(s.thickness)+180)continue;
      const x=pt=>(pt[0]-p.origin[0])*p.u[0]+(pt[1]-p.origin[1])*p.u[1],xs=[x(a),x(b)],shape=intersect(s.geometry,rectangle(Math.min(...xs),-1e5,Math.max(...xs),1e5));
      const centroid=ring.reduce((acc,pt)=>[acc[0]+pt[0]/ring.length,acc[1]+pt[1]/ring.length],[0,0]),sign=dist(centroid)>=0?1:-1,half=Number(s.thickness)/2;
+     if(custom.has(s.id+'/'+sign))continue;
      add(`${s.id}:${room.id}:${j}:vapor`,'vaporBarrier',shape,move(p,sign*(half+3)),1,'vapor',links('wall-vapor'));
      const timber=setting.wallsFinish==='timber',key=timber?'wood':setting.wallFinal==='tile'?'tile':setting.wallFinal==='paint'?'paint':'drywall';
      const suffix=timber?'wall-timber':setting.wallFinal==='tile'?'wall-tile':'drywall';

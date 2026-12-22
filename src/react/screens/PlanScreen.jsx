@@ -1,3 +1,6 @@
+import {PartitionEditor} from './PartitionEditor.jsx';
+import {faceDepth,finishedRoom,wallAxis} from '../calculations/partition-layers.js';
+import {movePartition,wallClearances,lineWithProfile} from '../planner/partition-editing.js';
 import { newGate } from '../data/garage-gates.js';
 import GarageGateControls from '../components/GarageGateControls.jsx';
 import { PlanDivider, PlanMobileModel } from '../components/PlanMobileDock.jsx';
@@ -1369,7 +1372,7 @@ function RoofPlanCaption({ plan, roof, p, model }) {
   );
 }
 
-function PlanCanvas({
+function PlanCanvas({wallDraft,showFaces,
   balconies=[],
   frameProject,
   terraceEnabled=true,
@@ -2121,7 +2124,7 @@ function PlanCanvas({
             y2: finalGesture.end.y,
           };
           if (current.type === "wall")
-            next.walls.push({ ...line, bearing: false });
+            next.walls.push(lineWithProfile(line,wallDraft));
           if (current.type === "dimension") {
             next.dimensions.push(dimensionOutsideHouse(line, next.house));
           }
@@ -2140,7 +2143,7 @@ function PlanCanvas({
               include: true,
             });
         });
-        selectCreated({ type: current.type, id });
+        if(current.type!=='wall'||!wallDraft?.continuous)selectCreated({ type: current.type, id });
       }
     } else if (current.type === "floorOpening") {
       if (finalGesture.end.x === finalGesture.start.x && finalGesture.end.y === finalGesture.start.y) {
@@ -2171,7 +2174,8 @@ function PlanCanvas({
     } else {
       const next = previewPlan(plan, finalGesture);
       if (JSON.stringify(next) !== JSON.stringify(plan)) {
-        commitPlan((target) => Object.assign(target, next));
+        if(current.type!=='wall'||!plan.walls.find(w=>w.id===current.id)?.bearing||window.confirm('Перемещается несущая перегородка. Проверьте опоры и связанные конструкции. Продолжить?'))
+          commitPlan((target) => Object.assign(target, next));
         if(current.kind==='freePile'){const id=`moved-pile-${current.id}`;if(next.piles.some(p=>p.id===id))setSelected({type:'pile',id});}
         if(current.kind==='rowPile'){
           const row=(next.pileRows||[]).find(item=>item.id===current.rowId),moved=row&&pileRowPoints(row)[current.index];
@@ -2522,10 +2526,11 @@ function PlanCanvas({
             );
             const labelWidth = Math.max(1, bounds.w * layout.scale - 18);
             const labelHeight = Math.max(1, bounds.h * layout.scale - 18);
+            const finished=showFaces&&shownPlan.layoutMode==='walls'&&shownPlan.walls.some(w=>w.faces)&&!gesture?finishedRoom(shownPlan,room):null;
             const clearArea = clearAreas.rooms[room.id]?.clearArea;
-            const clearBounds = clearAreas.rooms[room.id]?.clearBounds;
+            const clearBounds = finished?.shape.length?boundsOf(finished.shape.flat(2).map(([x,y])=>({x,y}))):clearAreas.rooms[room.id]?.clearBounds;
             const dimensionsLabel = clearBounds ? `${formatNumber(clearBounds.w,2)} × ${formatNumber(clearBounds.h,2)} м` : 'Размеры уточнить';
-            const areaLabel = clearArea != null ? `${formatNumber(clearArea,2)} м²` : 'Площадь уточнить';
+            const areaLabel = finished ? formatNumber(finished.area,2)+' м²' : clearArea != null ? `${formatNumber(clearArea,2)} м²` : 'Площадь уточнить';
             const fittedNameSize = Math.min(roomNameSize, labelWidth / Math.max(1, String(room.name).length * 0.62, dimensionsLabel.length * .75 * .56, areaLabel.length * .62), labelHeight / 5);
             const roomLabelNameSize = Number(room.labelFontSize) || fittedNameSize;
             const fittedMetaSize = roomLabelNameSize * .75;
@@ -2715,6 +2720,7 @@ function PlanCanvas({
             const actual=partitionRuns(shownPlan).find(([a,b])=>Math.abs((wall.x2-wall.x1)*((a.y+b.y)/2-wall.y1)-(wall.y2-wall.y1)*((a.x+b.x)/2-wall.x1))<.001&&((a.x+b.x)/2)>=Math.min(wall.x1,wall.x2)-.001&&((a.x+b.x)/2)<=Math.max(wall.x1,wall.x2)+.001&&((a.y+b.y)/2)>=Math.min(wall.y1,wall.y2)-.001&&((a.y+b.y)/2)<=Math.max(wall.y1,wall.y2)+.001);
             const q = actual?{a:p(actual[0].x,actual[0].y),b:p(actual[1].x,actual[1].y)}:line(wall);
             const localWidth=wallDepth(shownPlan,{x:wall.x1,y:wall.y1},{x:wall.x2,y:wall.y2})*layout.scale;
+            const {ux,uy}=wallAxis(wall);
             const selectedNow =
               selected?.type === "wall" && selected.id === wall.id;
             return (
@@ -2746,6 +2752,30 @@ function PlanCanvas({
                   x2={q.b.x}
                   y2={q.b.y}
                 />
+                {showFaces&&['left','right'].map((side,i)=>{
+                  const width=faceDepth(wall.faces?.[side])*layout.scale/1000;
+                  const d=(i?1:-1)*(localWidth+width)/2;
+                  return width>0?<line key={side} x1={q.a.x-uy*d} y1={q.a.y+ux*d} x2={q.b.x-uy*d} y2={q.b.y+ux*d} stroke="#b48b51" strokeWidth={width} pointerEvents="none"/>:null;
+                })}
+                {selectedNow&&wallClearances(shownPlan,wall,showFaces).map((mm,i)=>{
+                  if(!mm||mm<0)return null;
+                  const d=(i?1:-1)*(localWidth/2+Math.max(28,mm*layout.scale/2000));
+                  const x=(q.a.x+q.b.x)/2-uy*d,y=(q.a.y+q.b.y)/2+ux*d;
+                  const label=(i?'Б':'А')+' · '+mm+' мм';
+                  return <g key={i} transform={'translate('+x+' '+y+')'} role="button" aria-label={label} style={{cursor:'pointer'}}
+                    onPointerDown={e=>e.stopPropagation()} onClick={e=>{
+                      e.stopPropagation();
+                      const value=Number(window.prompt('Расстояние до стены, мм',String(mm)));
+                      if(!Number.isFinite(value)||value<=0||value===mm)return;
+                      const delta=(i?-1:1)*(value-mm),other=wallClearances(plan,wall,showFaces)[1-i];
+                      if(other!=null&&value-mm>=other)return window.alert('Недостаточно места в соседнем помещении.');
+                      if(wall.bearing&&!window.confirm('Проверьте опирание балок и прогонов после перемещения. Продолжить?'))return;
+                      commitPlan(next=>movePartition(next,wall.id,delta));
+                    }}>
+                    <rect x="-45" y="-13" width="90" height="26" rx="6" fill="white" stroke="#508143"/>
+                    <text fontSize="12" fontWeight="bold" textAnchor="middle" fill="#204b2e" y="4">{label}</text>
+                  </g>;
+                })}
                 {selectedNow
                   ? [q.a, q.b].map((point, index) => (
                       <circle
@@ -3661,7 +3691,7 @@ function DoorOrientationControls({ opening, onChange }) {
   );
 }
 
-function Inspector({ openStudio, plan, selected, commitPlan, issues, setSelected, mainRoof = {}, roofFootprint, onNavigate, activeFloor = 1, partitionDefaults = {} }) {
+function Inspector({ calculation,openStudio, plan, selected, commitPlan, issues, setSelected, mainRoof = {}, roofFootprint, onNavigate, activeFloor = 1, partitionDefaults = {} }) {
   const { project, commit } = useProject();
   const get = (key) =>
     (plan[key] || []).find((item) => item.id === selected?.id);
@@ -4447,6 +4477,8 @@ function Inspector({ openStudio, plan, selected, commitPlan, issues, setSelected
       <div className="inspector-form">
         <h3>{wall ? "Перегородка" : "Размерная линия"}</h3>
         {wall ? <>
+          {project&&<PartitionEditor key={wall.id} plan={plan} project={project} calculation={calculation} commitPlan={commitPlan} wall={wall} floor={activeFloor}/>}
+          <details><summary>Координаты и ручные параметры</summary>
           <Toggle label="Учитывать перегородку" checked={wall.include!==false} onChange={value=>update('walls',item=>{item.include=value;})}/>
           <SelectField label="Конструкция перегородки" value={wall.partitionType||''} onChange={value=>update('walls',item=>{item.partitionType=value||null;if(value==='sip'&&!item.sipThickness)item.sipThickness=Number(partitionDefaults.partitionThickness)||174;if(value==='frame'&&!item.frameProfile)item.frameProfile=partitionDefaults.partitionFrameSection||'50x100';})} options={[{value:'',label:'По общим параметрам'},{value:'frame',label:'Каркасная'},{value:'sip',label:'SIP-панели'}]}/>
           {wallSip?<SelectField label="Толщина SIP перегородки" value={String(wall.sipThickness||partitionDefaults.partitionThickness||174)} onChange={value=>update('walls',item=>{item.sipThickness=Number(value);})} options={[124,174,224].map(n=>({value:String(n),label:`${n} мм`}))}/>:null}
@@ -4462,7 +4494,7 @@ function Inspector({ openStudio, plan, selected, commitPlan, issues, setSelected
           </>:null}
           <p className="inspector-note">Сечение каркасной перегородки задаёт её толщину на плане. Несущая способность и узлы — по проекту. Тип и толщина SIP задаются для выбранной перегородки; общий вариант — в параметрах дома.</p>
           <div className="form-grid">{['x1','y1','x2','y2'].map(key=><NumberField key={key} label={`${key.toUpperCase()} · ось`} value={wall[key]} suffix="м" step={.001} onChange={value=>update('walls',item=>{item[key]=value;const index=key.endsWith('1')?1:2,other=index===1?2:1;const point=limitDiagonalPartition({x:item[`x${other}`],y:item[`y${other}`]},{x:item[`x${index}`],y:item[`y${index}`]});item[`x${index}`]=point.x;item[`y${index}`]=point.y;})}/>)}</div>
-          <div className="readout"><span>Изготовляемая длина</span><strong>{formatNumber(partitionRuns(plan).filter(([a,b])=>Math.abs((wall.x2-wall.x1)*((a.y+b.y)/2-wall.y1)-(wall.y2-wall.y1)*((a.x+b.x)/2-wall.x1))<.001&&Math.min(wall.x1,wall.x2)-.001<=(a.x+b.x)/2&&Math.max(wall.x1,wall.x2)+.001>=(a.x+b.x)/2&&Math.min(wall.y1,wall.y2)-.001<=(a.y+b.y)/2&&Math.max(wall.y1,wall.y2)+.001>=(a.y+b.y)/2).reduce((sum,[a,b])=>sum+Math.hypot(b.x-a.x,b.y-a.y),0))} м</strong></div>
+          </details><div className="readout"><span>Изготовляемая длина</span><strong>{formatNumber(partitionRuns(plan).filter(([a,b])=>Math.abs((wall.x2-wall.x1)*((a.y+b.y)/2-wall.y1)-(wall.y2-wall.y1)*((a.x+b.x)/2-wall.x1))<.001&&Math.min(wall.x1,wall.x2)-.001<=(a.x+b.x)/2&&Math.max(wall.x1,wall.x2)+.001>=(a.x+b.x)/2&&Math.min(wall.y1,wall.y2)-.001<=(a.y+b.y)/2&&Math.max(wall.y1,wall.y2)+.001>=(a.y+b.y)/2).reduce((sum,[a,b])=>sum+Math.hypot(b.x-a.x,b.y-a.y),0))} м</strong></div>
           {(plan.openings||[]).filter(o=>o.wallRef===`wall:${wall.id}`).map(o=><button key={o.id} className="button secondary" onClick={()=>setSelected({type:'opening',id:o.id})}>{o.type==='door'?'Дверь':'Окно'} · от начала {formatNumber(Math.hypot(o.x-wall.x1,o.y-wall.y1))} м</button>)}
         </>:null}
         <div className="readout">
@@ -5298,6 +5330,9 @@ export default function PlanScreen({ openSections, onNavigate, planCommand, onPl
   useEffect(()=>{const query=window.matchMedia('(max-width:700px)'),change=()=>setIsPhone(query.matches);query.addEventListener('change',change);return()=>query.removeEventListener('change',change);},[]);
   const team = useTeam();
   const { project, activeTabId, openTab, attachLibrary, commit, undo:undoProject, redo:redoProject, canUndo, canRedo } = useProject();
+  const [wallDraft,setWallDraft]=useState(null);
+  const [displayFaces,setDisplayFaces]=useState(true);
+  const [wallSetup,setWallSetup]=useState(false);
   const [activeTool, setTool] = useState("select");
   const tool = planToolPhase(activeTool, project.plan);
   const [mobileToolLabel,setMobileToolLabel]=useState(''),mobileToolLabelTimer=useRef(null);
@@ -5670,7 +5705,12 @@ export default function PlanScreen({ openSections, onNavigate, planCommand, onPl
         ? 'Шаг 2 из 2. Обведите пристройку от стены здания до этой же или соседней стены и нажмите «Присоединить».'
         : 'Начните и закончите пристройку на наружной стене. Затем нажмите «Присоединить».');
   }, [activeTool, tool, Boolean(plan.existingBuilding)]);
-  const selectTool = (id) => {
+  const selectTool = (id,ready=false) => {
+    if(id==='wall'&&ready!==true){
+      setWallDraft(old=>old||{partitionType:project.settings.sip.partitionType,frameProfile:project.settings.sip.partitionFrameSection,
+        sipThickness:project.settings.sip.partitionThickness,bearing:false,continuous:false});
+      setWallSetup(true);return;
+    }
     setSceneSelection(null);
     if(id==='equalSpacing'){
       if(activeFloor!==1){setTransferStatus('Перейдите на первый этаж.');return;}
@@ -6475,7 +6515,7 @@ export default function PlanScreen({ openSections, onNavigate, planCommand, onPl
       <div className="mobile-plan-stage">
         {sourceFocus?<p role="status">Из чертежа: {sourceFocus.name}. Участок выделен зелёным пунктиром. <button onClick={()=>setSourceFocus(null)}>Убрать выделение</button></p>:null}
         {tool==='stairOpening'?<div className="form-grid"><label className="field">Форма новой лестницы<select aria-label="Форма новой лестницы" value={stairPreset.stairType} onChange={e=>setStairPreset(old=>({...old,stairType:e.target.value}))}>{STAIR_TYPES.map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label><label className="field">Вырез нового проёма<select aria-label="Вырез нового проёма" value={stairPreset.contourMode} onChange={e=>setStairPreset(old=>({...old,contourMode:e.target.value}))}><option value="rectangle">Прямоугольный</option><option value="stair">По форме лестницы</option></select></label></div>:null}
-        <PlanCanvas onDistribute={setFoundationGridOpen} balconies={activeFloor===2?projectCalculation.terrace.balconies:[]} terraceEnabled={project.services.terrace} onDrawRoofAxis={addRoofMember} onDrawRoofPost={point=>addRoofMember(point,point,'post')} roofSupportGroups={[...(activeFloor===floorCount?roofEditablePlanGroups(project.settings.productionCutting.roofSupports.filter(m=>m.editorLayer!=='frame')):[]),...framePlanSupportGroups(project.settings.productionCutting.roofSupports,activeFloor,roofEditablePlanGroups)]} roofEditor={project.settings.productionCutting.roofEditor} onMoveRoofSupport={editRoofSupports} onDeleteRoofSupport={id=>editRoofSupports([id],{kind:'delete'})} platformRoofResults={projectCalculation.roof} onMaterializeBinding={binding=>{commit(next=>{next.plan.bindingLines=[...projectCalculation.foundation.bindingLines,...(projectCalculation.foundation.platformBindingLines||[])].map(l=>({...l,auto:false}));next.settings.piles.autoSyncBinding=false;return next;});setSelected({type:'bindingLine',id:binding.id});}} windowProducts={project.windowProducts} frameProject={frameWall===null?project:null} frameSelection={activeLayer==='frame'?frameSelection:null} onSelectFrame={choice=>{setSceneSelection(null);setFrameSelection(choice);setActiveLayer('frame');setSelected(null);setInspectorTab('element');}} onFrameMessage={setTransferStatus} onOpenFrame={id=>setFrameWall(id)} minPanelWidthMm={project.settings.productionCutting.minPanelWidthMm}
+        <PlanCanvas showFaces={displayFaces&&project.services.internalFinish&&project.services.partitions} wallDraft={wallDraft} onDistribute={setFoundationGridOpen} balconies={activeFloor===2?projectCalculation.terrace.balconies:[]} terraceEnabled={project.services.terrace} onDrawRoofAxis={addRoofMember} onDrawRoofPost={point=>addRoofMember(point,point,'post')} roofSupportGroups={[...(activeFloor===floorCount?roofEditablePlanGroups(project.settings.productionCutting.roofSupports.filter(m=>m.editorLayer!=='frame')):[]),...framePlanSupportGroups(project.settings.productionCutting.roofSupports,activeFloor,roofEditablePlanGroups)]} roofEditor={project.settings.productionCutting.roofEditor} onMoveRoofSupport={editRoofSupports} onDeleteRoofSupport={id=>editRoofSupports([id],{kind:'delete'})} platformRoofResults={projectCalculation.roof} onMaterializeBinding={binding=>{commit(next=>{next.plan.bindingLines=[...projectCalculation.foundation.bindingLines,...(projectCalculation.foundation.platformBindingLines||[])].map(l=>({...l,auto:false}));next.settings.piles.autoSyncBinding=false;return next;});setSelected({type:'bindingLine',id:binding.id});}} windowProducts={project.windowProducts} frameProject={frameWall===null?project:null} frameSelection={activeLayer==='frame'?frameSelection:null} onSelectFrame={choice=>{setSceneSelection(null);setFrameSelection(choice);setActiveLayer('frame');setSelected(null);setInspectorTab('element');}} onFrameMessage={setTransferStatus} onOpenFrame={id=>setFrameWall(id)} minPanelWidthMm={project.settings.productionCutting.minPanelWidthMm}
           sourceFocus={sourceFocus?.floor===activeFloor?sourceFocus:null}
           stairPreset={stairPreset}
           floorKey={activeFloor}
@@ -6522,9 +6562,27 @@ export default function PlanScreen({ openSections, onNavigate, planCommand, onPl
       />}
     </div>
   );
+  const convertWalls=()=>{
+    try{
+      const copy=structuredClone(plan);
+      convertToWallLayout(copy,()=>uid('wall'));
+      const lost=plan.rooms.filter(r=>r.include!==false&&!copy.rooms.some(t=>t.id===r.id));
+      if(copy.wallLayoutIssue||lost.length){
+        window.alert(copy.wallLayoutIssue||'Переход отменён. Проверьте незамкнутые стены помещений '+lost.map(r=>r.name).join(', '));
+        return;
+      }
+      if(!window.confirm('Построение стенами. Помещений было '+plan.rooms.length+', станет '+copy.rooms.length+'. Проверьте примыкания и крепёж. Исходная планировка сохранится в резерве. Перейти?'))return;
+      commitPlan(next=>Object.assign(next,copy));setSelected(null);setTool('wall');
+    }catch(error){window.alert(error.message);}
+  };
   const editor = (
     <div onClickCapture={announceMobileTool} ref={planHeaderRootRef} className={`desktop-plan-editor screen plan-screen-v2${mobilePlanEditing ? ' mobile-plan-editing' : ''}`}>
       {selected?.type==='roofSupport'?<aside className="mobile-roof-editor-panel desktop-roof-mobile"><details open><summary>Опора кровли · параметры</summary><Suspense fallback={<p>Загружаю…</p>}><RoofMemberInspector selection={selected} project={project} calculation={projectCalculation} onSelect={setSelected}/></Suspense></details></aside>:null}
+      {wallSetup&&wallDraft&&<dialog className="pg-modal" ref={el=>{if(el&&!el.open)el.showModal();}} onCancel={()=>setWallSetup(false)}>
+        <header><b>Новая перегородка</b><button type="button" aria-label="Закрыть" onClick={()=>setWallSetup(false)}>×</button></header>
+        <PartitionEditor plan={plan} project={project} commitPlan={commitPlan} draft={wallDraft} setDraft={setWallDraft} onConvert={convertWalls}
+          onDraw={()=>{setWallSetup(false);setSelected(null);selectTool('wall',true);if(isPhone)setShowFullscreenInspector(false);}}/>
+      </dialog>}
       <input ref={planFileRef} className="visually-hidden" type="file" accept=".eft-plan.json,.eft.json,.json" onChange={openPlanFile}/>
       <button type="button" className="mobile-plan-edit-toggle" aria-pressed={mobilePlanEditing} onClick={() => { if (mobilePlanEditing) { setTool('select'); setSelected(null); } setMobilePlanEditing(value => !value); }}>
         {mobilePlanEditing ? 'Готово · смотреть план' : 'Редактировать план'}
@@ -6783,7 +6841,7 @@ export default function PlanScreen({ openSections, onNavigate, planCommand, onPl
           </div>
           </div>
 
-          <PlanCanvas onDistribute={setFoundationGridOpen} balconies={activeFloor===2?projectCalculation.terrace.balconies:[]} terraceEnabled={project.services.terrace} platformRoofResults={projectCalculation.roof} onMaterializeBinding={binding=>{commit(next=>{next.plan.bindingLines=[...projectCalculation.foundation.bindingLines,...(projectCalculation.foundation.platformBindingLines||[])].map(l=>({...l,auto:false}));next.settings.piles.autoSyncBinding=false;return next;});setSelected({type:'bindingLine',id:binding.id});}} windowProducts={project.windowProducts} frameProject={frameWall===null?project:null} frameSelection={activeLayer==='frame'?frameSelection:null} onSelectFrame={choice=>{setSceneSelection(null);setFrameSelection(choice);setActiveLayer('frame');setSelected(null);setInspectorTab('element');}} onFrameMessage={setTransferStatus} onOpenFrame={id=>setFrameWall(id)} minPanelWidthMm={project.settings.productionCutting.minPanelWidthMm}
+          <PlanCanvas showFaces={displayFaces&&project.services.internalFinish&&project.services.partitions} wallDraft={wallDraft} onDistribute={setFoundationGridOpen} balconies={activeFloor===2?projectCalculation.terrace.balconies:[]} terraceEnabled={project.services.terrace} platformRoofResults={projectCalculation.roof} onMaterializeBinding={binding=>{commit(next=>{next.plan.bindingLines=[...projectCalculation.foundation.bindingLines,...(projectCalculation.foundation.platformBindingLines||[])].map(l=>({...l,auto:false}));next.settings.piles.autoSyncBinding=false;return next;});setSelected({type:'bindingLine',id:binding.id});}} windowProducts={project.windowProducts} frameProject={frameWall===null?project:null} frameSelection={activeLayer==='frame'?frameSelection:null} onSelectFrame={choice=>{setSceneSelection(null);setFrameSelection(choice);setActiveLayer('frame');setSelected(null);setInspectorTab('element');}} onFrameMessage={setTransferStatus} onOpenFrame={id=>setFrameWall(id)} minPanelWidthMm={project.settings.productionCutting.minPanelWidthMm}
             roofAxes={activeFloor===floorCount?roofAxes:[]}
             onDrawRoofAxis={addRoofMember}
             onDrawRoofPost={point=>addRoofMember(point,point,'post')}
@@ -6873,7 +6931,7 @@ export default function PlanScreen({ openSections, onNavigate, planCommand, onPl
               <Suspense fallback={<p role="status" className="plan-3d-loading">Загружаю параметры дома…</p>}>
                 <ParametersPanel onOpenFoundation={openFoundationSetup}
                   studioFloor={activeFloor} openStudio={options=>setStudio({initialFloor:activeFloor,...options})}
-                  editingPartitions={tool === 'bearingWall'}
+                  editingPartitions={tool === 'bearingWall'||tool==='wall'} wallBuilder={<div className="pg-choices"><button type="button" onClick={()=>selectTool('wall')}>Конструктор перегородок</button>{project.services.internalFinish&&<button type="button" aria-pressed={displayFaces} onClick={()=>setDisplayFaces(v=>!v)}>{displayFaces?"Показаны слои перегородок":"Показан конструктив"}</button>}{plan.layoutMode!=='walls'&&<button type="button" onClick={convertWalls}>Планировка стенами</button>}</div>}
                   navigationKey={parameterNavigationKey}
                   activeSection={parameterSection}
                   onSectionChange={setParameterSection}
@@ -6920,7 +6978,7 @@ export default function PlanScreen({ openSections, onNavigate, planCommand, onPl
                       <Toggle label="Сопряжения перегородок по граням" checked={plan.partitionJunctions==='butt'} onChange={value=>commitPlan(next=>{next.partitionJunctions=value?'butt':'axes';})}/>
                       <p className="inspector-note">Примыкающая перегородка заканчивается у грани непрерывной перегородки или внутренней грани наружной SIP-стены. В прямоугольном углу горизонтальная проходит. Координаты осей сохраняются; изготовляемые длины пересчитываются.</p>
                       {plan.wallLayoutIssue?<p className="assembly-warning">{plan.wallLayoutIssue}</p>:null}
-                      {plan.layoutMode!=='walls'?<button type="button" className="button" onClick={()=>{if(!window.confirm('Преобразовать границы комнат в отдельные стены? Размеры дома сохранятся; комнаты будут определяться между стенами. Привязки раскроя нужно перепроверить. Исходная планировка сохранится в резерве, действие можно отменить.'))return;try{commitPlan(next=>convertToWallLayout(next,()=>uid('wall')));setSelected(null);setTool('wall');}catch(error){window.alert(error.message);}}}>Перейти к построению стенами</button>:<p className="inspector-note">Инструмент «Перегородка»: рисуйте стены, замкнутые комнаты определяются автоматически. Нажмите стену для настройки. Изменения можно отменять.</p>}
+                      {plan.layoutMode!=='walls'?<button type="button" className="button" onClick={convertWalls}>Перейти к построению стенами</button>:<p className="inspector-note">Инструмент «Перегородка»: рисуйте стены, замкнутые комнаты определяются автоматически. Нажмите стену для настройки. Изменения можно отменять.</p>}
                     </div>
                     {(Math.round(plan.wallThickness*1000)!==Number(project.settings.sip.wallThickness)||Math.round(plan.partitionThickness*1000)!==(project.settings.sip.partitionType==='sip'?Number(project.settings.sip.partitionThickness):Number(project.settings.sip.partitionFrameSection?.split(/[x×х]/)[1])||100))?<p className="assembly-warning" style={{gridColumn:'1 / -1'}}>Сохранённые толщины плана отличаются от конструкции. Сверьте проект и повторно выберите нужные толщины; старые значения не заменены автоматически.</p>:null}
                     {activeFloor===2?<><NumberField label="Длина 2 этажа" value={plan.house.w} suffix="м" min={3} step={0.01} onChange={value=>resizeHouse(value,plan.house.h)}/><NumberField label="Ширина 2 этажа" value={plan.house.h} suffix="м" min={3} step={0.01} onChange={value=>resizeHouse(plan.house.w,value)}/><SelectField label="Пол 2 этажа" value={project.settings.sip.secondFloorPanelWidth||"1.25"} options={[{value:"1.25",label:"Стандарт · 1250 мм"},{value:"0.625",label:"Усиленный · 625 мм"}]} onChange={value=>commit(next=>{next.settings.sip.secondFloorPanelWidth=value;return next;})}/></>:null}
@@ -6955,7 +7013,7 @@ export default function PlanScreen({ openSections, onNavigate, planCommand, onPl
           ) : ["piles", "binding"].includes(activeLayer) && !selected ? (
             <button type="button" className="button primary" onClick={openFoundationSetup}>Сваи и обвязка</button>
           ) : (
-            <Inspector partitionDefaults={project.settings.sip} openStudio={setStudio}
+            <Inspector calculation={projectCalculation} partitionDefaults={project.settings.sip} openStudio={setStudio}
               plan={plan}
               activeFloor={activeFloor}
               onNavigate={onNavigate}

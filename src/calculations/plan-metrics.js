@@ -152,7 +152,8 @@ export function calculatePlanMetrics(plan, tolerance = DEFAULT_TOLERANCE) {
           room.openCeilingArea == null
             ? area
             : Math.max(0, Number(room.openCeilingArea) || 0);
-        openCeilingArea += Math.min(area, configured);
+        const opening=plan.layoutMode==='walls'&&room.ceilingBoundaryPoints?.length>=3?polygonArea(room.ceilingBoundaryPoints):area;
+        openCeilingArea += Math.min(opening,room.openCeilingArea==null?opening:configured);
       }
     }
     if (room.extension) {

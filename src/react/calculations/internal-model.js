@@ -138,25 +138,35 @@ export function buildInternalRooms(project, metrics, settingsInput) {
 const line=(catalogId,key,qty,group,description,extra={})=>qty>0?{catalogId,key,qty,group,description,...extra}:null;
 const stockTimber=(area,width,height,step,reserve)=>{const length=area/Math.max(.1,step);const purchased=ceil(length*reserve/6)*6;return purchased*width*height;};
 
-export function calculateInternal(project, metrics, inputs) {
+export function calculateInternal(project, metrics, inputs, layers={panels:[],work:[]}) {
   const settings=normalizeInternal(project.settings.internal);
   if(settings.assemblyVersion!==1||settings.mode==='legacy') return {mode:'legacy',rooms:[],lines:[],totals:{floorArea:inputs.internal.laminateArea+inputs.internal.tileArea,wallArea:inputs.internal.wallArea,ceilingArea:inputs.internal.ceilingArea}};
   const reserve=Math.max(1,n(settings.reserve,1.1));
   const rooms=buildInternalRooms(project,metrics,settings);
   const lines=[];
   const add=(...args)=>{const value=line(...args);if(value)lines.push(value);};
-  for(const room of rooms) {
+  const covered=new Map();
+  for(const panel of layers.panels)for(const face of panel.faces){
+    const len=face.rooms.reduce((n,r)=>n+r.length,0);
+    for(const r of face.rooms){
+      const k=panel.floor+'-'+r.id;
+      covered.set(k,(covered.get(k)||0)+panel.area*r.length/len);
+    }
+  }
+  for(const room of [...rooms,...layers.work]) {
     const original=room.settings;
     const s=original.sauna?.enabled?{...original,wallsFinish:'none',ceilingFinish:'none'}:original;
     if(s.enabled===false)continue;
+    if(!room.group){
     lines.push(...saunaLines(room,reserve,[...project.priceMat,...project.priceLab],project.sharedPriceCatalog?.source==='server'));
     lines.push(...roomDrainLines(room,project.priceMat));
     lines.push(...showerCabinLines(room,[...project.priceMat,...project.priceLab]));
-    const floorArea=Math.max(0,s.floorArea==null?room.area:n(s.floorArea));
-    const wallArea=Math.max(0,s.wallArea==null?room.wallArea:n(s.wallArea));
-    const ceilingArea=Math.max(0,s.ceilingArea==null?room.ceilingArea:n(s.ceilingArea));
+    }
+    const floorArea=room.group?0:Math.max(0,s.floorArea==null?room.area:n(s.floorArea));
+    const wallArea=Math.max(0,(s.wallArea==null?room.wallArea:n(s.wallArea))-(covered.get(room.floor+'-'+room.id)||0));
+    const ceilingArea=room.group?0:Math.max(0,s.ceilingArea==null?room.ceilingArea:n(s.ceilingArea));
     const roomLabel=`${room.floor} этаж · ${room.name}`;
-    const floorGroup=`${roomLabel} · Пол`,wallGroup=`${roomLabel} · Стены`,ceilingGroup=`${roomLabel} · Потолок`;
+    const floorGroup=`${roomLabel} · Пол`,wallGroup=room.group||`${roomLabel} · Стены`,ceilingGroup=`${roomLabel} · Потолок`;
     if(s.tileCompletion===true && s.wallsFinish==='drywall' && s.wallFinal==='tile') {
       const area=wallArea*Math.max(0,Math.min(1,n(s.waterproofWallShare,1)||1));
       const key=`${room.floor}-${room.id}-tile-completion`;

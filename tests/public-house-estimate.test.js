@@ -1,4 +1,8 @@
 import test from 'node:test';
+import {setHouseGeometry} from '../src/shared/site-layout.js';
+import {createDefaultProject} from '../src/react/state/project-model.js';
+import {calculateProject} from '../src/react/calculations/estimate-engine.js';
+import {calculateProductionCutting} from '../src/react/calculations/production-cutting.js';
 import assert from 'node:assert/strict';
 import { calculateHouseEstimate } from '../src/site/house-estimate.js';
 import { estimateFootprint, initialHouseSize } from '../src/site/house-estimate-geometry.js';
@@ -42,7 +46,17 @@ test('extension position changes the outline used by the foundation and roof', (
     return estimate;
   });
   const [left, center, right] = estimates;
-  assert.equal(left.kit, right.kit);
+  // The fabrication grid runs in a fixed direction, so a mirrored footprint
+  // has equal base cost but different lengths between rafter supports.
+  const lathCost = extensionPosition => {
+    const p = createDefaultProject();
+    setHouseGeometry(p, {...initialHouseSize,extensionPosition}, true, []);
+    const c = calculateProject(p);
+    const stock = calculateProductionCutting(p,c).timberStock.bars.filter(b=>b.profile==='25×100');
+    assert.equal(stock.length,extensionPosition==='left'?84:81);
+    return stock.length * .015 * 26400;
+  };
+  assert.equal(left.kit-lathCost('left'),right.kit-lathCost('right'));
   assert.notEqual(center.piles, right.piles);
   assert.notEqual(center.roofArea, right.roofArea);
 });
