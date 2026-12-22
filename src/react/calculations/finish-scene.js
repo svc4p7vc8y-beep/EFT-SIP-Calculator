@@ -140,7 +140,7 @@ export function finishScene(report,project,placements,{beams=[],links=[],include
     const f=main.find(face=>face.id===rake.faceId);
     if(!f)continue;
     const {origin:[x,y,height],u,v,normal}=f;
-    add(f.id+':'+i+':soffit','soffit',rake.shape,{origin:[x,y,height-offset],u,v,normal},12,key,ids,'Торцевая подшивка по уклону ската.');
+    add(f.id+':'+i+':soffit','soffit',rake.shape,{origin:[x,y,height-offset],u,v,normal},12,key,ids,layout.sloped?'Подшивка общей кровли по стропилам.':'Торцевая подшивка по уклону ската.');
    }
   }
   for(const wall of report.surfaces.filter(s=>s.exterior&&s.floor===1&&s.planStart)){

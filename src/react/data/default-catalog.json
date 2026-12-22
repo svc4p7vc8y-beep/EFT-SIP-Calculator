@@ -892,6 +892,16 @@
       "priceNote": "Расценка задана пользователем 29.10.2026; за оба слоя вместе."
     },
     {
+      "id": "LAB-INSIDE-MESH",
+      "name": "Укладка армирующей металлической сетки под стяжку",
+      "unit": "м2",
+      "price": 360,
+      "kind": "labor",
+      "cat": "Фундаментная плита",
+      "priceEstimated": true,
+      "priceNote": "Ориентир для одного слоя без материала, Москва · https://point-remont.ru/rascenki"
+    },
+    {
       "id": "LAB-FOUNDATION-CONCRETE-PLACE",
       "name": "Укладка бетона фундаментной плиты",
       "unit": "м3",

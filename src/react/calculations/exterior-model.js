@@ -19,7 +19,7 @@ export const DEFAULT_EXTERIOR = {
   trimsEnabled: true, trimMaterial: 'auto', trimAuto: true, outerCornerLength: 0, innerCornerLength: 0,
   openingTrimLength: 0, sillLength: 0, startLength: 0, finishLength: 0, jointLength: 0,
   ventilationMesh: true, fastenersPerM2: 10, bitumenNailsPerM2: 40, tapePerM2: 1,
-  soffitEnabled: false, soffitAuto: true, soffitTerraces: true, soffitType: 'soffit', soffitPaint: false,
+  soffitEnabled: false, soffitAuto: true, soffitTerraces: true, soffitAlongRafters: true, soffitType: 'soffit', soffitPaint: false,
   soffitArea: 0, soffitTrimLength: 0,
   outdoorEnabled: false, lights: 0, sockets: 0, lightingLine: 0, socketLine: 0, boxes: 0, circuits: 0,
   accessEnabled: false,

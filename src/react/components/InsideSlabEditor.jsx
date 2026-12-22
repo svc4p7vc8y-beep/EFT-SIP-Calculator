@@ -4,11 +4,39 @@ import { ParameterGroup } from './ParameterBrowser.jsx';
 import { NumberField, SelectField, Toggle } from './ui.jsx';
 import { formatNumber } from '../utils/format.js';
 
-export default function InsideSlabEditor({project,calculation,write}) {
+import { resetEstimateLine } from '../state/estimate-edits.js';
+
+export default function InsideSlabEditor({project,calculation,write,commit}) {
   const result=calculation.foundation.insideSlab;
   const settings=result.settings;
   const set=(key,value)=>write('settings.insideSlab.'+key,value);
   const lines=calculation.lines.filter(l=>l.id.startsWith('foundation:inside-'));
+  const rateControl=(key,code,label,step)=>{
+    const id='foundation:inside-'+code;
+    const row=lines.find(l=>l.id===id);
+    const override=project.estimateOverrides?.find(o=>o.lineId===id);
+    if(!row)return override?.excluded?<button type="button" className="button secondary" onClick={()=>commit(next=>{
+      resetEstimateLine(next,id);
+      return next;
+    })}>Вернуть в смету · {label}</button>:null;
+    const change=(field,value)=>commit(next=>{
+      next.settings.insideSlab[field]=value;
+      // A newer change here supersedes the same field edited in the estimate.
+      const prior=next.estimateOverrides?.find(o=>o.lineId===id);
+      if(prior)delete prior[field==='stoneTrips'?'qty':'price'];
+      return next;
+    });
+    const manual=settings[key]!=null || override?.price!=null;
+    const delivery=code==='stone-delivery';
+    return <>
+      {delivery && <NumberField label="Количество рейсов" min={1} max={999} suffix="шт" step={1} value={row.qty}
+        onChange={v=>change('stoneTrips',Math.max(1,Math.round(v)))}/>}
+      <NumberField label={label} suffix={delivery?'₽/рейс':'₽/м²'} step={step} min={1} value={row.price} onChange={v=>change(key,v)}/>
+      <div className="readout"><span>{formatNumber(row.qty,delivery?0:2)} {delivery?'рейс.':'м²'} × {formatNumber(row.price,2)} ₽</span>
+        <strong>{formatNumber(row.qty*row.price,0)} ₽</strong></div>
+      {manual && <button className="button secondary" type="button" onClick={()=>change(key,null)}>Вернуть цену из прайса</button>}
+    </>;
+  };
   const pending=lines.filter(l=>l.pricePending || !(l.price>0));
   const rooms=(project.plan.rooms||[]).filter(r=>r.id&&!r.extension);
   const field=(key,label,suffix='мм',min=0,max=1000,step=10)=>
@@ -56,9 +84,21 @@ export default function InsideSlabEditor({project,calculation,write}) {
             {field('meshLayers','Слои','шт',1,2,1)}
           </div>
           {field('meshCardsManual','Карт всего · 0 = авто ('+result.meshAutomatic+')','шт',0,100000,1)}
-          <p className="inspector-note">Ориентир для закупки. Из двух направлений выбирается меньшее число карт на каждый участок, без повторного использования обрезков. Укладка сетки отдельно не оценена.</p>
+          <p className="inspector-note">Ориентир для закупки. Из двух направлений выбирается меньшее число карт на каждый участок, без повторного использования обрезков.</p>
+          <Toggle label="Укладка армирующей сетки" checked={settings.meshWorkEnabled} onChange={v=>set('meshWorkEnabled',v)}/>
+          {settings.meshWorkEnabled && <>
+            {rateControl('meshWorkPrice','mesh-work','Укладка за м²',10)}
+            <p className="inspector-note">Работа по площади заливки за каждый слой, без нахлёстов. Цена меняется только в этом проекте.</p>
+          </>}
         </>}
         <SlabPurchases settings={settings} set={set} result={result} lines={lines} prefix="foundation:inside-"/>
+        {result.stonePurchaseM3>0 && <>
+          <Toggle label="Доставка щебня" checked={settings.stoneDeliveryEnabled} onChange={v=>set('stoneDeliveryEnabled',v)}/>
+          {settings.stoneDeliveryEnabled && <>
+            {rateControl('stoneDeliveryPrice','stone-delivery','Цена за рейс',500)}
+            <p className="inspector-note">Отдельно от доставки домокомплекта. Укажите число рейсов перевозчика или выключите, если доставка уже оплачена.</p>
+          </>}
+        </>}
         {pending.length>0 && <p className="assembly-warning">Укажите в прайсе цены на позиции «{pending.map(l=>l.name).join('», «')}».</p>}
         {project.services.engineeringHeating && <p className="assembly-warning">Проверьте, не учтена ли стяжка этой зоны в тёплом полу.</p>}
         {calculation.foundation.slab?.active && <p className="inspector-note">Заливка поверх фундаментной плиты поднимет пол на {settings.thicknessMm} мм. Проверьте пороги.</p>}

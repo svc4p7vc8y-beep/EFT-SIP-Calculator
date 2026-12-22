@@ -15,7 +15,7 @@ function garage(){
   Object.assign(p.settings.insideSlab,{enabled:true,stoneThicknessMm:100,xpsEnabled:true});
   return p;
 }
-const items=p=>calculateProject(p).lines.filter(l=>l.id.startsWith('foundation:inside-')&&/stone|xps|mesh/.test(l.id));
+const items=p=>calculateProject(p).lines.filter(l=>l.id.startsWith('foundation:inside-')&&/-(stone|xps|mesh)$/.test(l.id));
 test('garage slab purchases use exclusive delivery units, two supplier thicknesses and whole cards',()=>{
   const p=garage();
   assert.deepEqual(items(p).map(l=>[l.qty,l.price,l.unit]),[[5.624,2520,'м3'],[48.99,1255.07,'м2'],[9,1290,'шт']]);
@@ -41,10 +41,33 @@ test('existing enabled slab stays opt-in, edited rate survives migration and mes
   assert.equal(meshTakeoff([[[[0,0],[6,0],[6,2],[3,2],[3,4],[0,4],[0,0]]]],{meshEnabled:true,meshOverlapMm:0,meshLayers:1}).meshCards,3);
 });
 
+test('mesh labour follows net layers and delivery is independently priced per trip',()=>{
+  const p=garage();
+  p.services.delivery=false;
+  p.sharedPriceCatalog={source:'server',revision:2};
+  const get=project=>calculateProject(project).lines.filter(l=>['foundation:inside-mesh-work','foundation:inside-stone-delivery'].includes(l.id))
+    .map(l=>[l.kind,l.catalogId,l.qty,l.price]);
+  assert.deepEqual(get(p),[['labor','LAB-INSIDE-MESH',48.9,360],['material','MAT-091',1,7000]]);
+  const before=JSON.stringify([p.priceMat,p.priceLab]);
+  const settings=p.settings.insideSlab;
+  Object.assign(settings,{meshLayers:2,meshWorkPrice:250,meshOverlapMm:200,meshCardsManual:22,stoneDeliveryPrice:4500,stoneTrips:2});
+  const expected=[['labor','LAB-INSIDE-MESH',97.8,250],['material','MAT-091',2,4500]];
+  assert.deepEqual(get(p),expected);
+  assert.deepEqual(get(migrateProject(JSON.parse(JSON.stringify(p)))),expected);
+  assert.deepEqual(get(projectFromPlanFile(createDefaultProject(),JSON.parse(JSON.stringify(createPlanTransfer(p))))),expected);
+  assert.equal(JSON.stringify([p.priceMat,p.priceLab]),before);
+  Object.assign(settings,{meshWorkEnabled:false,stoneDeliveryEnabled:false});
+  assert.deepEqual(get(p),[]);
+  assert.equal(items(p).length,3);
+  Object.assign(settings,{meshWorkEnabled:true,stoneDeliveryEnabled:true,meshEnabled:false,stoneThicknessMm:0});
+  assert.deepEqual(get(p),[]);
+  Object.assign(settings,{meshEnabled:true,stoneThicknessMm:100,enabled:false});
+  assert.deepEqual(get(p),[]);
+});
 test('shared five-face roof: six inclined verge strips, eaves and three covered recesses, no duplicated area',()=>{
   const p=createDefaultProject();
   Object.assign(p.services,{externalFinish:true,roof:true,terrace:true});
-  Object.assign(p.settings.external,{soffitEnabled:true,soffitType:'wood'});
+  Object.assign(p.settings.external,{soffitEnabled:true,soffitType:'wood',soffitAlongRafters:false});
   Object.assign(p.settings.roof,{shape:'gable',ridgeAxis:'x',ridgeHeight:1.8,gableOverhang:.5,eaveOverhang:.5});
   const points=[[0,9.74],[18.25,9.74],[18.25,2.9],[13.5,2.9],[13.5,0],[8,0],[8,1.4],[0,1.4]].map(([x,y])=>({x,y}));
   const platforms=[[13.5,0,4.75,2.9],[0,0,8,1.4],[-.8,0,.8,9.74]].map(([x,y,w,h],i)=>({
@@ -57,6 +80,19 @@ test('shared five-face roof: six inclined verge strips, eaves and three covered 
   const panels=scene.panels.filter(f=>f.layer==='soffit');
   assert.equal(panels.filter(f=>f.placement.normal[2]<.999).length,6);
   assert.ok(panels.every(f=>f.materialKey==='wood'&&f.estimateIds.includes('external:soffit-wood')));
+  delete p.settings.external.soffitAlongRafters;
+  const updated=calculateProject(p);
+  const pitched=updated.exterior.auto.soffitLayout;
+  assert.deepEqual([pitched.projection,pitched.area,pitched.trim,pitched.level.length],[62.557,67.066,122.525,0]);
+  const report=calculateProductionCutting(p,updated);
+  const parts=productionScene(report,p,{includeFinishes:true}).panels.filter(f=>f.layer==='soffit');
+  assert.equal(parts.length,5);
+  for(const face of report.assembly.roofModel.faces.filter(f=>f.group==='main')){
+    const panel=parts.find(f=>f.id.startsWith('finish:'+face.id+':'));
+    assert.deepEqual(panel.placement.normal,face.normal);
+    assert.ok(panel.placement.origin[2]<face.origin[2]);
+  }
+  assert.equal(updated.lines.find(l=>l.id==='external:soffit-work').qty,67.066);
   p.settings.external.soffitTerraces=false;
   assert.equal(calculateProject(p).exterior.soffitArea,31.064);
   Object.assign(p.settings.external,{soffitAuto:false,soffitArea:11,soffitTrimLength:22});

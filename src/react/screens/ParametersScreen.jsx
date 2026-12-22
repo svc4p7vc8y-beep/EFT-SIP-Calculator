@@ -732,7 +732,7 @@ export default function PlanParameters({ onOpenFoundation, openStudio, studioFlo
                 { value: 'boards', label: 'Пакет досок' }, { value: 'timber', label: 'Цельный брус 150×150' },
               ] },
             ])}
-            <InsideSlabEditor project={project} calculation={calculation} write={write}/>
+            <InsideSlabEditor project={project} calculation={calculation} write={write} commit={commit}/>
             {project.settings.piles.pileType === 'slab' ? <FoundationSlabEditor
               settings={project.settings.foundation}
               result={calculation.foundation.slab}

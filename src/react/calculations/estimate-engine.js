@@ -1019,10 +1019,20 @@ function slabBaseLines(index,slab,inside) {
 function insideSlabLines(index,slab) {
   if (!slab.active) return [];
   const group='Внутренняя стяжка';
+  const s=slab.settings;
   const line=(key,catalogId,name,qty,unit='м3',kind='material')=>makeLine(index,'foundation',name,qty,{
     key:'inside-'+key, catalogId, name, estimateGroup:group, source:'inside-slab',unit,kind,digits:unit==='м3'?3:2,
   });
+  // Project rates are independent of the shared price list. The estimate's
+  // per-line overrides still take priority, just like other project edits.
+  const priced=(row,rate)=>row && rate!=null
+    ? {...row,price:rate,pricePending:false,projectOverride:true} : row;
   return compact([
+    s.meshWorkEnabled && slab.meshCards>0 && priced(line('mesh-work','LAB-INSIDE-MESH',
+      `Укладка армирующей сетки · ${slab.zone} · слоёв ${s.meshLayers}`,
+      slab.areaM2*s.meshLayers,'м2','labor'),s.meshWorkPrice),
+    s.stoneDeliveryEnabled && slab.stonePurchaseM3>0 && priced(line('stone-delivery','MAT-091',
+      `Доставка щебня под стяжку · ${slab.stonePurchaseM3} м³`,s.stoneTrips,'рейс'),s.stoneDeliveryPrice),
     line('concrete','MAT-FOUNDATION-CONCRETE-B25',`Бетон B25 · стяжка ${slab.settings.thicknessMm} мм · ${slab.zone} · ${slab.areaM2} м²`,slab.concreteOrderM3),
     line('work','LAB-FOUNDATION-CONCRETE-PLACE','Укладка бетона внутренней стяжки',slab.concreteNetM3,'м3','labor'),
     line('sand','MAT-154','Песок под стяжку',slab.sandPurchaseM3),
