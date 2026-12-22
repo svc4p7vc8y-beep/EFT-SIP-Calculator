@@ -35,6 +35,16 @@ function floorData({plan,floor}) {
   };
 }
 
+// Model refreshes never send an estimate, room names or price settings.
+export function clientModelUpdate(project,calculation,link) {
+  const number=short(project.meta.projectNum);
+  if (link.number!==number) throw new Error('Откройте проект с номером этой ссылки.');
+  if (project.plan.house.contourDefined===false) throw new Error('Сначала завершите контур дома.');
+  if (!link.revision) throw new Error('Обновите список ссылок и повторите попытку.');
+  const model=showcaseModel(project,calculation,adjustedEstimateCalculation(project,calculation));
+  return {id:link.id,number,revision:link.revision,model};
+}
+
 // A strictly allowlisted, read-only snapshot. Never serialize the project, price lists or raw estimate.
 export function clientProposal(project, calculation, {prices=true,date=new Date(),demo=false,localPrices=false}={}) {
   if (project.plan.house.contourDefined===false) throw new Error('Сначала завершите контур дома.');

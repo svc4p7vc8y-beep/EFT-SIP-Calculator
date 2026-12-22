@@ -11,7 +11,7 @@ function eft_proposal_metadata(array $row, string $secret): array {
         'id' => $row['share_id'], 'token' => eft_proposal_token($row['share_id'], $secret),
         'number' => $row['project_number'], 'prices' => (bool)$row['show_prices'],
         'created' => (int)$row['created_ts'], 'expires' => (int)$row['expires_ts'],
-        'views' => (int)$row['open_count'],
+        'views' => (int)$row['open_count'], 'revision' => $row['revision'],
     ];
 }
 
@@ -70,7 +70,10 @@ function eft_validate_proposal(array $p): void {
         foreach ($s['rows'] as $line) eft_proposal_check(is_array($line) && count($line)===2 &&
             is_string($line[0]??null) && is_string($line[1]??null));
     }
-    $m=$p['model'];
+    eft_validate_proposal_model($p['model']);
+}
+
+function eft_validate_proposal_model(array $m): void {
     eft_proposal_fields($m,['meshes','facade','approximate','filtered','incomplete','axesOnly']);
     foreach (['approximate','filtered','incomplete','axesOnly'] as $k) eft_proposal_check(is_bool($m[$k]??null));
     eft_proposal_check(is_array($m['facade']??null) && is_array($m['meshes']??null) && !empty($m['meshes']));
@@ -98,7 +101,7 @@ function eft_create_proposal(PDO $db, int $user, array $p, int $days, string $se
     $snapshot=json_encode($p,JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);
     eft_proposal_check(strlen($snapshot)<=4194304);
     $row=['share_id'=>eft_uuid(),'project_number'=>$p['number'],'show_prices'=>(int)isset($p['total']),
-        'created_ts'=>$now,'expires_ts'=>$days ? $now+$days*86400 : 0,'open_count'=>0];
+        'created_ts'=>$now,'expires_ts'=>$days ? $now+$days*86400 : 0,'open_count'=>0,'revision'=>hash('sha256',$snapshot)];
     $db->prepare('DELETE FROM eft_client_proposals WHERE expires_ts > 0 AND expires_ts <= ?')->execute([$now]);
     $db->prepare('INSERT INTO eft_client_proposals (share_id,owner_id,project_number,show_prices,created_ts,expires_ts,snapshot) VALUES (?,?,?,?,?,?,?)')
        ->execute([$row['share_id'],$user,$row['project_number'],$row['show_prices'],$now,$row['expires_ts'],$snapshot]);
@@ -106,12 +109,40 @@ function eft_create_proposal(PDO $db, int $user, array $p, int $days, string $se
 }
 
 function eft_list_proposals(PDO $db, int $user, string $secret, int $now): array {
-    $query=$db->prepare('SELECT share_id,project_number,show_prices,created_ts,expires_ts,open_count FROM eft_client_proposals
+    $query=$db->prepare('SELECT share_id,project_number,show_prices,created_ts,expires_ts,open_count,SHA2(snapshot,256) AS revision FROM eft_client_proposals
         WHERE owner_id=? AND (expires_ts=0 OR expires_ts>?) ORDER BY created_ts DESC, share_id');
     $query->execute([$user,$now]);
     $links=[];
     foreach ($query as $row) $links[]=eft_proposal_metadata($row,$secret);
     return $links;
+}
+
+// Replace only the model. The agreed price, plan and scope belong to the
+// original offer even if the calculator has since loaded a newer price list.
+function eft_update_proposal_model(PDO $db, int $user, string $id, string $number, string $revision,
+                                   array $model, string $secret, int $now): ?array {
+    eft_proposal_check((bool)preg_match('/^[0-9a-f]{64}$/D',$revision));
+    $active='share_id=? AND owner_id=? AND (expires_ts=0 OR expires_ts>?)';
+    $query=$db->prepare('SELECT share_id,project_number,show_prices,created_ts,expires_ts,open_count,snapshot
+        FROM eft_client_proposals WHERE '.$active);
+    $query->execute([$id,$user,$now]);
+    $row=$query->fetch();
+    if (!$row) return null;
+    eft_proposal_check($row['project_number']===$number);
+    if ($revision!==hash('sha256',$row['snapshot'])) throw new RuntimeException('Proposal changed',409);
+    eft_validate_proposal_model($model);
+    $data=json_decode($row['snapshot'],true,512,JSON_THROW_ON_ERROR);
+    $data['model']=$model;
+    $snapshot=json_encode($data,JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);
+    eft_proposal_check(strlen($snapshot)<=4194304);
+    if ($snapshot!==$row['snapshot']) {
+        // Compare and swap. Opening the link increments the counter independently.
+        $write=$db->prepare('UPDATE eft_client_proposals SET snapshot=? WHERE '.$active.' AND SHA2(snapshot,256)=?');
+        $write->execute([$snapshot,$id,$user,$now,$revision]);
+        if ($write->rowCount()!==1) throw new RuntimeException('Proposal changed',409);
+    }
+    $row['revision']=hash('sha256',$snapshot);
+    return eft_proposal_metadata($row,$secret);
 }
 
 function eft_revoke_proposal(PDO $db, int $user, string $id): bool {
@@ -153,6 +184,23 @@ function eft_proposal_action(PDO $db, string $action, string $method, int $user=
             eft_json(['ok'=>false,'message'=>'Не удалось проверить данные презентации. Скачайте HTML или проверьте проект.'],422);
         }
         eft_audit_after_commit($user,'proposal.create','proposal',$link['id'],['days'=>$input['days'],'prices'=>$link['prices']]);
+        eft_json(['ok'=>true,'link'=>$link]);
+    }
+    if ($action==='proposal.updateModel' && $method==='POST') {
+        $input=eft_input(4259840);
+        try {
+            eft_proposal_fields($input,['id','number','revision','model']);
+            foreach (['id','number','revision'] as $key) eft_proposal_check(is_string($input[$key]??null));
+            eft_proposal_check(is_array($input['model']??null));
+            $link=eft_update_proposal_model($db,$user,$input['id'],$input['number'],$input['revision'],$input['model'],$secret,$now);
+        } catch (InvalidArgumentException $e) {
+            eft_json(['ok'=>false,'message'=>'Проверьте номер проекта и данные 3D-модели. Прежняя модель сохранена.'],422);
+        } catch (RuntimeException $e) {
+            if ($e->getCode()!==409) throw $e;
+            eft_json(['ok'=>false,'message'=>'Ссылка уже изменилась. Откройте «Мои ссылки» заново и проверьте модель.'],409);
+        }
+        if (!$link) eft_json(['ok'=>false,'message'=>'Ссылка недоступна или срок её действия истёк.'],404);
+        eft_audit_after_commit($user,'proposal.updateModel','proposal',$link['id']);
         eft_json(['ok'=>true,'link'=>$link]);
     }
     if ($action==='proposal.revoke' && $method==='POST') {

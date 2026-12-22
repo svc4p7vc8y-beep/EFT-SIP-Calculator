@@ -227,7 +227,7 @@ if (!in_array($method, ['GET'], true) && $user['role'] === 'viewer') {
     eft_json(['ok' => false, 'code' => 'forbidden', 'message' => 'Роль «Просмотр» не может изменять данные.'], 403);
 }
 
-if (in_array($action,['proposal.create','proposal.list','proposal.revoke'],true)) {
+if (in_array($action,['proposal.create','proposal.list','proposal.updateModel','proposal.revoke'],true)) {
     require __DIR__.'/client-proposals.php';
     eft_require_allowed_origin();
     eft_require_role(['admin','manager','estimator']);

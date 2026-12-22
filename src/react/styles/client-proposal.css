@@ -27,6 +27,11 @@
 .proposal-links button:not(.primary),.proposal-links a{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;border:0;background:none;padding:4px;color:#245c36;font:inherit;text-decoration:none;cursor:pointer}
 .proposal-links svg{width:18px;height:18px}
 .proposal-links .share-qr{display:grid;justify-items:center}
+.proposal-links button.update-model,.proposal-links .model-confirm{background:#edf6ec;border:1px solid #bdd6bc;border-radius:10px;padding:10px;color:#245c36}
+.proposal-links button.update-model{min-height:44px;font-weight:600}
+.proposal-links .model-confirm{display:grid;gap:8px;font-size:14px}
+.proposal-links .model-confirm button{flex:1}
+.proposal-links .share-card{grid-template-columns:minmax(0,1fr)}
 .proposal-links button.revoke-link{color:#a93529;border-top:1px solid #dfe6de}
 .proposal-links label input{width:18px;height:18px}
 .proposal-dialog button:disabled{opacity:.6;cursor:wait}

@@ -40,6 +40,15 @@ export default function ClientProposalButton({project,calculation,total,missingP
       setError(cause.message || 'Не удалось подготовить презентацию. Проверьте проект.');
     }
   });
+  async function updateModel(link) {
+    setBusy(true);
+    try {
+      const {clientModelUpdate}=await import('../export/showcase/proposal.js');
+      const body=clientModelUpdate(project,calculation,link);
+      const result=await eftApi('proposal.updateModel',{method:'POST',csrf:team.csrf,body});
+      return result.link;
+    } finally { setBusy(false); }
+  }
   const prepareFile=async (publish) => {
     if (busy) return;
     setError('');
@@ -63,7 +72,7 @@ export default function ClientProposalButton({project,calculation,total,missingP
         <button type="button" disabled={busy} aria-pressed={!manage} onClick={()=>{setPage('new');setError('');}}>Создать</button>
         <button type="button" disabled={busy} aria-pressed={manage&&!created} onClick={()=>{setCreated(null);setPage('links');setError('');}}>Мои ссылки</button>
       </div>}
-      {manage ? opened&&<ProposalLinks key={created?.id||'list'} csrf={team.csrf} created={created}
+      {manage ? opened&&<ProposalLinks key={created?.id||'list'} csrf={team.csrf} created={created} updating={busy} onUpdate={updateModel}
         number={String(project.meta.projectNum??'').trim().slice(0,100)} reset={()=>setCreated(null)}/> : <>
       <p>{online?'Отправьте в MAX ссылку на 3D-дом, план и состав заказа. Вход клиенту не нужен.':'Скачайте автономный HTML. Для создания ссылок нужен вход сотрудника с правом изменения на calc.eftsip.ru.'}</p>
       <label className="proposal-choice">
@@ -79,7 +88,7 @@ export default function ClientProposalButton({project,calculation,total,missingP
         </select>
       </label>}
       <p>Проверьте номер проекта, названия комнат и позиции сметы. Отделка показана условно.
-      {online&&' По ссылке любой получатель увидит копию на момент создания. Изменения проекта в неё не попадут.'}</p>
+      {online&&' По ссылке открывается копия на момент создания. Чтобы заменить только 3D-модель, откройте «Мои ссылки».'}</p>
       {error && <p role="alert">{error}</p>}
       {online&&<button type="button" className="button primary" onClick={()=>prepareFile(true)} disabled={busy}><Link2/>{busy?'Подготовка…':'Создать ссылку для MAX'}</button>}
       <button type="button" className={'button proposal-download '+(online?'secondary':'primary')} onClick={()=>prepareFile(false)} disabled={busy}><Download/>Скачать HTML</button>

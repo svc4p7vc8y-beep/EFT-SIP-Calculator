@@ -11,7 +11,7 @@ import { createDefaultProject, createUpperFloorPlan } from '../src/react/state/p
 import { calculateProject } from '../src/react/calculations/estimate-engine.js';
 import { adjustedEstimateCalculation } from '../src/react/calculations/price-adjustments.js';
 import { buildClientEstimate } from '../src/react/calculations/client-estimate.js';
-import { clientProposal, clientHtml } from '../src/react/export/showcase/proposal.js';
+import { clientProposal, clientHtml, clientModelUpdate } from '../src/react/export/showcase/proposal.js';
 
 const source = name => readFileSync(new URL('../src/react/export/showcase/'+name, import.meta.url), 'utf8');
 
@@ -124,6 +124,21 @@ test('HTML для клиента сохраняет геометрию, ручн
     }
   }
   assert.ok(totals[0] > totals[1]);
+});
+
+test('Обновление по ссылке передаёт только текущую модель и проверяет номер проекта',()=>{
+  const project=createDefaultProject();
+  project.meta.projectNum=' 001 ';
+  project.meta.customer='PRIVATE_MARKER';
+  const link={number:'001',id:'selected',prices:true,revision:'a'.repeat(64),token:'PRIVATE_MARKER'};
+  const c=calculateProject(project);
+  const update=clientModelUpdate(project,c,link);
+  assert.deepEqual(update,{number:'001',id:'selected',revision:link.revision,model:clientProposal(project,c,{prices:false}).model});
+  assert.doesNotMatch(JSON.stringify(update),/PRIVATE_MARKER|"total"|"sections"|"floors"/);
+  assert.throws(()=>clientModelUpdate(project,c,{...link,number:'002'}),/номер/);
+  assert.throws(()=>clientModelUpdate(project,c,{...link,revision:null}),/список/);
+  project.plan.house.contourDefined=false;
+  assert.throws(()=>clientModelUpdate(project,c,link),/контур/);
 });
 
 test('В презентации без стоимости нет цен, контактных данных и исполняемых полей проекта', () => {

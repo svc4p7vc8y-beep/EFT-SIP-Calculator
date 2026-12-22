@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Copy, ExternalLink, RefreshCw, Share2, QrCode } from 'lucide-react';
+import { Box, Copy, ExternalLink, RefreshCw, Share2, QrCode } from 'lucide-react';
 import { eftApi } from '../../shared/team-api.js';
 
 export function proposalUrl(token){
@@ -8,11 +8,26 @@ export function proposalUrl(token){
 
 const date=ts=>new Date(ts*1000).toLocaleString('ru-RU',{dateStyle:'short',timeStyle:'short'});
 
-function LinkCard({link, onRevoke, busy}){
+function LinkCard({link, onRevoke, onUpdate, busy, current}){
   const url=proposalUrl(link.token);
   const [status,setStatus]=useState('');
   const [qr,setQr]=useState('');
-  const [confirm,setConfirm]=useState(false);
+  const [confirm,setConfirm]=useState('');
+  const [saving,setSaving]=useState(false);
+  const [message,setMessage]=useState('');
+  const [failed,setFailed]=useState(false);
+  async function update(){
+    if(busy||saving)return;
+    setSaving(true);setMessage('');setFailed(false);
+    try{
+      await onUpdate(link);
+      setMessage('3D-модель обновлена. Ссылка прежняя. Если страница уже открыта, клиенту достаточно обновить её.');
+      setConfirm('');
+    }catch(error){
+      setFailed(true);
+      setMessage(error.message||'Не удалось обновить модель. Проверьте ссылку.');
+    }finally{setSaving(false);}
+  }
   async function copy(){
     try {
       await navigator.clipboard.writeText(url);
@@ -47,15 +62,28 @@ function LinkCard({link, onRevoke, busy}){
     {status&&<small role="status">{status}</small>}
     {qr&&<div className="share-qr"><img width="180" height="180" src={qr} alt="QR-код презентации"/>
       <a href={qr} download="EFT-QR.gif">Скачать QR-код для печати</a></div>}
-    {confirm?<div className="share-actions">
+    {current && confirm!=='revoke' && (confirm==='model' ? <div className="model-confirm">
+      <strong>Заменить 3D-модель {link.number?'проекта № '+link.number:'проекта без номера'}?</strong>
+      <small>Все получатели увидят модель из открытого проекта. План, состав заказа, цены и срок действия останутся прежними.</small>
+      <div className="share-actions">
+        <button type="button" className="button primary" disabled={busy||saving} onClick={update}>
+          {saving?'Обновляем модель…':'Подтвердить замену'}
+        </button>
+        <button type="button" disabled={busy||saving} onClick={()=>{setConfirm('');setMessage('');}}>Отмена</button>
+      </div>
+    </div> : <button type="button" className="update-model" disabled={busy||!link.revision}
+      onClick={()=>{setConfirm('model');setMessage('');}}><Box/>Обновить 3D-модель</button>)}
+    {!current&&<small>Для обновления модели откройте проект {link.number?'№ '+link.number:'без номера'}.</small>}
+    {message&&<small role={failed?'alert':'status'}>{message}</small>}
+    {confirm==='revoke'?<div className="share-actions">
       <span>Ссылка перестанет открываться у всех получателей.</span>
       <button type="button" disabled={busy} onClick={()=>onRevoke(link.id)}>Отключить</button>
-      <button type="button" onClick={()=>setConfirm(false)}>Отмена</button>
-    </div>:<button className="revoke-link" type="button" onClick={()=>setConfirm(true)}>Отключить ссылку</button>}
+      <button type="button" onClick={()=>setConfirm('')}>Отмена</button>
+    </div>:!confirm&&<button className="revoke-link" type="button" disabled={busy} onClick={()=>{setConfirm('revoke');setMessage('');}}>Отключить ссылку</button>}
   </article>;
 }
 
-export default function ProposalLinks({csrf,created,number,reset}){
+export default function ProposalLinks({csrf,created,number,reset,updating,onUpdate}){
   const [links,setLinks]=useState(created?[created]:[]);
   const [error,setError]=useState('');
   const [busy,setBusy]=useState(false);
@@ -75,6 +103,10 @@ export default function ProposalLinks({csrf,created,number,reset}){
     refresh(controller.signal);
     return ()=>controller.abort();
   },[csrf]);
+  async function update(link){
+    const next=await onUpdate(link);
+    setLinks(items=>items.map(item=>item.id===link.id?next:item));
+  }
   async function revoke(id){
     setBusy(true);setError('');
     try{
@@ -88,11 +120,11 @@ export default function ProposalLinks({csrf,created,number,reset}){
   return <section className="proposal-links">
     <div className="proposal-heading">
       <strong>{created?'Ссылка готова':'Мои активные ссылки'}</strong>
-      <button type="button" aria-label="Обновить счётчики" disabled={busy} onClick={()=>refresh()}><RefreshCw size={17}/></button>
+      <button type="button" aria-label="Обновить список ссылок и счётчики" disabled={busy||updating} onClick={()=>refresh()}><RefreshCw size={17}/></button>
     </div>
-    {!created&&<label><input type="checkbox" checked={all} onChange={event=>setAll(event.target.checked)}/> Все мои проекты</label>}
+    {!created&&<label><input type="checkbox" checked={all} disabled={busy||updating} onChange={event=>setAll(event.target.checked)}/> Все мои проекты</label>}
     {error&&<p role="alert">{error}</p>}
-    {active.map(link=><LinkCard key={link.id} link={link} onRevoke={revoke} busy={busy}/>)}
+    {active.map(link=><LinkCard key={link.id} link={link} current={link.number===number} onUpdate={update} onRevoke={revoke} busy={busy||updating}/>)}
     {!active.length&&!error&&<p>{busy?'Загрузка…':'Активных ссылок нет.'}</p>}
     <small>Каждое открытие страницы учитывается, включая ваши проверки. Отключение закрывает последующий доступ. Уже загруженные копии останутся у получателей.</small>
   </section>;
