@@ -12,7 +12,7 @@ export default function PlanProjectSummary({ project, calculation, preview, item
   const visibility=roofControlVisibility(roof);
   const enableTrim=key=>commit(next=>{next.settings.roof[key]=true;return next;});
   const { totals } = preview.client;
-  const groups = buildEstimateParameters(project, preview.adjusted);
+  const groups = buildEstimateParameters(project, preview.adjusted, undefined, {internal:true});
   const missing = items.filter(item => !item.ready);
   const unpriced = unpricedClientLines(preview.adjusted, project.settings.print || {});
   return <section className="parameter-overview" aria-label="Сводка проекта">

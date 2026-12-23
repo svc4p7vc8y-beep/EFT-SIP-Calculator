@@ -2,7 +2,7 @@ import { foundationBlock } from './foundation-block.js';
 import { formatMoney, formatNumber } from '../utils/format.js';
 import { EXTERIOR_TYPES } from './exterior-model.js';
 import { isInteriorDoor } from './opening-types.js';
-import { buildClientEstimate, isClientLineIncluded } from './client-estimate.js';
+import { buildClientEstimate, clientLineDescription, isClientLineIncluded } from './client-estimate.js';
 import { constructionDescription, internalDescription } from './proposal-description.js';
 
 export const ROOF_TYPES = { cold: 'холодная', sip: 'тёплая SIP', combo: 'комбинированная' };
@@ -73,11 +73,11 @@ export function scopeDescription(key, project, calculation, lineCount, lines) {
           : 'Разбивка, монтаж винтовых свай и оголовки' : '';
     return {
       summary: `${support}, обвязка ${formatNumber(foundation.bindingLength)} м`,
-      details: joinParts([supportDetails, `${foundation.boardCount} досок обвязки по 6 м`, lines.some(line => line.id.includes('binding-pack-screw')) && 'крепёж обвязки']),
+      details: joinParts([supportDetails, lines.some(line => line.id.includes('binding-pack-screw')) && 'крепёж обвязки']),
     };
   })() : foundation.concreteBase?.active ? {
     summary: `Готовое бетонное основание; обвязка ${formatNumber(foundation.concreteBase?.length || 0)} м`,
-    details: `Лежачий брус 100×150, отсечная гидроизоляция, ${foundation.concreteBase?.anchorCount || 0} анкеров к бетону и монтаж; устройство бетона не входит в предложение. Шаг анкеров и узел проверить по проекту.`,
+    details: `Лежачий брус 100×150, отсечная гидроизоляция, ${foundation.concreteBase?.anchorCount || 0} анкеров к бетону и монтаж; устройство бетона не входит в предложение. Расположение анкеров определяется проектом.`,
   } : {
     summary: 'Основание и обвязка не включены',
     details: 'Комплект по готовому бетонному основанию отключён; бетон, обвязка и их монтаж не входят в предложение.',
@@ -109,21 +109,21 @@ export function scopeDescription(key, project, calculation, lineCount, lines) {
       summary: `${ROOF_SHAPES[project.settings.roof.shape] || 'двускатная'} ${ROOF_TYPES[project.settings.roof.type] || 'холодная'} кровля, ${!lines.some(l => ['roof:cover','roof:flat-waterproof-top'].includes(l.id)) ? 'без поставки покрытия' : project.settings.roof.shape === 'flat' && project.settings.roof.flatCoverSystem === 'bitumen' ? `обрешётка, ${project.settings.roof.flatDeckMaterial === 'osb' ? 'ОСБ' : 'ЦСП'} и два слоя рулонной гидроизоляции` : ROOF_COVERINGS[project.settings.roof.covering] || 'профлист С-21'}, ${formatNumber(roof.totalArea)} м²`,
       details: joinParts([
         project.settings.roof.shape === 'flat'
-          ? `плоская кровля: ${roof.flatSlopeMode === 'structural' ? 'перепад высоты стен' : roof.flatSlopeMode === 'tapered' ? 'разуклонка верхними досками' : 'уклон не задан'}; ${project.settings.roof.type === 'cold' ? roof.flatSlopeMode === 'structural' ? `стеновые SIP подрезаны по уклону, потолок и мауэрлат следуют перепаду, стропила с шагом ${formatNumber(roof.rafterStructure?.step || .6)} м; узлы требуют проверки` : `верхние стропила с шагом ${formatNumber(roof.rafterStructure?.step || .6)} м, нижний пояс и стойки через 1 м${roof.flatSlopeMode === 'tapered' ? '' : `, глубина каркаса ${Number(project.settings.roof.flatFrameDepthMm) || 300} мм`}; раскрой и узлы требуют проверки` : 'несущая схема по проекту'}`
+          ? `плоская кровля: ${roof.flatSlopeMode === 'structural' ? 'перепад высоты стен' : roof.flatSlopeMode === 'tapered' ? 'разуклонка верхними досками' : 'уклон не задан'}; ${project.settings.roof.type === 'cold' ? roof.flatSlopeMode === 'structural' ? `стеновые SIP подрезаны по уклону, потолок и мауэрлат следуют перепаду, стропила с шагом ${formatNumber(roof.rafterStructure?.step || .6)} м` : `верхние стропила с шагом ${formatNumber(roof.rafterStructure?.step || .6)} м, нижний пояс и стойки через 1 м${roof.flatSlopeMode === 'tapered' ? '' : `, глубина каркаса ${Number(project.settings.roof.flatFrameDepthMm) || 300} мм`}` : 'несущая схема по проекту'}`
           : project.settings.roof.shape === 'tiered'
           ? `два односкатных уровня: верхний ${formatNumber(roof.geometry?.upperArea || 0)} м², нижний ${formatNumber(roof.geometry?.lowerArea || 0)} м²; шаг стропил ${formatNumber(roof.rafterStructure?.step || .6)} м; линия примыкания ${formatNumber(roof.geometry?.junctionLength || 0)} м`
           : `основная кровля, ${roof.rafterStructure?.system === 'layered' ? 'наслонная система' : roof.rafterStructure?.system === 'truss' ? 'стропильные фермы' : 'висячая система'} с чистым шагом ${formatNumber(roof.rafterStructure?.step || .6)} м`,
         project.settings.roof.shape === 'tiered' && 'опоры перепада уровней, высотные отметки и гидроизоляция примыкания — по конструктивному проекту',
-        project.settings.roof.shape === 'flat' && project.settings.roof.type === 'cold' && roof.flatSlopeMode !== 'structural' && 'нижний пояс и стойки показаны в конструктиве и раскрое; в цену не включены до проверки сечения, стыков и опор',
+        project.settings.roof.shape === 'flat' && project.settings.roof.type === 'cold' && roof.flatSlopeMode !== 'structural' && 'нижний пояс и стойки в цену не включены',
         roof.flatParapetLength > 0 && `SIP-парапет ${formatNumber(roof.flatParapetLength)} м по краю кровли; ${project.settings.roof.flatParapetMode === 'open' ? `открытая сторона ${project.settings.roof.flatOpenSide || 'back'}, вынос ${Number(project.settings.roof.flatOpenOverhangMm ?? 500)} мм` : project.settings.roof.flatParapetMode === 'closed' ? `через парапет ${Number(project.settings.roof.flatDrainCount ?? 2)} воронки` : 'листовое покрытие с примыканием'}`,
         roof.flatWaterproofArea > 0 && `обрешётка 25×100 мм, по ней ${project.settings.roof.flatDeckMaterial === 'osb' ? `ОСБ ${Number(project.settings.roof.flatOsbThicknessMm) === 9 ? 9 : 12} мм` : 'ЦСП 12 мм'} в ${Number(project.settings.roof.flatDeckLayers ?? 2)} сл.; праймер, ${project.settings.roof.flatDeckMaterial === 'osb' ? 'самоклеящийся нижний Техноэласт С ЭМС и верхний Техноэласт ЭКП' : 'нижний ХПП и верхний ХКП'}, подъём на парапет и спуск на фасад; площадь каждого слоя гидроизоляции ${formatNumber(roof.flatWaterproofArea)} м²`,
-        roof.layeredRidgeLength > 0 && `два ряда конькового прогона 100×50 мм с монтажом; несущие опоры и их крепление уточняются по конструктивному проекту`,
-        roof.mauerlatLength > 0 && `мауэрлат ${roof.mauerlatProfile} мм плашмя: ${formatNumber(roof.mauerlatLength)} м, ${roof.mauerlatBoardCount || 0} заготовок по 6 м`,
+        roof.layeredRidgeLength > 0 && `два ряда конькового прогона 100×50 мм с монтажом; опоры и крепления по проекту`,
+        roof.mauerlatLength > 0 && `мауэрлат ${roof.mauerlatProfile} мм плашмя: ${formatNumber(roof.mauerlatLength)} м`,
         roof.mauerlatFastener === 'sip-screws' && `крепление мауэрлата: ${roof.mauerlatScrewCount || 0} конструкционных саморезов ${roof.mauerlatScrewSize || ''}`,
         roof.mauerlatFastener === 'anchors' && `крепление мауэрлата: ${roof.mauerlatAnchors || 0} анкер-шпилек`,
-        `крепёж стропильных узлов ${roof.framingNailCount || 0} шт, обрешётки ${roof.lathNailCount || 0} шт`,
+        roof.framingNailCount > 0 && `крепёж стропильных узлов ${roof.framingNailCount} шт.`,
+        roof.lathNailCount > 0 && `крепёж обрешётки ${roof.lathNailCount} шт.`,
         `обрешётка с шагом ${formatNumber(roof.lathStep || .35, 2)} м`,
-        project.settings.roof.shape === 'hip' && `коэффициент вальмовой кровли: материалы +25%, работы +50%`,
         ['gable', 'hip'].includes(project.settings.roof.shape) && `конёк включён`,
         project.settings.roof.includeGutter === true && `водосточная система ${formatNumber(roof.gutterLength)} м`,
         roof.gableArea > 0 && (roof.flatSlopeMode === 'structural'
@@ -201,7 +201,7 @@ export function buildCommercialScope(project, calculation, options = {}, client 
   return calculation.sections.map(section => ({ ...section, lines: section.lines.filter(line =>
     Number(line.qty) > 0 &&
     isClientLineIncluded(section, line, options)
-  ) })).filter((section) => section.lines.length).map((section) => {
+  ).map(clientLineDescription) })).filter((section) => section.lines.length).map((section) => {
     const description = options.excludedEstimateLayers?.length
       ? { summary: section.lines.slice(0,3).map(line=>line.name).join(' · ') + (section.lines.length>3 ? ` · ещё ${section.lines.length-3} поз.` : ''), details: 'Состав ограничен выбранными слоями сметы; точные количества и цены приведены в позициях ниже.' }
       : scopeDescription(section.key, project, calculation, section.lines.length, section.lines);

@@ -7,11 +7,12 @@ import WindowConstruction from '../components/WindowConstruction.jsx';
 import './window-library.css';
 
 const icons={window:PanelsTopLeft,door:DoorOpen,block:Columns3,panorama:RectangleHorizontal,shape:House};
-const rub=n=>n==null?'По запросу':n.toLocaleString('ru-RU',{maximumFractionDigits:0})+' ₽';
+export const windowPriceLabel=n=>n==null?'По запросу':n.toLocaleString('ru-RU',{minimumFractionDigits:Number.isInteger(n)?0:2,maximumFractionDigits:2})+' ₽';
+const rub=windowPriceLabel;
 const digits=n=>Number(n).toLocaleString('ru-RU',{maximumFractionDigits:2});
 const normalize=s=>s.toLowerCase().replace(/ё/g,'е').replace(/[xх×]/g,' ').replace(/\s+/g,' ').trim();
 
-function Sketch({p}){
+export function Sketch({p}){
  const w=Number(p.widthMm||p.baseWidthMm),h=Math.max(0,...windowGeometry(p).vertices.map(v=>v[1]));
  if(!(w>0&&h>0))return null;
  const widths=sectionWidths(p),inset=Math.min(w,h)*.08;
@@ -65,16 +66,16 @@ function PriceWarning({warning,onPrice,current}){
  </div>;
 }
 
-export function LibraryPicker({project,current,onChoose,onPrice,studio=false}){
+export function LibraryPicker({project,current,onChoose,onPrice,studio=false,detailsOnly=false}){
  const [group,open]=useState(null);
  const opening=current?.openingId?[project.plan,...(project.upperFloors||[])].flatMap(f=>f.openings||[]).find(o=>o.id===current.openingId):null;
  const floor=opening&&Number(opening.sillHeight||0)<=.05;
  const kind=glazingKind(current);
  const cost=current&&libraryCost(project,current);
  return <div className="wl-launch">
-  {current&&<><div className="wl-current">
+  {current&&<>{!detailsOnly&&<div className="wl-current">
     <Sketch p={current}/><div><strong>{glazingTitle(current)}</strong>
-    <span>{leafCaption(current)}</span><b>{sizeOf(current)} · {rub(cost.price.unitRub)}</b></div></div>
+    <span>{leafCaption(current)}</span><b>{sizeOf(current)} · {rub(cost.price.unitRub)}</b></div></div>}
     {cost.price.warning&&<PriceWarning key={current.id+cost.price.warning} warning={cost.price.warning} current={current} onPrice={onPrice}/>}
     <details className="wl-price"><summary>{cost.price.sample?'Образец № '+windowQuote(cost.price.sample).quoteId+' · '+cost.price.sample.number:cost.price.label} · расчёт цены</summary>
      <PriceSource {...cost}/>
@@ -87,14 +88,14 @@ export function LibraryPicker({project,current,onChoose,onPrice,studio=false}){
      return <button type="button" key={key} aria-pressed={key===kind} onClick={()=>open(key)}><Icon size={18}/>{title}</button>;
     })}</div>
   </div>}
-  <button type="button" className="wl-open" onClick={()=>open(current?libraryGroup(current):'window')}>
+  {!detailsOnly&&<button type="button" className="wl-open" onClick={()=>open(current?libraryGroup(current):'window')}>
     <PanelsTopLeft size={18}/>{current?'Библиотека окон и дверей':'Добавить из библиотеки'}<ChevronRight size={17}/>
-  </button>
+  </button>}
   {group&&createPortal(<LibraryDialog {...{project,current,opening,studio}} initial={group} close={()=>open(null)} choose={p=>{onChoose(p);open(null);}}/>,document.body)}
  </div>;
 }
 
-function LibraryDialog({project,current,opening,studio,initial,close,choose}){
+export function LibraryDialog({project,current,opening,studio,initial,close,choose,previousUnit,byArea=false}){
  const dialog=useRef(),grid=useRef();
  const [group,setGroup]=useState(initial),[suppliers,setSuppliers]=useState(false);
  const [search,query]=useState(''),[id,pick]=useState('');
@@ -110,7 +111,7 @@ function LibraryDialog({project,current,opening,studio,initial,close,choose}){
  const terms=normalize(search);
  const visible=list.filter(c=>terms?terms.split(' ').every(s=>c.words.includes(s)):c.group===group);
  const selected=visible.find(c=>c.id===id);
- const previous=current?libraryCost(project,current).price.unitRub:null;
+ const previous=previousUnit!==undefined?previousUnit:current?libraryCost(project,current).price.unitRub:null;
  const reset=()=>{pick('');query('');grid.current?.scrollTo(0,0);};
  const manual=current&&['manual','parametric'].includes(current.price?.mode);
  return <dialog ref={dialog} className="wl-dialog" aria-label="Библиотека окон и дверей" onKeyDown={e=>e.stopPropagation()} onCancel={e=>{e.preventDefault();e.stopPropagation();close();}}>
@@ -139,9 +140,9 @@ function LibraryDialog({project,current,opening,studio,initial,close,choose}){
    </div>
    <aside>
     {!selected?<div className="wl-empty">
-     {current?<Sketch p={current}/>:<PanelsTopLeft size={42}/>}
-     <b>{current?'Сейчас · '+glazingTitle(current):'Выберите эскиз'}</b>
-     {current&&<span>{leafCaption(current)} · {rub(previous)}</span>}
+     {current&&!byArea?<Sketch p={current}/>:<PanelsTopLeft size={42}/>}
+     <b>{byArea?'Сейчас · по площади проёма':current?'Сейчас · '+glazingTitle(current):'Выберите эскиз'}</b>
+     {current&&<span>{!byArea&&leafCaption(current)+' · '}{rub(previous)}</span>}
      <p>Выберите карточку, чтобы увидеть расчёт и монтаж до применения.</p>
     </div>:<>
      <div className="wl-breakdown" aria-live="polite">

@@ -18,6 +18,16 @@ import {sectionWidths} from '../state/window-products.js';
 
 // Millimetres, right-handed model coordinates X/Y = plan, Z = height.
 // This adapter only places existing production geometry; it never creates stock.
+// Use the stringer direction as the tread's local wood axis. Transform the
+// ring back into that basis so its outline, height and stair offset stay fixed.
+function treadPanel(step){
+ const u=step.treadAxis||[1,0,0],v=[-u[1],u[0],0];
+ const [x,y]=step.ring[0],origin=[x,y,step.z-step.thickness/2];
+ const ring=step.ring.map(([a,b])=>[(a-x)*u[0]+(b-y)*u[1],(a-x)*v[0]+(b-y)*v[1]]);
+ return {...step,layer:'platforms',shape:[ring],materialKey:'deck',timber:true,referenceOnly:true,
+   placement:{origin,u,v,normal:[0,0,1],layer:'platforms'}};
+}
+
 export function productionScene(report,project,{includePlatforms=report.settings.showPlatforms!==false,includeFinishes=false,includeGableSamples=false,pileView='document'}={}) {
   const {plans,bases,roofBase,defaultRoofBase,links,placements,missing,roofRise,flatFace,beams:roofBeams}=envelopeGeometry(report,project);
   const world=(p,x,y)=>p.origin.map((n,i)=>n+p.u[i]*x+p.v[i]*y);
@@ -223,7 +233,7 @@ export function productionScene(report,project,{includePlatforms=report.settings
   const platformPanels=platforms.flatMap(p=>{
     const placement={origin:[0,0,p.deckZ-p.thickness/2],u:[1,0,0],v:[0,1,0],normal:[0,0,1],layer:'platforms'};
     const deck={id:`platform:${p.id}:deck`,layer:'platforms',shape:[p.contour],placement,thickness:p.thickness,timber:true,referenceOnly:true};
-    const steps=p.steps.map(s=>({...s,layer:'platforms',shape:[s.ring],placement:{...placement,origin:[0,0,s.z-s.thickness/2]},timber:true,referenceOnly:true}));
+    const steps=p.steps.map(treadPanel);
     // Legacy roofs have no production placement for cold platform facets.
     const roofs=p.faces.filter(f=>!panels.some(s=>s.faceId===f.id)).map(f=>({id:`platform:${p.id}:roof:${f.id}`,layer:'platformRoof',shape:[f.polygon],placement:{origin:f.origin,u:f.u,v:f.v,normal:f.normal},thickness:10,referenceOnly:true}));
     return [...(p.deckEnabled===false?[]:[deck]),...steps,...roofs];

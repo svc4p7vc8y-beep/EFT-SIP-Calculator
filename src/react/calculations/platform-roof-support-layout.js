@@ -11,6 +11,20 @@ const onFacetEdge=(point,face)=>face.vertices.some((a,i)=>{
  const t=Math.max(0,Math.min(1,((point[0]-a[0])*dx+(point[1]-a[1])*dy)/(length2||1)));
  return distance(point,[a[0]+dx*t,a[1]+dy*t])<.1;
 });
+// Extend a cold platform's transverse beam and ledger to the same facet as
+// the outer rafters. The main roof and the horizontal gable tie have no such run.
+function supportEnds(a,b,face,platform,result){
+ const axis=a[1]===b[1]?0:1;
+ const across=(axis===0)===['top','bottom'].includes(result.side);
+ if(face.warm||platform.roof.mode==='shared'||(!across&&platform.kind!=='porch'))return [a,b];
+ const stations=face.vertices.map(p=>p[axis]);
+ const end=(p,q)=>{
+  const limit=p[axis]<q[axis]?Math.min(...stations):Math.max(...stations);
+  const target=p.slice();target[axis]=limit;
+  return (limit-p[axis])*(q[axis]-p[axis])<0&&onFacetEdge(target,face)?target:p;
+ };
+ return [end(a,b),end(b,a)];
+}
 // Geometric bearing layout only; capacity and connection design remain project data.
 export function platformRoofSupportLayout(project,platform,result,model,spacing=3){
  platform=normalizeTerracePlatform(platform);
@@ -33,16 +47,20 @@ export function platformRoofSupportLayout(project,platform,result,model,spacing=
  };
  const edges=[['top',[x,y],[x+w,y]],['right',[x+w,y],[x+w,y+h]],['bottom',[x+w,y+h],[x,y+h]],['left',[x,y+h],[x,y]]];
  for(const [side,a,b]of edges){
-  const mid=a.map((v,i)=>(v+b[i])/2);if(onHouse(mid)){
-   const hit=roofAt({faces},...mid)[0],L=distance(a,b),plate=mauerlatProfile(project.settings.roof);if(!hit||platform.roof.mode==='shared'||hit.face.warm)continue;
-   const n=hit.face.normal,slope=Math.hypot(n[0],n[1]);if(slope>.001&&Math.abs(n[0]*(b[0]-a[0])+n[1]*(b[1]-a[1]))/(L*slope)>.02)continue;
-   const stock=Math.max(1000,(Number(project.settings.productionCutting?.stockLengthMm)||6000)-2*(Number(project.settings.productionCutting?.endAllowanceMm)||0)),count=Math.ceil(L/stock);
-   for(let i=0;i<count;i++){const from=a.map((v,k)=>v+(b[k]-v)*i/count),to=a.map((v,k)=>v+(b[k]-v)*(i+1)/count),za=at(from),zb=at(to);if(za==null||zb==null)continue;
+  const mid=a.map((v,i)=>(v+b[i])/2),L=distance(a,b);
+  const face=roofAt({faces},...mid)[0]?.face||faces.find(f=>onFacetEdge(mid,f));
+  if(!face||L<10)continue;
+  const [start,end]=supportEnds(a,b,face,platform,result);
+  if(onHouse(mid)){
+   const plate=mauerlatProfile(project.settings.roof);
+   if(platform.roof.mode==='shared'||face.warm)continue;
+   const n=face.normal,slope=Math.hypot(n[0],n[1]);if(slope>.001&&Math.abs(n[0]*(b[0]-a[0])+n[1]*(b[1]-a[1]))/(L*slope)>.02)continue;
+   const stock=Math.max(1000,(Number(project.settings.productionCutting?.stockLengthMm)||6000)-2*(Number(project.settings.productionCutting?.endAllowanceMm)||0)),count=Math.ceil(distance(start,end)/stock);
+   for(let i=0;i<count;i++){const from=start.map((v,k)=>v+(end[k]-v)*i/count),to=start.map((v,k)=>v+(end[k]-v)*(i+1)/count),za=at(from),zb=at(to);if(za==null||zb==null)continue;
     ties.push({id:`platform:${platform.id}:ledger:${side}:${i}`,a:[...from,za-plate.heightMm/2],b:[...to,zb-plate.heightMm/2],profile:plate.profile,heightMm:plate.heightMm,flat:true,material:plate.catalogName,wallLedger:true,layer:'platforms',referenceOnly:true,name:'Мауэрлат террасы у стены',platformId:platform.id});
    }continue;
   }
-  const hit=roofAt({faces},...mid)[0],L=distance(a,b);if(!hit||L<10)continue;
-  const n=hit.face.normal,slope=Math.hypot(n[0],n[1]);
+  const n=face.normal,slope=Math.hypot(n[0],n[1]);
   const endHeights=[at(a),at(b)],middleHeight=at(mid);
   // The outer gable-end edge crosses both slopes: its tie stays horizontal
   // at eave level. Posts continue through this tie to the roof bearing level.
@@ -59,6 +77,15 @@ export function platformRoofSupportLayout(project,platform,result,model,spacing=
   // House walls can support the end of the beam without an extra foundation post.
   const wallNode=p=>{const z=at(p);return onHouse(p)&&z!==null?[{b:[...p,z-depth]}]:[];};
   const nodes=[...wallNode(a),...run.sort((p,q)=>distance(a,p.a)-distance(a,q.a)),...wallNode(b)];
+  // Keep the post axes, intermediate joints and manual overrides intact.
+  if(!gableTie&&nodes.length>=2){
+   for(const [index,corner,tip] of [[0,a,start],[nodes.length-1,b,end]]){
+    const node=nodes[index];
+    if(distance(node.b,corner)<.1&&distance(corner,tip)>.1){
+     nodes[index]={b:[...tip,node.b[2]]};
+    }
+   }
+  }
   for(let i=1;i<nodes.length;i++)if(distance(nodes[i-1].b,nodes[i].b)>5)ties.push({id:`platform:${platform.id}:tie:${side}:${i}`,a:nodes[i-1].b.map((v,k)=>k===2?(gableTie?tieTop-depth/2:v+depth/2):v),b:nodes[i].b.map((v,k)=>k===2?(gableTie?tieTop-depth/2:v+depth/2):v),profile:section,layer:'platforms',referenceOnly:true,name:gableTie?'Стяжка между столбами террасы':'Балка опирания стропил террасы',platformId:platform.id});
  }
  for(const manual of platform.roofPosts||[])if(!manual.runId)add(manual.id,[manual.xMm,manual.yMm],null,manual);

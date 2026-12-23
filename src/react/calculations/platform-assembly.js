@@ -17,9 +17,10 @@ export function platformAssembly(project, calculation, roofModel) {
     const deckZ=p.deckHeightMm!==''&&p.deckHeightMm!=null&&Number.isFinite(Number(p.deckHeightMm))?Number(p.deckHeightMm):0;
     const side=p.stairSide||'bottom',vertical=['left','right'].includes(side),width=Math.min((Number(p.stairWidth)||1.2)*1000,vertical?h:w);
     const offset=platformStairPlacement(p).offset*1000;
+    const treadAxis=vertical?[side==='left'?-1:1,0,0]:[0,side==='top'?-1:1,0];
     const steps=Array.from({length:count},(_,i)=>{
       const distance=i*tread,ring=side==='left'?rect(x-distance-tread,y+(h-width)/2+offset,tread,width):side==='right'?rect(x+w+distance,y+(h-width)/2+offset,tread,width):side==='top'?rect(x+(w-width)/2+offset,y-distance-tread,width,tread):rect(x+(w-width)/2+offset,y+h+distance,width,tread);
-      return {id:`platform:${p.id}:step:${i+1}`,ring,z:deckZ-(i+1)*riser,thickness:45};
+      return {id:`platform:${p.id}:step:${i+1}`,ring,treadAxis,z:deckZ-(i+1)*riser,thickness:45};
     });
     const faces=(roofModel?.faces||[]).filter(f=>f.group===`terrace:${p.id}`),posts=[],ties=[];
     const supports=result&&(result.supportLayout||platformRoofSupportLayout(project,p,result,roofModel));

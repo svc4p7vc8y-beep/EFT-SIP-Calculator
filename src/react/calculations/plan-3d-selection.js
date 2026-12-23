@@ -13,6 +13,12 @@ export function resolvePlan3DSelection(report,project,id){
  const profile=item?.profile||visual?.profile||'',dims=profile.split(/[×xх]/).map(Number);
  const a=item?.worldA||item?.a||visual?.a||visual?.axis,b=item?.worldB||item?.b||visual?.b;
  const coords=visual?.shape?.flat()||[],shapeWidth=coords.length?Math.max(...coords.map(p=>p[0]))-Math.min(...coords.map(p=>p[0])):0,shapeHeight=coords.length?Math.max(...coords.map(p=>p[1]))-Math.min(...coords.map(p=>p[1])):0;
+ if(visual?.layer==='windows'&&id.startsWith('window:')){
+  const opening=[project.plan,...(project.upperFloors||[])].flatMap(plan=>plan.openings||[])
+   .filter(o=>o.type==='window'&&(id==='window:'+o.id||id.startsWith('window:'+o.id+':')))
+   .sort((a,b)=>b.id.length-a.id.length)[0];
+  if(opening)return {id,name:'Окно',opening,width:Math.round(opening.width*1000),height:Math.round(opening.height*1000)};
+ }
  if(visual?.layer==='parapet'){
   return {id,name:'СИП-парапет',length:shapeWidth,height:shapeHeight,thickness:visual.thickness,
    material:visual.family==='csp-pps'?'ЦСП':'ОСБ',floor:project.meta.floors};

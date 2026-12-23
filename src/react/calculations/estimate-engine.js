@@ -3312,6 +3312,7 @@ function openingSection(project, index) {
         ? index.byId.get(catalogId)
         : findCatalog(index, `${type} ${width}`) || findCatalog(index, type);
       const pricedByArea = opening.type === "window" || garage;
+      const openingStart = lines.length;
       const gateLines = garage && gateEstimateLines(project, opening, openingIndex);
       if (gateLines) lines.push(...gateLines);
       else lines.push(
@@ -3347,6 +3348,11 @@ function openingSection(project, index) {
             ? "Установка межкомнатной двери"
             : thermalBreak ? "Монтаж входной двери с терморазрывом" : "Монтаж двери";
       lines.push(opening.type==='window'?referenceWindowInstallation(project,{key:`work-${openingIndex}`,areaM2:area}):makeLine(index,"openings",work,1,{key:`work-${openingIndex}`,kind:"labor",catalogId:workCatalogId,priceMultiplier:1}));
+      if(opening.type==='window'){
+        const [product,installation]=lines.slice(openingStart);
+        if(product)Object.assign(product,{openingId:opening.id,windowRole:'product'});
+        if(installation)Object.assign(installation,{openingId:opening.id,windowRole:'installation'});
+      }
       if (!garage)
         lines.push(
           makeLine(
@@ -3374,18 +3380,22 @@ function openingSection(project, index) {
     const price = windowPrice(product,project.windowTariffs,project.priceMat);
     const area = windowGeometry(product).areaM2;
     lines.push({
-      id:`openings:window-product-${product.id}`, section:'openings',
+      id:`openings:window-product-${product.id}`, section:'openings',openingId:product.openingId,windowRole:'product',
       catalogId:price.catalogId||'MAT-240', name:`${glazingName(product)}${price.warning?' (ориентир, другое число створок)':''} · ${Math.round(Number(product.widthMm||product.baseWidthMm))}×${Math.round(Number(product.heightMm||Math.max(product.leftHeightMm||0,product.rightHeightMm||0)))} мм · ${area.toFixed(3)} м²`,
       unit:'шт',qty:quantity,price:price.unitRub??0,kind:'material',
       source:price.source||price.label,estimateGroup:'Оконные изделия по конфигуратору',...(price.estimated?{priceEstimated:true}:{}),
       ...(price.unitRub==null?{pricePending:true}:{}),
     });
     // A valid explicit installation replaces the reference row, never adds it twice.
-    if(!explicitWindowInstallation(product))lines.push(referenceWindowInstallation(project,{key:`window-installation-${product.id}`,areaM2:area,quantity,mark:product.mark||'',glazing:glazingKind(product)}));
+    const installation=explicitWindowInstallation(product);
+    if(!installation){
+      const line=referenceWindowInstallation(project,{key:`window-installation-${product.id}`,areaM2:area,quantity,mark:product.mark||'',glazing:glazingKind(product)});
+      if(line)lines.push({...line,openingId:product.openingId,windowRole:'installation'});
+    }
     // Accessories and confirmed manual installation remain project-specific.
     for (const option of product.extraLines||[]) {
       if (!option?.enabled || option.priceRub==null || option.priceRub==='' || !(Number(option.priceRub)>=0) || !option.name || !option.source?.trim()) continue;
-      lines.push({id:`openings:window-${product.id}-${option.id}`,section:'openings',name:option.name,unit:option.unit||'шт',qty:Number(option.quantity)||1,price:Number(option.priceRub),kind:option.kind==='labor'?'labor':'material',source:option.source||'Тариф проекта для окон',estimateGroup:'Дополнительная комплектация окон'});
+      lines.push({id:`openings:window-${product.id}-${option.id}`,section:'openings',...(installation===option?{openingId:product.openingId,windowRole:'installation'}:{}),name:option.name,unit:option.unit||'шт',qty:Number(option.quantity)||1,price:Number(option.priceRub),kind:option.kind==='labor'?'labor':'material',source:option.source||'Тариф проекта для окон',estimateGroup:'Дополнительная комплектация окон'});
     }
   }
   return { lines: compact(lines) };

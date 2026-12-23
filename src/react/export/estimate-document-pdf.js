@@ -241,7 +241,8 @@ export async function writeEstimateDocument(pdf,source,render,fonts){
     const continued=()=>{paint(name(true));paint(labels);};
     const first=name(false);
     const groupHeight=rows.reduce((sum,r)=>sum+r.h,first.h+labels.h+total.h+reserve);
-    space(groupHeight<95?groupHeight:first.h+labels.h+Math.min(36,rows[0].h+(rows[1]?.h||total.h)));
+    // Keep a small section together, including the final amount below it.
+    space(groupHeight <= (end-top)*.5 ? groupHeight : first.h+labels.h+Math.min(36,rows[0].h+(rows[1]?.h||total.h)));
     paint(first);paint(labels);
     rows.forEach((r,i)=>{
       const last=i===rows.length-1;
@@ -296,16 +297,11 @@ export async function writeEstimateDocument(pdf,source,render,fonts){
     markText = node.matches('.project-summary') || node.matches('.proposal-overview') ||
       node.matches('.commercial-scope') || node.matches('.estimate-client-pages');
     if(node.matches('.print-title'))banner(node);
-    else if(node.matches('.estimate-offline-price-note')){paragraph(text(node),quiet,'#fff4db');y+=2;}
     else if(node.matches('.project-summary'))facts(node);
     else if(node.matches('.estimate-totals'))totals(node);
     else if(node.matches('.proposal-overview'))overview(node);
     else if(node.matches('.print-diagrams')){for(const a of items(node,'article'))await diagram(a);}
     else if(node.matches('.estimate-images'))items(node,'figure').forEach(image);
-    else if(node.matches('.estimate-file-references')){
-      heading(get(node,'h2'));paragraph(get(node,'p'),quiet);
-      for(const a of items(node,'li a'))paragraph(text(a));
-    }
     else if(node.matches('.commercial-scope'))scope(node);
     else if(node.matches('.estimate-client-pages')){
       const sections=items(node,'.estimate-section');

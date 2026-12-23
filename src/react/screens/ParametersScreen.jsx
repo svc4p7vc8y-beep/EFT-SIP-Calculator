@@ -139,6 +139,7 @@ const serviceIcons = {
 // ParameterBrowser reads section metadata and mounts only the current page.
 function Section({children}) { return children; }
 
+const WindowReplacement = lazy(()=>import('./WindowReplacement.jsx'));
 const ParameterTemplates = lazy(()=>import('../components/ParameterTemplates.jsx'));
 
 function AutoLink({ label, checked, onChange, hint }) {
@@ -149,8 +150,10 @@ function AutoLink({ label, checked, onChange, hint }) {
   );
 }
 
-export default function PlanParameters({ onOpenFoundation, openStudio, studioFloor = 1, estimatePreview, suppliedCalculation = null, activeSection = '', navigationKey, onSectionChange, editingPartitions = false, wallBuilder = null, partitionPlanControls = null, roofPlanControls = null, productionPlanControls = null }) {
-  const [focusedOpeningId, setFocusedOpeningId] = useState('');
+export default function PlanParameters({ planOpeningId='', onOpenFoundation, openStudio, studioFloor = 1, estimatePreview, suppliedCalculation = null, activeSection = '', navigationKey, onSectionChange, editingPartitions = false, wallBuilder = null, partitionPlanControls = null, roofPlanControls = null, productionPlanControls = null }) {
+  const [focus,setFocus] = useState(null);
+  const focusedOpeningId=focus?.planId===planOpeningId?focus.id:planOpeningId;
+  const setFocusedOpeningId=id=>setFocus({planId:planOpeningId,id});
   const { project, commit, checkpoint,undo,redo,canUndo,canRedo } = useProject();
   const [presetOpen, setPresetOpen] = useState(false);
   const calculation = useMemo(() => suppliedCalculation || calculateProject(project), [project, suppliedCalculation]);
@@ -1481,6 +1484,7 @@ export default function PlanParameters({ onOpenFoundation, openStudio, studioFlo
                     product={project.windowProducts?.find(p=>p.openingId===opening.id)||floorPlans[floor-1]?.facades?.find(f=>f.id===opening.facadeId)?.windowOverrides?.[opening.facadeWindowKey]?.productTemplate}
                     index={index}
                     floor={floor}
+                    calculation={calculation}
                     focused={focusedOpeningId === opening.id}
                     commit={commit}
                     update={updateEntity}
@@ -1953,7 +1957,7 @@ function PlatformEditor({ platform, index, project, update }) {
   );
 }
 
-function OpeningEditor({ opening, product, index, floor, commit, update, focused }) {
+function OpeningEditor({ opening, calculation, product, index, floor, commit, update, focused }) {
   const kind =
     opening.type === "window" ? "window" : opening.doorType || "entrance";
   const changeKind = (value) =>
@@ -1989,6 +1993,7 @@ function OpeningEditor({ opening, product, index, floor, commit, update, focused
         <span>{formatNumber(opening.width * opening.height, 2)} м²</span>
       </header>
       <OpeningSketch opening={opening} product={product} index={index}/>
+      {kind==='window'&&<Suspense fallback={null}><WindowReplacement opening={opening} calculation={calculation} showSketch={false}/></Suspense>}
       <div className="form-grid four">
         <SelectField
           label="Изделие"

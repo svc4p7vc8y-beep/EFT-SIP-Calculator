@@ -22,7 +22,7 @@ function surfaceUV(face,x,y,z,out=[],key=face.finish){
     const len=Math.hypot(nx,ny);
     u=(ny*x-nx*y)/len;v=(nx*nz*x+ny*nz*y)/len-len*z;
   }
-  if(key==='osb'&&panel?.uv&&!face.edge){
+  if((key==='osb'||key==='deck'&&!vertical)&&panel?.uv&&!face.edge){
     const t=panel.uv,dx=x-t[0],dy=y-t[1],dz=z-t[2];
     u=dx*t[3]+dy*t[4]+dz*t[5];v=-(dx*t[6]+dy*t[7]+dz*t[8]);
   }else if(material==='deck'){u=y;v=x}
@@ -244,7 +244,7 @@ function makeRenderer(canvas,model) {
     const {points:p,indices:idx,material}=mesh;
     for(let i=0;i<p.length;i++) p[i]-=center[i%3];
     // In-plane extents follow the actual panel cuts even on angled walls.
-    let panel=null;
+    let panel=mesh.finish==='deck'&&Array.isArray(mesh.zone)?{uv:mesh.zone}:null;
     if(mesh.finish==='osb'){
       let longest=0,ux=1,uy=0;
       for(let j=3;j<p.length/2;j+=3){
@@ -596,7 +596,7 @@ if(!data.labor)note('#scope','Монтаж исключён из расчёта.
 if(priced) note('#scope','Суммы разделов округлены до рубля. Итог рассчитан до округления.');
 add($('.total'),'span',priced?'Итого':'Проект дома');
 add($('.total'),'strong',priced?money(data.total):area(data.area));
-set('footer p',priced ? data.localPrices ? 'Расчёт по локальным ценам. Актуальность прайса требует проверки.' :
+set('footer p',priced ?
   'Предварительная стоимость на '+data.date+'.' : 'Состав и параметры на '+data.date+'.');
 
 const canvas=$('#model'),scene=$('.scene'),map=$('#map');

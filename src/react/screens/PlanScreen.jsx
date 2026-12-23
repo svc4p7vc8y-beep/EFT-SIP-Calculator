@@ -174,6 +174,7 @@ const ParametersPanel=lazy(()=>import('./ParametersScreen.jsx'));
 const RoofMemberInspector=lazy(()=>import('./RoofMemberInspector.jsx'));
 const Plan3DElementInspector=lazy(()=>import('./Plan3DElementInspector.jsx'));
 const PlanRoofSupports=lazy(()=>import('./PlanRoofSupports.jsx'));
+const WindowReplacement=lazy(()=>import('./WindowReplacement.jsx'));
 const InlineWindowConfigurator=lazy(()=>import('./WindowConfigurator.jsx'));
 import { formatMoney, formatNumber, uid } from "../utils/format.js";
 import {
@@ -4262,6 +4263,9 @@ function Inspector({ calculation,openStudio, plan, selected, commitPlan, issues,
               ? "Гаражные ворота"
               : "Дверь"}
         </h3>
+        {opening.type==='window'&&<Suspense fallback={<p>Загружаю цену окна…</p>}>
+          <WindowReplacement key={opening.id} opening={opening} calculation={calculation}/>
+        </Suspense>}
         {openStudio&&opening.type==='window'&&opening.outer!==false&&<button type="button" className="button primary" onClick={()=>openStudio({openingId:opening.id,initialFloor:activeFloor})}>Конструктор окон и фасадов</button>}
         <button type="button" className="button secondary" onClick={()=>commitPlan(next=>{const item=next.openings.find(o=>o.id===opening.id);if(item)Object.assign(item,projectOpeningToWall(item,{x:item.x,y:item.y},next,{lockDoorType:true,endInset:(Number(next.wallThickness)||.174)+(Number(project.settings.productionCutting.minPanelWidthMm)||250)/1000}));})}>Привязать проём к ближайшей стене</button>
         <p className="inspector-note">Учитывается угол стены и заданная минимальная ширина детали SIP. Ширина и высота проёма сохраняются.</p>
@@ -4302,9 +4306,9 @@ function Inspector({ calculation,openStudio, plan, selected, commitPlan, issues,
               { value: "panoramic", label: "Панорамное / витражное" },
             ]}
           />
-          {opening.windowType === "panoramic" ? <p className="inspector-note">Панорамное / витражное: изделие и монтаж ×2 к ставкам прайса. Количество считается по площади проёма.</p> : null}</>
+          </>
         ) : null}
-        {opening.type === "window" ? <Suspense fallback={<p>Загрузка библиотеки окон…</p>}><InlineWindowConfigurator focusOpeningId={opening.id} embedded/></Suspense> : null}
+        {opening.type === "window" ? <Suspense fallback={<p>Загрузка библиотеки окон…</p>}><InlineWindowConfigurator focusOpeningId={opening.id} embedded planCard/></Suspense> : null}
         {opening.type === "door" ? (
           <>
             <SelectField
@@ -4669,6 +4673,7 @@ function MobileStepper({ label, value, onMinus, onPlus, suffix = "м" }) {
 }
 
 function MobileSelectionAdjuster({
+  project,activeFloor,calculation,
   plan,
   floorOpening,
   commitFloorOpening,
@@ -5119,6 +5124,7 @@ function MobileSelectionAdjuster({
                     <X />
                   </button>
                 </header>
+                {sheetMode!=='full'&&opening?.type==='window'&&<Suspense fallback={null}><WindowReplacement key={opening.id} opening={opening} calculation={calculation}/></Suspense>}
                 <div className="mobile-stepper-grid">{controls}</div>
                 {detail}
                 <div className="mobile-selection-actions">
@@ -5154,7 +5160,7 @@ function MobileSelectionAdjuster({
                       {selected.type === "floorOpening" ? (
                         <FloorOpeningInspector floorOpening={floorOpening} house={plan.house} commitFloorOpening={commitFloorOpening} setSelected={setSelected} />
                       ) : (
-                        <Inspector partitionDefaults={project.settings.sip}
+                        <Inspector calculation={calculation} activeFloor={activeFloor} partitionDefaults={project.settings.sip}
                           plan={plan}
                           mainRoof={project.settings.roof}
                           selected={selected}
@@ -6344,7 +6350,7 @@ export default function PlanScreen({ openSections, onNavigate, planCommand, onPl
                 : ["window", "door", "gap", "pile"].includes(tool)
                   ? "Щёлкните место установки. Тип гаражных ворот выбирается в параметрах двери."
                   : "Зажмите кнопку мыши и протяните объект. Зелёный — горизонталь или вертикаль, красный — отклонение.";
-  if(viewMode==='3d')return <section className="screen mobile-model-screen" aria-label="3D вид дома"><Suspense fallback={<p role="status">Загружаю 3D…</p>}><PlanFullscreen3D project={project} calculation={projectCalculation} view={plan3DMode} onViewChange={setPlan3DMode} viewerPreferences={plan3DPreferences} onViewerPreferencesChange={setPlan3DPreferences} cameraRef={plan3DCameraRef} onSelectElement={handle3DSelection}/></Suspense>{sceneSelection?<aside className="mobile-3d-selection"><Suspense fallback={null}><Plan3DElementInspector selection={sceneSelection} onClose={()=>setSceneSelection(null)}/></Suspense></aside>:null}</section>;
+  if(viewMode==='3d')return <section className="screen mobile-model-screen" aria-label="3D вид дома"><Suspense fallback={<p role="status">Загружаю 3D…</p>}><PlanFullscreen3D project={project} calculation={projectCalculation} view={plan3DMode} onViewChange={setPlan3DMode} viewerPreferences={plan3DPreferences} onViewerPreferencesChange={setPlan3DPreferences} cameraRef={plan3DCameraRef} onSelectElement={handle3DSelection}/></Suspense>{sceneSelection?<aside className="mobile-3d-selection"><Suspense fallback={null}><Plan3DElementInspector calculation={projectCalculation} selection={sceneSelection} onClose={()=>setSceneSelection(null)}/></Suspense></aside>:null}</section>;
   const mobileEditor = (
     <div
       className={`mobile-plan-fullscreen ${gridVisible ? "" : "grid-hidden"}`}
@@ -6592,6 +6598,7 @@ export default function PlanScreen({ openSections, onNavigate, planCommand, onPl
       </div>
       {foundationEditor}
       {selected?.type==='roofSupport'?<aside className="mobile-roof-editor-panel"><details open><summary>Опора кровли · параметры</summary><Suspense fallback={<p>Загружаю…</p>}><RoofMemberInspector selection={selected} project={project} calculation={projectCalculation} onSelect={setSelected}/></Suspense></details></aside>:<MobileSelectionAdjuster
+        project={project} activeFloor={activeFloor} calculation={projectCalculation}
         plan={plan}
         floorOpening={floorOpening}
         commitFloorOpening={commitFloorOpening}
@@ -6803,7 +6810,7 @@ export default function PlanScreen({ openSections, onNavigate, planCommand, onPl
             aria-expanded={showFullscreenInspector}
             onClick={() => {
               setFloatingModel(false);
-              if (!showFullscreenInspector) setInspectorTab('house');
+              if (!showFullscreenInspector) setInspectorTab(selected?.type==='opening'?'element':'house');
               setShowFullscreenInspector(value => !value);
             }}><SlidersHorizontal size={25}/></button>
           <button type="button" aria-label="Посмотреть смету поверх плана" onClick={()=>setQuickEstimateOpen(true)}><EstimateIcon size={27}/></button>
@@ -7015,7 +7022,7 @@ export default function PlanScreen({ openSections, onNavigate, planCommand, onPl
           <div className="planner-inspector-detail" hidden={inspectorTab !== 'house'}>
             <div className="plan-right-house">
               <Suspense fallback={<p role="status" className="plan-3d-loading">Загружаю параметры дома…</p>}>
-                <ParametersPanel onOpenFoundation={openFoundationSetup}
+                <ParametersPanel onOpenFoundation={openFoundationSetup} planOpeningId={selected?.type==='opening'?selected.id:''}
                   studioFloor={activeFloor} openStudio={options=>setStudio({initialFloor:activeFloor,...options})}
                   editingPartitions={tool === 'bearingWall'||tool==='wall'} wallBuilder={<div className="pg-choices"><button type="button" onClick={()=>selectTool('wall')}>Конструктор перегородок</button>{project.services.internalFinish&&<button type="button" aria-pressed={displayFaces} onClick={()=>setDisplayFaces(v=>!v)}>{displayFaces?"Показаны слои перегородок":"Показан конструктив"}</button>}{plan.layoutMode!=='walls'&&<button type="button" onClick={convertWalls}>Планировка стенами</button>}</div>}
                   navigationKey={parameterNavigationKey}
@@ -7075,7 +7082,7 @@ export default function PlanScreen({ openSections, onNavigate, planCommand, onPl
             </div>
           </div>
           <div className="planner-inspector-detail" hidden={inspectorTab !== 'element'}>
-          {sceneSelection?<Suspense fallback={<p>Загружаю параметры…</p>}><Plan3DElementInspector selection={sceneSelection} onClose={()=>setSceneSelection(null)}/></Suspense>:tool === 'attachedContour' && polygonDraft.length >= 2 ? (
+          {sceneSelection?<Suspense fallback={<p>Загружаю параметры…</p>}><Plan3DElementInspector calculation={projectCalculation} selection={sceneSelection} onClose={()=>setSceneSelection(null)}/></Suspense>:tool === 'attachedContour' && polygonDraft.length >= 2 ? (
             <div className="inspector-form contour-draft-inspector">
               <h3>Открытый контур пристройки</h3>
               <p className="inspector-note">{plan.existingBuilding?'Начните на стене существующего здания, обойдите наружные углы нового дома и закончите на этой же или соседней стене. Общая стена останется справочной и не войдёт в смету.':'Оба конца поставьте на одну наружную стену. Общий участок стены замкнёт пристройку; исходные помещения и проёмы сохраняются.'}</p>

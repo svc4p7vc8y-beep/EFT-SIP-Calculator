@@ -2,7 +2,7 @@ import {
  createWindowFromDesign,createWindowFromReference,WINDOW_DESIGN_LIBRARY,WINDOW_REFERENCE_ITEMS,
  WINDOW_OPENINGS,windowQuote,windowGeometry,glazingKind,windowPrice,validateWindow,
 } from './window-products.js';
-import {fitWindowChoice} from './window-choice.js';
+import {fitWindowChoice,suggestWindowForOpening} from './window-choice.js';
 import {explicitWindowInstallation,referenceWindowInstallation} from '../calculations/window-installation.js';
 
 export const glazingGroups=[
@@ -55,6 +55,34 @@ export function libraryCost(project,p){
     (standard?.qty||0)*(standard?.price||0);
  return {price,area,labor,manual:!!installation,total:price.unitRub==null?null:price.unitRub*p.quantity+labor};
 }
+// Reading a legacy opening must not create a priced product or an undo step.
+export function windowForReplacement(project,opening){
+ const linked=project.windowProducts.find(p=>p.openingId===opening.id);
+ if(linked)return linked;
+ const template=[project.plan,...(project.upperFloors||[])].flatMap(p=>p.facades||[])
+   .find(f=>f.id===opening.facadeId)?.windowOverrides?.[opening.facadeWindowKey]?.productTemplate;
+ const draft=template?fitWindowChoice(project,{...template,openingId:opening.id}):suggestWindowForOpening(project,opening.id);
+ if(!draft)return null;
+ return {...draft,id:crypto.randomUUID(),quantity:1,openingId:opening.id};
+}
+
+// Read actual rows after project edits. A legacy area line already describes
+// one whole opening, while configured products can have a quantity > 1.
+export function selectedWindowCost(calculation,openingId,preview){
+ const lines=calculation.lines.filter(line=>line.openingId===openingId&&line.windowRole);
+ const item=lines.find(line=>line.windowRole==='product');
+ const labor=lines.find(line=>line.windowRole==='installation');
+ const amount=line=>line&&(!line.pricePending||line.price>0)?line.price*line.qty:null;
+ const byPiece=item?.unit==='шт';
+ const quantity=item?(byPiece?item.qty:1):preview?.quantity||1;
+ const subtotal=item?amount(item):preview?.subtotal??null;
+ const unit=byPiece&&subtotal!=null?item.price:item?subtotal:preview?.unit??null;
+ const installation=item?amount(labor):preview?.installation??null;
+ return {included:!!item,unit,quantity,installation,
+   total:subtotal!=null&&installation!=null?subtotal+installation:null,
+   estimated:item?!!item.priceEstimated:!!preview?.estimated,reference:!!labor?.priceEstimated};
+}
+
 export function libraryProblem(product,opening,current){
  if(!opening)return '';
  if(opening.facadeId&&current?.shape!==product.shape)return 'Сохраняется форма пролёта. Выберите подходящий эскиз.';

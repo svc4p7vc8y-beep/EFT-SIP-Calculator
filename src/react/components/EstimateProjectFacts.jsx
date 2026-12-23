@@ -1,13 +1,15 @@
+import { clientEstimateMeta } from '../calculations/client-estimate.js';
 import { formatNumber } from '../utils/format.js';
 
 export default function EstimateProjectFacts({ project, calculation, formationDate }) {
   const {metrics} = calculation;
+  const {customer, address} = clientEstimateMeta(project);
   const length = metres => formatNumber(metres, Number.isInteger(Math.round(metres*1000)/10) ? 2 : 3);
   const openings = metrics.floorPlans.reduce((sum,{plan})=>sum+(plan.openings?.length||0),0);
   return <>
     <dl>
-      <div><dt>Заказчик</dt><dd>{project.meta.customer || 'Не указан'}</dd></div>
-      <div><dt>Адрес</dt><dd>{project.meta.address || 'Не указан'}</dd></div>
+      {customer && <div><dt>Заказчик</dt><dd>{customer}</dd></div>}
+      {address && <div><dt>Адрес</dt><dd>{address}</dd></div>}
       <div><dt>Дата расчёта</dt><dd>{formationDate}</dd></div>
       <div><dt>Автор</dt><dd>{project.meta.author || 'ЭФТ'}</dd></div>
     </dl>

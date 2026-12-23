@@ -80,7 +80,7 @@ export default function ClientProposalButton({project,calculation,total,missingP
         Показать стоимость {prices && <strong>{formatMoney(total)}</strong>}
       </label>
       {missingPrices ? <p>Для части позиций нет цены. Презентация будет без сумм.</p> :
-        prices && localPrices ? <p>В презентации будет отметка о расчёте по локальным ценам.</p> : null}
+        prices && localPrices ? <p>Использованы локальные цены. Клиент увидит предварительную стоимость на дату расчёта.</p> : null}
       {online&&<label className="share-expiry">Срок действия
         <select value={days} disabled={busy} onChange={e=>setDays(Number(e.target.value))}>
           <option value={7}>7 дней</option><option value={30}>30 дней</option>

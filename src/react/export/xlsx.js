@@ -1,7 +1,7 @@
 import { estimateWatermark } from '../data/estimate-watermark.js';
 import { strToU8, zipSync } from 'fflate';
 import { requestFileName, requestTotals } from '../state/request-model.js';
-import { buildClientEstimate } from '../calculations/client-estimate.js';
+import { buildClientEstimate, clientEstimateMeta } from '../calculations/client-estimate.js';
 import { adjustedEstimateCalculation } from '../calculations/price-adjustments.js';
 import {windowGeometry,windowPrice} from '../state/window-products.js';
 
@@ -34,45 +34,74 @@ function worksheet(rows, widths = [], branded = false) {
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${cols}<sheetData>${body}</sheetData>${picture}</worksheet>`;
 }
 
-export function createEstimateWorkbook(project, calculation) {
+function estimateWorkbook(project, calculation, internal) {
   const clientEstimate = buildClientEstimate(adjustedEstimateCalculation(project, calculation), project.settings?.print || {});
+  const meta = internal ? project.meta : clientEstimateMeta(project);
   const estimateRows = [
     ['ЭФТ — смета проекта'],
-    ['Номер проекта', project.meta.projectNum], ['Заказчик', project.meta.customer], ['Адрес', project.meta.address], ['Дата', new Date().toLocaleDateString('ru-RU')],
+    ['Номер проекта', project.meta.projectNum],
+    ...(meta.customer ? [['Заказчик', meta.customer]] : []),
+    ...(meta.address ? [['Адрес', meta.address]] : []),
+    ['Дата', new Date().toLocaleDateString('ru-RU')],
     ['Габариты дома, м', `${project.plan.house.w} × ${project.plan.house.h}`],
     ['Пол всего дома, м²', calculation.metrics.floorArea], ['Площадь помещений, м²', calculation.metrics.roomArea],
     ['Горизонтальный СИП-потолок, м²', calculation.metrics.ceilingArea], ['Второй свет, м²', calculation.metrics.openCeilingArea],
-    [], ['Раздел', 'Группа', 'Номенклатура', 'Вид', 'Ед.', 'Количество', 'Цена, ₽', 'Сумма, ₽', 'Источник цены']
+    [], ['Раздел', 'Группа', 'Номенклатура', 'Вид', 'Ед.', 'Количество', 'Цена, ₽', 'Сумма, ₽', ...(internal ? ['Источник цены'] : [])]
   ];
   (project.settings.print?.maximumCompact ? [{title:'Сводная смета',lines:clientEstimate.compactLines}] : clientEstimate.sections).forEach((section) => section.lines.forEach((line) => estimateRows.push([
-    section.title, line.estimateGroup || '', line.name, line.kind === 'labor' ? 'Работа' : 'Материал', line.unit, line.qty, line.price, line.qty * line.price, line.source || ''
+    section.title, line.estimateGroup || '', line.name, line.kind === 'labor' ? 'Работа' : 'Материал', line.unit, line.qty, line.price, line.qty * line.price, ...(internal ? [line.source || ''] : [])
   ])));
   estimateRows.push([], ['ИТОГО МАТЕРИАЛЫ', clientEstimate.totals.materials], ['ИТОГО РАБОТЫ', clientEstimate.totals.labor], ['ИТОГО ПО СМЕТЕ', clientEstimate.totals.total]);
-  const windowRows=[['ЭФТ — ведомость окон · схемы для согласования'],['Марка','ID проёма','Форма','Ширина, мм','Высота, мм','Площадь, м²','Количество','Цена за изделие, ₽','Сумма, ₽','Статус','Источник цены','Профиль','Стеклопакет']];
-  for(const product of project.windowProducts||[]){
-    const result=windowPrice(product,project.windowTariffs,project.priceMat),geo=windowGeometry(product),qty=Number(product.quantity)||0;
-    windowRows.push([product.mark||'',product.openingId||'',product.shape||'',Number(product.widthMm||product.baseWidthMm)||0,Number(product.heightMm||Math.max(product.leftHeightMm||0,product.rightHeightMm||0))||0,geo.areaM2,qty,result.unitRub??'',result.unitRub==null?'':result.unitRub*qty,result.label,result.source||'',`${product.profile?.brand||''} ${product.profile?.system||''} ${product.profile?.installationDepthMm||''} мм`,product.glazing?.formula||'']);
+  // Package only the sheets the recipient may see. Hidden sheets are still readable in a zip.
+  const widths = [24, 24, 92, 14, 7, 12, 16, 18];
+  const sheets = [['Смета', worksheet(estimateRows, internal ? [...widths,58] : widths, true)]];
+  if (internal) {
+    const windowRows=[['ЭФТ — ведомость окон · схемы для согласования'],['Марка','ID проёма','Форма','Ширина, мм','Высота, мм','Площадь, м²','Количество','Цена за изделие, ₽','Сумма, ₽','Статус','Источник цены','Профиль','Стеклопакет']];
+    for(const product of project.windowProducts||[]){
+      const result=windowPrice(product,project.windowTariffs,project.priceMat),geo=windowGeometry(product),qty=Number(product.quantity)||0;
+      windowRows.push([product.mark||'',product.openingId||'',product.shape||'',Number(product.widthMm||product.baseWidthMm)||0,Number(product.heightMm||Math.max(product.leftHeightMm||0,product.rightHeightMm||0))||0,geo.areaM2,qty,result.unitRub??'',result.unitRub==null?'':result.unitRub*qty,result.label,result.source||'',`${product.profile?.brand||''} ${product.profile?.system||''} ${product.profile?.installationDepthMm||''} мм`,product.glazing?.formula||'']);
+    }
+    const catalogRows = (items) => [['Код', 'Категория', 'Наименование', 'Ед.', 'Цена, ₽'], ...items.map((item) => [item.id, item.cat, item.name, item.unit, item.price])];
+    sheets.push(
+      ['Материалы', worksheet(catalogRows(project.priceMat), [14, 30, 62, 14, 16])],
+      ['Работы', worksheet(catalogRows(project.priceLab), [14, 30, 62, 14, 16])],
+      ['Окна', worksheet(windowRows,[16,32,25,16,16,16,14,20,20,32,62,30,32])]
+    );
   }
-  const catalogRows = (items) => [['Код', 'Категория', 'Наименование', 'Ед.', 'Цена, ₽'], ...items.map((item) => [item.id, item.cat, item.name, item.unit, item.price])];
+  const xml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+  const ns = 'http://schemas.openxmlformats.org';
+  const rels = ns+'/officeDocument/2006/relationships';
+  const pack = ns+'/package/2006';
+  const mime = 'application/vnd.openxmlformats-officedocument.spreadsheetml.';
+  const tags = fn=>sheets.map(([title],i)=>fn(i+1,escapeXml(title))).join('');
   const files = {
-    '[Content_Types].xml': strToU8('<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="png" ContentType="image/png"/><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet3.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet4.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>'),
-    '_rels/.rels': strToU8('<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'),
-    'xl/workbook.xml': strToU8('<?xml version="1.0" encoding="UTF-8"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Смета" sheetId="1" r:id="rId1"/><sheet name="Материалы" sheetId="2" r:id="rId2"/><sheet name="Работы" sheetId="3" r:id="rId3"/><sheet name="Окна" sheetId="4" r:id="rId4"/></sheets></workbook>'),
-    'xl/_rels/workbook.xml.rels': strToU8('<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet3.xml"/><Relationship Id="rId4" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet4.xml"/></Relationships>'),
+    '[Content_Types].xml': strToU8(xml+`<Types xmlns="${pack}/content-types"><Default Extension="png" ContentType="image/png"/><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="${mime}sheet.main+xml"/>`+
+      tags(n=>`<Override PartName="/xl/worksheets/sheet${n}.xml" ContentType="${mime}worksheet+xml"/>`)+'</Types>'),
+    '_rels/.rels': strToU8(xml+`<Relationships xmlns="${pack}/relationships"><Relationship Id="rId1" Type="${rels}/officeDocument" Target="xl/workbook.xml"/></Relationships>`),
+    'xl/workbook.xml': strToU8(xml+`<workbook xmlns="${ns}/spreadsheetml/2006/main" xmlns:r="${rels}"><sheets>`+
+      tags((n,title)=>`<sheet name="${title}" sheetId="${n}" r:id="rId${n}"/>`)+'</sheets></workbook>'),
+    'xl/_rels/workbook.xml.rels': strToU8(xml+`<Relationships xmlns="${pack}/relationships">`+
+      tags(n=>`<Relationship Id="rId${n}" Type="${rels}/worksheet" Target="worksheets/sheet${n}.xml"/>`)+'</Relationships>'),
     'xl/media/eft.png': Uint8Array.from(atob(estimateWatermark.split(',')[1]), c => c.charCodeAt(0)),
     'xl/worksheets/_rels/sheet1.xml.rels': strToU8('<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdMark" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/eft.png"/></Relationships>'),
-    'xl/worksheets/sheet1.xml': strToU8(worksheet(estimateRows, [24, 20, 92, 14, 7, 9, 16, 18, 58], true)),
-    'xl/worksheets/sheet2.xml': strToU8(worksheet(catalogRows(project.priceMat), [14, 30, 62, 14, 16])),
-    'xl/worksheets/sheet3.xml': strToU8(worksheet(catalogRows(project.priceLab), [14, 30, 62, 14, 16])),
-    'xl/worksheets/sheet4.xml': strToU8(worksheet(windowRows,[16,32,25,16,16,16,14,20,20,32,62,30,32]))
   };
+  sheets.forEach(([,sheet],i)=>{files[`xl/worksheets/sheet${i+1}.xml`]=strToU8(sheet);});
   return new Blob([zipSync(files, { level: 6 })], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
 }
 
-export function downloadEstimateWorkbook(project, calculation) {
+// Full working copy for staff and the window configurator.
+export function createEstimateWorkbook(project, calculation) {
+  return estimateWorkbook(project, calculation, true);
+}
+
+export function createClientEstimateWorkbook(project, calculation) {
+  return estimateWorkbook(project, calculation, false);
+}
+
+export function downloadEstimateWorkbook(project, calculation, {internal=false}={}) {
   const link = document.createElement('a');
-  link.href = URL.createObjectURL(createEstimateWorkbook(project, calculation));
-  link.download = `Смета_ЭФТ_${project.meta.projectNum || 'без_номера'}.xlsx`;
+  link.href = URL.createObjectURL(estimateWorkbook(project, calculation, internal));
+  link.download = `${internal?"Внутренняя_с_прайсами":"Смета"}_ЭФТ_${project.meta.projectNum || 'без_номера'}.xlsx`;
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 0);
 }

@@ -1,3 +1,14 @@
+.wl-replace-head{display:flex;align-items:center;gap:12px}
+.wl-replace-head>div{display:grid;min-width:0;gap:3px}
+.wl-replace-head .wl-sketch{width:63px;height:63px;flex-shrink:0}
+.wl-replace-head strong{font-size:18px;font-weight:750;color:#165c38;font-variant-numeric:tabular-nums}
+.wl-replace-head small{color:#516951;font-size:12px}
+.wl-replace-prices{border-top:1px solid #dfe9df;padding-top:6px;display:grid;gap:4px}
+.wl-replace-prices>div{display:flex;align-items:baseline;justify-content:space-between;gap:3px 8px;flex-wrap:wrap;font-size:12px}
+.wl-replace-prices b{white-space:nowrap;font-variant-numeric:tabular-nums}
+.wl-replace .wl-open{min-height:44px}
+.wl-replace .wl-open svg{flex-shrink:0}
+.wl-replace.wl-launch{width:100%;box-sizing:border-box}
 /* Shared picker in the plan inspector, glazing studio and window schedule */
 .wl-launch,.wl-dialog{--wl-line:#cedfd5;--wl-accent:#21633c;--wl-wash:#ebf6e8;color:#18392e;font-size:13px;line-height:1.35;text-align:left;overflow-wrap:anywhere}
 .wl-launch{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;padding:10px;border:1px solid var(--wl-line);border-radius:12px;background:white;min-width:0}

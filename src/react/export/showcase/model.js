@@ -100,7 +100,7 @@ export function showcaseModel(project, calculation, adjusted=calculation) {
     }
     if(key)mesh.push(key);
     // Same local texture axes as ExtrudeGeometry's planar UVs in ProductionHouse3D.
-    if(key==='osb')mesh.push([...item.placement.origin,...item.placement.u,...item.placement.v]);
+    if(key==='osb'||(key==='deck'&&item.materialKey==='deck'))mesh.push([...item.placement.origin,...item.placement.u,...item.placement.v]);
     else if(item.layer==='roofCover'&&item.id.includes(':roof-end:'))mesh.push('gable');
     else if(item.layer==='facadeFinish'&&item.placement?.layer==='gables')mesh.push('gable');
     meshes.push(mesh);

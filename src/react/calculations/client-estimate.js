@@ -13,6 +13,11 @@ const KIT_NAMES = {
   "Перегородки 2 этажа": "Комплект для сборки перегородок 2 этажа",
 };
 
+export function clientEstimateMeta(project) {
+  const {customer, address, ...meta} = project.meta;
+  return project.settings?.print?.includeCustomer === true ? project.meta : meta;
+}
+
 export function isClientLineIncluded(section, line, options = {}) {
   return isEstimateLayerIncluded(section, line, options) &&
     (options.includeLabor !== false || line.kind !== 'labor' || isEstimateCutting(line)) &&
@@ -160,6 +165,29 @@ function compactInternal(lines,section) {
   return [...primary.values(),...aggregated].filter(Boolean);
 }
 
+// Clean only the display text, after grouping. Keep source IDs and price data for
+// the editor. In particular, never drop a charged row because of a stock note.
+export function clientLineDescription(line) {
+  const name = String(line.name || '');
+  const display = name
+    .replace(/ \((?:уточнить|проверить|согласовать) [^()]*\)/giu, ' (ориентировочно)')
+    .replace(/ · (?:проверить|уточнить|согласовать) [^·]*/giu, ' · предварительно')
+    .replace(' · предварительная ставка', ' (ориентировочно)')
+    .replace(' (ориентир, другое число створок)', ' (ориентировочно)')
+    .replace(/ · предварительно, уточнить стыки \(\d+\)/gu, ' · предварительно')
+    .replace(/ · предварительно: \d+ деталей длиннее хлыста; стыки по проекту/gu, ' · предварительно')
+    .replace(/ · нужна заготовка длиннее 6 м или проектный узел[^·]*/gu, ' · предварительно')
+    .replace(/ · опора требует проверки/gu, ' · предварительно')
+    .replace(/ · добор до \d+ (?:шт\.|досок) по 6 м/gu, ' · дополнительный материал')
+    .replace(/ · \d+ досок × 6 м с запасом 10%| · ширина >1200 мм: 3 тетивы| · запас по настройке| · запас \d+(?:[.,]\d+)?%| с запасом 10%/gu, '')
+    .replace(/ · [A-Z][A-Z0-9]*_[A-Z0-9_]+(?:, [A-Z0-9_]+)*$/u, '')
+    .trim() || name;
+  return {
+    ...line, name: display,
+    ...(line.estimateGroup === 'SIP-панели · общая закупка по раскрою' ? {estimateGroup:'СИП-панели'} : {}),
+  };
+}
+
 export function buildClientEstimate(calculation, options = {}) {
   const includeAccessories = options.includeAccessories !== false;
   const compactAccessories = options.compactAccessories !== false;
@@ -226,5 +254,8 @@ export function buildClientEstimate(calculation, options = {}) {
     { materials: 0, labor: 0 },
   );
   totals.total = totals.materials + totals.labor;
-  return { sections, totals, compactLines: maximumCompact ? mergeIdenticalEstimateLines(sections.flatMap(section => section.lines.map(line=>({...line,section:section.key})))) : [] };
+  const compactLines = maximumCompact
+    ? mergeIdenticalEstimateLines(sections.flatMap(section => section.lines.map(line=>({...line,section:section.key})))).map(clientLineDescription)
+    : [];
+  return { sections: sections.map(section=>({...section,lines:section.lines.map(clientLineDescription)})), totals, compactLines };
 }
