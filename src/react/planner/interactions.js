@@ -11,11 +11,11 @@ export function pointerDragged(start, event, threshold=4) {
 export function planKeyboardCommand(event, editing = false) {
   if (editing) return null;
 
-  const undoShortcut =
-    (event.ctrlKey || event.metaKey) &&
-    !event.altKey &&
-    (event.code === "KeyZ" || String(event.key).toLowerCase() === "z");
-  if (undoShortcut) return event.shiftKey ? "redo" : "undo";
+  if ((event.ctrlKey || event.metaKey) && !event.altKey) {
+    const key=String(event.key).toLowerCase();
+    if(event.code==='KeyZ'||key==='z'||key==='я')return event.shiftKey?'redo':'undo';
+    if(event.code==='KeyY'||key==='y'||key==='н')return 'redo';
+  }
 
   const plainSpace =
     !event.ctrlKey &&

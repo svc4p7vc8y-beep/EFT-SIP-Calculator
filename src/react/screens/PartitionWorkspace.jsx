@@ -1,9 +1,10 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
-import {PencilLine,Check,Columns2,Construction,Focus,Grid2x2,Layers3,Minus,MousePointer2,Move,PanelTop,Plus,Redo2,Ruler,SlidersHorizontal,Undo2,X,Scan,Magnet,House,MessageSquareText,AlignCenterHorizontal,Settings2} from 'lucide-react';
+import {Trash2,PencilLine,Check,Columns2,Construction,Focus,Grid2x2,Layers3,Minus,MousePointer2,Move,PanelTop,Plus,Redo2,Ruler,SlidersHorizontal,Undo2,X,Scan,Magnet,House,MessageSquareText,AlignCenterHorizontal,Settings2} from 'lucide-react';
 import {partitionOverlays} from '../planner/partition-overlays.js';
 import {editPartitions,partitionSections,preparePartitions,partitionRepairNote,lineDistance,axisMatch,junctionSection,holeAt} from '../planner/partition-workspace.js';
 import {partitionTargets,resolvePartitionPoint,partitionDrag,freePartitionEnds} from '../planner/partition-snapping.js';
-import {sketchWalls} from '../planner/partition-sketch.js';
+import {sketchWalls,straightEnd} from '../planner/partition-sketch.js';
+import {planKeyboardCommand} from '../planner/interactions.js';
 import {roleProfile} from '../planner/partition-boards.js';
 import {wallClearances,lineWithProfile} from '../planner/partition-editing.js';
 import {PARTITION_BOARD_PROFILES} from '../data/partition-profiles.js';
@@ -61,7 +62,7 @@ function Overlay({desk,p,unit}){
       <circle r="2.5" fill="white"/>
     </g>)}
     {origin&&<circle cx={screen(origin).x} cy={screen(origin).y} r={5*unit} stroke="#066643" fill="white" strokeWidth={2*unit}/>}
-    {ghost&&origin&&<path d={path(origin,ghost)} stroke="#078858" strokeWidth={4*unit} strokeDasharray={8*unit+' '+2*unit}/>}
+    {ghost&&origin&&<path data-pd-straight={desk.sketch?'':undefined} d={path(origin,ghost)} stroke="#078858" strokeLinecap="round" strokeWidth={4*unit} strokeDasharray={desk.sketch?undefined:8*unit+' '+2*unit}/>}
     {snap && <g data-partition-snap={snap.label} data-x={snap.point.x} data-y={snap.point.y}>
       {snap.guide&&<path d={path(snap.guide.a,snap.guide.b)} stroke="#087552" strokeWidth={2*unit} strokeDasharray={5*unit+' '+3*unit}/>}
       <g transform={'translate('+pts([snap.point])+') scale('+unit+')'}>
@@ -84,7 +85,7 @@ export default function PartitionWorkspace(props){
   const [outside,setOutside]=useState(false);
   return outside?<ExteriorWallDesk {...props} onBack={()=>setOutside(false)}/>:<InteriorDesk {...props} onOutside={()=>setOutside(true)}/>;
 }
-function InteriorDesk({project,plan,calculation,initialPoint,api,onDirty,onSave,onExit,onMore,onOutside,history,fit,zoom,onZoom,children}){
+function InteriorDesk({project,plan,calculation,initialPoint,initialSketch,onSketch,api,onDirty,onSave,onExit,onMore,onOutside,history,fit,zoom,onZoom,children}){
   const sip=project.settings.sip;
   const setup=useMemo(()=>{
     try{return {base:preparePartitions(plan)}}catch(error){return {error:error.message}}
@@ -96,8 +97,9 @@ function InteriorDesk({project,plan,calculation,initialPoint,api,onDirty,onSave,
   },[project,calculation]);
   const [layers,setLayers]=useState(()=>({roof:!!plan.showRoof,purlins:!!plan.showRoof,base:!!plan.showBinding,piles:!!plan.showPiles,rafters:false,dims:plan.showDimensions!==false,labels:plan.showLabels!==false}));
   const [layerMenu,setLayerMenu]=useState(false);
+  const [turns,setTurns]=useState(false);
   const [trace,setTrace]=useState([]),[hovered,setHovered]=useState(null);
-  const [opacity,setOpacity]=useState(68),[mode,setMode]=useState('pick'),[panel,setPanel]=useState('');
+  const [opacity,setOpacity]=useState(68),[mode,setMode]=useState(initialSketch?'sketch':'pick'),[panel,setPanel]=useState('');
   const [draft,setDraft]=useState(null),[notice,setNotice]=useState(''),[pen,setPen]=useState(()=>defaultPen(sip.partitionFrameSection));
   useEffect(()=>setPen(defaultPen(sip.partitionFrameSection)),[sip.partitionFrameSection]);
   const [origin,setOrigin]=useState(null),[ghost,setGhost]=useState(null),[drag,setDrag]=useState(null);
@@ -114,6 +116,7 @@ function InteriorDesk({project,plan,calculation,initialPoint,api,onDirty,onSave,
   });
   const chosen=selection.map(id=>sections.find(s=>s.id===id)).filter(Boolean);
   const ids=chosen.map(s=>s.id),first=chosen[0],sketch=mode==='sketch',draw=mode==='draw'||sketch;
+  useEffect(()=>onSketch?.(sketch),[sketch,onSketch]);
   const signature=useMemo(()=>JSON.stringify(plan),[plan]);
   const [steps,setSteps]=useState({past:[],future:[]});
   const localRedo=steps.future.length>0&&steps.future[0].draft?.signature===signature;
@@ -168,27 +171,51 @@ function InteriorDesk({project,plan,calculation,initialPoint,api,onDirty,onSave,
     onSave(current);reset();
   }
   useEffect(()=>{
-    api.current={mayLeave,draw:settings=>{
+    api.current={mayLeave,activate:setTool,remove,draw:settings=>{
       stop();setPen(structuredClone(settings));setMode('draw');setPanel('');setLayerMenu(false);setOrigin(null);setSelection([]);setNotice('');
     }};
     const key=e=>{
-      if(e.target.closest?.('input,textarea,select,dialog,[contenteditable=true]'))return;
+      if(e.defaultPrevented||e.isComposing||e.target.closest?.('input,textarea,select:not([data-pd-picker]),dialog,[contenteditable=true],[role=dialog]'))return;
+      const command=planKeyboardCommand(e);
       if(e.key==='Escape'){
         if(panel)setPanel('');else if(origin||pointer.current){stop();setOrigin(null);setNotice('')}
-        else if(draw)setTool('pick');else if(dirty)reset();else onExit();
-      }else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){
-        if(e.shiftKey)redo();else undo()
-      }else return;
+        else if(mode!=='pick')setTool('pick');else if(ids.length)choose(null);else exit();
+      }else if(command==='undo'||command==='redo'){
+        if(pointer.current)stop();else if(command==='undo')undo();else redo();
+      }else if((e.metaKey||e.ctrlKey)&&e.key==='Enter'){
+        if(!e.repeat&&dirty&&!origin&&!pointer.current)apply();
+      }else if(e.key==='Delete'||e.key==='Backspace'){
+        if(!e.repeat&&ids.length)remove();
+      }else if((e.metaKey||e.ctrlKey)&&!e.altKey&&(e.code==='KeyA'||/^[aф]$/i.test(e.key))){
+        setTool('pick');setSelection(sections.map(s=>s.id));
+      }else if(command==='select'&&!e.target.closest?.('button'))setTool('pick');
+      else return;
       e.preventDefault();e.stopPropagation();
     };
     window.addEventListener('keydown',key,true);
     return ()=>{api.current=null;window.removeEventListener('keydown',key,true)};
   });
+  function remove(){
+    if(!ids.length){
+      setTool('pick');setNotice('Выберите участок перегородки и нажмите корзину.');return;
+    }
+    stop();act({remove:true});
+  }
   function act(change,keys=ids){
     if(stale||setup.error)return;
     try{
       const result=editPartitions(current,keys,{...change,defaultType:sip.partitionType,defaultProfile:sip.partitionFrameSection,allowUnconnected:true});
-      setSteps({past:[...steps.past.slice(-19),snapshot()],future:[]});
+      if(result.removed){
+        const {count,bearing,holes,merged}=result.removed;
+        const details=[
+          bearing?'Выбрана несущая перегородка. Проверьте опирание конструкций.':'',
+          holes?'Вместе со стеной будут удалены проёмы и разрывы ('+holes+').':'',
+          merged.length?'При объединении комнат исчезнут отдельные помещения и их настройки — '+merged.join(', ')+'.':''
+        ].filter(Boolean);
+        if(details.length&&!window.confirm(['Удалить выбранные участки ('+count+')?',...details,'До применения можно отменить действие.'].join('\n')))return;
+        setNode(null);
+      }
+      setSteps({past:[...steps.past.slice(-49),snapshot()],future:[]});
       setDraft({...result,signature});setSelection(result.ids);setNotice('');setPanel('');
       if(change.add){setMode(pen.continuous?'draw':'pick');if(pen.continuous)setSelection([]);setOrigin(null);setGhost(null)}
       if(change.sketch)setSelection([]);
@@ -219,7 +246,7 @@ function InteriorDesk({project,plan,calculation,initialPoint,api,onDirty,onSave,
       anchor:{x:first.host['x'+(3-handle.index)],y:first.host['y'+(3-handle.index)]}};
     const start=draw?resolvePartitionPoint(p,targets,radius(e,tolerance),origin):null;
     if(draw){setSnap(start.snap);setGhost(origin?start.point:null);setNotice('')}
-    if(sketch)setTrace([p]);
+    if(sketch)setDragOrigin(start.point);
     pointer.current={p,start,grip,trace:sketch?[p]:null,unitsPerPixel:tolerance/(e.pointerType==='touch'?22:13),x:e.clientX,y:e.clientY,id:e.pointerId,section,target,group:e.shiftKey||mode==='group',tolerance};
     return !!(section||draw||target);
   }
@@ -245,10 +272,18 @@ function InteriorDesk({project,plan,calculation,initialPoint,api,onDirty,onSave,
     if(!moved&&!m.moved)return !!(m.section||draw||m.target);
     m.moved=true;
     if(sketch){
-      if(Math.hypot(p.x-m.trace.at(-1).x,p.y-m.trace.at(-1).y)>m.unitsPerPixel*1.5){
-        m.trace.push(p);setTrace([...m.trace]);
+      const threshold=radius(e,m.tolerance);
+      const end=straightEnd(m.start.point,p,targets,threshold,e.shiftKey);
+      if(turns){
+        if(Math.hypot(p.x-m.trace.at(-1).x,p.y-m.trace.at(-1).y)>m.unitsPerPixel*1.5)m.trace.push(p);
+        try{
+          const lines=sketchWalls([...m.trace,p],targets,threshold,m.unitsPerPixel);
+          setTrace([{x:lines[0].x1,y:lines[0].y1},...lines.map(w=>({x:w.x2,y:w.y2}))]);
+        }catch{setTrace([m.start.point,end.point])}
+        setSnap(resolvePartitionPoint(p,targets,threshold).snap);
+      }else{
+        setGhost(end.point);setSnap(end.snap);
       }
-      setSnap(resolvePartitionPoint(p,targets,radius(e,m.tolerance)).snap);
     }else if(draw||m.grip){
       const a=m.grip?.anchor||origin||m.start.point;
       const end=resolvePartitionPoint(p,targets,radius(e,m.tolerance),a,m.grip);
@@ -275,7 +310,11 @@ function InteriorDesk({project,plan,calculation,initialPoint,api,onDirty,onSave,
         return;
       }
       try{
-        const lines=sketchWalls([...m.trace,p],targets,radius(e,m.tolerance),m.unitsPerPixel);
+        const threshold=radius(e,m.tolerance),a=m.start.point;
+        const b=straightEnd(a,p,targets,threshold,e.shiftKey).point;
+        if(!turns&&Math.hypot(b.x-a.x,b.y-a.y)<.05)throw Error('Проведите линию длиннее.');
+        const lines=turns?sketchWalls([...m.trace,p],targets,threshold,m.unitsPerPixel):
+          [{x1:a.x,y1:a.y,x2:b.x,y2:b.y}];
         act({sketch:lines.map(w=>({...pen,...w}))});
       }catch(error){setNotice(error.message)}
       return;
@@ -308,7 +347,7 @@ function InteriorDesk({project,plan,calculation,initialPoint,api,onDirty,onSave,
     choose(m.section,m.group,twice);
   }
   const startPoint=origin||dragOrigin;
-  const desk={refs:references,layers,opacity,sections,ids:drag?.keys||ids,trace,hovered,origin:startPoint,ghost,drag,snap,handles};
+  const desk={refs:references,sketch,layers,opacity,sections,ids:drag?.keys||ids,trace,hovered,origin:startPoint,ghost,drag,snap,handles};
   const shown=useMemo(()=>({...current,showLabels:layers.labels,showDimensions:layers.dims,showPlan:true}),[current,layers.labels,layers.dims]);
   const layer={down,track,up,cancel:stop,leave:event=>{if(!pointer.current&&event.pointerType!=='touch'){setHovered(null);setSnap(null);setGhost(null)}},render:(p,unit)=><Overlay desk={desk} p={p} unit={unit}/>};
   const toggle=name=>{setPanel(panel===name?'':name);setNotice('')};
@@ -334,9 +373,10 @@ function InteriorDesk({project,plan,calculation,initialPoint,api,onDirty,onSave,
         <Strip label="Построение перегородок">
           <Action name="Выбор участка" icon={MousePointer2} pressed={mode==='pick'} onClick={()=>setTool('pick')}>Выбор</Action>
           <Action name="Новая линия" icon={Plus} pressed={mode==='draw'} onClick={()=>setTool('draw')}>Линия</Action>
-          <Action name="Набросок от руки" icon={PencilLine} pressed={sketch} onClick={()=>setTool('sketch')}>От руки</Action>
+          {sketch&&<Action name="Рисовать с поворотами" icon={PencilLine} pressed={turns} onClick={()=>{stop();setTurns(!turns)}}>С поворотами</Action>}
           <Action name="Слои на плане" icon={Layers3} pressed={layerMenu} onClick={()=>setLayerMenu(!layerMenu)}>Слои</Action>
         </Strip>
+        {first&&<Action name="Удалить перегородку" title="Удалить выбранные участки (Delete)" icon={Trash2} className="pd-delete" aria-keyshortcuts="Delete Backspace" onClick={remove}>Удалить</Action>}
         <Action name="Выйти из перегородок" icon={X} onClick={exit}>Закрыть</Action>
       </div>
       {layerMenu&&<Strip label="Слои перегородок">
@@ -346,11 +386,11 @@ function InteriorDesk({project,plan,calculation,initialPoint,api,onDirty,onSave,
       </Strip>}
       <div className="pd-actions">
         <Strip label="Редактирование перегородок">
-          <Action name="Отменить" icon={Undo2} disabled={!history.canUndo&&!origin&&!dirty} onClick={undo}/>
-          <Action name="Повторить" icon={Redo2} disabled={!!origin||(!localRedo&&(!history.canRedo||dirty))} onClick={redo}/>
+          <Action name="Отменить" title="Отменить (Ctrl+Z)" aria-keyshortcuts="Control+z Meta+z" icon={Undo2} disabled={!history.canUndo&&!origin&&!dirty} onClick={undo}/>
+          <Action name="Повторить" title="Повторить (Ctrl+Y или Ctrl+Shift+Z)" aria-keyshortcuts="Control+y Control+Shift+z Meta+Shift+z" icon={Redo2} disabled={!!origin||(!localRedo&&(!history.canRedo||dirty))} onClick={redo}/>
           <Action name="Групповой выбор" icon={Scan} pressed={mode==='group'} onClick={()=>setTool('group')}>Группа</Action>
           <Action name="Привязка к узлам и осям" icon={Magnet} pressed={magnet} onClick={()=>{stop();setMagnet(!magnet)}}>Привязка</Action>
-          <Action name="Наружные стены" icon={House} disabled={plan.house.contourDefined===false} onClick={()=>{if(mayLeave())onOutside()}}>Стены</Action>
+          <Action name="Наружные стены" icon={House} disabled={plan.house.contourDefined===false} onClick={()=>{if(mayLeave()){onSketch?.(false);onOutside()}}}>Стены</Action>
           <Action name="Вписать план" icon={Focus} onClick={fit}/>
           <Action name="Уменьшить" icon={Minus} onClick={()=>onZoom(Math.max(35,zoom-25))}/>
           <Action name="Увеличить" icon={Plus} onClick={()=>onZoom(Math.min(2000,zoom+25))}/>
@@ -362,7 +402,7 @@ function InteriorDesk({project,plan,calculation,initialPoint,api,onDirty,onSave,
     <div className="pd-foot pd-inline">
       <div className="pd-actions" data-picked={first?true:undefined}>
         <Strip label="Действия с участком">
-          {!draw&&<select value={first?.id||''} aria-label="Участок перегородки" onChange={e=>choose(sections.find(s=>s.id===e.target.value),mode==='group')}>
+          {!draw&&<select data-pd-picker="" value={first?.id||''} aria-label="Участок перегородки" onChange={e=>choose(sections.find(s=>s.id===e.target.value),mode==='group')}>
             <option value="">Перегородки</option>{sections.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}
           </select>}
           {multi&&<b>×{ids.length}</b>}
@@ -378,7 +418,7 @@ function InteriorDesk({project,plan,calculation,initialPoint,api,onDirty,onSave,
         </Strip>
         {(dirty||origin)&&<div className="pd-commit">
           <Action name={origin?'Отменить начало линии':'Отменить предпросмотр'} icon={X} onClick={origin?undo:reset}/>
-          {dirty&&<Action name="Применить" icon={Check} className="pd-save" disabled={stale||!!current.wallLayoutIssue} onClick={apply}>Применить</Action>}
+          {dirty&&<Action name="Применить" title="Применить (Ctrl+Enter)" aria-keyshortcuts="Control+Enter Meta+Enter" icon={Check} className="pd-save" disabled={stale||!!current.wallLayoutIssue} onClick={apply}>Применить</Action>}
         </div>}
       </div>
       {panel==='profile'&&<Strip label="Материал перегородки">
@@ -399,7 +439,7 @@ function InteriorDesk({project,plan,calculation,initialPoint,api,onDirty,onSave,
       <Strip label="Привязки и размеры">
         {snap&&<strong className="pd-snap-status"><Magnet size={15}/>{snap.label}</strong>}
         {ghost&&startPoint&&<b>{fmt(1000*Math.hypot(startPoint.x-ghost.x,startPoint.y-ghost.y))}</b>}
-        {sketch&&<small>Рисуйте штрихами · «Выбор» для сдвига</small>}
+        {sketch&&!ghost&&<small>{turns?'С поворотами':'Один штрих — одна прямая'} · «Выбор» для сдвига</small>}
         {mode==='draw'&&!ghost&&!snap&&<small>{startPoint?'Укажите конец':'Две точки или протяните линию'} · {magnet?'Привязка включена':'Без привязки'}</small>}
         {drag&&<strong className="pd-snap-status">Сдвиг {dist(drag.first,drag.mm)}</strong>}
         {handles.length>0&&!ghost&&!drag&&<small>Потяните за зелёную точку на конце</small>}
@@ -414,7 +454,7 @@ function InteriorDesk({project,plan,calculation,initialPoint,api,onDirty,onSave,
         {!draw&&layers.purlins&&references.nodes.map((q,i)=><Action key={i} name={'Проверить Т-узел '+(i+1)} pressed={node===q} onClick={()=>selectNode(q)}>Т-узел {i+1}</Action>)}
         {!first&&!draw&&!drag&&<small>Shift или «Группа» для нескольких участков</small>}
       </Strip>
-      {(error||extra||dirty||repairNote)&&<div className="pd-note" role={error?'alert':'status'}>{error||[repairNote,dirty?'Предпросмотр · нажмите «Применить»':'',extra].filter(Boolean).join(' · ')}</div>}
+      {(error||extra||dirty||repairNote)&&<div className="pd-note" role={error?'alert':'status'}>{error||[repairNote,dirty?(draft.removed?'Удалено участков · '+draft.removed.count:'Предпросмотр')+' · нажмите «Применить»':'',extra].filter(Boolean).join(' · ')}</div>}
     </div>
   </>;
 }

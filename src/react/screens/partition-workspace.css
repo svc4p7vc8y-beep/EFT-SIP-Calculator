@@ -20,6 +20,12 @@
   user-select:none; -webkit-user-select:none; font-variant-numeric:tabular-nums;
 }
 .pd-head {border-bottom:1px solid var(--pd-line)}
+.pd-head button.pd-delete {background:#fff3f0;color:#a62617;border-color:#e6aaa1}
+.pd-head .pd-modes:has(.pd-delete) .pd-strip {padding-right:0}
+@container (max-width: 440px) {
+  .pd-head .pd-modes .pd-strip button[aria-label="Рисовать с поворотами"] {font-size:11px!important; padding-inline:5px!important}
+  .pd-head .pd-modes .pd-strip button[aria-label="Рисовать с поворотами"] svg {display:none}
+}
 .pd-foot {border-top:1px solid var(--pd-line)}
 .pd-actions,.pd-strip,.pd-commit,.pd-number,.pd-number label,.pd-opacity {
   display:flex; gap:4px; align-items:center; min-width:0; max-width:100%;

@@ -28,6 +28,22 @@ function corners(trace,tolerance){
   return [...keep].sort((a,b)=>a-b).map(i=>({...trace[i]}));
 }
 
+// The straight pen depends only on the two ends, both in the preview and
+// on release. Prefer a square line without jumping to a nearby off-axis node.
+export function straightEnd(start,raw,targets,radius,lock=false){
+  const dx=Math.abs(raw.x-start.x),dy=Math.abs(raw.y-start.y);
+  if(!lock&&(!radius||Math.min(dx,dy)>Math.max(dx,dy)*.12))
+    return resolvePartitionPoint(raw,targets,radius,start);
+  const key=dx>=dy?'y':'x';
+  const projected={...raw,[key]:start[key]};
+  const end=resolvePartitionPoint(projected,targets,radius,start);
+  if(Math.abs(end.point[key]-start[key])<.0005)return end;
+  const aligned={...targets,nodes:targets.nodes.filter(q=>Math.abs(q[key]-start[key])<.0005)};
+  const retry=resolvePartitionPoint(projected,aligned,radius,start);
+  if(Math.abs(retry.point[key]-start[key])<.0005)return retry;
+  return resolvePartitionPoint(projected,targets,0);
+}
+
 export function sketchWalls(trace,targets,radius,unitsPerPixel){
   const tolerance=Math.max(.012,Math.min(.18,unitsPerPixel*6));
   if(trace.length<2)throw Error('Проведите линию по плану.');

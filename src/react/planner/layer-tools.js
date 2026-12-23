@@ -20,7 +20,7 @@ export function planLayerTools(layer){
  if(layer==='frame')return ['select','structuralFrame','framePost','frameBeam','frameWindow','frameDoor','frameTerrace'];
  if(layer==='piles')return [...shared,'pile','pileRow','foundationGrid','equalSpacing'];
  if(layer==='binding')return [...shared,'bindingLine','foundationGrid'];
- return ['select','room','polygon','houseContour','attachedContour','wall','bearingWall','gap','window','repeatWindow','door','stairOpening','dimension','guide','annotation','terrace','porch','railing','delete'];
+ return ['select','room','polygon','houseContour','attachedContour','wall','partitionSketch','bearingWall','gap','window','repeatWindow','door','stairOpening','dimension','guide','annotation','terrace','porch','railing','delete'];
 }
 export function editRoofLine(line,dx,dy,endpoint){
  const along=line.axis==='x'?dx:dy,across=line.axis==='x'?dy:dx;

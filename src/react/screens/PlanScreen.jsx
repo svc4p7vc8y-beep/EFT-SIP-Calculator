@@ -5,7 +5,7 @@ import { newGate } from '../data/garage-gates.js';
 import GarageGateControls from '../components/GarageGateControls.jsx';
 import { PlanDivider, PlanMobileModel } from '../components/PlanMobileDock.jsx';
 import { EstimateIcon, SectionsIcon } from '../components/WorkspaceIcons.jsx';
-import { Box as CubeIcon } from 'lucide-react';
+import { Box as CubeIcon, PencilLine } from 'lucide-react';
 import ParameterChoices from '../components/ParameterChoices.jsx';
 import { ChoiceRenderer } from '../components/ui.jsx';
 import { navIcons, toolIcons } from '../components/ProjectIcons.jsx';
@@ -254,6 +254,7 @@ const TOOLS = [
   ["houseContour", "Контур дома", toolIcons.houseContour],
   ["attachedContour", "Открытый контур пристройки", toolIcons.attachedContour],
   ["wall", "Перегородка", toolIcons.wall],
+  ["partitionSketch", "Набросок от руки", PencilLine],
   ["bearingWall", "Доски / несущие", BrickWall],
   ["structuralFrame", "Каркас / развёртка", PanelsTopLeft],
   ["framePost", "Стойка", BrickWall], ["frameBeam", "Горизонтальная балка", Ruler], ["frameWindow", "Окно", PanelsTopLeft], ["frameDoor", "Дверь", DoorOpen],
@@ -5401,6 +5402,7 @@ export default function PlanScreen({ openSections, onNavigate, planCommand, onPl
   const [wallSetup,setWallSetup]=useState(false);
   const deskApi=useRef(null);
   const [partitionPoint,setPartitionPoint]=useState(null);
+  const [partitionSketch,setPartitionSketch]=useState(false);
   const [partitionDraftOpen,setPartitionDraftOpen]=useState(false);
   const [activeTool, setTool] = useState("select");
   const tool = planToolPhase(activeTool, project.plan);
@@ -5775,14 +5777,29 @@ export default function PlanScreen({ openSections, onNavigate, planCommand, onPl
         ? 'Шаг 2 из 2. Обведите пристройку от стены здания до этой же или соседней стены и нажмите «Присоединить».'
         : 'Начните и закончите пристройку на наружной стене. Затем нажмите «Присоединить».');
   }, [activeTool, tool, Boolean(plan.existingBuilding)]);
-  const openPartitions=(point=null)=>{
+  const openPartitions=(point=null,sketch=false)=>{
+    setPartitionSketch(sketch);
     setWallSetup(false);setPartitionPoint(point);setSceneSelection(null);setSelected(null);setPolygonDraft([]);
     setActiveLayer('plan');setTool('partitionDesk');
     if(!isPhone)desktop.show('plan');
     else if(pair)revealCompanion('plan','parameters');
     else setShowFullscreenInspector(false);
   };
+  const toolSelected=id=>tool==='partitionDesk'
+    ? id===(partitionSketch?'partitionSketch':'wall') : activeTool===id;
   const selectTool = (id,ready=false) => {
+    if(tool==='partitionDesk'&&deskApi.current?.activate){
+      if(id==='delete'){deskApi.current.remove();return}
+      if(id==='partitionSketch'||id==='select'||id==='wall'&&partitionSketch){
+        deskApi.current.activate(id==='partitionSketch'&&!partitionSketch?'sketch':'pick');
+        return;
+      }
+    }
+    if(id==='partitionSketch'){
+      if(tool==='partitionDesk'&&deskApi.current&&!deskApi.current.mayLeave())return;
+      if(tool==='partitionDesk')deskApi.current?.back?.();
+      openPartitions(null,true);return;
+    }
     if(tool==='partitionDesk'&&deskApi.current&&!deskApi.current.mayLeave())return;
     if(id==='wall'&&ready!==true){
       if(tool==='partitionDesk')setTool('select');else openPartitions();
@@ -6781,8 +6798,8 @@ export default function PlanScreen({ openSections, onNavigate, planCommand, onPl
               ([id, label, Icon]) => (
                 <button
                   key={id}
-                  className={activeTool===id||id==='wall'&&tool==='partitionDesk'?'active':''}
-                  aria-pressed={activeTool===id||id==='wall'&&tool==='partitionDesk'}
+                  className={toolSelected(id)?'active':''}
+                  aria-pressed={toolSelected(id)}
                   data-tool={id}
                   aria-label={label}
                   title={label}
@@ -6854,7 +6871,8 @@ export default function PlanScreen({ openSections, onNavigate, planCommand, onPl
         <div className="planner-canvas" data-pane={positionOf("plan")} ref={plannerCanvasRef} data-partitions={tool==='partitionDesk'||undefined}>
           {tool==='partitionDesk'?<Suspense fallback={<p role="status">Готовлю перегородки…</p>}>
             <PartitionWorkspace key={activeTabId+'-'+activeFloor} project={project} calculation={projectCalculation} floor={activeFloor}
-              plan={plan} onDirty={setPartitionDraftOpen} initialPoint={partitionPoint} api={deskApi} history={{undo,redo,canUndo,canRedo}} zoom={viewportZoom} onZoom={setViewportZoom}
+              plan={plan} onDirty={setPartitionDraftOpen} initialPoint={partitionPoint}
+              initialSketch={partitionSketch} onSketch={setPartitionSketch} api={deskApi} history={{undo,redo,canUndo,canRedo}} zoom={viewportZoom} onZoom={setViewportZoom}
               fit={()=>{setViewportZoom(100);setViewportPan({x:0,y:0});setViewportRotation(0)}}
               onExit={()=>setTool('select')}
               onMore={id=>{

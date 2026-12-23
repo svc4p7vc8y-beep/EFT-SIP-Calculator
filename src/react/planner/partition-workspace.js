@@ -272,7 +272,8 @@ export function editPartitions(before,selected,change){
       (index===1?near(start(s.line),start(wall)):near(end(s.line),end(wall))));
     return {plan:next,ids:selectedPart?[selectedPart.id]:[]};
   }
-  const move=change.mm!==undefined;
+  const remove=!!change.remove;
+  const move=!remove&&change.mm!==undefined;
   if(move&&!Number.isFinite(change.mm))throw Error('Укажите целое число миллиметров');
   const dx=move?-first.uy*change.mm/1000:0,dy=move?first.ux*change.mm/1000:0;
   const affected=new Set(targets.filter(s=>!move||parallel(s.line,first.line)).map(s=>s.id));
@@ -297,6 +298,34 @@ export function editPartitions(before,selected,change){
       for(const o of s.holes)owners.set(o.id,group);
       s.group=group;
     }
+  }
+  if(remove){
+    // Split only at real junctions, just as for a local move. The first
+    // retained piece keeps the original ID even if the first piece was cut.
+    const removed=new Set(targets.map(s=>s.group.wall)),kept=new Set();
+    for(const s of sections){
+      if(removed.has(s.group.wall)||kept.has(s.host))continue;
+      s.group.wall.id=s.host.id;
+      kept.add(s.host);
+    }
+    next.walls=parts.filter(w=>!removed.has(w));
+    let holes=0;
+    for(const key of ['openings','wallGaps']){
+      if(!next[key])continue;
+      next[key]=next[key].filter(o=>{
+        const owner=!o.outer&&owners.get(o.id);
+        if(!owner)return true;
+        if(removed.has(owner.wall)){holes++;return false}
+        o.wallRef='wall:'+owner.wall.id;
+        return true;
+      });
+    }
+    // A removal can deliberately merge rooms. Rebuild them by overlap and
+    // allow unfinished junctions only in the reversible preview.
+    rebuildWallRooms(next,()=>uid('room'));
+    if(next.wallLayoutIssue&&!change.allowUnconnected)throw Error(next.wallLayoutIssue);
+    const merged=before.rooms.filter(r=>r.include!==false&&!next.rooms.some(t=>t.id===r.id)).map(r=>r.name);
+    return {plan:next,ids:[],removed:{count:targets.length,holes,merged,bearing:targets.some(s=>s.host.bearing)}};
   }
   next.walls=parts;
   // Keep the existing room-based takeoff reference while the axes are

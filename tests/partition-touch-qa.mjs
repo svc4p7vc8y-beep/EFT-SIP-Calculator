@@ -24,7 +24,7 @@ try {
   await expect(desk.locator('[data-selected=true]')).toHaveCount(1,{timeout:15000});
   const count=await desk.locator('[data-section]').count();
   const client=await page.context().newCDPSession(page);
-  async function stroke(points){
+  async function stroke(points,straight=false){
     const xy=await desk.locator('svg.plan-svg .house-fill').first().evaluate((el,points)=>{
       const [a,b]=[el.points.getItem(0),el.points.getItem(1)];
       const size=(b.x-a.x)/8.66; // default plan
@@ -37,10 +37,38 @@ try {
       await client.send('Input.dispatchTouchEvent',{type:i?'touchMove':'touchStart',touchPoints:[p]});
       await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>resolve())));
     }
+    if(straight){
+      const path=desk.locator('[data-pd-straight]');
+      await expect(path).toHaveCount(1);
+      const points=(await path.getAttribute('d')).slice(1).split(' ');
+      expect(points.length).toBe(2);
+      expect(points[0].split(',')[0]).toBe(points[1].split(',')[0]);
+    }
     await client.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
     await expect(desk.locator('[role=alert]')).toHaveCount(0);
   }
-  await control('Набросок от руки').tap();
+  const pen=page.locator('.planner-tools button[data-tool=partitionSketch]');
+  await pen.tap();
+  await expect(pen).toHaveAttribute('aria-pressed','true');
+  await stroke([[1.35,.17],[1.75,1.4],[2.3,1.98],[1.78,2.52],[2,2.9],[1.37,4.2]],true);
+  await expect.poll(()=>desk.locator('[data-section]').count()).toBeGreaterThan(count);
+  const added=await desk.locator('[data-section]').count();
+  await control('Выбор участка').tap();
+  const line=desk.locator('[data-section]').last().locator('path').first();
+  const at=await line.evaluate(path=>{
+    const p=path.getPointAtLength(path.getTotalLength()*.45).matrixTransform(path.getScreenCTM());
+    return [p.x,p.y];
+  });
+  await page.touchscreen.tap(...at);
+  await control('Удалить перегородку').tap();
+  await expect(desk.locator('[data-section]')).toHaveCount(count);
+  for(const [key,n] of [['Control+z',added],['Delete',count],['Meta+z',added],['Control+y',count],
+    ['Control+z',added],['Control+Shift+z',count],['Control+z',added],['Control+z',count]]){
+    await page.keyboard.press(key);
+    await expect(desk.locator('[data-section]')).toHaveCount(n);
+  }
+  await pen.tap();
+  await control('Рисовать с поворотами').tap();
   await stroke([[1.35,.17],[1.38,.72],[1.35,1.4],[1.36,1.98],[1.38,2.52],[2,2.5],[3.1,2.54],[4.88,2.54]]);
   await expect.poll(()=>desk.locator('[data-section]').count()).toBeGreaterThan(count);
   await control('Выбор участка').tap();

@@ -1,5 +1,6 @@
 import React,{useState,useEffect,useMemo,useRef} from 'react';
 import {Check,Undo2,Redo2,Focus,Plus,Minus,X,Magnet,House,Columns2} from 'lucide-react';
+import {planKeyboardCommand} from '../planner/interactions.js';
 import {houseContourPoints} from '../planner/geometry.js';
 import {calculateFoundation} from '../calculations/foundation-model.js';
 import {shiftExterior,faces,faceDistance} from '../planner/exterior-wall-edit.js';
@@ -42,11 +43,13 @@ export default function ExteriorWallDesk({project,plan,floor,api,onSave,history,
     setNotice('');
   }
   useEffect(()=>{
-    api.current={mayLeave:close};
+    api.current={mayLeave:close,back:onBack};
     const key=e=>{
       if(e.target.closest?.('input,textarea,select,dialog,[contenteditable=true]'))return;
+      const command=planKeyboardCommand(e);
       if(e.key==='Escape'){if(dirty)reset();else onBack()}
-      else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){if(e.shiftKey)redo();else undo()}
+      else if(command==='undo')undo();
+      else if(command==='redo')redo();
       else return;
       e.stopPropagation();e.preventDefault();
     };
