@@ -4,6 +4,7 @@ import {createDefaultProject,migrateProject} from '../src/react/state/project-mo
 import {calculateProject} from '../src/react/calculations/estimate-engine.js';
 import {calculateProductionCutting} from '../src/react/calculations/production-cutting.js';
 import {productionScene} from '../src/react/calculations/production-scene.js';
+import {inspectFrame} from '../src/react/calculations/frame-inspection.js';
 import {installPortal,removePortal,portalCandidates} from '../src/react/calculations/opening-portal.js';
 import {createPlanTransfer,projectFromPlanFile} from '../src/react/storage/plan-transfer.js';
 function fixture(){
@@ -35,6 +36,14 @@ test('B is opt-in. The same twelve pieces are drawn and cut, using whole stock i
   const parts=report.members.filter(m=>m.portal),geometry=scene.beams.filter(m=>m.portal);
   assert.equal(parts.length,12);
   assert.equal(geometry.length,12);
+  const inspection=inspectFrame(report,scene);
+  const ridges=inspection.filter(r=>r.isRidge);
+  assert.ok(ridges.length>=2);
+  for(const entry of ridges){
+    assert.ok(entry.ids.includes('УБ-Л-2')&&entry.ids.includes('УБ-П-2'));
+    assert.ok(entry.details.some(text=>text.includes('X 12000')));
+    assert.ok(!entry.details.some(text=>text.includes('верх выше нижней грани')));
+  }
   assert.equal(report.timberStock.bars.filter(b=>b.material.includes('усиления прохода')).length,7);
   for(const b of geometry){
     assert.equal(parts.find(m=>m.id===b.id).length,Math.ceil(Math.hypot(...b.a.map((v,i)=>v-b.b[i]))));

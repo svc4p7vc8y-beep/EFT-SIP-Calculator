@@ -74,7 +74,12 @@
   .eft-mobile-model .production-3d-toolbar button {border:0;background:transparent;padding:4px;min-width:34px;min-height:36px}
   .eft-mobile-model .production-3d-toolbar .production-blocked-legend,.eft-mobile-model .material-scope-toolbar,
   .eft-mobile-model .production-3d>small,.eft-mobile-model .production-3d-toolbar button span,.eft-mobile-model .production-3d-toolbar>.all-layers-checkbox {display:none!important}
-  .eft-mobile-model[data-pane=float] .production-3d-toolbar>:not(.production-3d-layer-menu) {display:none!important}
+  .eft-mobile-model[data-pane=float] .production-3d-toolbar>:not(.production-3d-layer-menu,.frame-inspect-open) {display:none!important}
+  .eft-mobile-model[data-pane=float] .production-3d>.production-3d-toolbar {position:static}
+  .eft-mobile-model[data-pane=float] .production-3d-toolbar .frame-inspect-open {
+    position:absolute;top:100%;left:50%;transform:translateX(-50%);
+    z-index:4;font-size:13px;font-weight:650;color:#234e24;
+  }
   .eft-mobile-model[data-pane=float] .production-3d {bottom:35px!important}
   .eft-mobile-model[data-pane=float] .production-3d>.dimensions-3d-controls {display:none}
   .eft-model-grip,.eft-model-resize,.eft-model-close,.eft-model-expand {
