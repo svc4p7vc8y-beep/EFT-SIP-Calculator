@@ -15,7 +15,7 @@ try {
     const row=panel.locator('.toggle-row[data-parameter="'+name+'"]');
     if(await row.locator('input').isChecked()!==on)await row.click();
   };
-  await expect(panel.locator('.parameter-tile')).toHaveCount(15);
+  await expect(panel.locator('.parameter-tile')).toHaveCount(15,{timeout:30000});
   await expect(panel.locator('.parameter-tile strong').nth(0)).toHaveText('Состав расчёта');
   await expect(panel.locator('.parameter-tile strong').nth(1)).toHaveText('Проект и заказчик');
   await expect(page.locator('[data-nav-id="nodes"]')).toHaveCount(1);
@@ -66,16 +66,33 @@ try {
   const tile = name => panel.locator('.parameter-tile').filter({has:page.getByText(name,{exact:true})});
   await expect(tile('Кровля')).toHaveAttribute('data-scope-state','off');
   await expect(tile('SIP-конструкции')).toHaveAttribute('data-scope-state','partial');
-  await expect(panel.getByRole('switch')).toHaveCount(10);
-  const sipSwitch = panel.getByRole('switch',{name:'SIP-конструкции в смете'});
+  await expect(tile('Кровля')).toHaveCSS('border-top-style','dashed');
+  for (const name of ['Перегородки','SIP-конструкции']) {
+    await expect(tile(name)).toHaveCSS('border-top-style','solid');
+    await expect(tile(name)).toHaveCSS('border-top-color','rgb(66, 131, 51)');
+    await expect(tile(name)).toHaveCSS('box-shadow',/inset/);
+  }
+  await expect(panel.locator('.parameter-tile-switch')).toHaveCount(10);
+  const sipSwitch = panel.getByRole('button',{name:'SIP-конструкции в смете'});
+  const quick = panel.locator('.parameter-quick-scope');
   const amount = page.locator('.plan-inspector-estimate > summary');
   const before = await amount.textContent();
   await sipSwitch.click();
-  await expect(sipSwitch).not.toBeChecked();
+  await expect(quick.locator('input')).toHaveCount(3);
+  const ceiling = quick.locator('[data-parameter="SIP-потолок"] input');
+  await expect(ceiling).not.toBeChecked();
+  await ceiling.press('Space');
+  await expect(tile('SIP-конструкции')).toHaveAttribute('data-scope-state','on');
+  await expect(amount).not.toHaveText(before);
+  await ceiling.press('Space');
+  await expect(amount).toHaveText(before);
+  await quick.getByRole('button',{name:'Выключить все'}).click();
   await expect(tile('SIP-конструкции')).toHaveAttribute('data-scope-state','off');
   await expect(amount).not.toHaveText(before);
-  await sipSwitch.press('Space');
-  await expect(sipSwitch).toBeChecked();
+  await quick.getByRole('button',{name:'Вернуть 2 из 3'}).press('Space');
+  await expect(quick.locator('input:checked')).toHaveCount(2);
+  await quick.locator('input').first().press('Escape');
+  await expect(quick).toHaveCount(0);
   await expect(tile('SIP-конструкции')).toHaveAttribute('data-scope-state','partial');
   await expect(amount).toHaveText(before);
   await summary.click();

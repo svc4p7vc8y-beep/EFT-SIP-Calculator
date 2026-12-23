@@ -1848,6 +1848,11 @@ function PlanCanvas({wallDraft,showFaces,desk,onShiftPartition,
       selectCreated({ type: "opening", id });
     }
   };
+  const deskTolerance = event => {
+    const ctm=cameraRef.current?.getScreenCTM?.();
+    const px=ctm?Math.hypot(ctm.a,ctm.b):1;
+    return (event.pointerType==='touch'?21:11)/(px*layout.scale);
+  };
   const pointerDownCapture = (event) => {
     if(onShiftPartition&&event.shiftKey&&event.button===0&&tool==='select'&&activeLayer==='plan'){
       event.stopPropagation();event.preventDefault();onShiftPartition(rawPlanPoint(event));return;
@@ -1889,9 +1894,7 @@ function PlanCanvas({wallDraft,showFaces,desk,onShiftPartition,
       event.preventDefault();event.stopPropagation();
       if(pinchConsumedRef.current)return;
       svgRef.current?.setPointerCapture?.(event.pointerId);
-      const ctm=cameraRef.current?.getScreenCTM?.();
-      const px=ctm?Math.hypot(ctm.a,ctm.b):1;
-      if(!desk.down(event,rawPlanPoint(event),(event.pointerType==='touch'?21:11)/(px*layout.scale))){
+      if(!desk.down(event,rawPlanPoint(event),deskTolerance(event))){
         panGestureRef.current={pointerId:event.pointerId,x:event.clientX,y:event.clientY,start:{...viewportPan},moved:false};
       }
     }
@@ -2258,15 +2261,18 @@ function PlanCanvas({wallDraft,showFaces,desk,onShiftPartition,
       }
     : layout.sides.bounds;
   const dimensionOffset = shownPlan.outerDimensionOffset || { x: 0, y: 0 };
+  // Keep the outside dimension and its label inside the compact editor's margin.
+  const dimensionGap = desk ? Math.min(46, 28 * warningScale) : 46;
+  const dimensionLabelGap = desk ? Math.min(15, 8 * warningScale) : 15;
   const horizontalY =
     (layout.sides.horizontal === "top"
-      ? p(0, footprint.minY).y - 46
-      : p(0, footprint.maxY).y + 46) +
+      ? p(0, footprint.minY).y - dimensionGap
+      : p(0, footprint.maxY).y + dimensionGap) +
     (dimensionOffset.y || 0) * layout.scale;
   const verticalX =
     (layout.sides.vertical === "left"
-      ? p(footprint.minX, 0).x - 46
-      : p(footprint.maxX, 0).x + 46) +
+      ? p(footprint.minX, 0).x - dimensionGap
+      : p(footprint.maxX, 0).x + dimensionGap) +
     (dimensionOffset.x || 0) * layout.scale;
   const line = (item) => ({ a: p(item.x1, item.y1), b: p(item.x2, item.y2) });
   const textScale = Math.max(0.85, Math.min(3.2, layout.scale / 55));
@@ -2373,10 +2379,11 @@ function PlanCanvas({wallDraft,showFaces,desk,onShiftPartition,
       onPointerDownCapture={pointerDownCapture}
       onPointerDown={canvasDown}
       onPointerMoveCapture={event=>{if(pinchRef.current&&activePointersRef.current.size>=2){pointerMove(event);event.stopPropagation();}}}
-      onPointerMove={event=>{if(!desk||!desk.track(event,rawPlanPoint(event)))pointerMove(event)}}
+      onPointerMove={event=>{if(!desk||!desk.track(event,rawPlanPoint(event),deskTolerance(event)))pointerMove(event)}}
       onPointerUpCapture={event=>{if(pinchConsumedRef.current){pointerUp(event);event.stopPropagation();}else if(event.target.closest?.('.structural-plan-layer'))finishPointer(event);}}
       onPointerUp={event=>{if(desk)desk.up(event,rawPlanPoint(event));pointerUp(event)}}
-      onPointerLeave={() => {
+      onPointerLeave={event => {
+        desk?.leave?.(event);
         if (!gestureRef.current) setHoverSnap(null);
       }}
       onPointerCancel={(event) => {
@@ -3129,7 +3136,7 @@ function PlanCanvas({wallDraft,showFaces,desk,onShiftPartition,
             x2={bottomRight.x}
             y2={horizontalY}
           />
-          <text x={(topLeft.x + bottomRight.x) / 2} y={horizontalY - 14}>
+          <text x={(topLeft.x + bottomRight.x) / 2} y={horizontalY - Math.min(14, dimensionLabelGap)}>
             {Math.round(houseBounds.w * 1000).toLocaleString("ru-RU")} мм
           </text>
           <line
@@ -3155,7 +3162,7 @@ function PlanCanvas({wallDraft,showFaces,desk,onShiftPartition,
             y2={bottomRight.y}
           />
           <text
-            transform={`translate(${verticalX - 15} ${(topLeft.y + bottomRight.y) / 2}) rotate(-90)`}
+            transform={`translate(${verticalX - dimensionLabelGap} ${(topLeft.y + bottomRight.y) / 2}) rotate(-90)`}
           >
             {Math.round(houseBounds.h * 1000).toLocaleString("ru-RU")} мм
           </text>

@@ -308,6 +308,8 @@ export default function PlanParameters({ planOpeningId='', onOpenFoundation, onO
   </div>;
   const { groups:serviceGroups, sections:scopeSections, switches, enabled:serviceEnabled, available:serviceAvailable,
     included:enabledServiceCount, total:serviceCount } = parameterScope(services, floorCount, project.settings.pausedSections);
+  const renderService = ([key, label]) => <Toggle key={key} icon={serviceIcons[key]} label={label}
+    checked={serviceEnabled(key)} onChange={value => commit(next => setScopeService(next, key, value))}/>;
   const activeEngineering = scopeSections.engineering.included;
   const enabledSip = [
     ['sipFloor', 'Пол', 'floorThickness'], ['sipSecondFloor','Перекрытие','secondFloorThickness'],
@@ -430,7 +432,8 @@ export default function PlanParameters({ planOpeningId='', onOpenFoundation, onO
         <ParameterBrowser key={navigationKey} appearance={sectionAppearance} items={checklist} active={activeSection}
           project={project} calculation={calculation} estimatePreview={estimatePreview}
           tools={<ParameterTools key={activeSection} active={activeSection} calculation={calculation} title={checklist.find(item=>item.id===activeSection)?.title}/>}
-          onScopeChange={(id, value) => commit(next => setScopeSection(next, id, value))}
+          onScopeChange={(id, value, options) => commit(next => setScopeSection(next, id, value, options))}
+          renderServices={id => serviceGroups.flatMap(([,items]) => items.filter(([, , section])=>section===id)).map(renderService)}
           onChange={onSectionChange} onPreset={() => setPresetOpen('templates')}>
           <Section
             id="project"
@@ -640,15 +643,7 @@ export default function PlanParameters({ planOpeningId='', onOpenFoundation, onO
               {serviceGroups.map(([group, items]) => (
                 <section key={group}>
                   <h3>{group}</h3>
-                  {items.map(([key, label]) => (
-                    <Toggle
-                      key={key}
-                      icon={serviceIcons[key]}
-                      label={label}
-                      checked={serviceEnabled(key)}
-                      onChange={value => commit(next => setScopeService(next, key, value))}
-                    />
-                  ))}
+                  {items.map(renderService)}
                 </section>
               ))}
             </div>

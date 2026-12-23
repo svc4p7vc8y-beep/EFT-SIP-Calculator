@@ -99,13 +99,15 @@ export function setScopeService(project, key, value) {
 
 // One history entry for the whole tile. Remember partial selections in this
 // project only, so a saved, disabled group can be restored after reopening.
-export function setScopeSection(project, id, value) {
+export function setScopeSection(project, id, value, {all = false} = {}) {
   const { services, settings } = project;
   const scope = parameterScope(services, project.meta?.floors, settings.pausedSections);
   const control = scope.switches[id];
-  if (!control?.keys || (scope.sections[id].included > 0) === value) return project;
+  if (!control?.keys) return project;
+  const section = scope.sections[id];
+  if (value ? (all ? section.state === 'on' : section.included > 0) : section.state === 'off') return project;
   const active = control.keys.filter(scope.enabled);
-  for (const key of control.keys) setScopeService(project, key, value && control.resume.includes(key));
+  for (const key of control.keys) setScopeService(project, key, value && (all || control.resume.includes(key)));
   if (!value && active.length < control.keys.length) {
     settings.pausedSections = {...settings.pausedSections, [id]:active};
   }

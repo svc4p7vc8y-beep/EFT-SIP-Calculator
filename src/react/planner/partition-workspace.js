@@ -1,5 +1,6 @@
-import {houseContourPoints, pointInPolygon, partitionDepth} from './geometry.js';
+import {houseContourPoints, houseInnerCorners, pointInPolygon, partitionDepth} from './geometry.js';
 import {convertToWallLayout, rebuildWallRooms} from './wall-layout.js';
+import {partitionTargets,resolvePartitionPoint} from './partition-snapping.js';
 import {wallAxis} from '../calculations/partition-layers.js';
 import {partitionProfileForSegment} from '../calculations/bearing-walls.js';
 import {uid} from '../utils/format.js';
@@ -21,7 +22,7 @@ export function lineDistance(w,p){
   return Math.hypot(d,Math.max(0,-t,t-len));
 }
 const parallel=(a,b)=>Math.abs(dot(wallAxis(a),wallAxis(b)))>.999999;
-const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
+
 const openings=p=>[...(p.openings||[]),...(p.wallGaps||[])].filter(o=>!o.outer);
 function apertureWall(walls,o){
   const matching=walls.filter(w=>lineDistance(w,o)<.015);
@@ -164,6 +165,16 @@ function checkWalls(before,plan){
   if(lost)throw Error('Разомкнётся помещение «'+lost.name+'». Выберите соседние участки вместе.');
 }
 
+// A shared vertex follows the intersection of the translated axis and the
+// original support line. Translating both coordinates loses oblique T joints.
+function slideJoint(p,axis,dx,dy,support){
+  const u=wallAxis(axis),v=wallAxis(support);
+  const det=u.ux*v.uy-u.uy*v.ux;
+  if(Math.abs(det)<.001)return {x:p.x+dx,y:p.y+dy};
+  const travel=(u.ux*dy-u.uy*dx)/det;
+  return {x:p.x+travel*v.ux,y:p.y+travel*v.uy};
+}
+
 export function editPartitions(before,selected,change){
   const next=structuredClone(before);
   const sections=partitionSections(before),targets=sections.filter(s=>selected.includes(s.id));
@@ -176,6 +187,28 @@ export function editPartitions(before,selected,change){
     return {plan:next,ids:[w.id+'#0']};
   }
   if(!first)throw Error('Выберите участок перегородки');
+  if(change.endpoint){
+    const {index,point}=change.endpoint;
+    if(![1,2].includes(index)||![point?.x,point?.y].every(Number.isFinite))throw Error('Укажите конец перегородки');
+    const original=first.host, wall=next.walls.find(w=>w.id===original.id);
+    const old=index===1?start(wall):end(wall);
+    if(!near(old,index===1?start(first.line):end(first.line))||
+      next.walls.some(w=>w!==wall&&w.include!==false&&lineDistance(w,old)<eps))
+      throw Error('Этот узел связан с другой перегородкой. Сдвиньте участок целиком.');
+    wall['x'+index]=round(point.x);
+    wall['y'+index]=round(point.y);
+    // Keep every existing connection and its openings on the original line.
+    for(const s of sections.filter(s=>s.host===original)){
+      for(const p of [start(s.line),end(s.line)]){
+        if(!near(p,old)&&lineDistance(wall,p)>=eps)throw Error('Конец связан с узлом. Перемещайте его вдоль перегородки.');
+      }
+      if(s.holes.length&&!parallel(original,wall))throw Error('У перегородки есть проём. Перемещайте конец вдоль её оси.');
+    }
+    checkWalls(before,next);
+    const selectedPart=partitionSections(next).find(s=>s.host===wall&&
+      (index===1?near(start(s.line),start(wall)):near(end(s.line),end(wall))));
+    return {plan:next,ids:selectedPart?[selectedPart.id]:[]};
+  }
   const move=change.mm!==undefined;
   if(move&&!Number.isFinite(change.mm))throw Error('Укажите целое число миллиметров');
   const dx=move?-first.uy*change.mm/1000:0,dy=move?first.ux*change.mm/1000:0;
@@ -216,6 +249,9 @@ export function editPartitions(before,selected,change){
     // collinear neighbour stays straight when only half a T is displaced.
     const stationary=parts.filter(w=>w.include!==false&&!moving.has(w));
     const changes=[];
+    const ring=houseInnerCorners(before);
+    const guides=[...stationary,...ring.map((a,i)=>part({},a,ring[(i+1)%ring.length]))]
+      .filter(v=>!parallel(first.line,v));
     for(const v of stationary){
       if(parallel(first.line,v))continue;
       for(const i of [1,2]){
@@ -224,13 +260,24 @@ export function editPartitions(before,selected,change){
         const vx=i===1?v.x2-p.x:v.x1-p.x,vy=i===1?v.y2-p.y:v.y1-p.y;
         const shared=stationary.some(w=>w!==v&&parallel(w,first.line)&&lineDistance(w,p)<eps);
         if(shared&&dx*vx+dy*vy>=0)continue;
-        changes.push([v,i,p]);
+        changes.push([v,i,slideJoint(p,first.line,dx,dy,v)]);
       }
     }
-    for(const [v,i,p] of changes){v['x'+i]=round(p.x+dx);v['y'+i]=round(p.y+dy)}
     for(const w of moving)for(const i of [1,2]){
-      w['x'+i]=round(w['x'+i]+dx);w['y'+i]=round(w['y'+i]+dy);
+      const p=i===1?start(w):end(w);
+      const supports=guides.filter(v=>lineDistance(v,p)<eps);
+      const q=supports.length ? slideJoint(p,w,dx,dy,supports[0]) : {x:p.x+dx,y:p.y+dy};
+      for(const v of supports){
+        if(!near(q,slideJoint(p,w,dx,dy,v)))throw Error('В узле сходятся разные оси. Выберите связанные участки вместе.');
+        const touchesEnd=near(p,start(v))||near(p,end(v));
+        if(lineDistance(v,q)>eps){
+          if(!stationary.includes(v))throw Error('Сдвиг выходит за внутренний контур дома.');
+          if(!touchesEnd)throw Error('Сдвиг выходит за конец примыкающей стены.');
+        }
+      }
+      changes.push([w,i,q]);
     }
+    for(const [v,i,p] of changes){v['x'+i]=round(p.x);v['y'+i]=round(p.y)}
   }else{
     for(const w of moving){
       w.partitionRunId ||= w.id;
@@ -267,16 +314,5 @@ export function editPartitions(before,selected,change){
 }
 
 export function snapPoint(p,plan,axes,threshold){
-  const result={x:round(p.x),y:round(p.y)};
-  const edges=houseContourPoints(plan),lines=[...plan.walls.filter(w=>w.include!==false),...edges.map((a,i)=>part({},a,edges[(i+1)%edges.length])),...axes];
-  const d={x:threshold,y:threshold};
-  for(const w of lines)for(const axis of ['x','y']){
-    const other=axis==='x'?'y':'x';
-    if(Math.abs(w[axis+'1']-w[axis+'2'])>eps)continue;
-    if(p[other]<Math.min(w[other+'1'],w[other+'2'])-threshold||p[other]>Math.max(w[other+'1'],w[other+'2'])+threshold)continue;
-    const delta=Math.abs(w[axis+'1']-p[axis]);
-    if(delta<d[axis]){d[axis]=delta;result[axis]=round(w[axis+'1'])}
-  }
-  result.x=clamp(result.x,0,plan.house.w); result.y=clamp(result.y,0,plan.house.h);
-  return result;
+  return resolvePartitionPoint(p,partitionTargets(plan,{purlins:axes}),threshold).point;
 }

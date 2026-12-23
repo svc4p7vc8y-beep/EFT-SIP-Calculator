@@ -49,6 +49,16 @@
 .pd-opacity {margin-left:auto;padding:0 5px}
 .pd-opacity input[type=range] {width:78px; padding:0; accent-color:var(--pd-green)}
 .pd-strip b,.pd-strip small {padding:0 4px;font-size:12px}
+.pd-snap-status {
+  display:inline-flex; align-items:center; gap:4px;
+  color:#075941; background:#e2f6e8; font-size:12px;
+  line-height:18px; padding:2px 6px; border-radius:6px;
+}
+.pd-foot .pd-strip[aria-label="Привязки и размеры"]{ min-height:24px; }
+.pd-overlay [data-partition-snap] {pointer-events:none}
+@container partition-plan (max-width:760px) {
+  .pd-head .pd-actions .pd-strip button[aria-label="Привязка к узлам и осям"] {font-size:0!important; gap:0!important}
+}
 .pd-note {padding:3px 6px;font-size:12px;line-height:1.32;color:#5a440f;background:#fff6dd;border-radius:4px}
 .pd-note[role=alert] {background:#fff0eb;color:#972a1b}
 @media (pointer:coarse) {
