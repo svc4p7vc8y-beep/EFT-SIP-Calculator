@@ -85,7 +85,9 @@ test('server comparison downloads only missing revisions and never posts or dele
   assert.equal((await readBackupCatalog(directory)).catalog.records.length,4);
 });
 
-test('parallel writers preserve both catalogue entries and unchanged content can record a new server revision',async()=>{
+test('parallel writers preserve both catalogue entries and unchanged content can record a new server revision',async t=>{
+  // Filenames include seconds. Exercise same-second writes without depending on runner speed.
+  t.mock.timers.enable({apis:['Date'],now:Date.UTC(2026,0,1,12)});
   const directory=new Directory();
   await Promise.all([
     appendFolderBackups(directory,[{...entry,key:'tab-one'}]),
@@ -97,6 +99,11 @@ test('parallel writers preserve both catalogue entries and unchanged content can
   const records=(await readBackupCatalog(directory)).catalog.records.filter(item=>item.key==='server-project:p');
   assert.deepEqual(records.map(item=>item.sourceVersion).sort(),['1','2']);
   assert.equal(records[0].filename,records[1].filename);
+  t.mock.timers.tick(1000);
+  await appendFolderBackups(directory,[{...entry,key:'server-project:p',sourceVersion:'3'}]);
+  const later=(await readBackupCatalog(directory)).catalog.records.find(item=>item.sourceVersion==='3');
+  assert.notEqual(later.filename,records[0].filename);
+  assert.deepEqual(await readFolderBackup(directory,later),await readFolderBackup(directory,records[0]));
 });
 
 test('malformed server responses are not marked as valid backups',async()=>{

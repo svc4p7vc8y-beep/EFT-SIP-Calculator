@@ -10,8 +10,7 @@ import '../styles/parameter-services.css';
 
 const Calculators=lazy(()=>import('../screens/Calculators.jsx'));
 const SectionResult=lazy(()=>import('../screens/Calculators.jsx').then(m=>({default:m.SectionResult})));
-const Nodes=lazy(()=>import('../screens/NodeFastenersScreen.jsx'));
-const workspaces={foundation:'piles',sip:'sip',partitions:'sip',roof:'roof',extensions:'terrace',openings:'openings',nodes:'nodes'};
+const workspaces={foundation:'piles',sip:'sip',partitions:'sip',roof:'roof',extensions:'terrace',openings:'openings'};
 const services=['internal','external','engineering','delivery'];
 
 function ExpandedSection({title,type,calculation,close}){
@@ -26,7 +25,7 @@ function ExpandedSection({title,type,calculation,close}){
    <header><strong>{title}</strong><button type="button" aria-label="Вернуться к параметрам" onClick={close}><X size={20}/>К плану</button></header>
    <div className="parameter-expanded-body">
     <ChoiceRenderer.Provider value={null}><Suspense fallback={<p>Загружаем раздел…</p>}>
-     {type==='nodes'?<Nodes calculation={calculation}/>:services.includes(type)?
+     {services.includes(type)?
        <SectionResult calculation={calculation} sectionKey={type}/>:<Calculators type={type} onNavigate={close}/>}
     </Suspense></ChoiceRenderer.Provider>
    </div>
@@ -42,7 +41,7 @@ export function ParameterTools({active,calculation,title}){
  const Icon=service?FileSpreadsheet:Maximize2;
  return <>
   <button type="button" className="parameter-expand" onClick={()=>setOpen(true)}>
-   <Icon size={19}/><span>{service?'Ведомость':active==='nodes'?'Открыть расчёт по узлам':'Все настройки и ведомость'}</span>
+   <Icon size={19}/><span>{service?'Ведомость':'Все настройки и ведомость'}</span>
    {service&&<strong>{formatMoney(sum)}</strong>}<ChevronRight size={16}/>
   </button>
   {open&&<ExpandedSection title={service?'Ведомость · '+title:title} type={workspaces[active]||active} calculation={calculation} close={()=>setOpen(false)}/>}

@@ -7028,6 +7028,7 @@ export default function PlanScreen({ openSections, onNavigate, planCommand, onPl
                   navigationKey={parameterNavigationKey}
                   activeSection={parameterSection}
                   onSectionChange={setParameterSection}
+                  onOpenFasteners={()=>onNavigate('nodes')}
                   suppliedCalculation={projectCalculation}
                   estimatePreview={estimatePreview}
                   partitionPlanControls={<div className="partition-inspector-controls" role="group" aria-label="Доски и несущие стены">

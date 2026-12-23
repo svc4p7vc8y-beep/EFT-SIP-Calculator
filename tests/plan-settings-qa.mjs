@@ -15,7 +15,10 @@ try {
     const row=panel.locator('.toggle-row[data-parameter="'+name+'"]');
     if(await row.locator('input').isChecked()!==on)await row.click();
   };
-  await expect(panel.locator('.parameter-tile')).toHaveCount(12);
+  await expect(panel.locator('.parameter-tile')).toHaveCount(15);
+  await expect(panel.locator('.parameter-tile strong').nth(0)).toHaveText('Состав расчёта');
+  await expect(panel.locator('.parameter-tile strong').nth(1)).toHaveText('Проект и заказчик');
+  await expect(page.locator('[data-nav-id="nodes"]')).toHaveCount(1);
   await expect(page.locator('.sidebar').getByText('Параметры',{exact:true})).toHaveCount(0);
   const summary=page.locator('.plan-right-tabs').getByRole('button',{name:'Сводка проекта'});
   await expect(panel.getByRole('searchbox')).toHaveCount(0);
@@ -45,7 +48,7 @@ try {
     await go(name);
     await expect(panel.locator('.parameter-page-title')).toContainText(name);
     const shortcuts=panel.locator('.parameter-navigation button');
-    await expect(shortcuts).toHaveCount(12);
+    await expect(shortcuts).toHaveCount(15);
     await expect(panel.locator('.parameter-navigation [aria-pressed=true]')).toHaveAttribute('aria-label',name);
     if(name==='Дом и помещения')await page.screenshot({path:'tmp/icons452.png'});
     await back();
@@ -60,6 +63,9 @@ try {
   await toggle('Электрика',true);
   await toggle('Водоснабжение',false);
   await back();
+  const tile = name => panel.locator('.parameter-tile').filter({has:page.getByText(name,{exact:true})});
+  await expect(tile('Кровля')).toHaveAttribute('data-scope-state','off');
+  await expect(tile('SIP-конструкции')).toHaveAttribute('data-scope-state','partial');
   await summary.click();
   await expect(overview.locator('.summary-estimate-group button').filter({hasText:'Кровля'})).toHaveCount(0);
   await overview.getByText('Изменить состав расчёта').click();
@@ -68,6 +74,7 @@ try {
   await panel.locator('.parameter-context button').click();
   await toggle('Кровля',true);
   await back();
+  await expect(tile('Кровля')).toHaveAttribute('data-scope-state','on');
   await go('Кровля');
   await expect(panel.locator('[data-parameter="Форма"]')).toBeVisible();
   await back();
@@ -79,31 +86,38 @@ try {
   await expect(panel.getByText('Толщина потолка')).toHaveCount(0);
   await expect(panel.getByText('Толщина пола')).toBeVisible();
   await back();
-  await go('Доставка и печать');
+  await go('Доставка');
   await expect(panel.getByText('Расстояние',{exact:true})).toHaveCount(0);
+  await panel.getByRole('button',{name:'Печать сметы и схем'}).click();
   await expect(panel.getByText('Печатные схемы',{exact:true})).toBeVisible();
   await back();
-  await go('Инженерия и отделка');
-  await expect(panel.locator('[data-parameter="Кабельные трассы"]')).toBeVisible();
-  await expect(panel.locator('[data-parameter="Водопровод"]')).toHaveCount(0);
+  await go('Инженерия');
+  const systems=panel.locator('.service-choices button');
+  await expect(systems.filter({hasText:'Электрика'}).locator('small')).toHaveAttribute('data-on','true');
+  await expect(systems.filter({hasText:'Вода'}).locator('small')).toHaveAttribute('data-on','false');
+  await expect(panel.locator('[data-parameter="Новые электрические трассы через комнату"]')).toBeVisible();
   await back();
   await page.locator('.plan-status-fullscreen').click();
   await page.locator('.sidebar button').filter({hasText:'Прайс-лист'}).first().click();
   await page.locator('.summary-customer').click();
   await expect(panel.locator('#parameter-project')).toBeVisible();
   await summary.click();
-  const values = await overview.locator('.summary-estimate-group dd').allTextContents();
+  const values = await overview.locator('.summary-estimate-group dd').evaluateAll(rows => rows
+    .filter(row => !['Запас СИП','Добавка к длине кровли'].includes(row.previousElementSibling.textContent))
+    .map(row => row.textContent.replace('К закупке ', 'В смете ')));
   const facts = await overview.locator('details dl').allTextContents();
   const total = await overview.locator('.summary-grand-total dd').textContent();
   await page.locator('.plan-inspector-estimate > summary').click();
   await page.getByRole('button',{name:'Перейти в смету',exact:true}).click();
   const sheet = page.locator('.estimate-screen .print-sheet');
   await expect(sheet.locator('.project-summary dl')).toHaveText(facts);
-  for(const value of values)await expect(sheet.locator('.proposal-overview')).toContainText(value);
+  const proposal = sheet.locator('.proposal-overview');
+  await expect(proposal).not.toContainText(/Запас СИП|Добавка к длине кровли|К закупке/);
+  for(const value of values)await expect(proposal).toContainText(value);
   await expect(sheet.locator('.estimate-totals')).toContainText(total);
   await page.emulateMedia({media:'print'});
   await expect(sheet.locator('.project-summary')).toBeVisible();
   await page.pdf({path:'tmp/estimate452.pdf',format:'A4',printBackground:true});
   expect(errors).toEqual([]);
-  console.log('Settings routes, all 12 pages and scope filters passed');
+  console.log('Settings routes, all 15 pages and scope filters passed');
 } finally { console.log(errors.slice(0,4)); await browser.close(); }

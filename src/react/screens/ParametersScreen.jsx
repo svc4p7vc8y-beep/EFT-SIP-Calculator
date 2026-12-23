@@ -6,6 +6,7 @@ import BlockInstallation from '../components/BlockInstallation.jsx';
 import { SawIcon } from "../components/navigation-icons.jsx";
 import ParameterBrowser, { ParameterGroup } from '../components/ParameterBrowser.jsx';
 import { ArrowLeftRight, Blocks, Grid3X3, Cable, Columns3, Droplets, Fan, FileText, Hammer, Layers, PaintRoller, Printer, Ruler, Settings2, Snowflake, Thermometer, Triangle, Zap } from 'lucide-react';
+import { parameterScope } from '../state/parameter-scope.js';
 import { sectionIcons } from '../components/navigation-icons.jsx';
 import { toolIcons } from '../components/ProjectIcons.jsx';
 import {LATH_OVERHANG_FIELDS} from '../calculations/roof-lath-overhang.js';
@@ -67,47 +68,6 @@ const roofCoverings = [
   { value: "metal-tile", label: "Металлочерепица" },
   { value: "soft", label: "Мягкая кровля + OSB" },
 ];
-const serviceGroups = [
-  [
-    "Конструктив",
-    [
-      ["foundation", "Фундамент"],
-      ["sipFloor", "SIP-пол"],
-      ["sipSecondFloor", "Межэтажное перекрытие / пол 2 этажа"],
-      ["sipWalls", "SIP-стены"],
-      ["sipCeiling", "SIP-потолок"],
-      ["partitions", "Перегородки"],
-      ["roof", "Кровля"],
-    ],
-  ],
-  [
-    "Комплектация",
-    [
-      ["terrace", "Терраса и крыльцо"],
-      ["windows", "Окна"],
-      ["doors", "Двери и ворота"],
-      ["delivery", "Доставка"],
-    ],
-  ],
-  [
-    "Инженерия",
-    [
-      ["engineeringElectric", "Электрика"],
-      ["engineeringPlumbing", "Водоснабжение"],
-      ["engineeringSewerage", "Канализация"],
-      ["engineeringVentilation", "Вентиляция"],
-      ["engineeringHeating", "Отопление и тёплый пол"],
-    ],
-  ],
-  [
-    "Отделка",
-    [
-      ["internalFinish", "Внутренняя"],
-      ["externalFinish", "Наружная"],
-    ],
-  ],
-];
-
 const sectionAppearance = {
   project: { icon: Building2, color: 'indigo' },
   house: { icon: sectionIcons.plan, color: 'green' },
@@ -119,7 +79,6 @@ const sectionAppearance = {
   extensions: { icon: sectionIcons.terrace, color: 'violet' },
   openings: { icon: sectionIcons.openings, color: 'sky' },
   engineering: { icon: sectionIcons.engineering, color: 'blue' },
-  nodes: {icon: Wrench, color:'slate'},
   external: {icon: HousePlus, color:'terracotta'},
   internal: {icon: PaintRoller, color:'violet'},
   print: {icon: Printer, color:'indigo'},
@@ -150,7 +109,7 @@ function AutoLink({ label, checked, onChange, hint }) {
   );
 }
 
-export default function PlanParameters({ planOpeningId='', onOpenFoundation, openStudio, studioFloor = 1, estimatePreview, suppliedCalculation = null, activeSection = '', navigationKey, onSectionChange, editingPartitions = false, wallBuilder = null, partitionPlanControls = null, roofPlanControls = null, productionPlanControls = null }) {
+export default function PlanParameters({ planOpeningId='', onOpenFoundation, onOpenFasteners, openStudio, studioFloor = 1, estimatePreview, suppliedCalculation = null, activeSection = '', navigationKey, onSectionChange, editingPartitions = false, wallBuilder = null, partitionPlanControls = null, roofPlanControls = null, productionPlanControls = null }) {
   const [focus,setFocus] = useState(null);
   const focusedOpeningId=focus?.planId===planOpeningId?focus.id:planOpeningId;
   const setFocusedOpeningId=id=>setFocus({planId:planOpeningId,id});
@@ -347,17 +306,9 @@ export default function PlanParameters({ planOpeningId='', onOpenFoundation, ope
     <span>{message}</span>
     <button type="button" onClick={()=>onSectionChange('scope')}>Состав расчёта</button>
   </div>;
-  const activeEngineering = [
-    "engineeringElectric",
-    "engineeringPlumbing",
-    "engineeringSewerage",
-    "engineeringVentilation",
-    "engineeringHeating",
-  ].filter((key) => project.services[key]).length;
-  const serviceEnabled = key => ['windows', 'doors'].includes(key)
-    ? project.services.openings !== false && project.services[key] !== false
-    : project.services[key];
-  const serviceAvailable = key => key !== 'sipSecondFloor' || floorCount > 1;
+  const { groups:serviceGroups, sections:scopeSections, enabled:serviceEnabled, available:serviceAvailable,
+    included:enabledServiceCount, total:serviceCount } = parameterScope(services, floorCount);
+  const activeEngineering = scopeSections.engineering.included;
   const enabledSip = [
     ['sipFloor', 'Пол', 'floorThickness'], ['sipSecondFloor','Перекрытие','secondFloorThickness'],
     ['sipWalls','Стены','wallThickness'], ['sipCeiling','Потолок','ceilingThickness']
@@ -372,8 +323,6 @@ export default function PlanParameters({ planOpeningId='', onOpenFoundation, ope
     ['engineeringVentilation','ventDuct','Воздуховоды','м'],
     ['engineeringVentilation','ventGrilles','Решётки','шт']
   ].filter(([key])=>serviceEnabled(key)).map(([, ...field])=>field);
-  const enabledServiceCount = serviceGroups.flatMap(([,items])=>items)
-    .filter(([key])=>serviceAvailable(key) && serviceEnabled(key)).length;
   const checklist = [
     {
       id: "project",
@@ -402,7 +351,7 @@ export default function PlanParameters({ planOpeningId='', onOpenFoundation, ope
       id: "scope",
       title: "Состав расчёта",
       ready: enabledServiceCount > 0,
-      note: `Включено · ${enabledServiceCount}`,
+      note: `Включено ${enabledServiceCount} из ${serviceCount}`,
     },
     {
       id: "foundation",
@@ -415,7 +364,7 @@ export default function PlanParameters({ planOpeningId='', onOpenFoundation, ope
         ? project.settings.piles.pileType === 'slab'
           ? `${formatNumber(calculation.foundation.slab?.areaM2 || 0)} м² · ${formatNumber(calculation.foundation.slab?.concreteOrderM3 || 0, 3)} м³ бетона`
           : `${calculation.foundation.totalBlocks ?? calculation.foundation.totalPiles} ${concreteBlocks ? 'бл.' : 'свай'} · ${calculation.foundation.boardCount} досок`
-        : concreteBaseAvailable ? "Готовое основание" : "отключено",
+        : calculation.foundation.concreteBase?.active ? "Обвязка по бетону" : "Вне сметы",
     },
     {
       id: "sip",
@@ -453,11 +402,12 @@ export default function PlanParameters({ planOpeningId='', onOpenFoundation, ope
       title: "Окна, двери и ворота",
       ready: (!serviceEnabled('windows') && !serviceEnabled('doors')) ||
         floorOpenings.some(({opening})=>serviceEnabled(opening.type==='window'?'windows':'doors')),
-      note: !serviceEnabled('windows') && !serviceEnabled('doors') ? 'Вне сметы' : `${floorOpenings.length} шт. · ${formatNumber(metrics.totalOpeningsArea)} м²`,
+      note: !serviceEnabled('windows') && !serviceEnabled('doors') ? 'Вне сметы' : scopeSections.openings.state === 'partial'
+        ? serviceEnabled('windows') ? 'Только окна' : 'Только двери и ворота'
+        : `${floorOpenings.length} шт. · ${formatNumber(metrics.totalOpeningsArea)} м²`,
     },
-    {id:'nodes',title:'Метизы по узлам',ready:true,note:'Запас '+project.settings.nodeFasteners.reservePercent+'% · упаковки'},
     {id:'engineering',title:'Инженерия',ready:true,
-     note:activeEngineering?'Систем в смете · '+activeEngineering+' из 5':'Вне сметы'},
+     note:activeEngineering===scopeSections.engineering.total?'Все системы':activeEngineering?'Системы в смете':'Вне сметы'},
     {id:'internal',title:'Внутренняя отделка',ready:true,note:!services.internalFinish?'Вне сметы':
       project.settings.internal.mode==='rooms'?'По комнатам · '+(calculation.internal?.rooms?.length||0):'По объёмам'},
     {id:'external',title:'Наружная отделка',ready:true,note:!services.externalFinish?'Вне сметы':
@@ -472,7 +422,7 @@ export default function PlanParameters({ planOpeningId='', onOpenFoundation, ope
         : "отключено",
     },
     { id: 'production', title: 'Производство и раскрой', ready: true, note: `Мин. деталь ${project.settings.productionCutting.minPanelWidthMm} мм` },
-  ];
+  ].map(item => ({ ...item, scope:scopeSections[item.id] }));
 
   return (
     <div className="screen parameters-master-screen parameters-embedded">
@@ -689,7 +639,7 @@ export default function PlanParameters({ planOpeningId='', onOpenFoundation, ope
               {serviceGroups.map(([group, items]) => (
                 <section key={group}>
                   <h3>{group}</h3>
-                  {items.filter(([key])=>serviceAvailable(key)).map(([key, label]) => (
+                  {items.map(([key, label]) => (
                     <Toggle
                       key={key}
                       icon={serviceIcons[key]}
@@ -967,7 +917,7 @@ export default function PlanParameters({ planOpeningId='', onOpenFoundation, ope
                   ],
                 },
               ])}
-              <button type="button" className="button secondary" onClick={()=>onSectionChange('nodes')}>Метизы по узлам</button>
+              <button type="button" className="button secondary" onClick={onOpenFasteners}>Метизы по узлам</button>
             </ParameterGroup>
             <div className="parameter-readouts">
               {services.sipSecondFloor && floorCount > 1 ? (
@@ -1496,14 +1446,6 @@ export default function PlanParameters({ planOpeningId='', onOpenFoundation, ope
                 Проёмов нет. Добавьте их на плане.
               </div>
             )}
-          </Section>
-          <Section id="nodes" title="Метизы по узлам">
-              <div className="parameter-subgroup"><strong>Метизы по узлам</strong>{fields([
-                { path: 'settings.nodeFasteners.reservePercent', label: 'Запас крепежа', suffix: '%', min: 0, max: 100, step: 1, integer: true },
-              ])}
-                {Object.entries(project.settings.nodeFasteners.packSizes || {}).length ? <details><summary>Упаковки по типоразмерам</summary>{Object.entries(project.settings.nodeFasteners.packSizes).map(([size, quantity]) => <NumberField key={size} label={`${size} · штук в упаковке`} value={quantity} min={0} step={1} onChange={value => commit(next => { if (value > 0) next.settings.nodeFasteners.packSizes[size] = Math.round(value); else delete next.settings.nodeFasteners.packSizes[size]; return next; })} />)}</details> : null}
-                <p className="inspector-note">Новые типоразмеры и узлы назначаются в разделе «Метизы по узлам» после технической проверки.</p>
-              </div>
           </Section>
           <Section id="engineering" title="Инженерия">
             <EngineeringOptions {...{project,calculation,commit}} route={

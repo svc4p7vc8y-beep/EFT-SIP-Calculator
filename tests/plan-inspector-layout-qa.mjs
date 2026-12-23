@@ -14,7 +14,7 @@ try {
   const browserPanel = page.locator('.parameter-browser');
   await expect(browserPanel.getByRole('searchbox')).toHaveCount(0);
   await page.getByRole('button', { name: 'Доски / несущие', exact: true }).click();
-  await expect(browserPanel.locator('.parameter-navigation button')).toHaveCount(12);
+  await expect(browserPanel.locator('.parameter-navigation button')).toHaveCount(15);
   await expect(page.locator('#parameter-partitions')).toBeVisible();
   await expect(page.getByRole('group', { name: 'Доски и несущие стены' })).toBeVisible();
   await expect(page.locator('.planner-canvas > .bearing-selection-controls')).toHaveCount(0);
@@ -23,7 +23,7 @@ try {
 
   const roof = page.locator('#parameter-roof');
   await browserPanel.getByRole('button', { name: 'Все разделы', exact: true }).click();
-  await expect(browserPanel.locator('.parameter-tile')).toHaveCount(12);
+  await expect(browserPanel.locator('.parameter-tile')).toHaveCount(15);
   await browserPanel.getByText('Дом и помещения', { exact: true }).click();
   const wall = browserPanel.getByRole('radiogroup', { name: 'Наружная стена' });
   const initial = await wall.locator('input:checked').inputValue();

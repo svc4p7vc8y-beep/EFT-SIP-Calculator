@@ -19,6 +19,8 @@ on:
       - 'package-lock.json'
       - '.github/workflows/beget.yml'
       - 'scripts/deploy-beget.sh'
+      - 'scripts/verify-beget.mjs'
+      - 'tests/beget-deploy.test.js'
       - 'scripts/beget-receiver.py'
       - 'tests/beget-receiver.py'
 
@@ -34,6 +36,8 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    outputs:
+      retry_entry: ${{ steps.verify.outputs.retry_entry }}
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -85,9 +89,27 @@ jobs:
         run: bash scripts/deploy-beget.sh calculator
 
       - name: Verify employee login website
-        run: |
-          response="$(curl --fail --silent --show-error --max-time 30 https://calc.eftsip.ru/)"
-          printf '%s' "$response" | grep -q 'React-калькулятор СИП-домов'
-          curl --fail --silent --show-error --retry 3 --max-time 30 \
-            "https://calc.eftsip.ru/build-info.json?revision=${GITHUB_SHA}" > deployed-build.json
-          node --input-type=module -e "import {readFileSync} from 'node:fs'; const deployed=JSON.parse(readFileSync('deployed-build.json','utf8')); const expected=JSON.parse(readFileSync('dist/build-info.json','utf8')); if(deployed.revision!==expected.revision || deployed.version!==expected.version) throw new Error('Beget is serving a different calculator build'); console.log('Verified Beget calculator version '+deployed.version+' at '+deployed.revision);"
+        id: verify
+        run: node scripts/verify-beget.mjs
+
+  retry-website-check:
+    needs: build-and-deploy
+    if: needs.build-and-deploy.outputs.retry_entry != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/verify-beget.mjs
+            src/react/data/app-version.js
+            package.json
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify the same release from a fresh runner without deployment credentials
+        env:
+          RETRY_ENTRY: ${{ needs.build-and-deploy.outputs.retry_entry }}
+        run: node scripts/verify-beget.mjs --retry

@@ -226,6 +226,20 @@ export default function NodeFastenersScreen({ calculation }) {
   };
 
   const reserve = project.settings.nodeFasteners?.reservePercent ?? 10;
+  const packSizes = project.settings.nodeFasteners?.packSizes || {};
+  const otherSizes = Object.keys(packSizes).filter(size => !report.purchase.some(item => item.size === size));
+  const packField = size => <label>Упаковка, шт.
+    <input type="number" min="0" step="1" aria-label={size+' · штук в упаковке'}
+      value={packSizes[size] ?? ''} placeholder="не задана"
+      onChange={event => {
+        const value = Math.max(0, Math.round(Number(event.target.value) || 0));
+        commit(next => {
+          if (value) next.settings.nodeFasteners.packSizes[size] = value;
+          else delete next.settings.nodeFasteners.packSizes[size];
+          return next;
+        });
+      }}/>
+  </label>;
   return (
     <section className="screen node-fasteners-screen">
       <header className="screen-header node-screen-header">
@@ -242,6 +256,11 @@ export default function NodeFastenersScreen({ calculation }) {
         <label><span>Запас</span><span className="node-number"><input type="number" min="0" max="100" step="1" value={reserve} onChange={(event) => commit((next) => { next.settings.nodeFasteners.reservePercent = Math.max(0, Number(event.target.value) || 0); return next; })} /><b>%</b></span><small>для сводного заказа</small></label>
       </div>
 
+      {otherSizes.length > 0 && <details className="panel-card">
+        <summary>Упаковки по типоразмерам вне текущего заказа</summary>
+        <div className="node-order-list">{otherSizes.map(size =>
+          <div key={size}><strong>{size}</strong>{packField(size)}</div>)}</div>
+      </details>}
       <div className="node-layout-grid">
         <section className="panel-card"><div className="node-card-title"><div><h2>Узлы на плане</h2><p>Выберите точку в 3D или номер в списке</p></div><button className="button secondary" onClick={addManualNode}><Plus size={16} /> Добавить узел</button></div><div className="node-view-switch"><button type="button" aria-pressed={viewMode === '3d'} onClick={() => setViewMode('3d')}>3D-дом</button><button type="button" aria-pressed={viewMode === '2d'} onClick={() => setViewMode('2d')}>2D-план</button></div>{viewMode === '3d' ? <><Suspense fallback={<p>Загрузка 3D-модели…</p>}><NodeHouse3D project={project} floorPlans={calculation.metrics?.floorPlans} nodes={report.nodes} selectedId={selected?.id} onSelect={setSelectedId} /></Suspense><div className="node-map-list" aria-label="Список узлов 3D-модели">{report.nodes.map((node, index) => <button type="button" key={node.id} aria-pressed={node.id === selected?.id} onClick={() => setSelectedId(node.id)}><b>{index + 1}</b><span><strong>{node.name}</strong><small>{node.fastener?.size || 'Типоразмер не назначен'} · {node.calculatedQty} шт.</small></span></button>)}</div></> : <NodeMap project={project} floorPlans={calculation.metrics?.floorPlans} nodes={report.nodes} selectedId={selected?.id} onSelect={setSelectedId} />}</section>
         <section className="panel-card node-detail-card" ref={detailRef} tabIndex="-1">
@@ -278,7 +297,7 @@ export default function NodeFastenersScreen({ calculation }) {
 
       <section className="panel-card node-table-card"><h2>Расчёт по узлам</h2><div className="table-scroll"><table className="node-table"><thead><tr><th>Раздел</th><th>Узел</th><th>Крепёж</th><th>Узлов</th><th>Длина</th><th>Шаг</th><th>Без запаса</th><th>Запас</th><th>К закупке</th><th>Источник</th></tr></thead><tbody>{report.rows.map((row) => <tr key={row.key} className={row.requiresEngineeringReview ? 'review' : ''}><td>{row.section}</td><td><strong>{row.node}</strong><small>{row.type}</small></td><td>{row.fastenerType}<strong>{row.size}</strong></td><td>{row.nodeCount}</td><td>{formatNumber(row.length, 2)} м</td><td>{row.spacing ? `${formatNumber(row.spacing, 3)} м` : '—'}</td><td>{row.calculatedQty} шт.{weightSuffix(row.calculatedQty, row.kgEach)}</td><td>{row.reservePercent}%</td><td><strong>{row.purchaseQty} шт.{weightSuffix(row.purchaseQty, row.kgEach)}</strong>{row.purchasePacks !== null ? <small>{row.purchasePacks} уп. × {row.packSize}</small> : <small>упаковка не задана</small>}</td><td><SourceLabel source={row.source} />{row.requiresEngineeringReview ? <button type="button" className="review-label" onClick={() => checkNode(row.nodeIds[0])}>Проверить</button> : null}</td></tr>)}</tbody></table></div></section>
 
-      <section className="panel-card node-order-card"><div className="node-card-title"><div><h2>Сводный заказ</h2><p>Одинаковые технические позиции объединены без привязки к производителю. Правки автоматически сохраняются в общем проекте и доступны сотрудникам.</p></div><button className="button secondary" onClick={printOrder}><Printer size={16} /> Печать / PDF</button></div><div className="node-order-list">{report.purchase.map((item) => <div key={item.key}><span>{item.fastenerType}<strong>{item.size}</strong></span><label>Упаковка, шт.<input type="number" min="0" step="1" value={project.settings.nodeFasteners?.packSizes?.[item.size] ?? ''} placeholder="не задана" onChange={(event) => commit((next) => { const value = Math.max(0, Math.round(Number(event.target.value) || 0)); if (value) next.settings.nodeFasteners.packSizes[item.size] = value; else delete next.settings.nodeFasteners.packSizes[item.size]; return next; })} /></label><span><small>{item.calculatedQty} расчёт · {item.withReserve} с запасом</small><strong>{item.purchaseQty} шт.{weightSuffix(item.purchaseQty, item.kgEach)}</strong></span></div>)}</div></section>
+      <section className="panel-card node-order-card"><div className="node-card-title"><div><h2>Сводный заказ</h2><p>Одинаковые технические позиции объединены без привязки к производителю. Правки автоматически сохраняются в общем проекте и доступны сотрудникам.</p></div><button className="button secondary" onClick={printOrder}><Printer size={16} /> Печать / PDF</button></div><div className="node-order-list">{report.purchase.map((item) => <div key={item.key}><span>{item.fastenerType}<strong>{item.size}</strong></span>{packField(item.size)}<span><small>{item.calculatedQty} расчёт · {item.withReserve} с запасом</small><strong>{item.purchaseQty} шт.{weightSuffix(item.purchaseQty, item.kgEach)}</strong></span></div>)}</div></section>
 
       {report.withoutSize?.length ? <section className="panel-card node-order-card"><h2>Без утверждённого типоразмера</h2><p>Эти количества рассчитаны для узлов, но не включены в сводный заказ. Сверьте их с общими строками сметы и назначьте размер крепежа в карточке узла только после инженерной проверки.</p><div className="node-warning-list">{report.withoutSize.map((row) => <div className="node-warning warning" key={row.key}><AlertTriangle size={16} /><span><strong>{row.node}</strong>{row.calculatedQty} шт. · {row.fastenerType} · размер не подтверждён</span><button type="button" onClick={() => checkNode(row.nodeIds[0])}>Проверить</button></div>)}</div></section> : null}
 

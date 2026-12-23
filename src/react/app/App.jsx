@@ -60,7 +60,7 @@ import { reserveLocalProjectNumber } from "../storage/project-number.js";
 import { createPlanLibraryEntry, readPlanLibrary, writePlanLibrary } from "../storage/plan-library.js";
 import { formatMoney } from "../utils/format.js";
 import ProjectSummarySidebar from "../components/ProjectSummarySidebar.jsx";
-import { PlanIcon, PanelOrderIcon, FurnitureIcon, SawIcon } from '../components/navigation-icons.jsx';
+import { PlanIcon, PanelOrderIcon, FurnitureIcon, SawIcon, ScrewIcon } from '../components/navigation-icons.jsx';
 import ProjectSchemePreview from "../components/ProjectSchemePreview.jsx";
 import ScreenErrorBoundary from "../components/ScreenErrorBoundary.jsx";
 import NewProjectDialog from "../components/NewProjectDialog.jsx";
@@ -102,7 +102,7 @@ const FilesScreen = lazy(() => import("../screens/FilesScreen.jsx"));
 const LocalBackupScreen = lazy(() => import('../screens/LocalBackupScreen.jsx'));
 
 const planSections = new Map(Object.entries({
-  piles:'foundation',sip:'sip',nodes:'nodes',roof:'roof',terrace:'extensions',openings:'openings',
+  piles:'foundation',sip:'sip',roof:'roof',terrace:'extensions',openings:'openings',
   engineering:'engineering',internal:'internal',external:'external',finishing:'external',delivery:'delivery',
 }));
 const NAV_ITEMS = [
@@ -113,6 +113,7 @@ const NAV_ITEMS = [
   { id: "plan", label: "План дома", icon: PlanIcon, group: "project" },
   { id: "placement", label: "Мебель и инженерия", icon: FurnitureIcon, group: "project" },
   { id: "sip-panel-order", label: "Панели на заказ", icon: PanelOrderIcon, group: "calculate" },
+  { id: "nodes", label: "Метизы по узлам", icon: ScrewIcon, group: "calculate" },
   { id: "cutting", label: "Раскрой", icon: SawIcon, group: "calculate" },
   { id: "price", label: "Прайс-лист", icon: Tags, group: "data" },
   { id: "local-backup", label: "Резервные копии", icon: Save, group: "data" },
