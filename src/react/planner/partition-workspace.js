@@ -1,6 +1,7 @@
 import {houseContourPoints, houseInnerCorners, pointInPolygon, partitionDepth} from './geometry.js';
 import {convertToWallLayout, rebuildWallRooms} from './wall-layout.js';
 import {partitionTargets,resolvePartitionPoint} from './partition-snapping.js';
+import {roleProfile} from './partition-boards.js';
 import {wallAxis} from '../calculations/partition-layers.js';
 import {partitionProfileForSegment} from '../calculations/bearing-walls.js';
 import {uid} from '../utils/format.js';
@@ -29,11 +30,67 @@ function apertureWall(walls,o){
   return matching.find(w=>o.wallRef==='wall:'+w.id)||matching.find(w=>o.orientation===(Math.abs(w.x1-w.x2)>Math.abs(w.y1-w.y2)?'h':'v'))||matching[0];
 }
 
+// Some older room plans stop just short of the inside face (e.g. at
+// 200 mm for a 174 mm wall). Only repair a failed conversion on a copy.
+// Extend along the original axis, never bridge a doorway or move a room.
+function recoverAxes(copy,before){
+  const ring=houseInnerCorners(before);
+  const faces=ring.map((a,i)=>part({},a,ring[(i+1)%ring.length]));
+  const explicit=before.walls.filter(w=>w.include!==false);
+  copy.walls=copy.walls.flatMap(w=>{
+    const len=length(w),cuts=[0,len];
+    for(const old of explicit){
+      if(!parallel(old,w))continue;
+      for(const q of [start(old),end(old)]){
+        const {t,d}=project(w,q);
+        if(Math.abs(d)<eps&&t>eps&&t<len-eps&&!cuts.some(v=>Math.abs(v-t)<eps))cuts.push(t);
+      }
+    }
+    cuts.sort((a,b)=>a-b);
+    return cuts.slice(1).map((b,j)=>{
+      const piece=part(w,at(w,cuts[j]),at(w,b));
+      const old=explicit.find(v=>parallel(piece,v)&&lineDistance(v,at(piece,length(piece)/2))<eps);
+      if(old){
+        // Keep the side A/B finish attached to the original direction.
+        const reversed=dot(wallAxis(piece),wallAxis(old))<0;
+        Object.assign(piece,reversed?part(old,end(piece),start(piece)):part(old,start(piece),end(piece)));
+      }
+      else if(cuts.length>2)piece.id=uid('wall');
+      return piece;
+    });
+  });
+  const repairs=[];
+  for(const w of copy.walls)for(const i of [1,2]){
+    const p=i===1?start(w):end(w);
+    if(copy.walls.some(v=>v!==w&&lineDistance(v,p)<eps))continue;
+    let gap=.0301,hit;
+    for(const v of faces){
+      const a=project(w,start(v)),b=project(w,end(v));
+      if(Math.abs(b.d-a.d)<eps)continue;
+      const t=a.t+(b.t-a.t)*a.d/(a.d-b.d);
+      const q=at(w,t),d=i===1?-t:t-a.len;
+      if(d>=eps&&d<gap&&lineDistance(v,q)<eps){gap=d;hit=q}
+    }
+    if(!hit)continue;
+    repairs.push(Math.round(gap*1000));
+    w['x'+i]=round(hit.x);w['y'+i]=round(hit.y);
+  }
+  if(repairs.length)copy.roomLayoutBackup.closedGapsMm=repairs;
+}
+export function partitionRepairNote(plan){
+  const closed=plan.roomLayoutBackup?.closedGapsMm;
+  return closed?.length?'Восстановлены примыкания к стенам ('+closed.length+' шт., до '+Math.max(...closed)+' мм).':'';
+}
 export function preparePartitions(plan){
   if(plan.layoutMode==='walls')return plan;
-  const copy=structuredClone(plan);
+  let copy=structuredClone(plan);
   convertToWallLayout(copy,()=>uid('wall'));
-  const missing=plan.rooms.filter(r=>r.include!==false&&!copy.rooms.some(t=>t.id===r.id));
+  const missingRooms=()=>plan.rooms.filter(r=>r.include!==false&&!copy.rooms.some(t=>t.id===r.id));
+  if(copy.wallLayoutIssue||missingRooms().length||plan.walls.some(w=>w.include!==false&&!copy.walls.some(t=>t.id===w.id))){
+    copy=structuredClone(plan);
+    convertToWallLayout(copy,()=>uid('wall'),recoverAxes);
+  }
+  const missing=missingRooms();
   if(copy.wallLayoutIssue||missing.length)throw Error(copy.wallLayoutIssue||'Не замкнут контур комнат · '+missing.map(r=>r.name).join(', '));
   const used=new Set();
   for(const w of copy.walls){
@@ -123,7 +180,7 @@ export function holeAt(s,node){
   return s.holes.find(o=>Math.abs(t-o.t)<=o.width/2);
 }
 
-function checkWalls(before,plan){
+function checkWalls(before,plan,allowUnconnected=false){
   const contour=houseContourPoints(plan);
   const walls=plan.walls.filter(w=>w.include!==false);
   for(const w of walls){
@@ -160,7 +217,7 @@ function checkWalls(before,plan){
     }
   }
   rebuildWallRooms(plan,()=>uid('room'));
-  if(plan.wallLayoutIssue)throw Error(plan.wallLayoutIssue);
+  if(plan.wallLayoutIssue&&!allowUnconnected)throw Error(plan.wallLayoutIssue);
   const lost=before.rooms.find(r=>r.include!==false&&!plan.rooms.some(v=>v.id===r.id));
   if(lost)throw Error('Разомкнётся помещение «'+lost.name+'». Выберите соседние участки вместе.');
 }
@@ -179,12 +236,18 @@ export function editPartitions(before,selected,change){
   const next=structuredClone(before);
   const sections=partitionSections(before),targets=sections.filter(s=>selected.includes(s.id));
   const first=sections.find(s=>s.id===selected[0]);
-  if(change.add){
-    const w={...change.add,id:uid('wall'),include:true};
-    w.partitionRunId=w.id;
-    next.walls.push(w);
-    checkWalls(before,next);
-    return {plan:next,ids:[w.id+'#0']};
+  if(change.add||change.sketch){
+    const lines=change.sketch||[change.add];
+    if(!lines.length)throw Error('Нарисуйте перегородку.');
+    const ids=[];
+    for(const line of lines){
+      const w={...line,id:uid('wall'),include:true};
+      if(![w.x1,w.x2,w.y1,w.y2].every(Number.isFinite))throw Error('Не удалось определить концы перегородки.');
+      w.partitionRunId=w.id;
+      next.walls.push(w);ids.push(w.id+'#0');
+    }
+    checkWalls(before,next,change.allowUnconnected);
+    return {plan:next,ids};
   }
   if(!first)throw Error('Выберите участок перегородки');
   if(change.endpoint){
@@ -204,7 +267,7 @@ export function editPartitions(before,selected,change){
       }
       if(s.holes.length&&!parallel(original,wall))throw Error('У перегородки есть проём. Перемещайте конец вдоль её оси.');
     }
-    checkWalls(before,next);
+    checkWalls(before,next,change.allowUnconnected);
     const selectedPart=partitionSections(next).find(s=>s.host===wall&&
       (index===1?near(start(s.line),start(wall)):near(end(s.line),end(wall))));
     return {plan:next,ids:selectedPart?[selectedPart.id]:[]};
@@ -284,7 +347,7 @@ export function editPartitions(before,selected,change){
       const sip=(w.partitionType||before.partitionDefaultType||change.defaultType)==='sip';
       if(sip&&!w.partitionType)w.partitionType='sip';
       if(change.bearing!=null)w.bearing=change.bearing;
-      const profile=change.profile||(!sip&&(change.bearing?'50x150':'50x100'));
+      const profile=change.profile||(!sip&&change.bearing!=null&&roleProfile(w.frameProfile||w.bearingProfile||change.defaultProfile,change.bearing));
       if(profile)Object.assign(w,{partitionType:'frame',frameProfile:profile,bearingProfile:profile});
       if(change.sip)Object.assign(w,{partitionType:'sip',sipThickness:change.sip});
     }
@@ -295,7 +358,7 @@ export function editPartitions(before,selected,change){
     o.wallRef='wall:'+owner.wall.id;
     if(move&&owner.on){o.x=round(o.x+dx);o.y=round(o.y+dy)}
   }
-  checkWalls(before,next);
+  checkWalls(before,next,change.allowUnconnected);
   // The cut-out follows the saved construction axes. A change of section
   // only adjusts the clear room faces, including returns at T-junctions.
   if(!move){

@@ -2575,6 +2575,12 @@ select,
   stroke: var(--planner-green);
   stroke-width: 8;
 }
+/* In the plan layer, visible foundation lines are for reference only. The
+   enlarged hit strokes must pass taps through to walls, rooms and doors. */
+.plan-svg[data-active-layer="plan"] :is(.binding-object,.pile-row-object),
+.plan-svg[data-active-layer="plan"] :is(.binding-object,.pile-row-object) * {
+  pointer-events:none!important;
+}
 .wide-hit {
   stroke: transparent;
   stroke-width: 22;

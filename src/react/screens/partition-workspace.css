@@ -56,6 +56,18 @@
 }
 .pd-foot .pd-strip[aria-label="Привязки и размеры"]{ min-height:24px; }
 .pd-overlay [data-partition-snap] {pointer-events:none}
+.pd-inline .pd-guide {font-size:12px; color:#345849; white-space:normal;}
+.pd-inline .pd-modes .pd-strip {flex:0 1 auto}
+.pd-inline .pd-modes .pd-strip button {border-radius:9px}
+.pd-inline .pd-modes .pd-strip button[aria-pressed=true] {
+  background:#e2f2da; color:#185c35; border-color:#438342; box-shadow:inset 0 0 0 1px #438342;
+}
+.pd-inline button[aria-label="Несущая"] {--tone:#155396}
+.pd-inline .pd-strip[aria-label="Привязки и размеры"] {min-height:var(--pd-size);align-content:center;flex-wrap:nowrap}
+.pd-inline .pd-strip[aria-label="Действия с участком"] select {max-width:128px}
+.pd-inline .pd-strip[aria-label="Действия с участком"] button[aria-pressed="true"] {border-width:2px;box-shadow:none}
+.planner-canvas[data-partitions]:has(.pd-modes [aria-label="Выбор участка"][aria-pressed="true"]) .plan-svg {cursor:grab}
+.planner-canvas[data-partitions]:has(.pd-modes [aria-label="Выбор участка"][aria-pressed="true"]) .plan-svg:active {cursor:grabbing}
 @container partition-plan (max-width:760px) {
   .pd-head .pd-actions .pd-strip button[aria-label="Привязка к узлам и осям"] {font-size:0!important; gap:0!important}
 }
@@ -107,6 +119,26 @@
     font-size:0;gap:0;padding:0 6px;
   }
   .pd-foot select {max-width:110px}
+}
+@container partition-plan (max-width:610px) {
+  .pd-inline .pd-actions .pd-strip button:is([aria-label="Обычная"],[aria-label="Несущая"],[aria-label="Набросок от руки"],[aria-label="Сдвиг"]) {font-size:12px!important; padding-inline:6px!important; gap:3px!important;}
+  .pd-inline .pd-actions .pd-strip button:is([aria-label="Несущая"],[aria-label="Сдвиг"]) svg {display:none}
+  .pd-inline .pd-actions .pd-strip button:is([aria-label="Слои на плане"],[aria-label="Выбор участка"]) { font-size:0!important; gap:0!important; padding-inline:4px!important; }
+  .pd-inline .pd-strip[aria-label="Действия с участком"] select {max-width:86px;font-size:12px;padding:2px}
+  .pd-inline .pd-actions:has(.pd-commit) .pd-strip[aria-label="Действия с участком"] select {max-width:64px}
+  .pd-inline .pd-strip[aria-label="Действия с участком"] button[aria-label="Сечение"] svg {display:none}
+  .pd-inline .pd-modes .pd-strip {mask-image:none;padding-right:0}
+}
+@container partition-plan (max-width:510px) {
+  .pd-foot.pd-inline .pd-actions:has(.pd-commit) .pd-strip[aria-label="Действия с участком"] {
+    flex-wrap:wrap; padding-right:0; mask-image:none;
+  }
+  .pd-foot.pd-inline .pd-actions:has(.pd-commit) .pd-strip[aria-label="Действия с участком"] button {
+    min-width:38px; padding-inline:4px!important;
+  }
+  .pd-foot.pd-inline .pd-actions:has(.pd-commit) .pd-strip[aria-label="Действия с участком"] select {max-width:69px}
+  .pd-foot.pd-inline .pd-actions:has(.pd-commit) .pd-strip[aria-label="Действия с участком"] button[aria-label="Сечение"] {order:1}
+  .pd-foot.pd-inline .pd-actions:has(.pd-commit) .pd-strip[aria-label="Действия с участком"] button:nth-of-type(n+4) {order:2}
 }
 @media (max-height:550px){
  .planner-canvas[data-partitions]{--pd-size:34px}

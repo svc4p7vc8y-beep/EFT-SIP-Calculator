@@ -51,7 +51,9 @@ import UpperFloorControls from '../components/UpperFloorControls.jsx';
 import { roofOutline } from '../planner/roof-outline.js';
 import { flatRoofFootprint } from '../calculations/flat-roof-assembly.js';
 import { roomBearingEdges } from '../calculations/bearing-walls.js';
-import { convertToWallLayout, rebuildWallRooms, addRoomWalls, wallDepth } from '../planner/wall-layout.js';
+import { roleProfile } from '../planner/partition-boards.js';
+import { preparePartitions, partitionRepairNote } from '../planner/partition-workspace.js';
+import { rebuildWallRooms, addRoomWalls, wallDepth } from '../planner/wall-layout.js';
 import {gapEndpoints} from '../planner/gap-endpoints.js';
 import {resizeWallGap} from '../planner/wall-gap-handles.js';
 import {limitDiagonalPartition} from '../planner/diagonal-partition.js';
@@ -1851,7 +1853,7 @@ function PlanCanvas({wallDraft,showFaces,desk,onShiftPartition,
   const deskTolerance = event => {
     const ctm=cameraRef.current?.getScreenCTM?.();
     const px=ctm?Math.hypot(ctm.a,ctm.b):1;
-    return (event.pointerType==='touch'?21:11)/(px*layout.scale);
+    return (event.pointerType==='touch'?22:13)/(px*layout.scale);
   };
   const pointerDownCapture = (event) => {
     if(onShiftPartition&&event.shiftKey&&event.button===0&&tool==='select'&&activeLayer==='plan'){
@@ -1890,6 +1892,10 @@ function PlanCanvas({wallDraft,showFaces,desk,onShiftPartition,
       setHoverSnap(null);
       svgRef.current?.dispatchEvent(new Event('eft:plan-pinch'));
       event.preventDefault();event.stopPropagation();
+    }else if(event.button===0&&onShiftPartition&&event.target.closest?.('[data-open-partition]')){
+      event.stopPropagation();event.preventDefault();
+      svgRef.current?.setPointerCapture?.(event.pointerId);
+      pendingTapRef.current={clientX:event.clientX,clientY:event.clientY,pointerId:event.pointerId,partitionPoint:rawPlanPoint(event)};
     }else if(desk&&event.button===0){
       event.preventDefault();event.stopPropagation();
       if(pinchConsumedRef.current)return;
@@ -2034,6 +2040,11 @@ function PlanCanvas({wallDraft,showFaces,desk,onShiftPartition,
     const tap=pendingTapRef.current;
     if(tap?.pointerId===event.pointerId){
       pendingTapRef.current=null;
+      if(tap.partitionPoint){
+        finishPointer(event);
+        onShiftPartition?.(tap.partitionPoint);
+        return;
+      }
       if(!pinchConsumedRef.current&&Math.hypot(event.clientX-tap.clientX,event.clientY-tap.clientY)<8)canvasDown({...tap,pointerType:'touch',releasedTap:true,preventDefault(){},stopPropagation(){}});
       finishPointer(event);return;
     }
@@ -2317,6 +2328,11 @@ function PlanCanvas({wallDraft,showFaces,desk,onShiftPartition,
           y2={q2.y}
           style={{ strokeWidth: Math.max(0,localWidth - 2), strokeLinecap:'butt' }}
         />
+        {onShiftPartition&&tool==='select'&&activeLayer==='plan'&&
+          <line data-open-partition="" x1={q1.x} y1={q1.y} x2={q2.x} y2={q2.y} stroke="transparent"
+            style={{pointerEvents:'stroke',strokeWidth:Math.max(localWidth,14*warningScale),cursor:'pointer'}}>
+            <title>Выбрать перегородку на плане</title>
+          </line>}
       </g>
     );
   };
@@ -2372,6 +2388,7 @@ function PlanCanvas({wallDraft,showFaces,desk,onShiftPartition,
     <svg
       ref={svgRef}
       style={{'--wall-depth':outerWallWidth,'--partition-depth':partitionWidth}}
+      data-active-layer={activeLayer}
       className={`plan-svg${activeLayer==="piles"||activeLayer==="binding"?" foundation-active":""}${visibleLayers.frame?" structural-plan-active":""} tool-${tool}${middlePanEnabled ? " viewport-pan-enabled" : ""}${isViewportPanning ? " is-viewport-panning" : ""}`}
       viewBox={`0 0 ${view.width} ${view.height}`}
       role="img"
@@ -2768,6 +2785,7 @@ function PlanCanvas({wallDraft,showFaces,desk,onShiftPartition,
             return (
               <g
                 key={wall.id}
+                data-open-partition={onShiftPartition&&tool==='select'&&activeLayer==='plan'&&!selectedNow?'':undefined}
                 className="planner-object wall-band"
                 onPointerDown={(event) => objectDown(event, "wall", wall.id)}
               >
@@ -2926,7 +2944,7 @@ function PlanCanvas({wallDraft,showFaces,desk,onShiftPartition,
             return (
               <g
                 key={row.id}
-                className="planner-object"
+                className="planner-object pile-row-object"
                 onPointerDown={(event) => objectDown(event, "pileRow", row.id)}
               >
                 <line
@@ -5383,6 +5401,7 @@ export default function PlanScreen({ openSections, onNavigate, planCommand, onPl
   const [wallSetup,setWallSetup]=useState(false);
   const deskApi=useRef(null);
   const [partitionPoint,setPartitionPoint]=useState(null);
+  const [partitionDraftOpen,setPartitionDraftOpen]=useState(false);
   const [activeTool, setTool] = useState("select");
   const tool = planToolPhase(activeTool, project.plan);
   const [mobileToolLabel,setMobileToolLabel]=useState(''),mobileToolLabelTimer=useRef(null);
@@ -5457,7 +5476,7 @@ export default function PlanScreen({ openSections, onNavigate, planCommand, onPl
   const [plan3DPreferences,setPlan3DPreferences]=useState(null);
   const plan3DCameraRef=useRef(null);
   const planHeaderRootRef=useRef(null),plannerShellRef=useRef(null);
-  const desktop=useDesktopViews(plannerShellRef,!isPhone && viewMode==='plan',isPlanFullscreen,tool==='partitionDesk');
+  const desktop=useDesktopViews(plannerShellRef,!isPhone && viewMode==='plan',isPlanFullscreen);
   const planVisible=isPhone||desktop.visible.includes('plan');
   useLayoutEffect(()=>{
     const root=planHeaderRootRef.current,header=root?.querySelector(':scope > .screen-header');
@@ -5757,9 +5776,11 @@ export default function PlanScreen({ openSections, onNavigate, planCommand, onPl
         : 'Начните и закончите пристройку на наружной стене. Затем нажмите «Присоединить».');
   }, [activeTool, tool, Boolean(plan.existingBuilding)]);
   const openPartitions=(point=null)=>{
-    setPartitionPoint(point);setSceneSelection(null);setSelected(null);setPolygonDraft([]);
+    setWallSetup(false);setPartitionPoint(point);setSceneSelection(null);setSelected(null);setPolygonDraft([]);
     setActiveLayer('plan');setTool('partitionDesk');
-    if(isPhone){setShowFullscreenInspector(false);setFloatingModel(false);if(pair)choosePair(null)}
+    if(!isPhone)desktop.show('plan');
+    else if(pair)revealCompanion('plan','parameters');
+    else setShowFullscreenInspector(false);
   };
   const selectTool = (id,ready=false) => {
     if(tool==='partitionDesk'&&deskApi.current&&!deskApi.current.mayLeave())return;
@@ -6621,25 +6642,19 @@ export default function PlanScreen({ openSections, onNavigate, planCommand, onPl
   );
   const convertWalls=()=>{
     try{
-      const copy=structuredClone(plan);
-      convertToWallLayout(copy,()=>uid('wall'));
+      const copy=preparePartitions(plan);
       const lost=plan.rooms.filter(r=>r.include!==false&&!copy.rooms.some(t=>t.id===r.id));
       if(copy.wallLayoutIssue||lost.length){
         window.alert(copy.wallLayoutIssue||'Переход отменён. Проверьте незамкнутые стены помещений '+lost.map(r=>r.name).join(', '));
         return;
       }
-      if(!window.confirm('Построение стенами. Помещений было '+plan.rooms.length+', станет '+copy.rooms.length+'. Проверьте примыкания и крепёж. Исходная планировка сохранится в резерве. Перейти?'))return;
-      commitPlan(next=>Object.assign(next,copy));setSelected(null);setTool('wall');
+      if(!window.confirm('Построение стенами. '+partitionRepairNote(copy)+' Помещений было '+plan.rooms.length+', станет '+copy.rooms.length+'. Проверьте примыкания и крепёж. Исходная планировка сохранится в резерве. Перейти?'))return;
+      commitPlan(next=>Object.assign(next,copy));openPartitions();
     }catch(error){window.alert(error.message);}
   };
   const editor = (
     <div onClickCapture={announceMobileTool} ref={planHeaderRootRef} className={`desktop-plan-editor screen plan-screen-v2${mobilePlanEditing ? ' mobile-plan-editing' : ''}`}>
       {selected?.type==='roofSupport'?<aside className="mobile-roof-editor-panel desktop-roof-mobile"><details open><summary>Опора кровли · параметры</summary><Suspense fallback={<p>Загружаю…</p>}><RoofMemberInspector selection={selected} project={project} calculation={projectCalculation} onSelect={setSelected}/></Suspense></details></aside>:null}
-      {wallSetup&&wallDraft&&<dialog className="pg-modal" ref={el=>{if(el&&!el.open)el.showModal();}} onCancel={()=>setWallSetup(false)}>
-        <header><b>Новая перегородка</b><button type="button" aria-label="Закрыть" onClick={()=>setWallSetup(false)}>×</button></header>
-        <PartitionEditor plan={plan} project={project} commitPlan={commitPlan} draft={wallDraft} setDraft={setWallDraft} onConvert={convertWalls}
-          onDraw={()=>{setWallSetup(false);setSelected(null);selectTool('wall',true);if(isPhone)setShowFullscreenInspector(false);}}/>
-      </dialog>}
       <input ref={planFileRef} className="visually-hidden" type="file" accept=".eft-plan.json,.eft.json,.json" onChange={openPlanFile}/>
       <button type="button" className="mobile-plan-edit-toggle" aria-pressed={mobilePlanEditing} onClick={() => { if (mobilePlanEditing) { setTool('select'); setSelected(null); } setMobilePlanEditing(value => !value); }}>
         {mobilePlanEditing ? 'Готово · смотреть план' : 'Редактировать план'}
@@ -6839,17 +6854,18 @@ export default function PlanScreen({ openSections, onNavigate, planCommand, onPl
         <div className="planner-canvas" data-pane={positionOf("plan")} ref={plannerCanvasRef} data-partitions={tool==='partitionDesk'||undefined}>
           {tool==='partitionDesk'?<Suspense fallback={<p role="status">Готовлю перегородки…</p>}>
             <PartitionWorkspace key={activeTabId+'-'+activeFloor} project={project} calculation={projectCalculation} floor={activeFloor}
-              plan={plan} initialPoint={partitionPoint} api={deskApi} history={{undo,redo,canUndo,canRedo}} zoom={viewportZoom} onZoom={setViewportZoom}
+              plan={plan} onDirty={setPartitionDraftOpen} initialPoint={partitionPoint} api={deskApi} history={{undo,redo,canUndo,canRedo}} zoom={viewportZoom} onZoom={setViewportZoom}
               fit={()=>{setViewportZoom(100);setViewportPan({x:0,y:0});setViewportRotation(0)}}
               onExit={()=>setTool('select')}
               onMore={id=>{
                 if(id&&plan.walls.some(w=>w.id===id)){
-                  setTool('select');setSelected({type:'wall',id});setInspectorTab('element');
-                  if(isPhone)setShowFullscreenInspector(true);else revealCompanion('parameters');
+                  setSelected({type:'wall',id});setInspectorTab('element');
+                  revealCompanion('parameters');
                 }else{
-                  setWallDraft(old=>old||{partitionType:'frame',frameProfile:'50x100',bearingProfile:'50x150',
-                    sipThickness:project.settings.sip.partitionThickness,bearing:false,continuous:false});
-                  setWallSetup(true);
+                  setWallDraft(old=>({...old,partitionType:old?.partitionType||'frame',frameProfile:roleProfile(project.settings.sip.partitionFrameSection,false),bearingProfile:roleProfile(project.settings.sip.partitionFrameSection,true),
+                    sipThickness:project.settings.sip.partitionThickness,bearing:false,continuous:false}));
+                  setWallSetup(!id);
+                  setInspectorTab('house');openParameterSection('partitions');revealCompanion('parameters');
                 }
               }}
               onSave={edited=>commit(next=>{
@@ -7031,14 +7047,24 @@ export default function PlanScreen({ openSections, onNavigate, planCommand, onPl
               <Suspense fallback={<p role="status" className="plan-3d-loading">Загружаю параметры дома…</p>}>
                 <ParametersPanel onOpenFoundation={openFoundationSetup} planOpeningId={selected?.type==='opening'?selected.id:''}
                   studioFloor={activeFloor} openStudio={options=>setStudio({initialFloor:activeFloor,...options})}
-                  editingPartitions={tool === 'bearingWall'||tool==='wall'} wallBuilder={<div className="pg-choices"><button type="button" onClick={()=>selectTool('wall')}>Конструктор перегородок</button>{project.services.internalFinish&&<button type="button" aria-pressed={displayFaces} onClick={()=>setDisplayFaces(v=>!v)}>{displayFaces?"Показаны слои перегородок":"Показан конструктив"}</button>}{plan.layoutMode!=='walls'&&<button type="button" onClick={convertWalls}>Планировка стенами</button>}</div>}
+                  partitionDraftOpen={partitionDraftOpen} editingPartitions={tool === 'bearingWall'||tool==='wall'} wallBuilder={<>
+                    {tool==='partitionDesk'&&wallSetup&&wallDraft&&<section className="partition-board-family">
+                      <div className="pg-choices"><strong>Новая перегородка</strong><button type="button" onClick={()=>setWallSetup(false)}>Скрыть</button></div>
+                      <PartitionEditor plan={plan} project={project} commitPlan={commitPlan} draft={wallDraft} setDraft={setWallDraft}
+                        onConvert={partitionDraftOpen?undefined:convertWalls} onDraw={()=>{
+                          deskApi.current?.draw?.(wallDraft);setWallSetup(false);setSelected(null);
+                          if(isPhone)setShowFullscreenInspector(false);
+                        }}/>
+                    </section>}
+                    <div className="pg-choices"><button type="button" aria-pressed={tool==='partitionDesk'} onClick={()=>selectTool('wall')}>{tool==='partitionDesk'?'Закрыть редактирование':'Редактировать на плане'}</button>{project.services.internalFinish&&<button type="button" aria-pressed={displayFaces} onClick={()=>setDisplayFaces(v=>!v)}>{displayFaces?"Показаны слои перегородок":"Показан конструктив"}</button>}{plan.layoutMode!=='walls'&&tool!=='partitionDesk'&&<button type="button" onClick={convertWalls}>Планировка стенами</button>}</div>
+                  </>}
                   navigationKey={parameterNavigationKey}
                   activeSection={parameterSection}
                   onSectionChange={setParameterSection}
                   onOpenFasteners={()=>onNavigate('nodes')}
                   suppliedCalculation={projectCalculation}
                   estimatePreview={estimatePreview}
-                  partitionPlanControls={<div className="partition-inspector-controls" role="group" aria-label="Доски и несущие стены">
+                  partitionPlanControls={tool==='partitionDesk'?null:<div className="partition-inspector-controls" role="group" aria-label="Доски и несущие стены">
                     <button type="button" className={tool==='bearingWall'?'button primary':'button secondary'} onClick={()=>selectTool('bearingWall')}>{tool==='bearingWall'?'Инструмент выбран':'Выбирать доски / несущие на плане'}</button>
                     <strong>Выбрано участков: {bearingSelection.length}</strong>
                     <SelectField label="Конструкция выбранных перегородок" disabled={!bearingSelection.length}

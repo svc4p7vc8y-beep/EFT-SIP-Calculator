@@ -1,3 +1,4 @@
+import {changePartitionBoards,projectBoardFamily} from '../planner/partition-boards.js';
 import SharedBinding from './SharedBinding.jsx';
 import { newGate } from '../data/garage-gates.js';
 import GarageGateControls from '../components/GarageGateControls.jsx';
@@ -109,7 +110,7 @@ function AutoLink({ label, checked, onChange, hint }) {
   );
 }
 
-export default function PlanParameters({ planOpeningId='', onOpenFoundation, onOpenFasteners, openStudio, studioFloor = 1, estimatePreview, suppliedCalculation = null, activeSection = '', navigationKey, onSectionChange, editingPartitions = false, wallBuilder = null, partitionPlanControls = null, roofPlanControls = null, productionPlanControls = null }) {
+export default function PlanParameters({ planOpeningId='', onOpenFoundation, onOpenFasteners, openStudio, studioFloor = 1, estimatePreview, suppliedCalculation = null, activeSection = '', navigationKey, onSectionChange, editingPartitions = false, partitionDraftOpen = false, wallBuilder = null, partitionPlanControls = null, roofPlanControls = null, productionPlanControls = null }) {
   const [focus,setFocus] = useState(null);
   const focusedOpeningId=focus?.planId===planOpeningId?focus.id:planOpeningId;
   const setFocusedOpeningId=id=>setFocus({planId:planOpeningId,id});
@@ -157,6 +158,21 @@ export default function PlanParameters({ planOpeningId='', onOpenFoundation, onO
   );
   const currentOpening = floorOpenings.find(({ opening }) => opening.id === focusedOpeningId)?.opening
     || floorOpenings[0]?.opening;
+  const family=useMemo(()=>projectBoardFamily(project),[project]);
+  const chooseBoards=kind=>{
+    if(kind===family)return;
+    const label=kind==='planed'?'строганую 45×95, 45×145 и 45×195':'обрезную 50×100, 50×150 и 50×200';
+    if(!window.confirm('Поменять доску всех каркасных перегородок на '+label+' мм на всех этажах? Сохранится назначение стен. Размеры в свету, раскрой и смета пересчитаются.'))return;
+    try{
+      const changed=changePartitionBoards(structuredClone(project),kind);
+      commit(next=>{
+        next.settings.sip.partitionFrameSection=changed.settings.sip.partitionFrameSection;
+        next.plan=changed.plan;next.upperFloors=changed.upperFloors;
+        releasePlanLinkedQuantityOverrides(next);
+        return next;
+      });
+    }catch(error){window.alert(error.message)}
+  };
   const [platformId, setPlatformId] = useState('');
   const currentPlatform = project.plan.platforms.find(item => item.id === platformId) || project.plan.platforms[0];
   const read = (path) =>
@@ -198,9 +214,9 @@ export default function PlanParameters({ planOpeningId='', onOpenFoundation, onO
           next.settings.sip.partitionThickness = String(millimeters);
           next.settings.sip.partitionType = "sip";
         }
-        if ([100, 150].includes(millimeters)) {
+        if ([100, 150, 200].includes(millimeters)) {
           next.settings.sip.partitionType = "frame";
-          next.settings.sip.partitionFrameSection = millimeters === 150 ? "50x150" : "50x100";
+          next.settings.sip.partitionFrameSection = "50x"+millimeters;
         }
         if([95,145,195].includes(millimeters)){next.settings.sip.partitionType='frame';next.settings.sip.partitionFrameSection=`45x${millimeters}`;}
         synchronizeWallThickness(next, 'partitionType');
@@ -953,6 +969,15 @@ export default function PlanParameters({ planOpeningId='', onOpenFoundation, onO
           >
             {!services.partitions && scopeLink('Перегородки остаются на плане. В смету они не включены.')}
             {wallBuilder}
+            <div className="partition-board-family">
+              <strong>Доски всех каркасных перегородок</strong>
+              {partitionDraftOpen&&<small>Сначала примените изменения на плане.</small>}
+              <div className="pg-choices">
+                <button type="button" disabled={partitionDraftOpen} aria-pressed={family==='cut'} onClick={()=>chooseBoards('cut')}>Обрезная<br/>50 мм</button>
+                <button type="button" disabled={partitionDraftOpen} aria-pressed={family==='planed'} onClick={()=>chooseBoards('planed')}>Строганая<br/>45 мм</button>
+              </div>
+              <small>{family==='mixed'?'Сейчас доски разные. ':''}Новые перегородки · {family==='planed'||(family==='mixed'&&project.settings.sip.partitionFrameSection?.startsWith('45'))?'45×95 / 45×145':'50×100 / 50×150'} мм, обычная / несущая. SIP остаётся без изменений.</small>
+            </div>
             {partitionPlanControls && <ParameterGroup title="Выбранные участки на плане" icon={toolIcons.wall} expanded={editingPartitions}>
               {partitionPlanControls}
             </ParameterGroup>}
@@ -965,6 +990,7 @@ export default function PlanParameters({ planOpeningId='', onOpenFoundation, onO
                 options: [
                   { value: "100", label: "100 мм · каркасная" },
                   { value: "150", label: "150 мм · каркасная 50×150" },
+                  { value: "200", label: "200 мм · каркасная 50×200" },
                   {value:"95",label:"95 мм · строганая 45×95"},{value:"145",label:"145 мм · строганая 45×145"},{value:"195",label:"195 мм · строганая 45×195"},
                   ...thicknesses,
                 ],
@@ -988,6 +1014,7 @@ export default function PlanParameters({ planOpeningId='', onOpenFoundation, onO
                 options: [
                   { value: "50x100", label: "50×100 мм" },
                   { value: "50x150", label: "50×150 мм" },
+                  { value: "50x200", label: "50×200 мм" },
                   {value:"45x95",label:"45×95 мм · сухая строганая"},{value:"45x145",label:"45×145 мм · сухая строганая"},{value:"45x195",label:"45×195 мм · сухая строганая"},
                 ],
               },

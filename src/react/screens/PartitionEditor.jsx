@@ -1,4 +1,5 @@
 import React,{useState} from 'react';
+import {roleProfile} from '../planner/partition-boards.js';
 import {PARTITION_BOARD_PROFILES} from '../data/partition-profiles.js';
 import {draftDepth,movePartition,wallClearances} from '../planner/partition-editing.js';
 import {sideNames,defaultFace,sideRooms,faceDepth,finishedRoom} from '../calculations/partition-layers.js';
@@ -45,7 +46,7 @@ export function PartitionEditor({plan,project,commitPlan,wall,draft,setDraft,onD
     commitPlan(next=>movePartition(next,w.id,mm));
   };
   return <div className="pg-editor">
-    {!wall&&plan.layoutMode!=='walls'&&<div className="pg-note">Чтобы замкнутые линии создавали комнаты, включите планировку стенами.
+    {onConvert&&!wall&&plan.layoutMode!=='walls'&&<div className="pg-note">Чтобы замкнутые линии создавали комнаты, включите планировку стенами.
       <button type="button" onClick={onConvert}>Перейти к построению стенами</button></div>}
     <div className="pg-section">
       <div className="pg-cut">{[faceDepth(w.faces?.left),depth,faceDepth(w.faces?.right)].map((n,i)=>n>0?<span key={i} style={{flex:n}} className={i===1?sip?'sip':fill.length?'fill':'empty':'skin'}>{n}</span>:null)}</div>
@@ -54,8 +55,15 @@ export function PartitionEditor({plan,project,commitPlan,wall,draft,setDraft,onD
     </div>
     <Choices title="Настройка" value={tab} choices={[[ 'main','Основа'],...options,...(wall?[['move','Размеры'],['sum','Смета']]:[])]} set={setTab}/>
     {tab==='main'&&<>
-      <Choices title="Шаблоны" choices={[...presets,...(plan.partitionTemplates||[])].map(([n])=>[n,n])} set={name=>update({...defaultWall,...structuredClone([...presets,...(plan.partitionTemplates||[])].find(p=>p[0]===name)[1])})}/>
-      <Choices title="Назначение" choices={[[false,'Обычная'],[true,'Несущая']]} value={!!w.bearing} set={bearing=>{if(!!w.bearing!==bearing){const section=bearing?'50x150':'50x100';update(sip?{bearing}:{bearing,bearingProfile:section,frameProfile:section,partitionType:'frame'})}}}/>
+      <Choices title="Шаблоны" choices={[...presets,...(plan.partitionTemplates||[])].map(([n])=>[n,n])} set={name=>{
+        const item={...defaultWall,...structuredClone([...presets,...(plan.partitionTemplates||[])].find(p=>p[0]===name)[1])};
+        if(presets.some(([n])=>n===name)){
+          item.frameProfile=roleProfile(defaults.partitionFrameSection,item.frameProfile==='50x150');
+          if(item.bearing)item.bearingProfile=item.frameProfile;
+        }
+        update(item);
+      }}/>
+      <Choices title="Назначение" choices={[[false,'Обычная'],[true,'Несущая']]} value={!!w.bearing} set={bearing=>{if(!!w.bearing!==bearing){const section=roleProfile(profile,bearing);update(sip?{bearing}:{bearing,bearingProfile:section,frameProfile:section,partitionType:'frame'})}}}/>
       {w.bearing&&<small>Сечение, опоры и узлы требуют проверки по проекту.</small>}
       <Choices title="Конструкция" choices={[[false,'Каркас'],[true,'SIP']]} value={sip} set={v=>update({partitionType:v?'sip':'frame',frameProfile:profile,bearingProfile:profile})}/>
       {sip?<Choices title="Толщина, мм" choices={[124,174,224].map(n=>[n,n])} value={depth} set={sipThickness=>update({sipThickness})}/>:<>

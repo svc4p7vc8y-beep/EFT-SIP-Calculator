@@ -67,9 +67,9 @@ try {
   await expect(tile('Кровля')).toHaveAttribute('data-scope-state','off');
   await expect(tile('SIP-конструкции')).toHaveAttribute('data-scope-state','partial');
   await expect(tile('Кровля')).toHaveCSS('border-top-style','dashed');
-  for (const name of ['Перегородки','SIP-конструкции']) {
+  for (const [name,color] of [['Перегородки','rgb(66, 131, 51)'],['SIP-конструкции','rgb(226, 122, 22)']]) {
     await expect(tile(name)).toHaveCSS('border-top-style','solid');
-    await expect(tile(name)).toHaveCSS('border-top-color','rgb(66, 131, 51)');
+    await expect(tile(name)).toHaveCSS('border-top-color',color);
     await expect(tile(name)).toHaveCSS('box-shadow',/inset/);
   }
   await expect(panel.locator('.parameter-tile-switch')).toHaveCount(10);
@@ -83,6 +83,7 @@ try {
   await expect(ceiling).not.toBeChecked();
   await ceiling.press('Space');
   await expect(tile('SIP-конструкции')).toHaveAttribute('data-scope-state','on');
+  await expect(tile('SIP-конструкции')).toHaveCSS('border-top-color','rgb(66, 131, 51)');
   await expect(amount).not.toHaveText(before);
   await ceiling.press('Space');
   await expect(amount).toHaveText(before);

@@ -32,12 +32,13 @@ export function addRoomWalls(plan,room,idFactory){
 }
 
 // Explicit, undoable conversion only. Never invoked by legacy normalization.
-export function convertToWallLayout(plan,idFactory){
+export function convertToWallLayout(plan,idFactory,prepareAxes){
   if((plan.rooms||[]).some(r=>r.extension))throw new Error('Сначала выделите пристройки в отдельный контур. Автоматическое преобразование отменено.');
   const before=structuredClone(plan),runs=partitionRuns(plan,true);
   plan.roomLayoutBackup={rooms:before.rooms,walls:before.walls};
   plan.walls=runs.map(([a,b])=>{const local=localWallSettings(before,a,b),bearing=bearingForSegment(before,a,b);const inherited=partitionMaterialSettings(before,a,b);return {...(inherited.partitionType?{partitionType:inherited.partitionType,sipThickness:inherited.sipThickness}:{}),...local,id:local?.id||idFactory(),x1:a.x,y1:a.y,x2:b.x,y2:b.y,include:true,bearing:!!bearing,bearingProfile:bearing?.profile||'',frameProfile:local?.frameProfile||''};});
   plan.roomLayoutBackup.axes=plan.walls.map(({x1,y1,x2,y2})=>[x1,y1,x2,y2]);
+  prepareAxes?.(plan,before);
   plan.layoutMode='walls';
   plan.partitionJunctions='butt';
   for(const key of ['openings','wallGaps'])for(const o of plan[key]||[]){
@@ -76,7 +77,9 @@ export function clearFloorGeometry(plan,excluded=[]) {
 
 export function rebuildWallRooms(plan,idFactory){
   if(plan.layoutMode!=='walls')return;
-  const free=clearFloorGeometry(plan);
+  // Determine connectivity from the axes. Rounded manufacturing ends can
+  // leave a fictitious 0.5 mm slit at a T with a 95 or 145 mm partition.
+  const free=clearFloorGeometry({...plan,partitionJunctions:'axes'});
   if(free.some(poly=>poly.length!==1)){plan.wallLayoutIssue='Есть незамкнутые перегородки или внутренние острова. Замкните стены для автоматического определения комнат.';return;}
   delete plan.wallLayoutIssue;
   const old=plan.rooms||[],used=new Set();
