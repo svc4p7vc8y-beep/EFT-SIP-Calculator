@@ -51,3 +51,22 @@ test('legacy links preserve model fragments, point to real topics and leave serv
     assert.ok(!routes.some(([r])=>r.test(url)));
   }
 });
+import { selections } from '../src/site/guide/selections.js';
+import { publicProjects } from '../src/site/project-feed.js';
+
+test('house selection guides link to distinct pages and current catalogue prices', () => {
+  const paths = new Set([...articles, ...selections].map(a => a.file));
+  assert.equal(paths.size, articles.length + selections.length);
+  const projects = new Map(publicProjects().map(p => [p.id, p]));
+  for (const a of selections) {
+    assert.match(a.file, /^[a-z0-9-]+$/);
+    assert.ok(paths.has(a.next) && a.file !== a.next);
+    assert.ok(existsSync('public/site-assets/' + a.image));
+    assert.equal(new Set(a.sections.map(([id]) => id)).size, a.sections.length);
+    assert.ok(a.related.length >= 2 && new Set(a.related).size === a.related.length);
+    for (const id of a.related) {
+      const offer = projects.get(id);
+      assert.ok(advice[id] && offer?.kitPrice > 0 && offer.assembledPrice >= offer.kitPrice, id);
+    }
+  }
+});

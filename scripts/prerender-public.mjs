@@ -94,7 +94,8 @@ const server = await createServer({
 try {
   const { default: Site } = await server.ssrLoadModule('/src/site/Site.jsx');
   const guide = await server.ssrLoadModule('/src/site/guide/Pages.jsx');
-  const pages = guide.guidePages(await readFile(resolve(root,'src/site/guide/consent.html'),'utf8'));
+  const projects = publicProjects(plans);
+  const pages = guide.guidePages(await readFile(resolve(root,'src/site/guide/consent.html'),'utf8'), projects);
   for (const page of pages) {
     await writeFile(resolve(output,page.file+'.html'),withMetrica(page.html));
   }
@@ -126,7 +127,6 @@ try {
   await writeFile(resolve(output, 'yandex_614408f82b2407b4.html'), '<html><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8"></head><body>Verification: 614408f82b2407b4</body></html>');
   const ids = new Set();
   await mkdir(resolve(output, 'projects'), { recursive: true });
-  const projects = publicProjects(plans);
   const { AlbumSheet } = await server.ssrLoadModule('/src/site/studio/AlbumDrawing.jsx');
   for (const project of projects) {
     const hash = createHash('sha256');

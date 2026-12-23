@@ -3,9 +3,11 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { houses, contacts, projectCategories } from '../data.js';
 import ChannelLinks from '../ChannelLinks.jsx';
 import { articles } from './articles.js';
+import { selections } from './selections.js';
 import { advice } from './projects.js';
 import archive from './archive.json';
 
+const readingList = [...selections, ...articles];
 const origin = 'https://eftsip.ru';
 const byId = Object.fromEntries(houses.map(h => [h.id,h]));
 const projectPath = h => '/projects/' + h.id + '.html';
@@ -97,14 +99,14 @@ export function projectSchema(h,description){
     ].map(([name,path],i)=>({'@type':'ListItem',position:i+1,name,item:origin+path}))}
   }}/>);
 }
-function Rates() {
+function Rates({ids = prices, offers = byId}) {
   return <div className="rates">
     <div><span>Проект</span><span>Комплект</span><span>Со сборкой</span></div>
-    {prices.map(id=>{const h=byId[id];return <a key={id} href={projectPath(h)+'#price'}>
+    {ids.map(id=>{const h=offers[id];return <a key={id} href={projectPath(h)+'#price'}>
       <strong>{h.name} ↗ <span>{area(h)}</span></strong>
       <span>{price(h.kitPrice)}</span><span>{price(h.assembledPrice)}</span>
     </a>;})}
-    <p>Стартовые цены по сметам ЭФТ. Дата расчёта указана в карточке. Доставку и изменения проекта уточняем по заявке.</p>
+    <p>Стартовая цена со сборкой уже включает домокомплект. Нажмите на проект, чтобы проверить состав сметы. Доставку и изменения проекта уточняем по заявке.</p>
   </div>;
 }
 function Address({i}) {
@@ -119,7 +121,10 @@ function Address({i}) {
 function Region({r,i}) {
   return <>
     <div className="editorial">
-      <div><h2>{r.heading}</h2><p>{r.text}</p><p>{r.example}</p></div><Address i={i}/>
+      <div><h2>{r.heading}</h2><p>{r.text}</p><p>{r.example}</p>
+        <a href={i === 0 ? '/sip-doma-naro-fominsk.html' : '/dostavka-domokomplekta-ermolino.html'}>
+          {i === 0 ? 'Примерить дом к участку в Наро-Фоминске' : 'Подготовиться к доставке из Ермолино'} ↗
+        </a></div><Address i={i}/>
     </div>
     <h2>С чего начать выбор</h2><Cards ids={r.related}/>
     <div className="editorial">
@@ -129,19 +134,28 @@ function Region({r,i}) {
     <a className="button secondary" href="/EFT_client_questionnaire.html">Заполнить анкету по участку ↗</a>
   </>;
 }
-function Story({a}) {
+function Story({a, offers}) {
+  const next = readingList.find(item => item.file === a.next);
   return <>
     <div className="reading">
-      <nav aria-label="В статье"><small>В статье</small>{a.sections.map(([id,title])=><a href={'#'+id} key={id}>{title}</a>)}</nav>
+      <nav aria-label="В статье"><small>В статье</small>{a.sections.map(([id,title])=><a href={'#'+id} key={id}>{title}</a>)}{next && <a href="#prices">Сравнить цены</a>}</nav>
       <article>{a.sections.map(([id,title,...paragraphs])=><section key={id} id={id}>
         <h2>{title}</h2>{paragraphs.map(p=><p key={p}>{p}</p>)}{id==='kit' && <Rates/>}
-      </section>)}<a className="button secondary" href="/articles.html">Все статьи ↗</a></article>
+      </section>)}
+        {next && <section id="prices">
+          <h2>Сколько стоят проекты из подборки</h2>
+          <Rates ids={a.related} offers={offers}/>
+          <p>Площадь указана по наружному контуру. Для эскизных проектов в предварительную цену не включены терраса, крыльцо, доставка, мебель и отделка.</p>
+          <a className="button primary" href="/EFT_client_questionnaire.html">Запросить расчёт ↗</a>
+        </section>}
+        <a className="button secondary" href="/articles.html">Все статьи ↗</a></article>
     </div>
     <h2>Проекты из статьи</h2><Cards ids={a.related}/>
+    {next && <p>Читайте также · <a href={'/'+next.file+'.html'}>{next.title} ↗</a></p>}
   </>;
 }
 function Library() {
-  return <div className="tiles library">{articles.map(a=>
+  return <div className="tiles library">{readingList.map(a=>
     <a className="tile" href={'/'+a.file+'.html'} key={a.file}>
       <img src={'/site-assets/'+a.image} alt="" loading="lazy"/>
       <div><small>{a.label}</small><h2>{a.title} ↗</h2><p>{a.intro}</p></div>
@@ -167,7 +181,8 @@ function Archive() {
       </section>;
     })}</div></>;
 }
-export function guidePages(consent) {
+export function guidePages(consent, projects) {
+  const offers = Object.fromEntries(projects.map(h => [h.id, h]));
   // Reuse the published agreement verbatim. Only allow its original text/list markup.
   if (/<(?!\/?(?:p|ul|li)>)/i.test(consent)) throw Error('Unexpected consent markup');
   const pages = [
@@ -175,7 +190,7 @@ export function guidePages(consent) {
       intro:'Сравните размеры домов, расположение спален и выходы на террасу. В каждой карточке можно посмотреть фасад, планировку и варианты расчёта.',body:<Catalog/>},
     {file:'articles',title:'Как спланировать строительство дома',label:'Статьи ЭФТ',
       intro:'От выбора комнат до проверки сметы. Разбираем вопросы, с которыми стоит прийти на первую встречу, на примерах домов из каталога ЭФТ.',body:<Library/>},
-    ...articles.map(a=>({...a,story:true,body:<Story a={a}/>})),
+    ...readingList.map(a=>({...a,story:true,body:<Story a={a} offers={offers}/>})),
     ...regions.map((r,i)=>({...r,body:<Region r={r} i={i}/>})),
     {file:'contacts',title:'Контакты ЭФТ',label:'Связаться с нами',
       intro:'Офис в Наро-Фоминске и производство СИП-панелей в Ермолино. Выберите удобное место встречи или отправьте вопросы о проекте на почту.',
@@ -210,7 +225,7 @@ export function guidePages(consent) {
           <div className={'lead'+(p.image?' has-photo':'')}><div><small>{p.label}</small><h1>{p.title.replace('СИП-панелей в ', 'СИП‑панелей в ')}</h1>{!legal && <p>{p.intro}</p>}</div>
           {p.image && <img src={image.slice(origin.length)} alt=""/>}</div>
           {p.body}
-          {!legal && <Studio/>}
+          {!legal && <Studio id={p.related?.find(id => prices.includes(id))}/>}
         </main><Foot showChannels={p.file !== 'contacts'}/>
       </body></html>)};
   });
