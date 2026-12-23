@@ -66,6 +66,18 @@ try {
   const tile = name => panel.locator('.parameter-tile').filter({has:page.getByText(name,{exact:true})});
   await expect(tile('Кровля')).toHaveAttribute('data-scope-state','off');
   await expect(tile('SIP-конструкции')).toHaveAttribute('data-scope-state','partial');
+  await expect(panel.getByRole('switch')).toHaveCount(10);
+  const sipSwitch = panel.getByRole('switch',{name:'SIP-конструкции в смете'});
+  const amount = page.locator('.plan-inspector-estimate > summary');
+  const before = await amount.textContent();
+  await sipSwitch.click();
+  await expect(sipSwitch).not.toBeChecked();
+  await expect(tile('SIP-конструкции')).toHaveAttribute('data-scope-state','off');
+  await expect(amount).not.toHaveText(before);
+  await sipSwitch.press('Space');
+  await expect(sipSwitch).toBeChecked();
+  await expect(tile('SIP-конструкции')).toHaveAttribute('data-scope-state','partial');
+  await expect(amount).toHaveText(before);
   await summary.click();
   await expect(overview.locator('.summary-estimate-group button').filter({hasText:'Кровля'})).toHaveCount(0);
   await overview.getByText('Изменить состав расчёта').click();

@@ -6,7 +6,7 @@ import BlockInstallation from '../components/BlockInstallation.jsx';
 import { SawIcon } from "../components/navigation-icons.jsx";
 import ParameterBrowser, { ParameterGroup } from '../components/ParameterBrowser.jsx';
 import { ArrowLeftRight, Blocks, Grid3X3, Cable, Columns3, Droplets, Fan, FileText, Hammer, Layers, PaintRoller, Printer, Ruler, Settings2, Snowflake, Thermometer, Triangle, Zap } from 'lucide-react';
-import { parameterScope } from '../state/parameter-scope.js';
+import { parameterScope, setScopeSection, setScopeService } from '../state/parameter-scope.js';
 import { sectionIcons } from '../components/navigation-icons.jsx';
 import { toolIcons } from '../components/ProjectIcons.jsx';
 import {LATH_OVERHANG_FIELDS} from '../calculations/roof-lath-overhang.js';
@@ -306,8 +306,8 @@ export default function PlanParameters({ planOpeningId='', onOpenFoundation, onO
     <span>{message}</span>
     <button type="button" onClick={()=>onSectionChange('scope')}>Состав расчёта</button>
   </div>;
-  const { groups:serviceGroups, sections:scopeSections, enabled:serviceEnabled, available:serviceAvailable,
-    included:enabledServiceCount, total:serviceCount } = parameterScope(services, floorCount);
+  const { groups:serviceGroups, sections:scopeSections, switches, enabled:serviceEnabled, available:serviceAvailable,
+    included:enabledServiceCount, total:serviceCount } = parameterScope(services, floorCount, project.settings.pausedSections);
   const activeEngineering = scopeSections.engineering.included;
   const enabledSip = [
     ['sipFloor', 'Пол', 'floorThickness'], ['sipSecondFloor','Перекрытие','secondFloorThickness'],
@@ -422,7 +422,7 @@ export default function PlanParameters({ planOpeningId='', onOpenFoundation, onO
         : "отключено",
     },
     { id: 'production', title: 'Производство и раскрой', ready: true, note: `Мин. деталь ${project.settings.productionCutting.minPanelWidthMm} мм` },
-  ].map(item => ({ ...item, scope:scopeSections[item.id] }));
+  ].map(item => ({ ...item, scope:scopeSections[item.id], resumeCount:switches[item.id]?.resume.length }));
 
   return (
     <div className="screen parameters-master-screen parameters-embedded">
@@ -430,6 +430,7 @@ export default function PlanParameters({ planOpeningId='', onOpenFoundation, onO
         <ParameterBrowser key={navigationKey} appearance={sectionAppearance} items={checklist} active={activeSection}
           project={project} calculation={calculation} estimatePreview={estimatePreview}
           tools={<ParameterTools key={activeSection} active={activeSection} calculation={calculation} title={checklist.find(item=>item.id===activeSection)?.title}/>}
+          onScopeChange={(id, value) => commit(next => setScopeSection(next, id, value))}
           onChange={onSectionChange} onPreset={() => setPresetOpen('templates')}>
           <Section
             id="project"
@@ -645,7 +646,7 @@ export default function PlanParameters({ planOpeningId='', onOpenFoundation, onO
                       icon={serviceIcons[key]}
                       label={label}
                       checked={serviceEnabled(key)}
-                      onChange={(value) => ['windows','doors'].includes(key)?commit(next=>{const other=key==='windows'?'doors':'windows';next.services[other]=next.services.openings!==false&&next.services[other]!==false;next.services.openings=true;next.services[key]=value;return next;}):write(`services.${key}`, value)}
+                      onChange={value => commit(next => setScopeService(next, key, value))}
                     />
                   ))}
                 </section>

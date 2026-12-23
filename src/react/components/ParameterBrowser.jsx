@@ -11,6 +11,34 @@ const groups = [
   ['Смета и выпуск', ['production', 'print']],
 ];
 
+function ParameterTile({item, appearance, onChange, onScopeChange}) {
+  const {id, title, scope, note, resumeCount} = item;
+  const {icon: Icon, color} = appearance;
+  const checked = scope?.included > 0;
+  const resumeHint = !checked && scope?.total > 1
+    ? resumeCount < scope.total ? 'Вернуть ' + resumeCount + ' из ' + scope.total : 'Включить все ' + scope.total
+    : '';
+  const action = checked ? 'Исключить из сметы' : resumeHint || 'Включить в смету';
+  // Keep Space on the focused button instead of invoking the plan's selection tool.
+  return <div className="parameter-tile-wrap" onKeyDown={event => {
+    if (event.key === ' ') event.stopPropagation();
+  }}>
+    <button type="button" className={'parameter-section parameter-tile theme-' + color}
+      data-scope-state={scope?.state} title={scopeHint(scope)} onClick={() => onChange(id)}>
+      <Icon aria-hidden="true"/><strong>{title}</strong>
+      <small>
+        {scope?.state === 'partial' && <b className="parameter-partial">{scope.included} из {scope.total}</b>}
+        {resumeHint || note}
+      </small>
+    </button>
+    {scope && <button type="button" role="switch" className="parameter-tile-switch"
+      aria-label={title + ' в смете'} aria-checked={checked} aria-description={scopeHint(scope)}
+      title={action + ' · ' + title} onClick={() => onScopeChange(id, !checked)}>
+      <span aria-hidden="true"/>
+    </button>}
+  </div>;
+}
+
 function scopeHint(scope) {
   if (scope?.state === 'off') return 'Выключено в составе расчёта';
   if (scope?.state === 'partial') return 'Выключено в составе расчёта — ' + scope.excluded.join(', ');
@@ -23,7 +51,7 @@ export function ParameterGroup({ title, icon: Icon, children, expanded = false }
   </details>;
 }
 
-export default function ParameterBrowser({ items, project, calculation, estimatePreview, appearance, active, onChange, onPreset, tools, children }) {
+export default function ParameterBrowser({ items, project, calculation, estimatePreview, appearance, active, onChange, onScopeChange, onPreset, tools, children }) {
   const root = useRef(null);
   const current = Children.toArray(children).find(child => child.props.id === active);
   useLayoutEffect(() => {
@@ -59,20 +87,8 @@ export default function ParameterBrowser({ items, project, calculation, estimate
         {groups.map(([title, ids]) => <div className="parameter-category" key={title}>
           {title && <h3>{title}</h3>}
           <div>
-            {ids.map(id => {
-              const item = byId.get(id);
-              const {scope} = item;
-              const { icon: Symbol, color } = appearance[id];
-              return <button type="button" key={id} className={'parameter-section parameter-tile theme-' + color}
-                data-scope-state={scope?.state} title={scopeHint(scope)}
-                onClick={() => onChange(id)}>
-                <Symbol aria-hidden="true" /><strong>{item.title}</strong>
-                <small>
-                  {scope?.state === 'partial' && <b className="parameter-partial">{scope.included} из {scope.total}</b>}
-                  {item.note}
-                </small>
-              </button>;
-            })}
+            {ids.map(id => <ParameterTile key={id} item={byId.get(id)} appearance={appearance[id]}
+              onChange={onChange} onScopeChange={onScopeChange}/>)}
           </div>
           {!title && <button type="button" className="parameter-preset-button" onClick={onPreset}><Files/>Шаблоны параметров</button>}
         </div>)}
