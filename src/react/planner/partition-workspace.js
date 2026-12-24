@@ -1,6 +1,7 @@
 import {houseContourPoints, houseInnerCorners, pointInPolygon, partitionDepth} from './geometry.js';
 import {convertToWallLayout, rebuildWallRooms} from './wall-layout.js';
 import {partitionTargets,resolvePartitionPoint} from './partition-snapping.js';
+import {clearanceGuides,sectionSpans} from './partition-editing.js';
 import {roleProfile} from './partition-boards.js';
 import {wallAxis} from '../calculations/partition-layers.js';
 import {partitionProfileForSegment} from '../calculations/bearing-walls.js';
@@ -232,6 +233,33 @@ function slideJoint(p,axis,dx,dy,support){
   return {x:p.x+travel*v.ux,y:p.y+travel*v.uy};
 }
 
+function setClearance(before,sections,first,selected,change){
+  const {side,mm}=change.gap;
+  if(![0,1].includes(side)||!Number.isSafeInteger(mm)||mm<=0)throw Error('Введите целое число миллиметров больше нуля.');
+  const spans=sectionSpans(first,clearanceGuides(before,sections));
+  const gap=spans[side],opposite=spans[1-side];
+  if(!gap)throw Error('Соседняя стена не найдена.');
+  if(mm===gap.mm)return {plan:before,ids:selected};
+  if(selected.includes(gap.hit))throw Error('Обе перегородки выбраны. Снимите выделение с соседней.');
+  if(opposite&&!selected.includes(opposite.hit)&&mm-gap.mm>=opposite.mm)
+    throw Error('Недостаточно места до противоположной стены.');
+  // A diagonal support can slide the midpoint along the run. Check the
+  // actual rebuilt faces before accepting an edit, correcting if needed.
+  let previous=gap.mm,last=0,shift=(mm-gap.mm)*(side?-1:1);
+  for(let i=0;i<4;i++){
+    const result=editPartitions(before,selected,{mm:shift,allowUnconnected:change.allowUnconnected});
+    const updated=partitionSections(result.plan),target=updated.find(s=>s.id===result.ids[0]);
+    if(!target)break;
+    const value=sectionSpans(target,clearanceGuides(result.plan,updated))[side]?.mm;
+    if(value===mm)return result;
+    if(value==null||value===previous)break;
+    const correction=Math.round((mm-value)*(shift-last)/(value-previous));
+    if(!correction||Math.abs(correction)>Math.abs(shift)*2)break;
+    previous=value;last=shift;shift+=correction;
+  }
+  throw Error('Этот размер недоступен. Проверьте примыкания и соседние стены.');
+}
+
 export function editPartitions(before,selected,change){
   const next=structuredClone(before);
   const sections=partitionSections(before),targets=sections.filter(s=>selected.includes(s.id));
@@ -250,6 +278,7 @@ export function editPartitions(before,selected,change){
     return {plan:next,ids};
   }
   if(!first)throw Error('Выберите участок перегородки');
+  if(change.gap)return setClearance(before,sections,first,selected,change);
   if(change.endpoint){
     const {index,point}=change.endpoint;
     if(![1,2].includes(index)||![point?.x,point?.y].every(Number.isFinite))throw Error('Укажите конец перегородки');

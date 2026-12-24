@@ -1,5 +1,6 @@
 /* In-flow rails reserve their own rows. The SVG is the only flexible row. */
 .planner-canvas[data-partitions] {
+  position:relative;
   container: partition-plan / inline-size;
   --pd-line: #ceddd3; --pd-ink: #203931; --pd-green: #236942;
   --pd-size: 37px;
@@ -62,6 +63,31 @@
 }
 .pd-foot .pd-strip[aria-label="Привязки и размеры"]{ min-height:24px; }
 .pd-overlay [data-partition-snap] {pointer-events:none}
+.pd-measures {
+  position:absolute;overflow:hidden;pointer-events:none;z-index:3;
+  font:600 13px/1.2 Arial,sans-serif; font-variant-numeric:tabular-nums;
+}
+.pd-measures>svg {position:absolute;inset:0;fill:none;stroke-linecap:round;pointer-events:none}
+.pd-measures button.pd-gap {
+  position:absolute;pointer-events:auto;touch-action:manipulation;white-space:nowrap;user-select:none;
+  display:flex;gap:4px;justify-content:center;align-items:center;min-height:0;
+  background:#f7fdff;color:#004e70;border:1.5px solid #0879a1;border-radius:8px;
+  box-shadow:0 1px 3px #00283025;padding:0 2px;font:inherit;cursor:pointer;
+}
+.pd-measures button.pd-gap:hover,.pd-measures button.pd-gap:focus-visible {background:#dff5fc}
+.pd-measures button.pd-gap:disabled {pointer-events:none;opacity:1}
+.pd-measures .pd-gap:is([data-mm="0"],[data-mm^="-"]) {color:#853807;background:#fff5e3;border-color:#c3661a}
+.pd-gap-field {
+  position:absolute;pointer-events:auto;padding:7px;box-sizing:border-box;background:#fff;
+  border:1px solid #15789d;border-radius:10px;box-shadow:0 4px 14px #143b4438;color:#184659;
+}
+.pd-gap-field label {display:block;margin:0 0 4px;font-size:12px}
+.pd-gap-field>div {display:flex;align-items:center;gap:5px}
+.pd-gap-field input {flex:1;min-width:0;width:0;height:40px;padding:4px;font-size:16px;border:1px solid #197fa2;border-radius:5px;color:#153b48;user-select:text;-webkit-user-select:text}
+.pd-gap-field button {display:grid;place-items:center;flex:none;width:39px;height:40px;border-radius:6px;border:1px solid #aebfb7;background:#f6faf8;color:#21412f;padding:0}
+.pd-gap-field button[type=submit] {background:#216942;color:white;border-color:#216942}
+.pd-gap-field small {display:block;margin-top:5px;line-height:1.25;color:#a62617;white-space:normal}
+@container partition-plan (max-width:460px){.pd-measures button.pd-gap{font-size:12px}}
 .pd-inline .pd-guide {font-size:12px; color:#345849; white-space:normal;}
 .pd-inline .pd-modes .pd-strip {flex:0 1 auto}
 .pd-inline .pd-modes .pd-strip button {border-radius:9px}

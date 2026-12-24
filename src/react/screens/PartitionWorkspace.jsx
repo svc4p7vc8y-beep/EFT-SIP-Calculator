@@ -6,7 +6,8 @@ import {partitionTargets,resolvePartitionPoint,partitionDrag,freePartitionEnds} 
 import {sketchWalls,straightEnd} from '../planner/partition-sketch.js';
 import {planKeyboardCommand} from '../planner/interactions.js';
 import {roleProfile} from '../planner/partition-boards.js';
-import {wallClearances,lineWithProfile} from '../planner/partition-editing.js';
+import {clearanceGuides,clearanceSpans,sectionSpans,draftDepth,lineWithProfile} from '../planner/partition-editing.js';
+import {dimensionLayout} from './PartitionDimensions.jsx';
 import {PARTITION_BOARD_PROFILES} from '../data/partition-profiles.js';
 import './partition-workspace.css';
 import ExteriorWallDesk from './ExteriorWallDesk.jsx';
@@ -128,7 +129,7 @@ function InteriorDesk({project,plan,calculation,initialPoint,initialSketch,onSke
   const profile=specs.length&&specs.every(t=>profileName(t)===profileName(specs[0]))?profileName(specs[0]):'Разные';
   const bearing=specs.length>0&&specs.every(t=>t.bearing),multi=chosen.length>1;
   const parallelCount=chosen.filter(s=>aligned(s,first)).length;
-  const gaps=first&&!multi?wallClearances(current,first.line):[];
+  const guides=useMemo(()=>clearanceGuides(current,sections),[current,sections]);
   const top=first&&layers.purlins&&axisMatch(first,references.purlins);
   const bottom=first&&layers.base&&axisMatch(first,references.base);
   const targets=useMemo(()=>partitionTargets(current,{
@@ -147,7 +148,7 @@ function InteriorDesk({project,plan,calculation,initialPoint,initialSketch,onSke
     return !dirty||window.confirm('Изменения перегородок ещё не применены. Выйти без них?');
   }
   function exit(){if(mayLeave())onExit()}
-  const snapshot=()=>({draft,selection:ids});
+  const snapshot=(selection=ids)=>({draft,selection});
   function restore(step){
     stop();setDraft(step.draft);setSelection(step.selection);setNotice('');setOrigin(null);setPanel('');setNode(null);setMode('pick');
   }
@@ -202,9 +203,18 @@ function InteriorDesk({project,plan,calculation,initialPoint,initialSketch,onSke
     stop();act({remove:true});
   }
   function act(change,keys=ids){
-    if(stale||setup.error)return;
+    if(stale||setup.error)return setup.error||'План изменён. Обновите выбор.';
     try{
       const result=editPartitions(current,keys,{...change,defaultType:sip.partitionType,defaultProfile:sip.partitionFrameSection,allowUnconnected:true});
+      if(change.add||change.sketch){
+        // A newly drawn line may cross existing walls. Keep the section
+        // containing its midpoint active so the displayed reference stays put.
+        const last=change.add||change.sketch.at(-1),id=result.ids.at(-1);
+        const mid={x:(last.x1+last.x2)/2,y:(last.y1+last.y2)/2};
+        const pieces=partitionSections(result.plan).filter(s=>s.host.id+'#0'===id);
+        const section=nearest(pieces,mid);
+        if(section){result.lastDrawn=section.id;result.ids[result.ids.length-1]=section.id}
+      }
       if(result.removed){
         const {count,bearing,holes,merged}=result.removed;
         const details=[
@@ -215,11 +225,17 @@ function InteriorDesk({project,plan,calculation,initialPoint,initialSketch,onSke
         if(details.length&&!window.confirm(['Удалить выбранные участки ('+count+')?',...details,'До применения можно отменить действие.'].join('\n')))return;
         setNode(null);
       }
-      setSteps({past:[...steps.past.slice(-49),snapshot()],future:[]});
+      // A sketch stays in drawing mode without a selection. Undoing its
+      // first dimension edit should keep the measured section selected.
+      setSteps({past:[...steps.past.slice(-49),snapshot(change.gap?keys:ids)],future:[]});
       setDraft({...result,signature});setSelection(result.ids);setNotice('');setPanel('');
       if(change.add){setMode(pen.continuous?'draw':'pick');if(pen.continuous)setSelection([]);setOrigin(null);setGhost(null)}
       if(change.sketch)setSelection([]);
-    }catch(error){setNotice(error.message)}
+      if(change.gap&&draw)setMode('pick');
+    }catch(error){
+      if(!change.gap)setNotice(error.message);
+      return error.message;
+    }
   }
   function choose(s,group=false,all=false,mark=null){
     setPanel('');setNotice('');setNode(mark);
@@ -238,6 +254,7 @@ function InteriorDesk({project,plan,calculation,initialPoint,initialSketch,onSke
   }
   const wallDepthForPick=s=>Number(profileName(effective(s.host))?.split(/[× ]/).pop())/2000||.05;
   function down(e,p,tolerance){
+    if(panel.startsWith('gap'))setPanel('');
     const hit=nearest(sections,p);
     const section=hit&&lineDistance(hit.line,p)<=Math.max(tolerance,wallDepthForPick(hit))?hit:null;
     const target=layers.purlins&&references.nodes.find(q=>Math.hypot(p.x-q.x,p.y-q.y)<tolerance*1.35);
@@ -347,9 +364,37 @@ function InteriorDesk({project,plan,calculation,initialPoint,initialSketch,onSke
     choose(m.section,m.group,twice);
   }
   const startPoint=origin||dragOrigin;
+  const measured=drag?.first||first||(draw&&!origin&&sections.find(s=>s.id===draft?.lastDrawn));
+  const live=!!(drag||startPoint||trace.length);
+  const spans=useMemo(()=>{
+    const a=trace.length>1?trace.at(-2):startPoint;
+    const b=trace.length>1?trace.at(-1):ghost;
+    if(a&&b&&Math.hypot(a.x-b.x,a.y-b.y)>=.05){
+      const segment={x1:a.x,y1:a.y,x2:b.x,y2:b.y};
+      if(draw){
+        const w=sketch?segment:lineWithProfile(segment,pen);
+        return clearanceSpans(w,draftDepth(pen)/2,guides);
+      }
+      if(first){
+        const half=guides.find(g=>g.id===first.id)?.depth;
+        if(half)return clearanceSpans(segment,half,guides.filter(g=>g.wall!==first.host));
+      }
+    }
+    if(!measured||startPoint)return [];
+    return sectionSpans(measured,guides,drag?.keys,drag?.mm);
+  },[measured,drag,trace,startPoint,ghost,draw,sketch,pen,guides,first]);
+  const clear=panel.startsWith('gap')?Number(panel.at(-1)):null;
+  function setGap(side,mm){
+    if(!measured||live)return 'Завершите перемещение.';
+    if(mm===spans[side]?.mm){setPanel('');return}
+    return act({gap:{side,mm}},first?ids:[measured.id]);
+  }
   const desk={refs:references,sketch,layers,opacity,sections,ids:drag?.keys||ids,trace,hovered,origin:startPoint,ghost,drag,snap,handles};
   const shown=useMemo(()=>({...current,showLabels:layers.labels,showDimensions:layers.dims,showPlan:true}),[current,layers.labels,layers.dims]);
-  const layer={down,track,up,cancel:stop,leave:event=>{if(!pointer.current&&event.pointerType!=='touch'){setHovered(null);setSnap(null);setGhost(null)}},render:(p,unit)=><Overlay desk={desk} p={p} unit={unit}/>};
+  const layer={down,track,up,cancel:stop,leave:event=>{if(!pointer.current&&event.pointerType!=='touch'){setHovered(null);setSnap(null);setGhost(null)}},render:(p,unit)=><Overlay desk={desk} p={p} unit={unit}/>,
+    dimensions:(svg,project,view,rotation)=>dimensionLayout({
+      svg,project,view,rotation,spans,live,editing:clear,open:i=>{setNotice('');setPanel('gap'+i)},close:()=>setPanel(''),submit:setGap
+    })};
   const toggle=name=>{setPanel(panel===name?'':name);setNotice('')};
   function specify(change){
     if(change.bearing!=null&&specs.length&&specs.every(t=>!!t.bearing===change.bearing))return;
@@ -360,7 +405,6 @@ function InteriorDesk({project,plan,calculation,initialPoint,initialSketch,onSke
     setPanel('');
   }
   const delta=drag?.mm||0;
-  const clear=panel.startsWith('gap')?Number(panel.at(-1)):null;
   const shifted=first&&normal(first);
   const sign=shifted==='x'&&first.uy>0||shifted==='y'&&first.ux<0?-1:1;
   const repairNote=plan.layoutMode!=='walls'?partitionRepairNote(base):'';
@@ -418,22 +462,22 @@ function InteriorDesk({project,plan,calculation,initialPoint,initialSketch,onSke
         </Strip>
         {(dirty||origin)&&<div className="pd-commit">
           <Action name={origin?'Отменить начало линии':'Отменить предпросмотр'} icon={X} onClick={origin?undo:reset}/>
-          {dirty&&<Action name="Применить" title="Применить (Ctrl+Enter)" aria-keyshortcuts="Control+Enter Meta+Enter" icon={Check} className="pd-save" disabled={stale||!!current.wallLayoutIssue} onClick={apply}>Применить</Action>}
+          {dirty&&<Action name="Применить" title="Применить (Ctrl+Enter)" aria-keyshortcuts="Control+Enter Meta+Enter" icon={Check} className="pd-save" disabled={stale||clear!=null||!!current.wallLayoutIssue} onClick={apply}>Применить</Action>}
         </div>}
       </div>
       {panel==='profile'&&<Strip label="Материал перегородки">
         {PARTITION_BOARD_PROFILES.map(({id})=><Action key={id} name={id.replace('x','×')} pressed={profile===id.replace('x','×')} onClick={()=>specify({profile:id})}>{id.replace('x','×')}</Action>)}
         {[124,174,224].map(n=><Action key={n} name={'SIP '+n} pressed={profile==='SIP '+n} onClick={()=>specify({sip:n})}>SIP {n}</Action>)}
       </Strip>}
-      {first&&(panel==='move'||clear!=null)&&<form className="pd-number" key={panel+first.id} onSubmit={e=>{
+      {first&&panel==='move'&&<form className="pd-number" key={panel+first.id} onSubmit={e=>{
         e.preventDefault();
         const value=e.currentTarget.elements.mm.valueAsNumber;
         const direction=e.nativeEvent.submitter?.value==='minus'?-1:1;
-        act({mm:clear==null?direction*value*sign:(gaps[clear]-value)*(clear?1:-1)});
+        act({mm:direction*value*sign});
       }}>
-        <label>{clear==null?'Сдвиг':'В свету'} <input name="mm" aria-label="Миллиметры" defaultValue={clear==null?100:gaps[clear]} type="number" inputMode="numeric" min="1" max="99999" required/> мм</label>
-        {clear==null&&<button value="minus" aria-label="Сдвинуть назад">{arrow(first,-sign)}</button>}
-        <button value="plus" aria-label={clear==null?'Сдвинуть вперёд':'Установить расстояние'}>{clear==null?arrow(first,sign):'Показать'}</button>
+        <label>Сдвиг <input name="mm" aria-label="Миллиметры" defaultValue={100} type="number" inputMode="numeric" min="1" max="99999" required/> мм</label>
+        <button value="minus" aria-label="Сдвинуть назад">{arrow(first,-sign)}</button>
+        <button value="plus" aria-label="Сдвинуть вперёд">{arrow(first,sign)}</button>
         <Action name="Закрыть ввод" icon={X} onClick={()=>setPanel('')}/>
       </form>}
       <Strip label="Привязки и размеры">
@@ -449,7 +493,7 @@ function InteriorDesk({project,plan,calculation,initialPoint,initialSketch,onSke
             <Action key={label} name={label+' · '+a.name} style={{'--tone':tone}} className="pd-axis" icon={Magnet} disabled={!a.delta} onClick={()=>act({mm:a.delta})}>
               {a.name} · {dist(first,a.delta-delta)}{a.delta?' · К оси':''}
             </Action>)}
-          {layers.dims&&gaps.map((g,i)=>g>0&&<Action key={i} name={'Размер '+(i?'Б':'А')} pressed={clear===i} onClick={()=>toggle('gap'+i)}>{arrow(first,i?1:-1)} {fmt(g+(i?-delta:delta))}</Action>)}
+          {layers.dims&&!multi&&spans.map((g,i)=>g?.mm>0&&<Action key={i} name={'Размер '+(i?'Б':'А')} disabled={live} pressed={clear===i} onClick={()=>toggle('gap'+i)}>{arrow(measured,i?1:-1)} {fmt(g.mm)}</Action>)}
         </>}
         {!draw&&layers.purlins&&references.nodes.map((q,i)=><Action key={i} name={'Проверить Т-узел '+(i+1)} pressed={node===q} onClick={()=>selectNode(q)}>Т-узел {i+1}</Action>)}
         {!first&&!draw&&!drag&&<small>Shift или «Группа» для нескольких участков</small>}

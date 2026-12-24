@@ -38,6 +38,7 @@ try {
       await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>resolve())));
     }
     if(straight){
+      await expect(desk.locator('.pd-measures[data-live] .pd-gap')).toHaveCount(2);
       const path=desk.locator('[data-pd-straight]');
       await expect(path).toHaveCount(1);
       const points=(await path.getAttribute('d')).slice(1).split(' ');
@@ -53,6 +54,26 @@ try {
   await stroke([[1.35,.17],[1.75,1.4],[2.3,1.98],[1.78,2.52],[2,2.9],[1.37,4.2]],true);
   await expect.poll(()=>desk.locator('[data-section]').count()).toBeGreaterThan(count);
   const added=await desk.locator('[data-section]').count();
+  const gaps=desk.locator('.pd-gap');
+  const sizes=()=>gaps.evaluateAll(nodes=>nodes.map(n=>Number(n.dataset.mm)));
+  await expect(gaps).toHaveCount(2);
+  const [a,b]=await sizes();
+  await gaps.first().tap();
+  const input=desk.locator('.pd-gap-field input');
+  await input.fill('99999');
+  await control('Установить расстояние').tap();
+  await expect(desk.locator('.pd-gap-field [role=alert]')).toBeVisible();
+  await input.fill(String(a-200));
+  await control('Установить расстояние').tap();
+  await expect.poll(sizes).toEqual([a-200,b+200]);
+  await gaps.last().tap();
+  await input.fill(String(b));
+  await input.press('Enter');
+  await expect.poll(sizes).toEqual([a,b]);
+  await page.keyboard.press('Control+z');
+  await expect.poll(sizes).toEqual([a-200,b+200]);
+  await page.keyboard.press('Control+z');
+  await expect.poll(sizes).toEqual([a,b]);
   await control('Выбор участка').tap();
   const line=desk.locator('[data-section]').last().locator('path').first();
   const at=await line.evaluate(path=>{

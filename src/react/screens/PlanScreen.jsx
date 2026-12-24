@@ -2385,7 +2385,8 @@ function PlanCanvas({wallDraft,showFaces,desk,onShiftPartition,
     (shownPlan.piles || []).some(
       (pile) => Math.hypot(pile.x - point.x, pile.y - point.y) <= 0.02,
     );
-  return (
+  const gapLayout=desk?.dimensions?.(svgRef.current,p,view,viewportRotation);
+  return (<>
     <svg
       ref={svgRef}
       style={{'--wall-depth':outerWallWidth,'--partition-depth':partitionWidth}}
@@ -2613,7 +2614,7 @@ function PlanCanvas({wallDraft,showFaces,desk,onShiftPartition,
                     <polygon className="outer-wall outer-wall-texture extension-wall" points={screen.map((point) => `${point.x},${point.y}`).join(" ")} style={{ strokeWidth: outerWallWidth }} />
                   </>
                 ) : null}
-                {foreground(<><PlanLabelLeader label={{x:room.labelX??bounds.x+bounds.w/2,y:room.labelY??bounds.y+bounds.h/2}} ring={points} p={p}/>
+                {!gapLayout?.covers(labelCenter,String(shortName).length*roomLabelNameSize*.63,roomLabelNameSize*(secondLight?3:1.3))&&foreground(<><PlanLabelLeader label={{x:room.labelX??bounds.x+bounds.w/2,y:room.labelY??bounds.y+bounds.h/2}} ring={points} p={p}/>
                 <g visibility={shownPlan.showLabels===false?"hidden":undefined} className={`room-label-object ${selected?.type === "roomLabel" && selected.id === room.id ? "selected" : ""}`} onPointerDown={(event) => objectDown(event, "roomLabel", room.id)}>
                   <rect className="room-label-hit" x={labelCenter.x - roomLabelHitWidth / 2} y={labelCenter.y - roomLabelHitHeight / 2} width={roomLabelHitWidth} height={roomLabelHitHeight} rx="7" />
                   {(!compactLabel||roomLabelNameSize>=9*warningScale)&&<text className="room-name" style={{ fontSize: roomLabelNameSize }} x={labelCenter.x} y={compactLabel?labelCenter.y+roomLabelNameSize*(secondLight?-.3:.3):labelCenter.y - fittedMetaSize * 1.7}>{shortName}</text>}
@@ -3392,7 +3393,8 @@ function PlanCanvas({wallDraft,showFaces,desk,onShiftPartition,
       </foreignObject> : null}
       {visibleLayers.plan&&openingConflicts.length?<foreignObject className="mobile-plan-warning" x={10*warningScale} y={view.height-54*warningScale} width={86*warningScale} height={44*warningScale}><div style={{transform:`scale(${warningScale})`,transformOrigin:'top left',width:86}} xmlns="http://www.w3.org/1999/xhtml" onPointerDown={event=>event.stopPropagation()}><Production3DWarnings label="Предупреждения плана" focusLabel="Выбрать" warnings={openingConflicts.map((issue,index)=>({id:String(index),message:issue.message,focusTargets:issue.selections?.length?[{id:String(index),name:'элемент на плане'}]:[]}))} onFocus={index=>selectExisting(openingConflicts[Number(index)].selections[0])}/></div></foreignObject>:null}
     </svg>
-  );
+    {gapLayout?.element}
+  </>);
 }
 
 function RoomList({ plan, issues, onSelect }) {
