@@ -27,7 +27,7 @@ const profiles = {
 };
 
 const symbols = {
-  screw: ScrewPileIcon, reinforcedConcrete: Columns3, concreteBlock: Blocks, slab: RectangleHorizontal,
+  bindingOnly: toolIcons.bindingLine, screw: ScrewPileIcon, reinforcedConcrete: Columns3, concreteBlock: Blocks, slab: RectangleHorizontal,
   boards: Columns3, timber: Box, nodes: Grid2X2, uniform: Grid3X3, contour: RectangleHorizontal,
   shared: Link2, separate: Unlink2, none: X, auto: Wand2, manual: Hand,
   top: ArrowUp, bottom: ArrowDown, left: ArrowLeft, right: ArrowRight, front: ArrowDown, back: ArrowUp,

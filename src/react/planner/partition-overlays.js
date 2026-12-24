@@ -21,6 +21,7 @@ export function partitionOverlays(project,calculation){
   return {
     roof:roof?(roofModel?.faces||[]).map(f=>f.vertices.map(xy)):[],
     rafters:roof?[...rafters,...roofTimbers.filter(t=>/стропил/i.test(t.name))].map(axis).filter(nonzero):[],
+    posts:supports.filter(m=>m.type==='post').map(m=>({x:m.x1/1000,y:m.y1/1000})),
     purlins,nodes:junctions(purlins),
     base:foundation?assembly.binding.map(axis).filter(nonzero):[],
     piles:foundation?assembly.piles.map(xy):[]

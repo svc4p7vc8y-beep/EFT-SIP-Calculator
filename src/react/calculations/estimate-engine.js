@@ -1132,8 +1132,11 @@ function foundationSection(project, index, inputs) {
   const blocks = project.settings.piles?.pileType === 'concreteBlock';
   const block = blocks && foundationBlock(project.settings.piles);
   const installedPackage = concretePiles || blocks;
-  const pileKit = installedPackage ? null : screwPileKit(project.settings.piles?.screwPileVariant);
-  const legacyScrewPiles = !installedPackage && !pileKit;
+  // Keep the real points for binding labor, fasteners, joints and the drawings.
+  const bindingOnly = project.settings.piles.bindingOnly === true && !blocks;
+  foundation.bindingOnly = bindingOnly;
+  const pileKit = installedPackage || bindingOnly ? null : screwPileKit(project.settings.piles?.screwPileVariant);
+  const legacyScrewPiles = !bindingOnly && !installedPackage && !pileKit;
   const bindingPackSpacing = Math.max(0.05, Number(inputs.formulas.bindingPackScrewSpacingM) || 0.5);
   const bindingPackInterfaces = Math.max(0, foundation.bindingLayers - 1);
   const bindingPackScrewCount = Math.ceil(foundation.bindingLength / bindingPackSpacing) * bindingPackInterfaces;
@@ -1144,14 +1147,14 @@ function foundationSection(project, index, inputs) {
       blocks ? makeLine(index, 'foundation', 'Блок фундаментный бетонный', foundation.totalBlocks, {
         key: block.key, catalogId: block.catalogId, exactQuantity: true,
         name: `Блок фундаментный бетонный ${block.size} · ${block.installation}${block.rows > 1 ? ` · по ${block.rows} шт. на опору` : ""}`,
-      }) : concretePiles ? makeLine(index, 'foundation', 'Свая железобетонная забивная (С30.15)', count, {
+      }) : concretePiles && !bindingOnly ? makeLine(index, 'foundation', 'Свая железобетонная забивная (С30.15)', count, {
         key: 'concrete-piles', catalogId: 'MAT-JB-C30-15', exactQuantity: true,
         name: 'Свая железобетонная забивная (С30.15) · с оголовком и установкой',
       }) : pileKit ? makeLine(index, 'foundation', pileKit.label, count, {
         key: 'piles', catalogId: pileKit.catalogId, exactQuantity: true,
         name: `${pileKit.label} · установка, оголовок, пескобетон`,
       }) : null,
-      !installedPackage && makeLine(
+      !bindingOnly && !installedPackage && makeLine(
         index,
         "foundation",
         "Разбивка осей фундамента (1 свая)",
@@ -3860,7 +3863,7 @@ export function calculateProject(project, { nodeTypeRules = {}, stockCandidate =
   const sections = applyProjectEstimateEdits(project, [
     {
       key: "foundation",
-      title: project.services.foundation ? (project.settings.piles?.pileType==='slab' ? 'Фундаментная плита и основание' : project.settings.piles?.pileType==='concreteBlock' ? 'Фундамент на бетонных блоках и обвязка' : project.settings.piles?.pileType==='reinforcedConcrete' ? "Фундамент на железобетонных забивных сваях и обвязка" : "Свайно-винтовой фундамент и обвязка") : "Обвязка по готовому бетонному основанию",
+      title: foundation.foundation.bindingOnly ? "Обвязка по готовым опорам · без свай" : project.services.foundation ? (project.settings.piles?.pileType==='slab' ? 'Фундаментная плита и основание' : project.settings.piles?.pileType==='concreteBlock' ? 'Фундамент на бетонных блоках и обвязка' : project.settings.piles?.pileType==='reinforcedConcrete' ? "Фундамент на железобетонных забивных сваях и обвязка" : "Свайно-винтовой фундамент и обвязка") : "Обвязка по готовому бетонному основанию",
       lines: foundation.lines,
     },
     { key: "sip", title: "СИП-конструкции и перегородки", lines: sip.lines },

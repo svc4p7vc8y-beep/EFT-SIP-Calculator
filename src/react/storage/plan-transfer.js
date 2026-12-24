@@ -7,6 +7,8 @@ export function projectFromPlanFile(currentProject,raw) {
   if(raw?.format==='eft-project'||Array.isArray(raw?.priceMat)&&Array.isArray(raw?.priceLab))return migrateProject(validateImportedProject(raw));
   const incoming=validatePlanTransfer(raw);
   const next=applyPlanTransfer(createProjectWithCurrentPrices(currentProject),raw);
+  if(Array.isArray(raw.placement?.items))next.placement=structuredClone(raw.placement);
+  if(Array.isArray(raw.windowProducts))next.windowProducts=structuredClone(raw.windowProducts);
   next.meta={...next.meta,...structuredClone(incoming.meta)};
   return migrateProject(next);
 }
@@ -14,6 +16,8 @@ export function projectFromPlanFile(currentProject,raw) {
 export function createPlanTransfer(project) {
   return {
     dimensions3d: structuredClone(validDimensions(project.dimensions3d)),
+    placement: structuredClone(project.placement),
+    windowProducts: structuredClone(project.windowProducts),
     format: 'eft-house-plan',
     schemaVersion: 4,
     appVersion: REACT_PROJECT_VERSION,

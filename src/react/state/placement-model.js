@@ -87,6 +87,8 @@ export const PLACEMENT_PRESETS = [
   preset('single-bed', 'Односпальная кровать', 'furniture', 'living', 2, .9, 'bed'),
   preset('corner-sofa', 'Угловой диван', 'furniture', 'living', 2.5, 1.6, 'corner-sofa'),
   preset('armchair', 'Кресло', 'furniture', 'living', .85, .85, 'armchair'),
+  preset('nightstand', 'Прикроватная тумба', 'furniture', 'living', .45, .42, 'dresser'),
+  preset('tv-unit', 'Тумба под ТВ', 'furniture', 'storage', 1.5, .4, 'dresser'),
   preset('coffee-table', 'Журнальный стол', 'furniture', 'living', 1, .55, 'table'),
   preset('desk', 'Письменный стол', 'furniture', 'living', 1.4, .7, 'desk'),
   preset('chair', 'Стул', 'furniture', 'living', .5, .5, 'chair'),

@@ -26,6 +26,7 @@ function foundationRows(foundation, find, piles, internal) {
   const screw = find('piles'), concrete = find('concrete-piles'), blocks = find(block.key);
   const pile = screw || concrete || blocks;
   const rows = [];
+  if(foundation.bindingOnly)rows.push(['Основание','Без свай · обвязка по готовым опорам']);
   if (pile) {
     const dimensions = pile.catalogName?.match(/\d+\s*мм\s+\d+(?:[,.]\d+)?\s*м|\d+\s*[хx×]\s*\d+(?:\s*[хx×]\s*\d+)?\s*мм/i);
     rows.push([screw ? 'Винтовые сваи' : concrete ? 'ЖБ сваи' : 'Блоки', join(pile.qty + ' шт.', blocks ? block.size : dimensions?.[0], blocks && block.installation, blocks && block.layout)]);

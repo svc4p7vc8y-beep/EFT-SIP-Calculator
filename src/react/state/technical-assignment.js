@@ -18,7 +18,8 @@ export function assignmentSources(project){
  add('floors','Этажность',project.meta?.floors);
  add('rooms','Помещения и назначение',[plan,...(project.upperFloors||[])].flatMap((floor,fi)=>(floor.rooms||[]).filter(r=>r.include!==false).map((r,i)=>`Этаж ${fi+1}, ${r.name||`помещение ${i+1}`}${r.ceilingMode==='second-light'?' — второй свет':''}`)).join('\n'));
  add('height','Высота стен',plan.wallHeight?mm(plan.wallHeight):'');
- add('piles','Фундамент',join([piles.pileType==='screw'?'Винтовые сваи':label(piles.pileType),piles.screwPileVariant, piles.spacing?`Заданный шаг ${mm(piles.spacing)}`:'']),services.foundation);
+ if(piles.bindingOnly===true&&['screw','reinforcedConcrete'].includes(piles.pileType))add('piles','Фундамент','Без свай · опоры уже установлены',false);
+ else add('piles','Фундамент',join([piles.pileType==='screw'?'Винтовые сваи':label(piles.pileType),piles.screwPileVariant, piles.spacing?`Заданный шаг ${mm(piles.spacing)}`:'']),services.foundation);
  add('binding','Обвязка',join([label(piles.bindingType),piles.bindingBoardWidthMm?`Доска ${piles.bindingBoardWidthMm} × ${piles.bindingBoardHeightMm} мм`:'',piles.bindingLayers?`Слоёв: ${piles.bindingLayers}`:'']),services.foundation);
  for(const [id,title,thickness,family,enabled]of [['floor','Пол',sip.floorThickness,sip.floorPanelFamily,services.sipFloor],['walls','Наружные стены',sip.wallThickness,sip.wallPanelFamily,services.sipWalls],['ceiling','Потолок',sip.ceilingThickness,sip.ceilingPanelFamily,services.sipCeiling],['interfloor','Межэтажное перекрытие',sip.secondFloorThickness,sip.secondFloorPanelFamily,Number(project.meta?.floors)>1&&services.sipSecondFloor!==false]])add(id,title,join(['SIP',label(family),thickness?`${thickness} мм`:'']),enabled);
  add('partitions','Перегородки',join([label(sip.partitionType),sip.partitionThickness?`${sip.partitionThickness} мм`:'','Состав каждой перегородки — по плану']),services.partitions);

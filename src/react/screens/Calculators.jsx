@@ -1269,7 +1269,8 @@ export default function Calculators({ type, onNavigate }) {
             <div className="form-grid three">
               {project.services.foundation ? <>
               <label>Тип основания<select aria-label="Тип свай" value={project.settings.piles.pileType||'screw'} onChange={e=>setSetting('piles','pileType',e.target.value)}><option value="screw">Винтовые сваи</option><option value="reinforcedConcrete">Свая железобетонная забивная (С30.15)</option><option value="concreteBlock">Блок фундаментный бетонный</option></select></label>
-              {project.settings.piles.pileType==='screw'?<>
+              {['screw','reinforcedConcrete'].includes(project.settings.piles.pileType)&&<label><input type="checkbox" checked={!!project.settings.piles.bindingOnly} onChange={e=>setSetting('piles','bindingOnly',e.target.checked)}/> Без свай</label>}
+              {project.settings.piles.pileType==='screw'&&!project.settings.piles.bindingOnly?<>
                 <SelectField label="Комплект винтовой сваи" value={project.settings.piles.screwPileVariant||'legacy'} options={[...SCREW_PILE_KITS,{value:'legacy',label:'Старая схема · отдельные материалы и монтаж'}]} onChange={value=>setSetting('piles','screwPileVariant',value)}/>
                 <p className="inspector-note">{screwPileKit(project.settings.piles.screwPileVariant)?.label || 'Старая схема'}: комплект включает сваю, установку, оголовок и пескобетон. Разбивка осей фундамента считается отдельно по количеству свай.</p>
               </>:null}

@@ -14,10 +14,7 @@ import ExteriorWallDesk from './ExteriorWallDesk.jsx';
 
 const fmt=v=>Math.round(v).toLocaleString('ru-RU')+' мм';
 const profileName=w=>w.partitionType==='sip'?'SIP '+w.sipThickness:(w.bearing?w.bearingProfile:w.frameProfile)?.replace('x','×');
-const config=[
-  ['roof','Крыша',House,'#2564a6'],['purlins','Прогоны',Columns2,'#6743ad'],['rafters','Стропила',Construction,'#31658b'],
-  ['base','Обвязка',Layers3,'#a74e0e'],['piles','Сваи',Grid2x2,'#854516'],['dims','Размеры',Ruler],['labels','Подписи',MessageSquareText]
-];
+
 const defaultPen=profile=>({partitionType:'frame',frameProfile:roleProfile(profile,false),bearing:false,bearingProfile:roleProfile(profile,true)});
 const normal=s=>Math.abs(s.ux)>.999?'y':Math.abs(s.uy)>.999?'x':'n';
 function arrow(s,n){
@@ -83,10 +80,10 @@ function Strip({children,label}){
 }
 
 export default function PartitionWorkspace(props){
-  const [outside,setOutside]=useState(false);
+  const [outside,setOutside]=useState(!!props.initialSize);
   return outside?<ExteriorWallDesk {...props} onBack={()=>setOutside(false)}/>:<InteriorDesk {...props} onOutside={()=>setOutside(true)}/>;
 }
-function InteriorDesk({project,plan,calculation,initialPoint,initialSketch,onSketch,api,onDirty,onSave,onExit,onMore,onOutside,history,fit,zoom,onZoom,children}){
+function InteriorDesk({view,layerMenu,setLayerMenu,go,project,plan,calculation,initialPoint,initialSketch,onSketch,api,onDirty,onSave,onExit,onMore,onOutside,history,fit,zoom,onZoom,children}){
   const sip=project.settings.sip;
   const setup=useMemo(()=>{
     try{return {base:preparePartitions(plan)}}catch(error){return {error:error.message}}
@@ -96,11 +93,10 @@ function InteriorDesk({project,plan,calculation,initialPoint,initialSketch,onSke
       return {error:error.message,piles:[],base:[],purlins:[],nodes:[],roof:[],rafters:[]}
     }
   },[project,calculation]);
-  const [layers,setLayers]=useState(()=>({roof:!!plan.showRoof,purlins:!!plan.showRoof,base:!!plan.showBinding,piles:!!plan.showPiles,rafters:false,dims:plan.showDimensions!==false,labels:plan.showLabels!==false}));
-  const [layerMenu,setLayerMenu]=useState(false);
+  const layers={...view,base:view.binding},opacity=view.opacity;
   const [turns,setTurns]=useState(false);
   const [trace,setTrace]=useState([]),[hovered,setHovered]=useState(null);
-  const [opacity,setOpacity]=useState(68),[mode,setMode]=useState(initialSketch?'sketch':'pick'),[panel,setPanel]=useState('');
+  const [mode,setMode]=useState(initialSketch?'sketch':'pick'),[panel,setPanel]=useState('');
   const [draft,setDraft]=useState(null),[notice,setNotice]=useState(''),[pen,setPen]=useState(()=>defaultPen(sip.partitionFrameSection));
   useEffect(()=>setPen(defaultPen(sip.partitionFrameSection)),[sip.partitionFrameSection]);
   const [origin,setOrigin]=useState(null),[ghost,setGhost]=useState(null),[drag,setDrag]=useState(null);
@@ -419,15 +415,15 @@ function InteriorDesk({project,plan,calculation,initialPoint,initialSketch,onSke
           <Action name="Новая линия" icon={Plus} pressed={mode==='draw'} onClick={()=>setTool('draw')}>Линия</Action>
           {sketch&&<Action name="Рисовать с поворотами" icon={PencilLine} pressed={turns} onClick={()=>{stop();setTurns(!turns)}}>С поворотами</Action>}
           <Action name="Слои на плане" icon={Layers3} pressed={layerMenu} onClick={()=>setLayerMenu(!layerMenu)}>Слои</Action>
+          {sketch&&<>
+            <Action name="Контур дома" icon={House} onClick={()=>go('houseContour')}>Контур</Action>
+            <Action name="Пристройка" icon={Plus} onClick={()=>go('attachedContour')}>Пристройка</Action>
+          </>}
         </Strip>
         {first&&<Action name="Удалить перегородку" title="Удалить выбранные участки (Delete)" icon={Trash2} className="pd-delete" aria-keyshortcuts="Delete Backspace" onClick={remove}>Удалить</Action>}
         <Action name="Выйти из перегородок" icon={X} onClick={exit}>Закрыть</Action>
       </div>
-      {layerMenu&&<Strip label="Слои перегородок">
-        {config.map(([key,label,Icon,tone])=><Action key={key} name={label} icon={Icon} disabled={references[key]?.length===0}
-          style={{'--tone':tone}} pressed={layers[key]&&references[key]?.length!==0} data-pd-layer={key} onClick={()=>{stop();setLayers({...layers,[key]:!layers[key]})}}><span>{label}</span></Action>)}
-        <label className="pd-opacity"><input type="range" min="10" max="100" step="1" value={opacity} aria-label="Видимость наложенных слоёв" onChange={e=>setOpacity(+e.target.value)}/>{opacity}%</label>
-      </Strip>}
+
       <div className="pd-actions">
         <Strip label="Редактирование перегородок">
           <Action name="Отменить" title="Отменить (Ctrl+Z)" aria-keyshortcuts="Control+z Meta+z" icon={Undo2} disabled={!history.canUndo&&!origin&&!dirty} onClick={undo}/>

@@ -55,6 +55,10 @@ export function scopeDescription(key, project, calculation, lineCount, lines) {
   );
 
   if (key === 'foundation') return project.services.foundation ? (() => {
+    if(foundation.bindingOnly)return {
+      summary: 'Без свай · обвязка '+formatNumber(foundation.bindingLength)+' м',
+      details: 'По готовым опорам. Поставка и монтаж свай, оголовки и разбивка осей исключены.'
+    };
     const block = foundationBlock(project.settings.piles, foundation.totalPiles);
     const blockLine = lines.find(line => line.id === 'foundation:' + block.key);
     const concretePileLine = lines.find(line => line.id === 'foundation:concrete-piles');

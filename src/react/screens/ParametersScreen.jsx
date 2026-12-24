@@ -179,6 +179,13 @@ export default function PlanParameters({ planOpeningId='', onOpenFoundation, onO
     path.split(".").reduce((value, key) => value?.[key], project);
   const write = (path, value, disableLink) =>
     commit((next) => {
+      if(path==='settings.piles.pileType'){
+        next.settings.piles.bindingOnly=value==='bindingOnly';
+        if(next.settings.piles.bindingOnly){
+          if(!['screw','reinforcedConcrete'].includes(next.settings.piles.pileType))next.settings.piles.pileType='screw';
+          return next;
+        }
+      }
       if (path === "meta.floors") {
         ensureProjectFloorCount(next, value);
         releasePlanLinkedQuantityOverrides(next);
@@ -381,6 +388,7 @@ export default function PlanParameters({ planOpeningId='', onOpenFoundation, onO
       note: project.services.foundation
         ? project.settings.piles.pileType === 'slab'
           ? `${formatNumber(calculation.foundation.slab?.areaM2 || 0)} м² · ${formatNumber(calculation.foundation.slab?.concreteOrderM3 || 0, 3)} м³ бетона`
+          : calculation.foundation.bindingOnly?'Без свай · обвязка '+formatNumber(calculation.foundation.bindingLength)+' м'
           : `${calculation.foundation.totalBlocks ?? calculation.foundation.totalPiles} ${concreteBlocks ? 'бл.' : 'свай'} · ${calculation.foundation.boardCount} досок`
         : calculation.foundation.concreteBase?.active ? "Обвязка по бетону" : "Вне сметы",
     },
@@ -672,6 +680,16 @@ export default function PlanParameters({ planOpeningId='', onOpenFoundation, onO
               ? 'Контур плиты следует за наружным контуром дома; объёмы основания и отмостки считаются отдельно.'
               : concreteBlocks ? 'Размеры, монтаж блоков и обвязка. Точки опор задаются на плане.' : 'Шаг свай и сечение обвязки; ряды и линии рисуются на плане.'}
           >
+            {(!services.foundation||calculation.foundation.bindingOnly)&&
+              <div className="parameter-subgroup">
+                {!services.foundation&&<button type="button" className={'button '+(calculation.foundation.bindingOnly?'primary':'secondary')} aria-pressed={!!calculation.foundation.bindingOnly}
+                  onClick={()=>commit(next=>{
+                    next.services.foundation=true;
+                    if(!['screw','reinforcedConcrete'].includes(next.settings.piles.pileType))next.settings.piles.pileType='screw';
+                    next.settings.piles.bindingOnly=!calculation.foundation.bindingOnly;return next;
+                  })}>Без свай</button>}
+                <p className="inspector-note">{calculation.foundation.bindingOnly?'Обвязка, крепёж и монтаж по готовым опорам. Сваи и разбивка осей в смету не входят. Сверьте схему с фактическими опорами.':'Рассчитать только обвязку по уже установленным сваям.'}</p>
+              </div>}
             {!services.foundation && scopeLink(concreteBaseAvailable
               ? 'Фундамент исключён из сметы. Обвязка по готовому бетону настраивается отдельно.'
               : 'Для настройки основания включите фундамент, SIP-пол или SIP-стены.')}
@@ -688,7 +706,8 @@ export default function PlanParameters({ planOpeningId='', onOpenFoundation, onO
             </ParameterGroup>)}
             {services.foundation && <>
             {fields([
-              { path: 'settings.piles.pileType', label: 'Тип основания', type: 'select', options: [
+              { path: 'settings.piles.pileType', label: 'Тип основания', type: 'select', value:calculation.foundation.bindingOnly?'bindingOnly':project.settings.piles.pileType, options: [
+                { value: 'bindingOnly', label: 'Без свай' },
                 { value: 'screw', label: 'Винтовые сваи' },
                 { value: 'reinforcedConcrete', label: 'Забивные ЖБ сваи' },
                 { value: 'concreteBlock', label: 'Бетонные блоки' },
@@ -712,7 +731,7 @@ export default function PlanParameters({ planOpeningId='', onOpenFoundation, onO
               {fields([{ path:'settings.piles.pileExposureMm', label:'Свая над землёй в 3D для клиента', suffix:'мм', min:10, step:50 }])}
               <p className="inspector-note">Высота от земли до низа обвязки. По умолчанию для показа принято 300 мм. Оголовки и лопасти условные. На смету и рабочие отметки это не влияет.</p>
             </>}
-            {project.settings.piles.pileType === 'screw' ? <>
+            {project.settings.piles.pileType === 'screw' && !calculation.foundation.bindingOnly ? <>
               {fields([{ path: 'settings.piles.screwPileVariant', label: 'Комплект винтовой сваи', type: 'select', options: [...SCREW_PILE_KITS, {value:'legacy',label:'Старая схема · раздельный расчёт'}] }])}
               <p className="inspector-note">Комплект включает сваю, монтаж, оголовок и пескобетон. Разбивка осей фундамента остаётся отдельной позицией по числу свай.</p>
             </> : null}
@@ -776,7 +795,7 @@ export default function PlanParameters({ planOpeningId='', onOpenFoundation, onO
 
             <div className="parameter-readouts">
               <div className="readout">
-                <span>{concreteBlocks ? 'Блоки' : 'Сваи'}</span>
+                <span>{calculation.foundation.bindingOnly?'Готовые опоры':concreteBlocks ? 'Блоки' : 'Сваи'}</span>
                 <strong>{calculation.foundation.totalBlocks ?? calculation.foundation.totalPiles} шт</strong>
               </div>
               <div className="readout">

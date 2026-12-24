@@ -314,7 +314,7 @@ export default function ProjectSummarySidebar({
       </SummarySection>
 
       <SummarySection
-        title={project.settings.piles?.pileType === 'concreteBlock' ? 'Бетонные блоки и обвязка' : 'Сваи и обвязка'}
+        title={foundation.bindingOnly?'Без свай · обвязка':project.settings.piles?.pileType === 'concreteBlock' ? 'Бетонные блоки и обвязка' : 'Сваи и обвязка'}
         icon={sectionIcons.piles}
         target="piles"
         onNavigate={onNavigate}
@@ -323,7 +323,7 @@ export default function ProjectSummarySidebar({
       >
         <div className="summary-grid">
           <SummaryValue
-            label={project.settings.piles?.pileType === 'concreteBlock' ? 'Всего блоков' : 'Всего свай'}
+            label={foundation.bindingOnly?'Готовые опоры':project.settings.piles?.pileType === 'concreteBlock' ? 'Всего блоков' : 'Всего свай'}
             value={`${foundation.totalBlocks ?? foundation.totalPiles} шт`}
           />
           <SummaryValue
