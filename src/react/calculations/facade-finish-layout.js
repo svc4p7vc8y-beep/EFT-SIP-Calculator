@@ -16,7 +16,7 @@ export function facadeWallSurfaces(project,plansOverride){
  const count=Math.max(1,Math.min(2,Number(project.meta?.floors)||1)),plans=plansOverride||[project.plan,...(project.upperFloors||[]).slice(0,count-1)],sip=project.settings.sip||{},production=project.settings.productionCutting||{};
  return plans.flatMap((plan,fi)=>{
   if(plan.house?.contourDefined===false)return [];
-  const edges=exteriorWallConstruction(plan,sip,project.settings.roof,fi===plans.length-1,project.services.roof,project.services.sipCeiling).map(w=>({...w,id:`Э${fi+1}-С${w.index+1}`,outer:true}));
+  const edges=exteriorWallConstruction(plan,sip,project.settings.roof,fi===plans.length-1,project.services.roof,project.services.sipCeiling).filter(w=>!w.retained).map(w=>({...w,id:`Э${fi+1}-С${w.index+1}`,outer:true}));
   const holes=new Map(edges.map(w=>[w.id,[]]));
   for(const opening of [...(plan.openings||[]),...(plan.wallGaps||[]).map(g=>({...g,type:'gap'}))]){
    if(opening.outer===false||opening.include===false||opening.subtractFromSip===false)continue;

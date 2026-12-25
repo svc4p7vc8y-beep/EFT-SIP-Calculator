@@ -67,6 +67,15 @@ export function houseContourPoints(plan = {}) {
   return [{ x: 0, y: 0 }, { x: width, y: 0 }, { x: width, y: height }, { x: 0, y: height }];
 }
 
+// Index pairs follow the outside corners on resize, including negative shifts.
+export function retainedWalls(plan){
+  const points=houseContourPoints(plan);
+  return (plan.coldDividers||[]).flatMap(({from,to})=>{
+    const a=points[from],b=points[to];
+    return a&&b&&from!==to?[{a,b,from,to}]:[];
+  });
+}
+
 export function boundsOf(points = []) {
   const xs = points.map((point) => Number(point.x) || 0);
   const ys = points.map((point) => Number(point.y) || 0);
@@ -407,6 +416,12 @@ export function interiorEdgeFragments(plan, a, b, source = {}, innerCorners = ho
     const start = Math.min(...spans), end = Math.max(...spans);
     intervals = intervals.flatMap(([lo, hi]) => end <= lo || start >= hi ? [[lo, hi]] : [[lo, Math.min(start, hi)], [Math.max(end, lo), hi]].filter(([x, y]) => y - x > .001));
   });
+  for(const {a:p,b:q} of retainedWalls(plan)){
+    const size=Math.hypot(q.x-p.x,q.y-p.y);
+    if(!size||Math.abs(ux*(q.y-p.y)-uy*(q.x-p.x))/size>.001||Math.abs(ux*(p.y-a.y)-uy*(p.x-a.x))>wall+EPS)continue;
+    const start=Math.min(along(p),along(q)),end=Math.max(along(p),along(q));
+    intervals=intervals.flatMap(([lo,hi])=>end<=lo||start>=hi?[[lo,hi]]:[[lo,Math.min(start,hi)],[Math.max(end,lo),hi]].filter(([x,y])=>y-x>.001));
+  }
   return intervals.map(([lo, hi]) => axialSegment(
     { x: roundCoord(a.x + ux * lo), y: roundCoord(a.y + uy * lo) },
     { x: roundCoord(a.x + ux * hi), y: roundCoord(a.y + uy * hi) }, source));
@@ -582,6 +597,7 @@ export function allOpeningSegments(plan, {includeDiagonal = false} = {}) {
   const outerSegments = contour.map((point, index) => existingWallEdge(plan,point,contour[(index+1)%contour.length])?null:axialSegment(point, contour[(index + 1) % contour.length], { outer: true })).filter((segment) => segment && segment.axis !== 'd');
   const segments = [
     ...outerSegments,
+    ...retainedWalls(plan).map(({a,b})=>axialSegment(a,b,{outer:true})).filter(s=>s&&(includeDiagonal||s.axis!=='d')),
     ...unifiedWallSegments(plan).filter((segment) => includeDiagonal || segment.axis !== 'd').map((segment) => ({ ...segment, outer: false })),
     ...(plan.walls || []).filter(w=>w.include!==false).map((wall) => ({ ...axialSegment({ x: wall.x1, y: wall.y1 }, { x: wall.x2, y: wall.y2 }), outer: false,ref:`wall:${wall.id}` })).filter((segment) => includeDiagonal || segment.axis !== 'd')
   ];

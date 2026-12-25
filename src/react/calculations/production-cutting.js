@@ -14,6 +14,7 @@ import {applyStructuralOffsets,applyManualWallFrames} from './structural-frame.j
 import { refreshPartitionNotches } from './partition-geometry.js';
 import { exteriorHeight, partitionHeight, hasHorizontalCeiling } from '../../calculations/floor-height.js';
 import { bearingEdges, bearingForSegment, partitionProfileForSegment, splitAtBearingEdges, splitConnectorsAtBearing } from './bearing-walls.js';
+import {coldFrameMembers,coldSheets,COLD_WALL_DEPTH} from './cold-walls.js';
 import { partitionFrameMembers } from './partition-cutting.js';
 import { houseContourPoints, roomPoints, unifiedWallSegments, lineEndpoints, planIssues, partitionDepth } from '../planner/geometry.js';
 import { sipTimberProfile } from './sip-joinery.js';
@@ -734,13 +735,13 @@ export function budgetBinding(project,foundation){
       review.packages.some(p=>p.options.length||p.requiresReview||p.blocked))};
 }
 
-export function calculateProductionCutting(project, calculation, {envelopeOnly=false}={}) {
+export function calculateProductionCutting(project, calculation, {envelopeOnly=false,wallEstimate=false}={}) {
   const settings = normalizeProductionCutting(project.settings?.productionCutting);
   const minimum=settings.minPanelWidthMm;
-  validateProductionSettings(settings);
+  if(!wallEstimate)validateProductionSettings(settings);
   const f = calculation.inputs?.formulas || project.settings?.formulas || {}, sip = project.settings?.sip || {}, services = project.services || {};
   const panelWidth = mm(f.panelWidth || 1.25), panelLength = mm(f.panelLength || 2.5);
-  if (!(panelWidth >= 100 && panelWidth <= 10000 && panelLength >= 100 && panelLength <= 20000)) throw new Error('Проверьте формат панели в формулах проекта: ширина 100–10 000 мм, длина 100–20 000 мм.');
+  if (!wallEstimate&&!(panelWidth >= 100 && panelWidth <= 10000 && panelLength >= 100 && panelLength <= 20000)) throw new Error('Проверьте формат панели в формулах проекта: ширина 100–10 000 мм, длина 100–20 000 мм.');
   const surfaces = [], issues = [], openings = [], walls = [],gableOpeningTransfers=new Map();
   const issue = (code, message, target = '',details={}) => issues.push({ code, message, target,...details });
   if (settings.kerfMm === '') issue('KERF', 'Укажите ширину пропила оборудования, мм.');
@@ -749,12 +750,13 @@ export function calculateProductionCutting(project, calculation, {envelopeOnly=f
   const automaticHeaders=calculation.roof?.windowHeaders;
   settings.roofSupports=effectiveRoofSupports(settings.roofSupports,automaticHeaders);
   for(const entry of automaticHeaders?.issues||[]) issue('HEADER_BEARING',entry.message,entry.openingId);
-  const assembly=calculateAssemblyPlan(project,calculation,settings);
+  const assembly=wallEstimate?{}:calculateAssemblyPlan(project,calculation,settings);
   const roofGeometryMatches=settings.roofDesign.enabled||(!settings.roofDesign.manualFaces?.length&&(settings.roofDesign.baseZ===''||settings.roofDesign.baseZ==null));
   if (calculation.metrics?.floorPlans?.some(item => item.plan.floorType === 'attic' && item.metrics.partitionLength > 0) && services.partitions)
     issue('ATTIC_PARTITIONS', 'Мансарда: при однозначной геометрии скатов раскрой перегородок ограничен ими и заданной высотой. Смета сохраняет прямоугольные заготовки; верхние соединения, сечения и опирание требуют рабочего узла.');
   const addSurface = data => {
     const surface = { family: 'pps', minPanelWidthMm:minimum, ...data };
+    if(wallEstimate){surfaces.push(surface);return surface;}
     const bounds=polygonBounds(surface.geometry.flat());
     surface.width??=bounds.width;surface.height??=bounds.height;
     surface.layoutKey = `${surface.id}:${cuttingRevision([surface.geometry, surface.planStart, surface.planEnd])}`;
@@ -812,7 +814,7 @@ export function calculateProductionCutting(project, calculation, {envelopeOnly=f
       assigned.get(nearest.edge.id).push({ ...row, x: openingMm(nearest.u) - row.width / 2 });
     }
     for (const edge of edges) {
-      if (edge.outer && !services.sipWalls) continue;
+      if ((edge.outer && !services.sipWalls)||(wallEstimate&&!edge.outer)) continue;
       const wallKey = `${edge.id}@${mm(edge.a.x)},${mm(edge.a.y)}:${mm(edge.b.x)},${mm(edge.b.y)}`;
       const addition = Number(settings.wallAdditions[wallKey]) || 0;
       const baseHeight = edge.outer ? h : mm(partitionHeight(plan));
@@ -828,8 +830,8 @@ export function calculateProductionCutting(project, calculation, {envelopeOnly=f
       const wallShape=topProfile?[[[0,0],[width,0],...topProfile.toReversed(),[0,0]]]:[[[0,0],[width,0],[width,heightEnd],[0,heightStart],[0,0]]];
       if(topProfile&&height<baseHeight+addition-1)issue('ATTIC_PARTITION_CUT',`${edge.id}: максимальная заданная высота ${baseHeight+addition} мм; фактический каркас ограничен скатами, максимум ${Math.ceil(height)} мм. Сметная заготовка не уменьшена.`,edge.id);
       const roofAxis=project.settings.roof.ridgeAxis==='x'?0:1;
-      const canHaveGable=edge.outer&&floorIndex===plans.length-1&&services.roof&&calculation.roof?.mainRoofShape==='gable'&&Number(project.settings.roof.gableCount)>0;
-      const localGable=canHaveGable&&hasLocalGablePeak(roofWallClosureProfile(project,calculation,assembly,{planStart:[mm((edge.start||edge.a).x),mm((edge.start||edge.a).y)],planEnd:[mm((edge.end||edge.b).x),mm((edge.end||edge.b).y)],height,baseZMm:productionLevels(project,plans.length).bases[floorIndex]||0}));
+      const canHaveGable=edge.outer&&!edge.retained&&floorIndex===plans.length-1&&services.roof&&calculation.roof?.mainRoofShape==='gable'&&Number(project.settings.roof.gableCount)>0;
+      const localGable=canHaveGable&&!wallEstimate&&hasLocalGablePeak(roofWallClosureProfile(project,calculation,assembly,{planStart:[mm((edge.start||edge.a).x),mm((edge.start||edge.a).y)],planEnd:[mm((edge.end||edge.b).x),mm((edge.end||edge.b).y)],height,baseZMm:productionLevels(project,plans.length).bases[floorIndex]||0}));
       const gableEnd=canHaveGable&&(Math.abs(roofAxis===0?edge.a.x-edge.b.x:edge.a.y-edge.b.y)<.001||localGable);
       walls.push({ id: edge.id, key: wallKey, name: `${edge.outer ? 'Стена' : 'Перегородка'} ${edge.id}`, floor, baseHeight, addition });
       if (height <= 0 || width <= 0 || height > 30000 || width > 100000 || addition < 0) { issue('WALL_SIZE', `${edge.id}: проверьте размеры стены и добавочную высоту.`, edge.id); continue; }
@@ -852,7 +854,7 @@ export function calculateProductionCutting(project, calculation, {envelopeOnly=f
         holes.push(hole);
       }
       const headerPockets=[],headerClearances={};
-      if(edge.outer)for(const o of selectedOpenings){
+      if(edge.outer&&!edge.coldFrame)for(const o of selectedOpenings){
         const header=settings.roofSupports.find(item=>item.autoWindowHeader&&item.headerOpeningId===o.id&&Number(item.headerFloor)===floor);
         if(!header)continue;
         const bearing=Number(header.headerBearingMm),bottom=Number(o.sill)+o.height;
@@ -876,9 +878,17 @@ export function calculateProductionCutting(project, calculation, {envelopeOnly=f
       const partitionSip=!edge.outer&&partitionMaterial(plan,edge.a,edge.b,sip.partitionType)==='sip';
       if(!edge.outer&&partitionMaterialSettings(plan,edge.a,edge.b).partitionType==='frame')source.thickness=Math.round(partitionDepth(plan,edge.a,edge.b)*1000);
       if(partitionSip){const selected=Math.round(partitionDepth(plan,edge.a,edge.b)*1000);source.thickness=[124,174,224].includes(selected)?selected:Number(sip.partitionThickness);}
-      addSurface({ beforeHeaderPockets, headerClearances:headerPockets.length?headerClearances:undefined, id: edge.id, name: `${edge.outer ? 'Стена' : 'Перегородка'} ${edge.id}`, floor, horizontal: false, planStart: [mm((edge.outer?(edge.start||edge.a):edge.a).x), mm((edge.outer?(edge.start||edge.a):edge.a).y)], planEnd: [mm((edge.outer?(edge.end||edge.b):edge.b).x), mm((edge.outer?(edge.end||edge.b):edge.b).y)], externalLength:edge.outer?mm(edge.externalLength):width,heightStart:topProfile?.[0][1]??heightStart,heightEnd:topProfile?.at(-1)[1]??heightEnd,requestedHeight:baseHeight+addition, thickness: Number(edge.outer ? sip.wallThickness : sip.partitionThickness), family: edge.outer ? sip.wallPanelFamily : sip.partitionPanelFamily, geometry, width, height, blocked, openings: selectedOpenings,
+      const built=addSurface({ beforeHeaderPockets, headerClearances:headerPockets.length?headerClearances:undefined, id: edge.id, name: `${edge.outer ? 'Стена' : 'Перегородка'} ${edge.id}`, floor, horizontal: false, planStart: [mm((edge.outer?(edge.start||edge.a):edge.a).x), mm((edge.outer?(edge.start||edge.a):edge.a).y)], planEnd: [mm((edge.outer?(edge.end||edge.b):edge.b).x), mm((edge.outer?(edge.end||edge.b):edge.b).y)], externalLength:edge.outer?mm(edge.externalLength):width,heightStart:topProfile?.[0][1]??heightStart,heightEnd:topProfile?.at(-1)[1]??heightEnd,requestedHeight:baseHeight+addition, thickness: Number(edge.outer ? sip.wallThickness : sip.partitionThickness), family: edge.outer ? sip.wallPanelFamily : sip.partitionPanelFamily, geometry, width, height, blocked, openings: selectedOpenings,
         baseZMm:productionLevels(project,plans.length).bases[floorIndex]||0,managedFacade:(plan.facades||[]).some(f=>f.wallId===edge.id),grossShape:clipping.union(wallShape),exterior:!!edge.outer,topProfile,...source,...(!edge.outer?{...partitionBacking(plan,edge.a,edge.b),junctionStuds:partitionJunctionStuds(plan,edge.a,edge.b),roofTrussSupports:floorIndex===plans.length-1?settings.roofSupports.filter(m=>m.bearingTruss&&!m.referenceOnly):[]}:{}),topPlateLayers:Math.max(1,Math.round(Number(f.partitionTopPlateLayers) || 1)),studStep:!edge.outer?localWallSettings(plan,edge.a,edge.b)?.studStep:undefined,frameOnly:!edge.outer&&!partitionSip,partitionFrame:!edge.outer&&!partitionSip,bearing:!!bearing,frameProfile:(partitionProfileForSegment(plan,edge.a,edge.b)||(!edge.outer&&localWallSettings(plan,edge.a,edge.b)?.frameProfile)||sip.partitionFrameSection||'50x100').replace(/[xх]/g,'×') });
+      if(edge.retained)Object.assign(built,{retained:true,name:'Общая стена с пристройкой · '+edge.id});
+      if(edge.coldFrame){
+        Object.assign(built,{name:'Наружная стена '+edge.id+' · каркас + ОСБ',coldFrame:true,
+          thickness:COLD_WALL_DEPTH,frameOnly:true,frameProfile:'50×150',topPlateLayers:1,studStep:625});
+        built.coldSheets=coldSheets(built);
+        built.netAreaM2=geometry.reduce((total,shape)=>total+polygonAreaMm(shape),0)/1e6;
+      }
     }
+    if(wallEstimate)return;
     if ((floorIndex === 0 && services.sipFloor) || (floorIndex > 0 && services.sipSecondFloor)) {
       const stairs=floorIndex>0?floorOpenings(plan):[];
       const validStairs=stairs.filter(h=>['x','y','width','length'].every(k=>Number.isFinite(Number(h[k])))&&Number(h.width)>0&&Number(h.length)>0);
@@ -925,6 +935,7 @@ export function calculateProductionCutting(project, calculation, {envelopeOnly=f
     }
     if ((plan.rooms || []).some(room => room.extension && room.include !== false)) issue('COMPLEX_PLAN', `${floor} этаж: пристроенные помещения требуют отдельной карты — внесите детали вручную.`, `floor-${floor}`);
   });
+  if(wallEstimate)return {surfaces,settings,issues};
   const roof = calculation.roof || {};
   const wallKeys = new Set(walls.map(wall => wall.key));
   if (Object.entries(settings.wallAdditions).some(([key, value]) => Number(value) && !wallKeys.has(key))) issue('STALE_HEIGHT', 'Контур стен изменился: часть сохранённых добавочных высот больше не привязана к стенам и не применяется. Перепроверьте высоты в исходных данных.');
@@ -982,8 +993,8 @@ export function calculateProductionCutting(project, calculation, {envelopeOnly=f
         const upperFaceOffset = rafterDepth/2*Math.sqrt(1+(2*rise/span)**2);
         const levels=productionLevels(project,plans.length),roofDatum=assembly.roofModel?.roofBase??levels.roofBase;
         const along=roof.ridgeAxis==='y'?1:0;
-        const endWalls=surfaces.filter(s=>s.floor===plans.length&&/^Э\d+-С\d+$/.test(s.id)&&Math.abs(s.planStart[along]-s.planEnd[along])<1).sort((a,b)=>a.planStart[along]-b.planStart[along]);
-        const endEdges=exteriorWallConstruction(plans.at(-1),sip,roofSettings,true,services.roof).filter(w=>Math.abs((along===0?w.a.x-w.b.x:w.a.y-w.b.y))<.001).sort((a,b)=>(along===0?a.a.x-b.a.x:a.a.y-b.a.y));
+        const endWalls=surfaces.filter(s=>!s.retained&&s.floor===plans.length&&/^Э\d+-С\d+$/.test(s.id)&&Math.abs(s.planStart[along]-s.planEnd[along])<1).sort((a,b)=>a.planStart[along]-b.planStart[along]);
+        const endEdges=exteriorWallConstruction(plans.at(-1),sip,roofSettings,true,services.roof).filter(w=>!w.retained&&Math.abs((along===0?w.a.x-w.b.x:w.a.y-w.b.y))<.001).sort((a,b)=>(along===0?a.a.x-b.a.x:a.a.y-b.a.y));
         for (let i = 1; i <= Math.min(2, Number(roofSettings.gableCount) || 0); i++) {
           const wall=endWalls[i-1],trim=wall?Math.max(0,(span-wall.width)/2):0;
           // The end panel starts at the wall top, while rafters may bear above the ceiling/plate.
@@ -1038,6 +1049,7 @@ export function calculateProductionCutting(project, calculation, {envelopeOnly=f
         const construction=exteriorWallConstruction(plans.at(-1),sip,roofSettings,true,services.roof);
         let sideCount=0;
         for(const w of construction){
+          if(w.retained)continue;
           const left=mm(w.heightStart-w.baseHeight),right=mm(w.heightEnd-w.baseHeight),width=mm(w.length);
           if(Math.max(left,right)<=0)continue;
           if(Math.abs(left-right)>1&&sideCount++>=Math.min(2,Number(roofSettings.gableCount)||0))continue;
@@ -1086,11 +1098,17 @@ export function calculateProductionCutting(project, calculation, {envelopeOnly=f
   }
   if ((project.plan.platforms || []).some(p => p.include !== false)) issue('PLATFORMS',settings.roofDesign?.enabled?'Кровля пристроек включена в единую модель. Основание, настил, стойки террасы и узлы примыкания требуют отдельной производственной схемы.':'Пристройки: задайте их производственные детали вручную по конструктивному проекту.');
   const parts = [];
-  if(settings.partitionSipAlignment)for(const surface of surfaces.filter(s=>s.exterior&&s.planStart)){
+  if(settings.partitionSipAlignment)for(const surface of surfaces.filter(s=>s.exterior&&!s.coldFrame&&s.planStart)){
     const [a,b]=[surface.planStart,surface.planEnd],dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy),positions=[];
     for(const endpoints of partitionSegments(plans[surface.floor-1]))for(const p of endpoints){
       const x=mm(p.x)-a[0],y=mm(p.y)-a[1],along=(x*dx+y*dy)/(L||1),distance=Math.abs(dx*y-dy*x)/(L||1);
-      if(along>1&&along<L-1&&distance<=surface.thickness+15)positions.push(Math.round(along));
+      if(along>1&&along<L-1&&distance<=surface.thickness+15){
+        // The existing joint is already at the end of a split wall. Never
+        // require another, unbuildable SIP strip at the same junction.
+        if(plans[surface.floor-1].coldDividers?.length&&Math.min(along,L-along)<minimum){
+          issue('PARTITION_SIP_ALIGNMENT',surface.name+' · примыкание перегородки рядом со стыком пристройки. Уточните крепление по узлу.',surface.id);
+        }else positions.push(Math.round(along));
+      }
     }
     surface.partitionSeams=[...new Set(positions)].sort((a,b)=>a-b);
     if(surface.partitionSeams.length&&(['originX','originY','step'].some(k=>presentNumber(surface.layout[k]))||settings.wallPanelMode!=='full'))issue('PARTITION_SIP_ALIGNMENT',`${surface.name}: ручная сетка сохранена; примыкания перегородок требуют проверки соединителей.`,surface.id);
@@ -1100,6 +1118,10 @@ export function calculateProductionCutting(project, calculation, {envelopeOnly=f
       settings.roofSupportSipAlignment && ['purlin','beam','post'].includes(s.type)));
   if(wallBearingSupports.length)for(const surface of surfaces.filter(s=>s.exterior&&s.planStart)){
     surface.requiredRoofSupportSeams=roofSupportWallPositions(surface,wallBearingSupports);
+    if(surface.coldFrame){
+      if(surface.requiredRoofSupportSeams.length)issue('ROOF_WALL_SUPPORT_CHECK',surface.name+' · проверьте опирание прогона на каркас и усиление стоек.',surface.id);
+      continue;
+    }
     const manualGrid=['originX','originY','step'].some(k=>presentNumber(surface.layout[k]))||surface.layout.direction&&surface.layout.direction!=='auto'||settings.wallPanelMode!=='full';
     const closeOpening=x=>(surface.openings||[]).find(o=>!o.gap&&['window','door'].includes(o.type)&&
       x>o.x-minimum+.01&&x<o.x+o.width+minimum-.01);
@@ -1187,7 +1209,7 @@ export function calculateProductionCutting(project, calculation, {envelopeOnly=f
   const overrideKeys = new Set(), profileMismatches = new Set();
   for (const surface of surfaces) {
     if(surface.frameOnly){
-      const frame=surface.partitionFrame?partitionFrameMembers(surface,settings):gableFrameMembers(surface,settings);
+      const frame=surface.coldFrame?coldFrameMembers(surface,settings):surface.partitionFrame?partitionFrameMembers(surface,settings):gableFrameMembers(surface,settings);
       for(const id of surface.trussSupportConflicts||[])issue('TRUSS_PARTITION_OPENING',`${surface.id}: двойная стойка под фермой ${id} попадает в проём. Требуется рабочий узел опирания.`,surface.id);
       if(surface.partitionFrame&&(surface.junctionStuds||[]).some(x=>(surface.openings||[]).some(o=>x>o.x+.01&&x<o.x+o.width-.01)))issue('PARTITION_JUNCTION',`${surface.id}: примыкание попадает в проём. Стойку нельзя поставить без изменения рабочего узла.`,surface.id);
       if(surface.partitionFrame&&!surface.blocked){

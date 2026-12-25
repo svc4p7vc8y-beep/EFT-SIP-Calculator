@@ -45,6 +45,7 @@ import {
   Toggle,
 } from "../components/ui.jsx";
 import { formatNumber } from "../utils/format.js";
+import ExteriorWallTypes from './ExteriorWallTypes.jsx';
 import { resizeProjectHouse } from "../planner/geometry.js";
 import { ensureProjectFloorCount } from "../state/project-model.js";
 import { normalizeProductionCutting } from '../state/production-cutting.js';
@@ -558,6 +559,13 @@ export default function PlanParameters({ planOpeningId='', onOpenFoundation, onO
                 options: thicknesses,
               },
             ])}
+            <ExteriorWallTypes plan={floorPlans[studioFloor-1]} floor={studioFloor} enabled={services.sipWalls}
+              estimate={calculation.sip.cold} onChange={indices=>commit(next=>{
+                const target=studioFloor===1?next.plan:next.upperFloors[studioFloor-2];
+                target.coldWallIndices=indices;
+                releasePlanLinkedQuantityOverrides(next);
+                return next;
+              })}/>
             {floorCount > 1 && project.upperFloors?.[0] ? <UpperFloorControls
               plan={project.upperFloors[0]} onChange={patch => commit(next => {
               Object.assign(next.upperFloors[0], patch);

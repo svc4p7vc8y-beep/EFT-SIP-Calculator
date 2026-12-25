@@ -15,7 +15,7 @@ const platformName=(t,i)=>(t.kind==='porch'?'Крыльцо':'Терраса')+'
 function Button({name,icon:Icon,children,...rest}){
   return <button type="button" aria-label={name} {...rest}>{Icon&&<Icon/>}{children}</button>;
 }
-export default function ExteriorWallDesk({initialSize,project,plan,floor,api,onSave,history,fit,zoom,onZoom,onExit,onBack,children}){
+export default function ExteriorWallDesk({project,plan,floor,api,onSave,history,fit,zoom,onZoom,onExit,onBack,children}){
   const [picked,setPicked]=useState(0),[anchors,setAnchors]=useState(false);
   const [site,setSite]=useState(0),[corner,setCorner]=useState(0);
   const [notice,setNotice]=useState(''),[drag,setDrag]=useState(0);
@@ -57,23 +57,6 @@ export default function ExteriorWallDesk({initialSize,project,plan,floor,api,onS
     return ()=>{api.current=null;window.removeEventListener('keydown',key,true)};
   });
   const push=q=>{setStack([...stack.slice(-19),{plan:q,signature}]);setFuture([]);setNotice('')};
-  const [axis,changeAxis]=useState(initialSize||''),[pinEnd,fixEnd]=useState(false);
-  const field=axis==='h'?'y':'x',coords=ring.map(p=>p[field]);
-  const extent=mm(Math.max(...coords)-Math.min(...coords));
-  function changeExtent(e){
-    e.preventDefault();
-    const value=e.currentTarget.elements.total.valueAsNumber;
-    if(value===extent||stale)return;
-    const limit=pinEnd?Math.min(...coords):Math.max(...coords);
-    const list=lines.filter(l=>Math.abs(l.a[field]-limit)<.0005&&Math.abs(l.b[field]-limit)<.0005);
-    if(list.length!==1){setNotice('С этой стороны несколько граней или скос. Выберите отдельную стену.');return}
-    try{
-      const next=shiftExterior(current,list[0].i,(pinEnd?-1:1)*(value-extent),settings);
-      const xs=houseContourPoints(next).map(p=>p[field]);
-      if(mm(Math.max(...xs)-Math.min(...xs))!==value)throw Error('Другая стена выступает за новый размер. Измените её отдельно.');
-      setPicked(list[0].i);push(next);
-    }catch(error){setNotice(error.message)}
-  }
   function shift(l,d){
     if(!d||stale)return;
     try{push(shiftExterior(current,l.i,d,settings))}catch(e){setNotice(e.message)}
@@ -130,8 +113,7 @@ export default function ExteriorWallDesk({initialSize,project,plan,floor,api,onS
     <div className="pd-head">
       <div className="pd-actions"><div className="pd-strip">
         <Button name="Перегородки" icon={Columns2} onClick={()=>{if(close())onBack()}}>Перегородки</Button>
-        <Button name="Наружные стены" icon={House} aria-pressed={!anchors} onClick={()=>{changeAxis('');setAnchors(false);setNotice('')}}>Стены</Button>
-        <Button name="Габариты дома" aria-pressed={!!axis&&!anchors} onClick={()=>{setAnchors(false);changeAxis(axis&&!anchors?'':'w')}}>Габариты</Button>
+        <Button name="Наружные стены" icon={House} aria-pressed={!anchors} onClick={()=>{setAnchors(false);setNotice('')}}>Стены</Button>
         <Button name="Привязки площадок" disabled={!platforms.length} icon={Magnet} aria-pressed={anchors} onClick={()=>{setAnchors(!anchors);setNotice('')}}>Привязки</Button>
         <Button name="Вписать план" icon={Focus} onClick={fit}/>
         <Button name="Уменьшить" icon={Minus} onClick={()=>onZoom(Math.max(35,zoom-25))}/>
@@ -156,14 +138,7 @@ export default function ExteriorWallDesk({initialSize,project,plan,floor,api,onS
           <Button name="Свободно" aria-pressed={link.kind==='free'} onClick={()=>pin({kind:'free'})}>Свободно</Button>
           <Button name="Привязать к дому" aria-pressed={link.kind==='house'} disabled={!house||house.d>.3} onClick={()=>pin({kind:'house',index:house.index})}>Дом · {mm(house.d)} мм</Button>
           <Button name="Привязать к свае" aria-pressed={link.kind==='pile'} disabled={!pile||pile.d>.3} onClick={()=>pin({kind:'pile',x:pile.x,y:pile.y})}>Свая{pile?' · '+mm(pile.d)+' мм':''}</Button>
-        </div>:axis?<form className="pd-number" onSubmit={changeExtent}>
-          <select aria-label="Габарит" value={axis} onChange={e=>changeAxis(e.target.value)}><option value="w">По горизонтали</option><option value="h">По вертикали</option></select>
-          <input key={axis+extent} name="total" aria-label="Новый размер дома, мм" type="number" inputMode="numeric" min="500" max="99999" defaultValue={extent} required/> мм
-          <select aria-label="Фиксированная сторона" value={Number(pinEnd)} onChange={e=>fixEnd(!!+e.target.value)}>
-            <option value="0">{axis==='w'?'Закрепить левую':'Закрепить верхнюю'}</option><option value="1">{axis==='w'?'Закрепить правую':'Закрепить нижнюю'}</option>
-          </select>
-          <button>Показать</button>
-        </form>:<form className="pd-number" onSubmit={e=>{e.preventDefault();shift(edge,(e.nativeEvent.submitter?.value==='minus'?-1:1)*e.currentTarget.elements.mm.valueAsNumber)}}>
+        </div>:<form className="pd-number" onSubmit={e=>{e.preventDefault();shift(edge,(e.nativeEvent.submitter?.value==='minus'?-1:1)*e.currentTarget.elements.mm.valueAsNumber)}}>
           <label>Сдвиг <input name="mm" aria-label="Сдвиг стены" type="number" inputMode="numeric" min="1" max="99999" defaultValue="100" required/> мм</label>
           <button value="minus" aria-label="Сдвинуть назад">{alongX?'←':'↑'}</button>
           <button value="plus" aria-label="Сдвинуть вперёд">{alongX?'→':'↓'}</button>

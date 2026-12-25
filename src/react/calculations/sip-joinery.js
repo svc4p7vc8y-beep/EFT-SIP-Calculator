@@ -573,18 +573,21 @@ export function calculateSipJoinery(
     ? metrics.floorPlans
     : [{ plan, metrics }];
   const wallAssemblyFor = (item) => {
-      const currentPlan = item?.plan || plan;
+      const rawPlan=item?.plan||plan;
+      const cold=item?.metrics?.coldOpeningIds;
+      const currentPlan=cold?{...rawPlan,openings:(rawPlan.openings||[]).filter(o=>!cold.includes(o.id))}:rawPlan;
       const currentWidth = Math.max(0, Number(currentPlan.house?.w) || 0);
       const currentHeight = Math.max(0, Number(currentPlan.house?.h) || 0);
       const currentWallHeight = exteriorHeight(currentPlan);
-      const construction=item?.metrics?.wallConstruction;
+      const construction=item?.metrics?.wallConstruction?.filter(w=>!w.coldFrame);
+      if(cold&&!construction.length)return {empty:true,joints:0,edges:0};
       const currentPerimeter = construction?.length?construction.reduce((s,w)=>s+w.length,0):perimeterFor(currentPlan);
       const openingFasteners = openingStructuralFastenerCount(
         currentPlan,
         bindingSpacing,
         formulas,
       );
-      const bindingCount = closedRunFastenerCount(currentPlan, bindingSpacing);
+      const bindingCount = cold?construction.reduce((sum,w)=>sum+Math.max(1,Math.ceil(w.length/bindingSpacing)),0):closedRunFastenerCount(currentPlan, bindingSpacing);
       const cornerHeights=construction?.length?construction.map(w=>w.heightStart+(w.heightEnd-w.heightStart)*(-w.trimStart)/(w.length||1)):contourPointsFor(currentPlan).map(()=>currentWallHeight);
       const cornerCount = cornerHeights.reduce((s,h)=>s+Math.ceil(h/cornerSpacing)+1,0);
       const wallSeams = (wallLength) =>
@@ -673,7 +676,7 @@ export function calculateSipJoinery(
           supportPanelThickness: sipSettings.floorThickness,
         }
       : null,
-    services.sipWalls
+    services.sipWalls && !firstWallAssembly.empty
       ? {
           key: "walls",
           label: "Наружные стены 1 этажа",
@@ -690,7 +693,7 @@ export function calculateSipJoinery(
           tNodeCount: firstWallAssembly.tNodeCount,
         }
       : null,
-    services.sipWalls && floorPlans.length > 1 && exteriorHeight(secondPlan) > 0
+    services.sipWalls && !secondWallAssembly.empty && floorPlans.length > 1 && exteriorHeight(secondPlan) > 0
       ? {
           key: "wallsSecondFloor",
           label: "Наружные стены 2 этажа",

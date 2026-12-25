@@ -116,7 +116,7 @@ export default function ProjectSummarySidebar({
   const activeScope = [
     project.services.foundation && "фундамент",
     project.services.sipFloor && "SIP-пол",
-    project.services.sipWalls && "SIP-стены",
+    project.services.sipWalls && (project.plan.coldWallIndices?.length?"Наружные стены":"SIP-стены"),
     project.services.sipCeiling && "SIP-потолок",
     project.services.partitions && "перегородки",
     project.services.roof && "кровля",
@@ -245,8 +245,8 @@ export default function ProjectSummarySidebar({
             />
           ) : null}
           <SummaryValue
-            label="Наружная панель"
-            value={`${Math.round(plan.wallThickness * 1000)} мм`}
+            label={plan.coldWallIndices?.length?'Каркас + ОСБ':'Наружная панель'}
+            value={plan.coldWallIndices?.length?plan.coldWallIndices.length+' стен.':Math.round(plan.wallThickness*1000)+' мм'}
           />
           <SummaryValue
             label="Перегородка"
@@ -255,7 +255,7 @@ export default function ProjectSummarySidebar({
         </div>
         <p className="summary-detail">
           SIP: пол {PANEL_FAMILIES[project.settings.sip.floorPanelFamily] || "PPS"} {project.settings.sip.floorThickness}, стены{" "}
-          {PANEL_FAMILIES[project.settings.sip.wallPanelFamily] || "PPS"} {project.settings.sip.wallThickness}, потолок{" "}
+          {plan.coldWallIndices?.length?'по схеме наружных стен':(PANEL_FAMILIES[project.settings.sip.wallPanelFamily] || 'PPS')+' '+project.settings.sip.wallThickness}, потолок{" "}
           {PANEL_FAMILIES[project.settings.sip.ceilingPanelFamily] || "PPS"} {project.settings.sip.ceilingThickness} мм
         </p>
         {(project.meta?.floors || 1) > 1 ? (

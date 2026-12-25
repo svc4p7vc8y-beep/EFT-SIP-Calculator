@@ -827,6 +827,10 @@ export function normalizePlan(plan) {
   return {
     ...fallback,
     ...plan,
+    ...(plan.coldWallIndices!=null?{coldWallIndices:[...new Set((Array.isArray(plan.coldWallIndices)?plan.coldWallIndices:[])
+      .filter(i=>Number.isInteger(i)&&i>=0&&i<(house.points?.length||4)))]}:{}),
+    ...(plan.coldDividers!=null?{coldDividers:(Array.isArray(plan.coldDividers)?plan.coldDividers:[])
+      .filter(d=>d&&Number.isInteger(d.from)&&Number.isInteger(d.to)&&d.from!==d.to&&house.points?.[d.from]&&house.points?.[d.to])}:{}),
     facades:Array.isArray(plan.facades)?plan.facades.filter(f=>f&&typeof f==='object'&&typeof f.id==='string').slice(0,24).map(f=>({...f,posts:Array.isArray(f.posts)?f.posts.slice(0,12).map(Number):[],links:Array.isArray(f.links)?f.links.slice(0,50):[]})):[],
     partitionJunctions: plan.partitionJunctions === 'axes' ? 'axes' : 'butt',
     house,

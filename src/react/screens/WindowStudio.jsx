@@ -99,7 +99,7 @@ function WallMap({walls,wall,select}){
    <div className="ws-pills">{current.map((s,i)=><button key={s.id} aria-pressed={wall===s} onClick={()=>choose(s)}>{i+1} · {Math.round(s.width)} мм</button>)}</div>
  </Modal>}</>;
 }
-export default function WindowStudio({embedded,dockApi,onWall,openingId,initialFloor=1,close}){
+export default function WindowStudio({openingId,initialFloor=1,close}){
  const {project,commit}=useProject(),dialog=useRef();
  const source=useMemo(()=>{
    try{
@@ -116,14 +116,8 @@ export default function WindowStudio({embedded,dockApi,onWall,openingId,initialF
  const saver=useRef(),[pending,ask]=useState(null),[clip,copyPane]=useState(null);
  const proceed=t=>{dirty.current=false;ask(null);if(t.exit){close();return;}setApplied(false);pickTarget({...t,nonce:crypto.randomUUID()});};
  const go=t=>{if(dirty.current)ask(t);else proceed(t);};
- const exit=()=>{const canLeave=!dirty.current;go({exit:true});return canLeave};
- useLayoutEffect(()=>{
-   if(!dockApi)return;
-   dockApi.current={walls,select:id=>{if(id!==wall?.id)go({wallId:id})},close:exit};
-   return ()=>{dockApi.current=null};
- });
- useEffect(()=>{onWall?.(wall)},[wall,onWall]);
- useLayoutEffect(()=>{const el=dialog.current;if(embedded)el.show();else el.showModal();return ()=>el.close();},[embedded]);
+ const exit=()=>go({exit:true});
+ useLayoutEffect(()=>{const el=dialog.current;el.showModal();return ()=>el.close();},[]);
  return <dialog ref={dialog} className="ws-shell" aria-label="Конструктор окон и фасадов" onCancel={e=>{e.preventDefault();exit();}} onKeyDown={e=>e.stopPropagation()}>
    <header className="ws-top"><strong>Окна и фасады</strong>
     {wall&&<><WallMap wall={wall} walls={walls} select={s=>go({wallId:s.id})}/>

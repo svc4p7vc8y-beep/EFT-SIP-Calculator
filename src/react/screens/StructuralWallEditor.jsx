@@ -24,8 +24,7 @@ const WindowConfigurator=lazy(()=>import('./WindowConfigurator.jsx'));
 const path=shape=>shape.map(poly=>poly.map(ring=>'M'+ring.map(p=>p.join(',')).join('L')+'Z').join('')).join('');
 const numeric=(label,value,change,step=5)=><label>{label}<input type="number" step={step} value={typeof value==='number'?Math.round(value*1000)/1000:value??''} onChange={e=>change(Number(e.target.value))}/></label>;
 const toolDefs=[['select','Выбор',MousePointer2],['post','Стойка',Columns3],['beam','Перемычка',Ruler],['window','Окно',PanelTop],['repeatWindow','Повторить окно',PanelTop],['door','Дверь',DoorOpen],['guide','Направляющая',Ruler],['facade','Панорамный фасад',Building2],['delete','Удалить',Trash2],['clear','Очистить стену',Eraser]];
-const DrawingCanvas=lazy(()=>import('./DrawingCanvas.jsx').then(m=>({default:m.DrawingCanvas})));
-export default function StructuralWallEditor({embedded,dockApi,onWall,floor=1,wallId,initialTool="select",onClose,closeLabel="На план дома"}){
+export default function StructuralWallEditor({floor=1,wallId,initialTool="select",onClose,closeLabel="На план дома"}){
  const {project,commit,undo,redo}=useProject();
  const [active,setActive]=useState(wallId),[selection,setSelection]=useState(null),[tool,setTool]=useState(initialTool),[facadeDraft,setFacadeDraft]=useState(null),[message,setMessage]=useState(''),[preview,setPreview]=useState(null),[matches,setMatches]=useState([]);
  const [inspectorWidth,setInspectorWidth]=useState(()=>{try{return Math.max(230,Math.min(720,Number(localStorage.getItem('eft-frame-inspector-width'))||320));}catch{return 320;}}),resizePanel=useRef(null);
@@ -36,19 +35,6 @@ export default function StructuralWallEditor({embedded,dockApi,onWall,floor=1,wa
  const svg=useRef(null),drag=useRef(null),skip=useRef(false);
  const report=useMemo(()=>calculateProductionCutting(project,calculateProject(project)),[project]);
  const walls=report.surfaces.filter(s=>s.floor===floor&&s.planStart),wall=walls.find(w=>w.id===active)||walls[0],plan=floor===1?project.plan:project.upperFloors[floor-2];
- const [cut,showCut]=useState(false);
- useEffect(()=>{onWall?.(wall)},[onWall,wall]);
- const discard=()=>!facadeDraft||window.confirm('Закрыть черновик витража без применения?');
- const leave=()=>{if(!discard())return false;onClose();return true};
- const changeWall=id=>{
-   if(id===wall?.id||!discard())return;
-   setActive(id);setTool('select');setSelection(null);setMatches([]);setFacadeDraft(null);
- };
- useLayoutEffect(()=>{
-   if(!dockApi)return;
-   dockApi.current={walls,select:changeWall,close:leave};
-   return ()=>{dockApi.current=null};
- });
  const wallShape=useMemo(()=>wall?elevationWallShape(report,wall):[],[report,wall]);
  const envelope=wall?.exterior?facadeEnvelope(report,wall.id):null,W=wall?.width||1000,H=Math.max(wall?.height||2500,...((envelope?.shape||wallShape).flat(2).map(p=>p[1])||[])),pad=Math.max(W,H)*.065,key=wall?elevationWallKey(wall):'';
  const openings=useMemo(()=>wall?elevationOpenings(project,wall):[],[project,wall]),members=useMemo(()=>wall?elevationFrame(project,report,wall):[],[project,report,wall]),roof=useMemo(()=>wall?roofElevationGuides(project,wall):[],[project,wall]);
@@ -91,13 +77,10 @@ export default function StructuralWallEditor({embedded,dockApi,onWall,floor=1,wa
  const sourceDown=(e,axis,label,source)=>{if(tool!=='guide')return;e.preventDefault();e.stopPropagation();const p=point(e);drag.current={kind:'guide',axis,label,source,pz:p.z,origin:axis==='x'?source.a[0]:axis==='z'?source.a[1]:0,direction:axis==='x'&&p.x>W/2||axis==='z'&&p.z>H/2?-1:1};e.currentTarget.setPointerCapture(e.pointerId);};
  const geometry=envelope?.shape||wallShape;
 
- return <div className="structural-modal" role="dialog" aria-modal={!embedded} aria-label="Силовой каркас стены" onKeyDown={keyDown}>
-  <header><h2>Силовой каркас · {floor} этаж</h2><button onClick={()=>{setFacadeDraft(null);undo();}}><Undo2 size={16}/> Отмена</button><button onClick={()=>{setFacadeDraft(null);redo();}}><Redo2 size={16}/> Повтор</button>{embedded&&<button aria-pressed={cut} onClick={()=>showCut(v=>!v)}>{cut?'К каркасу':'Раскрой'}</button>}<button onClick={leave}>{embedded?'Закрыть':closeLabel}</button></header>
-  {cut&&wall?<div className="u-wall-cut"><Suspense fallback="Загружаю чертёж…">
-   <DrawingCanvas surface={wall} parts={report.parts.filter(item=>item.surfaceId===wall.id)} members={report.members.filter(item=>item.surfaceId===wall.id)} layers={{panels:true,frame:true,dimensions:true,labels:true}}/>
-  </Suspense></div>:null}
-  <div className="structural-workspace" style={cut&&wall?{display:'none'}:{'--frame-inspector-width':`${inspectorWidth}px`}}><nav className="structural-tool-rail" aria-label="Инструменты силового каркаса">{toolDefs.map(([id,label,Icon])=><button key={id} title={label} aria-label={label} aria-pressed={tool===id} disabled={id==='facade'&&!wall?.exterior} onClick={()=>choose(id)}><Icon size={20}/><span>{label}</span></button>)}{tool==='post'?<button title="Поставить стойку по параметрам" onClick={()=>addPost(station)}>＋<span>Поставить</span></button>:null}</nav>
-  <main><label>Стена / перегородка<select value={wall?.id||''} onChange={e=>changeWall(e.target.value)}>{walls.map(w=><option key={w.id} value={w.id}>{w.name}</option>)}</select></label>
+ return <div className="structural-modal" role="dialog" aria-modal="true" aria-label="Силовой каркас стены" onKeyDown={keyDown}>
+  <header><h2>Силовой каркас · {floor} этаж</h2><button onClick={()=>{setFacadeDraft(null);undo();}}><Undo2 size={16}/> Отмена</button><button onClick={()=>{setFacadeDraft(null);redo();}}><Redo2 size={16}/> Повтор</button><button onClick={onClose}>{closeLabel}</button></header>
+  <div className="structural-workspace" style={{'--frame-inspector-width':`${inspectorWidth}px`}}><nav className="structural-tool-rail" aria-label="Инструменты силового каркаса">{toolDefs.map(([id,label,Icon])=><button key={id} title={label} aria-label={label} aria-pressed={tool===id} disabled={id==='facade'&&!wall?.exterior} onClick={()=>choose(id)}><Icon size={20}/><span>{label}</span></button>)}{tool==='post'?<button title="Поставить стойку по параметрам" onClick={()=>addPost(station)}>＋<span>Поставить</span></button>:null}</nav>
+  <main><label>Стена / перегородка<select value={wall?.id||''} onChange={e=>{setActive(e.target.value);setTool('select');setSelection(null);setMatches([]);setFacadeDraft(null);}}>{walls.map(w=><option key={w.id} value={w.id}>{w.name}</option>)}</select></label>
    <div className="structural-layerbar" role="group" aria-label="Слои развёртки"><AllLayersCheckbox compact label="Все слои развёртки" count={Object.values(layers).filter(Boolean).length} total={Object.keys(layers).length} onChange={v=>setLayers(Object.fromEntries(Object.keys(layers).map(k=>[k,v])))}/>{[['frame','Каркас'],['openings','Окна и двери'],['guides','Направляющие'],['roof','Прогоны и опоры'],['binding','Свайная обвязка'],['piles','Сваи'],['nodes','Узлы'],['partitions','Перегородки'],['dimensions','Размеры']].map(([id,label])=><label key={id}><input type="checkbox" checked={layers[id]} onChange={e=>setLayers({...layers,[id]:e.target.checked})}/>{label}</label>)}</div>
    <EngineeringViewport compact className="structural-viewport" label="Вид развёртки каркаса" onGestureStart={()=>{drag.current=null;setPreview(null);setMatches([]);}}><svg ref={svg} tabIndex={0} viewBox={`${-pad} ${-H-pad} ${W+pad*2} ${H-minZ+pad*2+220+dimensionReserve}`} aria-label="Развёртка силового каркаса" onContextMenu={e=>e.preventDefault()} onPointerDown={e=>{if(tool==='select'||tool==='facade')return;e.preventDefault();const p=point(e),a=tool==='post'?postPoint(p):['window','repeatWindow','door'].includes(tool)?snap({x:p.x,z:p.z,width:0,height:0},Math.min(60,8/Math.max(.01,annotationScale))):p;drag.current={kind:'draw',x:a.x,z:a.z};setPreview({x:a.x,z:a.z});e.currentTarget.setPointerCapture(e.pointerId);}} onPointerMove={movePointer} onPointerUp={end} onPointerCancel={()=>{drag.current=null;setPreview(null);}}>
     <g transform="scale(1,-1)"><path d={path(geometry)} fill="#faf7ee" stroke="#a4ae9d" strokeWidth={W/900}/>

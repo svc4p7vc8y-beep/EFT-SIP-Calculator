@@ -30,7 +30,7 @@ export function finishScene(report,project,placements,{beams=[],links=[],include
  const sheathing=find(l=>l.id==='roof:roof-osb');
  const gableWalls=new Map(links.filter(l=>l.wall?.exterior).map(l=>[l.gable.id,l.wall]));
  for(const s of report.surfaces){
-  const p=placements.get(s.id);if(!p)continue;
+  const p=placements.get(s.id);if(!p||s.retained)continue;
   const parent=gableWalls.get(s.id),gable=p.layer==='gables'&&(parent||s.gableAnchor?.exterior);
   const outer=gable?gableDisplayDepth(s,p,beams):Number(s.thickness)/2;
   const panorama=s.managedFacade||s.openings?.some(o=>o.facadeId);
@@ -176,7 +176,7 @@ export function finishScene(report,project,placements,{beams=[],links=[],include
     add(f.id+':'+i+':soffit','soffit',rake.shape,{origin:[x,y,height-offset],u,v,normal},12,key,ids,layout.sloped?'Подшивка общей кровли по стропилам.':'Торцевая подшивка по уклону ската.');
    }
   }
-  for(const wall of report.surfaces.filter(s=>s.exterior&&s.floor===1&&s.planStart)){
+  for(const wall of report.surfaces.filter(s=>s.exterior&&!s.retained&&s.floor===1&&s.planStart)){
    const p=placements.get(wall.id);if(!p||p.layer!=='walls')continue;
    const height=Math.max(0,Number(settings.plinthHeight)||0)*1000;
    add(`${wall.id}:plinth`,'plinthFinish',[rectangle(0,-height,wall.width,-10)],move(p,Number(wall.thickness)/2+25),12,settings.plinthMaterial==='brick'?'brick':settings.plinthMaterial==='metal-st15'?'st15':'c21',find(l=>l.id==='external:plinth-cover'));

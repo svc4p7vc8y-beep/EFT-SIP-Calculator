@@ -92,6 +92,7 @@ export function scopeDescription(key, project, calculation, lineCount, lines) {
       project.services.sipSecondFloor && floorCount > 1 && `пол 2 этажа ${formatNumber(metrics.secondFloorArea)} м²`,
       project.services.sipWalls && `стены 1 этажа ${formatNumber(metrics.firstFloorExteriorWallNetArea)} м²`,
       project.services.sipWalls && floorCount > 1 && `стены 2 этажа ${formatNumber(metrics.secondFloorExteriorWallNetArea)} м²`,
+      lines.some(l=>l.source==='cold-wall') && calculation.sip?.cold && `из них каркас + ОСБ ${formatNumber(calculation.sip.cold.area)} м²`,
       project.services.sipCeiling && `потолок ${formatNumber(metrics.ceilingArea)} м²`,
       project.services.partitions && metrics.firstFloorPartitionNetArea > 0 && `перегородки 1 этажа ${formatNumber(metrics.firstFloorPartitionNetArea)} м²`,
       project.services.partitions && floorCount > 1 && metrics.secondFloorPartitionNetArea > 0 && `перегородки 2 этажа ${formatNumber(metrics.secondFloorPartitionNetArea)} м²`

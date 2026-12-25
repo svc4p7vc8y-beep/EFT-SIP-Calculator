@@ -15,6 +15,9 @@ export function constructionDescription(project, lines) {
     ['Наружные стены 2 этажа', 'Наружные стены 2 этажа', s.wallThickness, s.wallPanelFamily],
     ['Потолок', 'Потолок', s.ceilingThickness, s.ceilingPanelFamily],
   ].filter(([group]) => groups.has(group)).map(([, title, thickness, family]) => ({ title, text: panel(thickness, family) }));
+  if(groups.has('Каркасные наружные стены'))blocks.push({
+    title:'Каркасные наружные стены',text:'Доска 50×150 мм, шаг до 625 мм. Наружная обшивка ОСБ-3 12 мм в один слой, без утепления.'
+  });
   for (const floor of [1, 2]) {
     const title = `Перегородки ${floor} этажа`;
     if (!groups.has(title)) continue;

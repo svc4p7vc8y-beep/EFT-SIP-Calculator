@@ -1,3 +1,5 @@
+import {houseContourPoints} from '../planner/geometry.js';
+import {existingWallEdge} from '../planner/existing-building.js';
 import {openingSupplyEnabled} from '../calculations/opening-scope.js';
 import {platformDeckEnabled} from '../calculations/platform-deck-frame.js';
 import {FACADE_SIDES} from '../calculations/house-elevations.js';
@@ -22,6 +24,15 @@ export function assignmentSources(project){
  else add('piles','Фундамент',join([piles.pileType==='screw'?'Винтовые сваи':label(piles.pileType),piles.screwPileVariant, piles.spacing?`Заданный шаг ${mm(piles.spacing)}`:'']),services.foundation);
  add('binding','Обвязка',join([label(piles.bindingType),piles.bindingBoardWidthMm?`Доска ${piles.bindingBoardWidthMm} × ${piles.bindingBoardHeightMm} мм`:'',piles.bindingLayers?`Слоёв: ${piles.bindingLayers}`:'']),services.foundation);
  for(const [id,title,thickness,family,enabled]of [['floor','Пол',sip.floorThickness,sip.floorPanelFamily,services.sipFloor],['walls','Наружные стены',sip.wallThickness,sip.wallPanelFamily,services.sipWalls],['ceiling','Потолок',sip.ceilingThickness,sip.ceilingPanelFamily,services.sipCeiling],['interfloor','Межэтажное перекрытие',sip.secondFloorThickness,sip.secondFloorPanelFamily,Number(project.meta?.floors)>1&&services.sipSecondFloor!==false]])add(id,title,join(['SIP',label(family),thickness?`${thickness} мм`:'']),enabled);
+ const levels=[plan,...(project.upperFloors||[])].slice(0,Number(project.meta?.floors)||1);
+ if(levels.some(p=>p.coldWallIndices?.length)){
+   result.walls.value=levels.map((p,i)=>{
+     const points=houseContourPoints(p);
+     const cold=(p.coldWallIndices||[]).map(n=>n+1).join(', ');
+     const warm=points.some((a,n)=>!p.coldWallIndices?.includes(n)&&!existingWallEdge(p,a,points[(n+1)%points.length]))||p.coldDividers?.length;
+     return join(['Этаж '+(i+1),warm?result.walls.value:'',cold?'Каркас 50×150 мм, ОСБ-3 12 мм снаружи без утепления · стены № '+cold:'']);
+   }).join('\n');
+ }
  add('partitions','Перегородки',join([label(sip.partitionType),sip.partitionThickness?`${sip.partitionThickness} мм`:'','Состав каждой перегородки — по плану']),services.partitions);
  add('roof','Основная кровля',join([label(roof.shape),label(roof.type),roof.shape==='flat'?`Уклон ${roof.flatSlopePercent??''}%`:'',label(roof.covering)]),services.roof);
  add('rafters','Стропильная система',join([roof.rafterSection?`Доска ${roof.rafterSection.replace('x',' × ')} мм`:'',roof.rafterStep?`Шаг ${mm(roof.rafterStep)}`:'']),services.roof);

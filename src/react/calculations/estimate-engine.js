@@ -13,6 +13,7 @@ import {railingEstimateLines} from './platform-railings.js';
 import {createWindowFromDesign,supplierAreaEstimate} from '../state/window-products.js';
 import {cornerPlanStations} from './corner-rafters.js';
 import clipping from 'polygon-clipping';
+import {coldFrameMembers} from './cold-walls.js';
 import {wallProfileArea} from './second-light-wall.js';
 import {facadeExclusionArea,facadeExclusionShape,facadeCladdingShape} from './facade-area.js';
 import {openingShapeArea} from '../../calculations/opening-shape.js';
@@ -421,7 +422,15 @@ function calculateBuildingMetrics(project) {
       const gross=plan.house?.contourDefined===false?0:walls.reduce((s,w)=>s+wallProfileArea(w),0);
       const facadeBase=(plan.openings||[]).filter(o=>o.facadeId&&o.include!==false&&o.subtractFromSip!==false).reduce((s,o)=>s+openingShapeArea(o,0,exteriorHeight(plan)),0);
       const facadeExcluded=walls.reduce((s,w)=>s+facadeExclusionArea(plan,`Э${index+1}-С${w.index+1}`,[[[[0,0],[w.length*1000,0],...(w.topProfile||[[0,w.heightStart],[w.length,w.heightEnd]]).toReversed().map(p=>p.map(v=>v*1000))]]]),0);
-      return {...original,exteriorCladdingArea:round(Math.max(0,gross-original.exteriorOpeningsArea)),exteriorWallGrossArea:round(gross),exteriorWallNetArea:round(Math.max(0,gross-original.exteriorOpeningsArea+facadeBase-facadeExcluded)),wallConstruction:walls};
+      const shared=walls.filter(w=>w.retained).reduce((sum,w)=>{
+        const dx=(w.b.x-w.a.x)/w.externalLength,dy=(w.b.y-w.a.y)/w.externalLength;
+        const holes=(plan.openings||[]).filter(o=>{
+          const x=o.x-w.a.x,y=o.y-w.a.y,u=x*dx+y*dy;
+          return o.outer!==false&&o.include!==false&&o.subtractFromSip!==false&&u>0&&u<w.externalLength&&Math.abs(x*dy-y*dx)<=w.thickness+.001;
+        });
+        return sum+wallProfileArea(w)-holes.reduce((s,o)=>s+openingShapeArea(o,0,exteriorHeight(plan)),0);
+      },0);
+      return {...original,exteriorCladdingArea:round(Math.max(0,gross-original.exteriorOpeningsArea-shared)),exteriorWallGrossArea:round(gross),exteriorWallNetArea:round(Math.max(0,gross-original.exteriorOpeningsArea+facadeBase-facadeExcluded)),wallConstruction:walls};
     })(),
   }));
   const base = floorPlans[0].metrics;
@@ -493,7 +502,33 @@ function calculateBuildingMetrics(project) {
   };
 }
 
+// Use the production outlines, including corner trims and openings, for both
+// schedules. A sheet is counted once even when a door splits it in two.
+function exteriorFrameSchedule(project,metrics,inputs,roof){
+  if(!project.services.sipWalls||!metrics.floorPlans.some(f=>f.metrics.wallConstruction.some(w=>w.coldFrame)))return null;
+  const {surfaces,settings}=calculateProductionCutting(project,{metrics,inputs,roof},{wallEstimate:true});
+  const cold=surfaces.filter(s=>s.coldFrame);
+  for(const item of metrics.floorPlans){
+    const runs=surfaces.filter(s=>s.floor===item.floor);
+    const selected=runs.filter(s=>s.coldFrame);
+    if(!selected.length)continue;
+    item.metrics.coldOpeningIds=selected.flatMap(s=>s.openings.map(o=>o.id));
+    item.metrics.coldWallArea=selected.reduce((sum,s)=>sum+s.netAreaM2,0);
+    item.metrics.sipWallNetArea=round(runs.filter(s=>!s.coldFrame).reduce((sum,s)=>sum+shapeArea(s.geometry)/1e6,0));
+  }
+  const boards=cold.flatMap(s=>coldFrameMembers(s,settings));
+  const stock=packMembers(boards,6000,Number(settings.kerfMm)||0);
+  const extra=boards.filter(b=>b.cutLength>6000).reduce((n,b)=>n+Math.ceil(b.cutLength/6000),0);
+  return {
+    area:round(cold.reduce((sum,s)=>sum+s.netAreaM2,0),4),
+    sheetCount:cold.reduce((sum,s)=>sum+s.coldSheets.length,0),
+    boardCount:stock.bars.length+extra,
+    blocked:cold.filter(s=>s.blocked).map(s=>s.id)
+  };
+}
+
 function sipSection(project, metrics, index, inputs, roofResult) {
+  const cold=exteriorFrameSchedule(project,metrics,inputs,roofResult);
   const { sip } = project.settings;
   const sipPartitions=partitionMaterialQuantities(project,metrics,'sip'),framePartitions=partitionMaterialQuantities(project,metrics,'frame');
   const hasSipPartitions=sipPartitions.some(p=>p.area>0),hasFramePartitions=framePartitions.some(p=>p.area>0);
@@ -503,10 +538,10 @@ function sipSection(project, metrics, index, inputs, roofResult) {
       project.services.sipSecondFloor && metrics.floorCount > 1
         ? metrics.secondFloorArea
         : 0,
-    walls: project.services.sipWalls ? metrics.firstFloorExteriorWallNetArea : 0,
+    walls: project.services.sipWalls ? (metrics.floorPlans[0]?.metrics.sipWallNetArea ?? metrics.firstFloorExteriorWallNetArea) : 0,
     wallsSecondFloor:
       project.services.sipWalls && metrics.floorCount > 1
-        ? metrics.secondFloorExteriorWallNetArea
+        ? (metrics.floorPlans[1]?.metrics.sipWallNetArea ?? metrics.secondFloorExteriorWallNetArea)
         : 0,
     ceiling: project.services.sipCeiling ? metrics.ceilingArea : 0,
     partitions:
@@ -533,10 +568,13 @@ function sipSection(project, metrics, index, inputs, roofResult) {
   const ceilingOpeningCutLength = (topPlan.rooms || [])
     .filter((room) => room.include !== false && room.ceilingMode === "open")
     .reduce((sum, room) => sum + roomPerimeter(room), 0);
-  const wallCutLengthFor = (plan) =>
-    plan
-      ? wallTrimLength(metrics.floorPlans.find(item=>item.plan===plan)?.metrics.wallConstruction||exteriorWallConstruction(plan,sip,project.settings.roof,plan===topPlan,project.services.roof),f.panelWidth,f.panelLength)+openingCutLength(plan,true)
-      : 0;
+  const wallCutLengthFor = plan => {
+    if(!plan)return 0;
+    const floor=metrics.floorPlans.find(item=>item.plan===plan)?.metrics;
+    const walls=floor?.wallConstruction||exteriorWallConstruction(plan,sip,project.settings.roof,plan===topPlan,project.services.roof);
+    const openings=(plan.openings||[]).filter(o=>!floor?.coldOpeningIds?.includes(o.id));
+    return wallTrimLength(walls.filter(w=>!w.coldFrame),f.panelWidth,f.panelLength)+openingCutLength({openings},true);
+  };
   const partitionCutLengthFor = (plan, length) =>
     plan
       ? calculateWallCutLength(
@@ -641,6 +679,16 @@ function sipSection(project, metrics, index, inputs, roofResult) {
     consumables.rows.map((row) => [row.key, row]),
   );
   const lines = [];
+  if(cold){
+    const add=(key,catalogId,qty,name)=>lines.push(makeLine(index,'sip',catalogId,qty,{
+      catalogId,name,key:'cold-'+key,source:'cold-wall',estimateGroup:'Каркасные наружные стены',
+      digits:4,exactQuantity:true
+    }));
+    add('frame','MAT-023',cold.boardCount*.045,'Каркас наружных стен · доска 50×150 мм · '+cold.boardCount+' шт × 6 м');
+    add('osb','MAT-111',cold.sheetCount,'Обшивка наружных стен · ОСБ-3 12 мм · 1250×2500 мм');
+    add('assembly','LAB-018',cold.area,'Монтаж наружного каркаса 50×150 мм (ориентировочно)');
+    add('sheathing','LAB-065',cold.area,'Монтаж ОСБ на наружные стены (ориентировочно)');
+  }
   panelGroups.forEach(([key, thickness, family]) => {
     const row = byKey.get(key);
     if (!row?.area) return;
@@ -1006,6 +1054,7 @@ function sipSection(project, metrics, index, inputs, roofResult) {
     cutting,
     joinery,
     consumables,
+    ...(cold?{cold}:{}),
   };
 }
 
@@ -1403,7 +1452,7 @@ function roofSection(project, metrics, index, inputs, footprint) {
       ? Math.min(2, Math.max(0, Math.round(Number(roof.gableCount) || 0)))
       : 0;
   const topPlan=metrics.floorPlans.at(-1).plan;
-  const constructedWalls=exteriorWallConstruction(topPlan,project.settings.sip,roof,true,true);
+  const constructedWalls=exteriorWallConstruction(topPlan,project.settings.sip,roof,true,true).filter(w=>!w.retained);
   const triangleArea=(wall)=>{
     const full=wall.externalLength,h=Number(roof.ridgeHeight)||0;
     const removed=trim=>h*Math.max(0,trim)**2/(full||1);

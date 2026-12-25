@@ -1,3 +1,4 @@
+import {FRAME_DEPTH,OSB_THICKNESS} from './cold-walls.js';
 import {envelopeGeometry} from './envelope-geometry.js';
 import {roofCoverCenterOffset} from './roof-display-clearance.js';
 import {finishScene,roofTexture} from './finish-scene.js';
@@ -33,6 +34,15 @@ export function productionScene(report,project,{includePlatforms=report.settings
   const world=(p,x,y)=>p.origin.map((n,i)=>n+p.u[i]*x+p.v[i]*y);
   const roofFaces=new Map(report.surfaces.map(s=>[s.id,s.roofFaceId]));
   const panels=report.parts.flatMap(part=>{const p=placements.get(part.surfaceId);return p?[{id:part.id,surfaceId:part.surfaceId,faceId:roofFaces.get(part.surfaceId),layer:p.layer,shape:part.shape,placement:p,thickness:part.thickness}]:[];});
+  for(const s of report.surfaces.filter(s=>s.coldFrame)){
+    const p=placements.get(s.id);
+    if(!p)continue;
+    const placement={...p,origin:p.origin.map((n,k)=>n+p.normal[k]*FRAME_DEPTH/2)};
+    for(const sheet of s.coldSheets)sheet.shapes.forEach((shape,i)=>panels.push({
+      id:sheet.id+'-'+i,surfaceId:s.id,layer:p.layer,shape,placement,thickness:OSB_THICKNESS,
+      coldSheathing:true,material:'osb',name:'ОСБ-3 · 12 мм',estimateIds:['sip:cold-osb']
+    }));
+  }
   const windowProducts=new Map((project.windowProducts||[]).filter(product=>product.openingId).map(product=>[product.openingId,product]));
   const windowPanels=report.surfaces.flatMap(surface=>{
     const wall=placements.get(surface.id);
@@ -127,7 +137,7 @@ export function productionScene(report,project,{includePlatforms=report.settings
     return [{id:`blocker:${i}:opening`,surfaceId:row.wallId||issue.target,elementId:row.key,name:`${row.name} · ${issue.code}`,shape:[[[0,sill],[width,sill],[width,sill+height],[0,sill+height]]],placement:{origin,u:vertical?[0,1,0]:[1,0,0],v:[0,0,1],normal:vertical?[1,0,0]:[0,-1,0]},thickness:8,layer:'blockers',blocker:true,sourceMessage:issue.message}];
   });
   const surfaceMap=new Map(report.surfaces.map(s=>[s.id,s])),cutters=report.members.filter(m=>['brace','edge-board'].includes(m.role));
-  const boards=report.members.filter(m=>!m.excluded&&!m.worldA&&m.a&&m.b).flatMap(m=>{const p=placements.get(m.surfaceId);if(!p)return [];const surface=surfaceMap.get(m.surfaceId),depth=framingDepth(m),offset=framingNormalOffset(m,surface),notches=spatialNotches(m,surface,cutters);
+  const boards=report.members.filter(m=>!m.excluded&&!m.worldA&&m.a&&m.b).flatMap(m=>{const p=placements.get(m.surfaceId);if(!p)return [];const surface=surfaceMap.get(m.surfaceId),depth=framingDepth(m),offset=surface?.coldFrame?-OSB_THICKNESS/2:framingNormalOffset(m,surface),notches=spatialNotches(m,surface,cutters);
     return boardSectionLayers({...m,notches},depth).map((slice,i)=>({id:m.id,layer:p.layer,shape:slice.shape,placement:{...p,origin:p.origin.map((n,k)=>n+p.normal[k]*(offset+slice.normalOffsetMm))},thickness:slice.thickness,timber:true,notchContours:i===0?notches.filter(n=>!(Number(n.depthMm)>0)).flatMap(n=>n.shape.flat()):[],notchFaceOffsetMm:depth/2-slice.normalOffsetMm}));});
   const binding=report.assembly.binding.filter(m=>includePlatforms||m.group!=='platform').flatMap(m=>{
     const depth=Number(String(m.profile).split(/[×xх]/)[1])||150,z=bindingTopMm(project)-depth/2;

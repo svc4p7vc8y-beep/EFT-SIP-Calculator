@@ -51,7 +51,7 @@ export function projectOpeningInserts(project,floorPlans,windowHeaders) {
       const key=`${i+1}:${o.id}`,sill=settings.openingSills[key]??(o.sillHeight!==''&&o.sillHeight!=null?Math.round(Number(o.sillHeight)*1000):o.type==='door'?0:settings.windowSillMm);
       assigned.get(near.edge.id).push({key,name:o.id,type:o.type,x:Math.round(near.u*1000)-Math.round(Number(o.width)*1000)/2-Math.round(near.edge.trimStart*1000),width:Math.round(Number(o.width)*1000),height:Math.round(Number(o.height)*1000),sill});
     }
-    for(const w of walls){const wallKey=`${w.id}@${Math.round(w.a.x*1000)},${Math.round(w.a.y*1000)}:${Math.round(w.b.x*1000)},${Math.round(w.b.y*1000)}`,addition=Number(settings.wallAdditions[wallKey])||0;
+    for(const w of walls){if(w.coldFrame)continue;const wallKey=`${w.id}@${Math.round(w.a.x*1000)},${Math.round(w.a.y*1000)}:${Math.round(w.b.x*1000)},${Math.round(w.b.y*1000)}`,addition=Number(settings.wallAdditions[wallKey])||0;
       const surface={id:w.id,name:w.id,width:Math.round(w.length*1000),heightStart:Math.round(w.heightStart*1000)+addition,heightEnd:Math.round(w.heightEnd*1000)+addition,thickness:project.settings.sip.wallThickness,openings:assigned.get(w.id)};
       if(surface.openings.some(o=>o.x<0||o.x+o.width>surface.width||o.sill===''||!(o.width>0&&o.height>0)))continue;
       result.push(...sipOpeningInserts(surface,settings));

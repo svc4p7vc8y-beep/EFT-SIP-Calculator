@@ -30,7 +30,10 @@ export function partitionFrameMembers(surface,settings) {
     }
   };
   for(let layer=0;layer<layers;layer++){let start=0;for(const [a,b]of gaps){if(a>start)topRun(start,a,(layer+.5)*t,'Верхняя обвязка перегородки');start=Math.max(start,b);}if(start<W)topRun(start,W,(layer+.5)*t,'Верхняя обвязка перегородки');}
-  const anchors=[t/2,W-t/2,...holes.flatMap(o=>[o.x-t/2,o.x+o.width+t/2])].sort((a,b)=>a-b),positions=new Set(anchors);
+  const anchors=[t/2,W-t/2,...holes.flatMap(o=>[o.x-t/2,o.x+o.width+t/2])];
+  for(const x of surface.sheetJoints||[])if(anchors.every(a=>Math.abs(a-x)>=t))anchors.push(x);
+  anchors.sort((a,b)=>a-b);
+  const positions=new Set(anchors);
   for(let i=1;i<anchors.length;i++){
     if(!surface.studStep&&Number(settings.partitionClearGapMm)>0){for(const x of clearGapPositions(anchors[i-1],anchors[i],t,Number(settings.partitionClearGapMm)))positions.add(x);}
     else {const count=Math.ceil((anchors[i]-anchors[i-1])/Math.max(100,Number(surface.studStep)||settings.frameStepMm));for(let j=1;j<count;j++)positions.add(anchors[i-1]+(anchors[i]-anchors[i-1])*j/count);}

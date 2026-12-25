@@ -9,7 +9,7 @@ const serviceGroups = [
       ["foundation", "Фундамент", "foundation"],
       ["sipFloor", "SIP-пол", "sip"],
       ["sipSecondFloor", "Межэтажное перекрытие / пол 2 этажа", "sip"],
-      ["sipWalls", "SIP-стены", "sip"],
+      ["sipWalls", "Наружные стены", "sip"],
       ["sipCeiling", "SIP-потолок", "sip"],
       ["partitions", "Перегородки", "partitions"],
       ["roof", "Кровля", "roof"],

@@ -59,8 +59,8 @@ function sipRows(project, calculation, section, lines, internal) {
   const surfaces = [
     ['Пол', 'Пол 1 этажа', 'floor', m.floorArea, 'sipFloor'],
     ['Межэтажное перекрытие / пол 2 этажа', 'Межэтажное перекрытие', 'secondFloor', m.secondFloorArea, 'sipSecondFloor'],
-    ['Наружные стены 1 этажа', 'Стены 1 этажа', 'wall', m.firstFloorExteriorWallNetArea, 'sipWalls'],
-    ['Наружные стены 2 этажа', 'Стены 2 этажа', 'wall', m.secondFloorExteriorWallNetArea, 'sipWalls'],
+    ['Наружные стены 1 этажа', 'Стены 1 этажа', 'wall', m.floorPlans?.[0]?.metrics?.sipWallNetArea ?? m.firstFloorExteriorWallNetArea, 'sipWalls'],
+    ['Наружные стены 2 этажа', 'Стены 2 этажа', 'wall', m.floorPlans?.[1]?.metrics?.sipWallNetArea ?? m.secondFloorExteriorWallNetArea, 'sipWalls'],
     ['Потолок', 'Потолок', 'ceiling', m.ceilingArea, 'sipCeiling'],
   ];
   for (const [group, label, key, surfaceArea, service] of surfaces) {
@@ -70,6 +70,9 @@ function sipRows(project, calculation, section, lines, internal) {
     const remaining = lines.filter(l => l.estimateGroup === group);
     if (supplied) rows.push([label, join(thickness + ' мм', family(type), area(surfaceArea))]);
     else if (remaining.length) rows.push([label, 'Без панелей · ' + coverage(remaining)]);
+  }
+  if(lines.some(l=>l.source==='cold-wall'))for(const {floor,metrics} of m.floorPlans){
+    if(metrics.coldWallArea>0)rows.push(['Стены '+floor+' этажа · каркас',join('50×150 мм','ОСБ-3 12 мм снаружи','без утепления',area(metrics.coldWallArea))]);
   }
   if (rows.some(([label]) => label.startsWith('Стены'))) {
     rows.push(['Высота стен', m.floorPlans.map(({ floor, plan }) => floor + ' эт. · ' + mm(plan.wallHeight) + ' мм').join(', ')]);

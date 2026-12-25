@@ -50,6 +50,9 @@ export function purchaseRows(report) {
   const groups=new Map();
   for(const sheet of report.panelStock.sheets){const key=`${sheet.family}:${sheet.thickness}:${sheet.width}:${sheet.height}`;
     const row=groups.get(key)||{id:key,name:`Панель ${sheet.thickness} мм`,profile:`${sheet.width}×${sheet.height}`,unit:'шт.',qty:0,ids:[]};row.qty++;row.ids.push(...sheet.parts.map(p=>p.id));groups.set(key,row);}
+  const skins=(report.surfaces||[]).flatMap(s=>s.coldSheets||[]);
+  if(skins.length)groups.set('cold-osb',{id:'cold-osb',name:'ОСБ-3 наружных стен',
+    profile:'12 × 1250 × 2500 мм',unit:'шт.',qty:skins.length,ids:skins.map(s=>s.id)});
   for(const bar of report.timberStock.bars){const key=`${bar.material}:${bar.profile}`+(bar.stockLengthMm?':'+bar.stockLengthMm:'');
     const row=groups.get(key)||{id:key,name:bar.material,profile:`${bar.profile} · ${bar.stockLengthMm||report.settings.stockLengthMm} мм`,unit:'шт.',qty:0,ids:[]};row.qty++;row.ids.push(...bar.parts.map(p=>p.id));groups.set(key,row);}
   for(const slope of report.roofCover?.slopes||[])for(const sheet of slope.sheets){

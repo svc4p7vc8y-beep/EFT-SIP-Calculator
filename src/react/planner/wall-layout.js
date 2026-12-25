@@ -1,6 +1,6 @@
 import {partitionMaterialSettings} from './partition-material.js';
 import clipping from 'polygon-clipping';
-import { houseContourPoints, partitionRuns, partitionDepth, roomPoints, roomWallSegments, lineEndpoints, boundsOf } from './geometry.js';
+import { houseContourPoints, pointInPolygon, retainedWalls, partitionRuns, partitionDepth, roomPoints, roomWallSegments, lineEndpoints, boundsOf } from './geometry.js';
 import { bearingForSegment } from '../calculations/bearing-walls.js';
 
 const shape=points=>[points.map(p=>[p.x,p.y])];
@@ -57,22 +57,48 @@ export function convertToWallLayout(plan,idFactory,prepareAxes){
 
 export function clearFloorGeometry(plan,excluded=[]) {
   const contour=houseContourPoints(plan),t=Number(plan.wallThickness)||.174;
-  const bands=[...contour.map((a,i)=>band(a,contour[(i+1)%contour.length],t)),...partitionRuns(plan).map(([a,b])=>band(a,b,wallDepth(plan,a,b)/2))].filter(Boolean);
+  const depth=i=>plan.coldWallIndices?.includes((i+contour.length)%contour.length) ? .162 : t;
+  const bands=[...contour.map((a,i)=>band(a,contour[(i+1)%contour.length],depth(i))),...partitionRuns(plan).map(([a,b])=>band(a,b,wallDepth(plan,a,b)/2))].filter(Boolean);
   // Close the inside return at a re-entrant corner. Two rectangular bands
   // otherwise leave a wall-thickness square connecting unrelated rooms.
   const winding=Math.sign(contour.reduce((sum,p,i)=>{const q=contour[(i+1)%contour.length];return sum+p.x*q.y-p.y*q.x;},0));
+  const shared=retainedWalls(plan);
+  for(const {a,b} of shared){
+    const L=Math.hypot(b.x-a.x,b.y-a.y);
+    if(!L)continue;
+    const x=winding*(a.y-b.y)*t/L,y=winding*(b.x-a.x)*t/L;
+    bands.push(shape([a,b,{x:b.x+x,y:b.y+y},{x:a.x+x,y:a.y+y}]));
+  }
   for(let i=0;i<contour.length;i++){
+    if(shared.some(d=>d.from===i||d.to===i))continue;
     const a=contour[(i+contour.length-1)%contour.length],b=contour[i],c=contour[(i+1)%contour.length];
     const ux=b.x-a.x,uy=b.y-a.y,vx=c.x-b.x,vy=c.y-b.y;
     const cross=ux*vy-uy*vx;
     if(winding*cross>=-1e-8)continue;
-    const offset=(x,y)=>({x:b.x-winding*t*y/Math.hypot(x,y),y:b.y+winding*t*x/Math.hypot(x,y)});
-    const p=offset(ux,uy),q=offset(vx,vy);
+    const offset=(x,y,d)=>({x:b.x-winding*d*y/Math.hypot(x,y),y:b.y+winding*d*x/Math.hypot(x,y)});
+    const p=offset(ux,uy,depth(i-1)),q=offset(vx,vy,depth(i));
     const d=((q.x-p.x)*vy-(q.y-p.y)*vx)/cross;
     const join={x:p.x+d*ux,y:p.y+d*uy};
     bands.push(shape(Math.hypot(join.x-b.x,join.y-b.y)<4*t?[b,p,join,q]:[b,p,q]));
   }
   return clipping.difference(shape(contour),clipping.union(...bands,...excluded));
+}
+
+// Legacy projects store room polygons rather than editable partition axes.
+// Label only the new clear space on the outside of the retained SIP wall.
+export function addColdRoom(plan,idFactory){
+  if(plan.layoutMode==='walls')return;
+  const edge=retainedWalls(plan).at(-1);
+  if(!edge)return;
+  const {a,b}=edge,L=Math.hypot(b.x-a.x,b.y-a.y);
+  const sample={x:(a.x+b.x)/2+(b.y-a.y)*.01/L,y:(a.y+b.y)/2-(b.x-a.x)*.01/L};
+  for(const poly of clearFloorGeometry(plan)){
+    const points=poly[0].slice(0,-1).map(([x,y])=>({x,y}));
+    if(poly.length!==1||!pointInPolygon(sample,points))continue;
+    plan.rooms.push({id:idFactory(),name:'Холодная пристройка',points,...boundsOf(points),
+      include:true,bearing:false,ceilingMode:'flat'});
+    return;
+  }
 }
 
 export function rebuildWallRooms(plan,idFactory){
