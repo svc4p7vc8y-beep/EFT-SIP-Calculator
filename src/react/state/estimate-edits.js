@@ -38,7 +38,22 @@ export function scopeEstimateOverrideToCurrentCatalog(project, line) {
   }
 }
 
-export function releasePlanLinkedQuantityOverrides(project) {
+// Editing a floor specification must not erase quantities for a roof, piles,
+// the adjoining terrace or another room that the estimator adjusted by hand.
+export function releaseAdditionQuantities(project,zone,patch){
+  const floor='floorMode' in patch,ceiling='ceilingMode' in patch;
+  releasePlanLinkedQuantityOverrides(project,({section,lineId=''})=>{
+    if(section!=='sip')return false;
+    if(floor||ceiling){
+      if(lineId.startsWith('sip:mixed-panel-'))return true;
+      if(floor&&/[-:]floor(-|$)/.test(lineId))return true;
+      if(ceiling&&/[-:]ceiling(-|$)/.test(lineId))return true;
+    }
+    return (floor||'deckBoard' in patch||'joistSpacingMm' in patch)&&lineId.startsWith('sip:'+zone.id+'-');
+  });
+}
+
+export function releasePlanLinkedQuantityOverrides(project, matches = () => true) {
   const linkedSections = new Set([
     "foundation",
     "sip",
@@ -52,7 +67,7 @@ export function releasePlanLinkedQuantityOverrides(project) {
   ]);
   project.estimateOverrides = (project.estimateOverrides || [])
     .map((override) => {
-      if (!linkedSections.has(override.section) || override.qty === undefined)
+      if (!linkedSections.has(override.section) || override.qty === undefined || !matches(override))
         return override;
       const next = { ...override };
       delete next.qty;
@@ -60,7 +75,7 @@ export function releasePlanLinkedQuantityOverrides(project) {
     })
     .filter(
       (override) =>
-        override.excluded ||
+        !matches(override) || override.excluded ||
         ["name", "kind", "unit", "price"].some(
           (key) => override[key] !== undefined,
         ),

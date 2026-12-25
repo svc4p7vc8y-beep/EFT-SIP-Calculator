@@ -88,7 +88,7 @@ export function scopeDescription(key, project, calculation, lineCount, lines) {
   };
   if (key === 'sip') {
     const surfaces = [
-      project.services.sipFloor && `пол 1 этажа ${formatNumber(metrics.floorArea)} м²`,
+      project.services.sipFloor && `пол 1 этажа ${formatNumber(metrics.sipFloorArea??metrics.floorArea)} м²`,
       project.services.sipSecondFloor && floorCount > 1 && `пол 2 этажа ${formatNumber(metrics.secondFloorArea)} м²`,
       project.services.sipWalls && `стены 1 этажа ${formatNumber(metrics.firstFloorExteriorWallNetArea)} м²`,
       project.services.sipWalls && floorCount > 1 && `стены 2 этажа ${formatNumber(metrics.secondFloorExteriorWallNetArea)} м²`,

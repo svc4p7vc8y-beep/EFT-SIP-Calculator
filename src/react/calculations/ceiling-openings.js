@@ -1,3 +1,4 @@
+import {coldAdditions} from './addition-floors.js';
 import clipping from 'polygon-clipping';
 import {houseContourPoints,roomPoints} from '../planner/geometry.js';
 import {polygonSummary} from './interfloor-voids.js';
@@ -24,5 +25,7 @@ export function ceilingOpenings(plan,{boundary='outer-wall'}={}){
   original.push(shape);const extended=boundary==='room'?shape:clipping.union([exteriorCeilingOpening(points,contour,Number(plan.wallThickness)||0)]);holes.push(clipping.intersection(extended,footprint));
  }
  const geometry=holes.length?clipping.union(...holes):[],result=polygonSummary(geometry),roomAreaM2=original.length?polygonSummary(clipping.union(...original)).area:0;
- return {...result,issues,roomAreaM2,exteriorStripAreaM2:Math.max(0,result.area-roomAreaM2),boundary};
+ const removed=coldAdditions(plan).filter(zone=>zone.ceilingMode==='none').map(zone=>zone.shape);
+ const union=removed.length?polygonSummary(clipping.union(...removed,...holes)):result;
+ return {...union,issues,roomAreaM2,exteriorStripAreaM2:Math.max(0,result.area-roomAreaM2),boundary};
 }

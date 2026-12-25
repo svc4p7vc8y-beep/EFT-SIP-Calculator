@@ -19,6 +19,7 @@ import { roofAxonometricLines } from './roof-drawings.js';
 import { isAxisAlignedRectangleContour } from './roof-contour.js';
 import {roofProject,roofAt} from './roof-project.js';
 import {roofFabrication,planIntersection} from './roof-fabrication.js';
+import {additionDecks} from './addition-floors.js';
 import {platformAssembly} from './platform-assembly.js';
 import { mauerlatProfile, mauerlatWallRuns, ceilingTopElevation, structuralFlatRoofRise } from './roof-wall-plate.js';
 import { gluedRidgeLayout } from './roof-glued-ridge.js';
@@ -372,6 +373,16 @@ export function calculateAssemblyPlan(project,calculation,settings) {
   }
   assembly.rafterSystem=frame.system;
   assembly.pileSources=(calculation.foundation?.points||[]).map(p=>p.source);
+  assembly.additionDecks=additionDecks(project);
+  for(const deck of assembly.additionDecks){
+    for(const item of deck.layout.members)assembly.members.push({
+      ...item,material:'Доска ест. влажн. сосна 50х150мм',surface:deck.name+' · пол',
+      surfaceId:deck.id+'-floor',panels:[],role:item.kind==='joist'?'joist':'frame',
+      cutLength:item.length+2*Number(settings.endAllowanceMm||0),stockLengthMm:6000,
+      source:item.name,processing:'Стыки досок, опирание и крепёж по рабочему узлу',
+    });
+    if(!deck.layout.members.length)assembly.issues.push(deck.name+' · проверьте размеры для размещения лаг.');
+  }
   assembly.platforms=platformAssembly(project,calculation,assembly.roofModel);
   for(const platform of assembly.platforms){
     for(const item of [...platform.posts,...platform.ties]){

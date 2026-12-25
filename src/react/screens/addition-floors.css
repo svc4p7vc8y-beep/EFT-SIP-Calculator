@@ -1,0 +1,11 @@
+.addition-floors{grid-column:1/-1;min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:6px;padding:10px;margin:8px 0;border-radius:10px;border:1px solid #b0cdb1;background:#f8fbf6;color:#25432d;font-size:13px}
+.addition-floors .addition-title,.addition-floors .addition-total{display:flex;gap:6px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.addition-floors .addition-title strong{margin-right:auto}
+.addition-floors .addition-title svg{color:#367c44}
+.addition-floors .addition-title b,.addition-floors .addition-total b{white-space:nowrap;color:#276638}
+.addition-floors .addition-caption{margin-top:4px;font-weight:650}
+.addition-floors .addition-options{display:flex;gap:4px;min-width:0}
+.addition-floors .addition-options button{flex:1 1 auto;min-width:0;min-height:44px;font-family:inherit;font-size:12px;font-weight:600;line-height:1.2;padding:4px 5px;border-radius:8px;background:#fff;border:1px solid #bccabb;color:#27422e;cursor:pointer;touch-action:manipulation}
+.addition-floors .addition-options button[aria-pressed=true]{color:#fff;border-color:#286839;background:#286839}
+.addition-floors .addition-total{background:#e7f2e0;border-radius:7px;padding:8px}
+.addition-floors p{font-size:12px;line-height:1.4;margin:0;color:#4b614d}

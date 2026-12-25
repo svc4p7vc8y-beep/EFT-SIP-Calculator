@@ -1,3 +1,4 @@
+import {sipFootprint} from './addition-floors.js';
 import {partitionMaterial} from '../planner/partition-material.js';
 import { exteriorHeight, partitionHeight, hasHorizontalCeiling } from '../../calculations/floor-height.js';
 import { floorOpeningSummary } from '../planner/floor-openings.js';
@@ -568,7 +569,17 @@ export function calculateSipJoinery(
       return sum + Math.hypot(next.x - point.x, next.y - point.y);
     }, 0);
   };
-  const perimeter = perimeterFor(plan);
+  // Recompute the complete takeoff on the remaining outline. In particular
+  // the return against a cold room becomes the end board of the SIP field.
+  const deckRows=(current,layer,layoutWidth)=>{
+    const rings=sipFootprint(current,layer)?.contours??[contourPointsFor(current)];
+    if(!rings.length)return null;
+    const sum=fn=>rings.reduce((total,points)=>total+fn({house:{points}}),0);
+    const perimeter=sum(perimeterFor);
+    return {jointLength:rings.reduce((n,points)=>n+gridPolygonJointLength(points,layoutWidth,panelLength),0),
+      endBoardLength:perimeter,sealLength:perimeter,structuralCount:sum(p=>closedRunFastenerCount(p,bindingSpacing))};
+  };
+  const floorField=deckRows(plan,'floor',floorLayoutWidth);
   const floorPlans = metrics.floorPlans?.length
     ? metrics.floorPlans
     : [{ plan, metrics }];
@@ -648,7 +659,7 @@ export function calculateSipJoinery(
   const topPlan = floorPlans.at(-1)?.plan || plan;
   const topWidth = Math.max(0, Number(topPlan.house?.w) || width);
   const topHeight = Math.max(0, Number(topPlan.house?.h) || height);
-  const topPerimeter = perimeterFor(topPlan);
+  const ceilingField=deckRows(topPlan,'ceiling',ceilingLayoutWidth);
   const secondPlan = floorPlans[1]?.plan;
   const secondWidth = Math.max(0, Number(secondPlan?.house?.w) || 0);
   const secondHeight = Math.max(0, Number(secondPlan?.house?.h) || 0);
@@ -659,20 +670,13 @@ export function calculateSipJoinery(
     return n+points.reduce((s,a,i)=>s+Math.max(1,Math.ceil(Math.hypot(a[0]-points[(i+1)%points.length][0],a[1]-points[(i+1)%points.length][1])/bindingSpacing)),0);
   },0),0);
   const rows = [
-    services.sipFloor
+    services.sipFloor && floorField
       ? {
           key: "floor",
           label: "Пол",
           thickness: sipSettings.floorThickness,
           layoutWidth: floorLayoutWidth,
-          jointLength: gridPolygonJointLength(
-            contourPointsFor(plan),
-            floorLayoutWidth,
-            panelLength,
-          ),
-          endBoardLength: perimeter,
-          sealLength: perimeter,
-          structuralCount: closedRunFastenerCount(plan, bindingSpacing),
+          ...floorField,
           supportPanelThickness: sipSettings.floorThickness,
         }
       : null,
@@ -733,20 +737,13 @@ export function calculateSipJoinery(
           supportPanelThickness: sipSettings.secondFloorThickness,
         }
       : null,
-    services.sipCeiling && hasHorizontalCeiling(topPlan)
+    services.sipCeiling && ceilingField && hasHorizontalCeiling(topPlan)
       ? {
           key: "ceiling",
           label: "Потолок",
           thickness: sipSettings.ceilingThickness,
           layoutWidth: ceilingLayoutWidth,
-          jointLength: gridPolygonJointLength(
-            contourPointsFor(topPlan),
-            ceilingLayoutWidth,
-            panelLength,
-          ),
-          endBoardLength: topPerimeter,
-          sealLength: topPerimeter,
-          structuralCount: closedRunFastenerCount(topPlan, bindingSpacing),
+          ...ceilingField,
           supportPanelThickness: sipSettings.ceilingThickness,
         }
       : null,

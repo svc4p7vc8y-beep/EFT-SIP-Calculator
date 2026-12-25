@@ -45,13 +45,15 @@ import {
   Toggle,
 } from "../components/ui.jsx";
 import { formatNumber } from "../utils/format.js";
+import AdditionFloors from './AdditionFloors.jsx';
+import {changeAdditionFloor} from '../calculations/addition-floors.js';
 import ExteriorWallTypes from './ExteriorWallTypes.jsx';
 import { resizeProjectHouse } from "../planner/geometry.js";
 import { ensureProjectFloorCount } from "../state/project-model.js";
 import { normalizeProductionCutting } from '../state/production-cutting.js';
 import { applyResidentialStandard } from '../state/residential-preset.js';
 import {
-  releasePlanLinkedQuantityOverrides,
+  releasePlanLinkedQuantityOverrides, releaseAdditionQuantities,
   scopeEstimateOverrideToCurrentCatalog,
 } from "../state/estimate-edits.js";
 
@@ -566,6 +568,12 @@ export default function PlanParameters({ planOpeningId='', onOpenFoundation, onO
                 releasePlanLinkedQuantityOverrides(next);
                 return next;
               })}/>
+            {studioFloor===1&&<AdditionFloors project={project} calculation={calculation}
+              onChange={(zone,patch)=>commit(next=>{
+                changeAdditionFloor(next.plan,zone,patch);
+                releaseAdditionQuantities(next,zone,patch);
+                return next;
+              })}/>}
             {floorCount > 1 && project.upperFloors?.[0] ? <UpperFloorControls
               plan={project.upperFloors[0]} onChange={patch => commit(next => {
               Object.assign(next.upperFloors[0], patch);
@@ -581,8 +589,8 @@ export default function PlanParameters({ planOpeningId='', onOpenFoundation, onO
             {project.upperFloors?.[0]?.floorType === 'attic' && floorCount > 1 ? <p className="inspector-note">Текущая кровля: {project.services.roof ? project.settings.roof.type === 'sip' ? 'SIP, утеплённые скаты' : project.settings.roof.type === 'combo' ? 'комбинированная — проверьте тёплую часть' : 'холодная — для жилой мансарды необходимо утепление скатов' : 'не включена в смету'}. Отделка наклонного потолка: {calculation.metrics.atticRoofFinishArea == null ? 'ручной расчёт либо горизонтальный потолок' : `${formatNumber(calculation.metrics.atticRoofFinishArea)} м² без свесов`}. Лестничный проём: {formatNumber(metrics.secondFloorOpeningArea)} м² — задаётся на плане второго этажа.</p> : null}
             <div className="parameter-readouts">
               <div className="readout">
-                <span>Пол</span>
-                <strong>{formatNumber(metrics.floorArea)} м²</strong>
+                <span>{metrics.sipFloorArea!=null?'СИП-пол':'Пол'}</span>
+                <strong>{formatNumber(metrics.sipFloorArea==null?metrics.floorArea:services.sipFloor?metrics.sipFloorArea:0)} м²</strong>
               </div>
               <div className="readout">
                 <span>Потолок</span>

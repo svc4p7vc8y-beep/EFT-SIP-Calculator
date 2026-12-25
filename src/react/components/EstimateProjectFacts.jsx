@@ -19,6 +19,7 @@ export default function EstimateProjectFacts({ project, calculation, formationDa
       <div><dt>Площадь этажей</dt><dd>{formatNumber(metrics.totalFloorArea)} м²</dd></div>
       {metrics.floorCount > 1 ? <div><dt>Полезная площадь / лестничный проём</dt><dd>{formatNumber(metrics.totalUsableFloorArea)} / {formatNumber(metrics.secondFloorOpeningArea)} м²</dd></div> : null}
       <div><dt>Площадь помещений</dt><dd>{formatNumber(metrics.roomArea)} м²</dd></div>
+      {project.services.sipFloor && metrics.sipFloorArea!=null && <div><dt>СИП-пол</dt><dd>{formatNumber(metrics.sipFloorArea)} м²</dd></div>}
       {project.services.sipCeiling && <div><dt>СИП-потолок</dt><dd>{formatNumber(metrics.ceilingArea)} м²</dd></div>}
       <div><dt>Перегородки на плане</dt><dd>{formatNumber(metrics.firstFloorPartitionNetArea)}{metrics.floorCount > 1 && ' / '+formatNumber(metrics.secondFloorPartitionNetArea)} м²</dd></div>
       <div><dt>Основной тип перегородок</dt><dd>{project.settings.sip.partitionType==='sip'?`СИП-панели ${project.settings.sip.partitionThickness} мм`:`Деревянный каркас ${String(project.settings.sip.partitionFrameSection||'50x100').replace('x','×')} мм`}</dd></div>

@@ -3,6 +3,7 @@ import {purchaseQuantities} from './purchase-quantities.js';
 export function purchaseLayer(line, titles = {}) {
   const source = String(line.source || '');
   if (line.section === 'sip') {
+    if(source==='addition-floor')return {id:'sip:addition-floor',name:'Пол холодных пристроек'};
     if(source==='cold-wall')return {id:'sip:cold-wall',name:'Каркасные наружные стены'};
     const key = source.replace(/^sip-/, '').replace(/-(joints|edges)$/, '');
     const names = {floor:'Пол',secondFloor:'Межэтажное перекрытие',walls:'Стены 1 этажа',wallsSecondFloor:'Стены 2 этажа',ceiling:'Потолок',partitions:'Перегородки 1 этажа',partitionsSecondFloor:'Перегородки 2 этажа'};

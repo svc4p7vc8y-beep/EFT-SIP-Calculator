@@ -1,3 +1,4 @@
+import {coldAdditions,additionFloorDescription,sipFootprint} from '../calculations/addition-floors.js';
 import {houseContourPoints} from '../planner/geometry.js';
 import {existingWallEdge} from '../planner/existing-building.js';
 import {openingSupplyEnabled} from '../calculations/opening-scope.js';
@@ -25,6 +26,19 @@ export function assignmentSources(project){
  add('binding','Обвязка',join([label(piles.bindingType),piles.bindingBoardWidthMm?`Доска ${piles.bindingBoardWidthMm} × ${piles.bindingBoardHeightMm} мм`:'',piles.bindingLayers?`Слоёв: ${piles.bindingLayers}`:'']),services.foundation);
  for(const [id,title,thickness,family,enabled]of [['floor','Пол',sip.floorThickness,sip.floorPanelFamily,services.sipFloor],['walls','Наружные стены',sip.wallThickness,sip.wallPanelFamily,services.sipWalls],['ceiling','Потолок',sip.ceilingThickness,sip.ceilingPanelFamily,services.sipCeiling],['interfloor','Межэтажное перекрытие',sip.secondFloorThickness,sip.secondFloorPanelFamily,Number(project.meta?.floors)>1&&services.sipSecondFloor!==false]])add(id,title,join(['SIP',label(family),thickness?`${thickness} мм`:'']),enabled);
  const levels=[plan,...(project.upperFloors||[])].slice(0,Number(project.meta?.floors)||1);
+ const zones=coldAdditions(plan);
+ if(zones.some(z=>z.floorMode!=='sip')){
+   const sipHere=services.sipFloor&&sipFootprint(plan,'floor').area>0;
+   result.floor.scope=state(!!sipHere||zones.some(z=>z.floorMode==='joists'));
+   result.floor.value=[sipHere?result.floor.value:'',...zones.filter(z=>z.floorMode!=='sip')
+     .map(z=>z.name+' — '+additionFloorDescription(z))].filter(Boolean).join('\n');
+ }
+ if(levels.length===1&&zones.some(z=>z.ceilingMode==='none')){
+   const sipHere=services.sipCeiling&&sipFootprint(plan,'ceiling').area>0;
+   result.ceiling.scope=state(!!sipHere);
+   result.ceiling.value=[sipHere?result.ceiling.value:'',...zones.filter(z=>z.ceilingMode==='none')
+     .map(z=>z.name+' — без СИП-потолка')].filter(Boolean).join('\n');
+ }
  if(levels.some(p=>p.coldWallIndices?.length)){
    result.walls.value=levels.map((p,i)=>{
      const points=houseContourPoints(p);

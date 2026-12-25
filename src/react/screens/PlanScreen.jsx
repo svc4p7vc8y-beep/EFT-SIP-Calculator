@@ -5980,7 +5980,7 @@ export default function PlanScreen({ openSections, onNavigate, planCommand, onPl
         if(coldAddition)addColdRoom(next,()=>uid('room'));
       });
       setPolygonDraft([]);setSelected({type:'houseContour',id:'house'});setTool('select');
-      setTransferStatus(`Пристройка добавлена: +${formatNumber(result.addedArea)} м² к контуру дома.${coldAddition?' Каркас + ОСБ. Общая стена сохранена.':''}`);
+      setTransferStatus(`Пристройка добавлена: +${formatNumber(result.addedArea)} м² к контуру дома.${coldAddition?' Каркас + ОСБ. Общая стена сохранена. Пол и потолок — в разделе «Дом и помещения».':''}`);
       return;
     }
     if (polygonDraft.length < 3 || polygonArea(polygonDraft) < 0.25) return;
@@ -7172,7 +7172,7 @@ export default function PlanScreen({ openSections, onNavigate, planCommand, onPl
             <div className="inspector-form contour-draft-inspector">
               <h3>Открытый контур пристройки</h3>
               {coldChoice}
-              {coldAddition&&<p className="inspector-note">Стены 50×150 мм с ОСБ-3 12 мм снаружи. Без утепления. {!plan.existingBuilding&&'Общая СИП-стена дома остаётся на месте.'}</p>}
+              {coldAddition&&<p className="inspector-note">Стены 50×150 мм с ОСБ-3 12 мм снаружи. Без утепления. {!plan.existingBuilding&&'Общая СИП-стена дома остаётся на месте. Пол и потолок настраиваются в разделе «Дом и помещения».'}</p>}
               <p className="inspector-note">{plan.existingBuilding?'Начните на стене существующего здания, обойдите наружные углы нового дома и закончите на этой же или соседней стене. Общая стена останется справочной и не войдёт в смету.':'Оба конца поставьте на одну наружную стену. Общий участок стены замкнёт пристройку; исходные помещения и проёмы сохраняются.'}</p>
               <button className="button primary" disabled={polygonDraft.length<(plan.existingBuilding?3:4)} onClick={finishPolygon}><Save />Присоединить к дому</button>
             </div>

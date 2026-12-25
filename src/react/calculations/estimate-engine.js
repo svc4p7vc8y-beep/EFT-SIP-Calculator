@@ -13,6 +13,7 @@ import {railingEstimateLines} from './platform-railings.js';
 import {createWindowFromDesign,supplierAreaEstimate} from '../state/window-products.js';
 import {cornerPlanStations} from './corner-rafters.js';
 import clipping from 'polygon-clipping';
+import {additionDecks,sipFootprint} from './addition-floors.js';
 import {coldFrameMembers} from './cold-walls.js';
 import {wallProfileArea} from './second-light-wall.js';
 import {facadeExclusionArea,facadeExclusionShape,facadeCladdingShape} from './facade-area.js';
@@ -198,7 +199,7 @@ function openingCutLength(plan = {}, outer) {
   }, 0);
 }
 
-function roomPerimeter(room = {}) {
+function roomPerimeter(room = {}, field = null) {
   const points = Array.isArray(room.points) && room.points.length >= 3
     ? room.points
     : [
@@ -210,6 +211,7 @@ function roomPerimeter(room = {}) {
         },
         { x: room.x, y: (Number(room.y) || 0) + (Number(room.h) || 0) },
       ];
+  if(field&&!clipping.intersection(field.shape,[points.map(p=>[p.x,p.y])]).length)return 0;
   return points.reduce((sum, point, index) => {
     const next = points[(index + 1) % points.length];
     return sum + Math.hypot(
@@ -434,6 +436,8 @@ function calculateBuildingMetrics(project) {
     })(),
   }));
   const base = floorPlans[0].metrics;
+  const floorDeck=sipFootprint(plans[0],'floor');
+  if(floorDeck)base.sipFloorArea=floorDeck.area;
   const top = floorPlans.at(-1).metrics;
   const secondPlan = floorPlans[1]?.plan;
   const secondMetrics = floorPlans[1]?.metrics;
@@ -533,7 +537,7 @@ function sipSection(project, metrics, index, inputs, roofResult) {
   const sipPartitions=partitionMaterialQuantities(project,metrics,'sip'),framePartitions=partitionMaterialQuantities(project,metrics,'frame');
   const hasSipPartitions=sipPartitions.some(p=>p.area>0),hasFramePartitions=framePartitions.some(p=>p.area>0);
   const surfaces = {
-    floor: project.services.sipFloor ? metrics.floorArea : 0,
+    floor: project.services.sipFloor ? (metrics.sipFloorArea??metrics.floorArea) : 0,
     secondFloor:
       project.services.sipSecondFloor && metrics.floorCount > 1
         ? metrics.secondFloorArea
@@ -559,15 +563,16 @@ function sipSection(project, metrics, index, inputs, roofResult) {
   const firstPlan = metrics.floorPlans?.[0]?.plan || project.plan;
   const secondPlan = metrics.floorPlans?.[1]?.plan;
   const topPlan = metrics.floorPlans?.at(-1)?.plan || project.plan;
-  const floorCutLength = calculateGridContourCutLength(
-    houseContourPoints(firstPlan),
-    Number(sip.floorPanelWidth) || f.panelWidth,
-    f.panelLength,
-  );
+  const cutContour=(current,layer,width)=>{
+    const outlines=sipFootprint(current,layer)?.contours??[houseContourPoints(current)];
+    return outlines.reduce((sum,points)=>sum+calculateGridContourCutLength(points,Number(width)||f.panelWidth,f.panelLength),0);
+  };
+  const floorCutLength=cutContour(firstPlan,'floor',sip.floorPanelWidth);
   const stairOpeningCutLength = metrics.secondFloorVoidPerimeter || metrics.secondFloorOpeningPerimeter || 0;
+  const ceilingField=sipFootprint(topPlan,'ceiling');
   const ceilingOpeningCutLength = (topPlan.rooms || [])
     .filter((room) => room.include !== false && room.ceilingMode === "open")
-    .reduce((sum, room) => sum + roomPerimeter(room), 0);
+    .reduce((sum, room) => sum + roomPerimeter(room,ceilingField), 0);
   const wallCutLengthFor = plan => {
     if(!plan)return 0;
     const floor=metrics.floorPlans.find(item=>item.plan===plan)?.metrics;
@@ -611,12 +616,7 @@ function sipSection(project, metrics, index, inputs, roofResult) {
         : 0,
       walls: wallCutLengthFor(firstPlan),
       wallsSecondFloor: wallCutLengthFor(secondPlan),
-      ceiling:
-        calculateGridContourCutLength(
-          houseContourPoints(topPlan),
-          Number(sip.ceilingPanelWidth) || f.panelWidth,
-          f.panelLength,
-        ) + ceilingOpeningCutLength,
+      ceiling: cutContour(topPlan,'ceiling',sip.ceilingPanelWidth) + ceilingOpeningCutLength,
       partitions: partitionCutLengthFor(
         sipPartitions[0]?.plan,
         sipPartitions[0]?.length,
@@ -678,7 +678,7 @@ function sipSection(project, metrics, index, inputs, roofResult) {
   const consumablesByKey = new Map(
     consumables.rows.map((row) => [row.key, row]),
   );
-  const lines = [];
+  const lines=additionDecks(project).flatMap(deck=>deckLineItems(project,index,inputs,[],deck));
   if(cold){
     const add=(key,catalogId,qty,name)=>lines.push(makeLine(index,'sip',catalogId,qty,{
       catalogId,name,key:'cold-'+key,source:'cold-wall',estimateGroup:'Каркасные наружные стены',
@@ -3215,27 +3215,21 @@ function terraceSection(project, index, inputs, roof, foundation) {
   return {...ground, balconies, balconyArea:upper.area, lines:[...ground.lines,...lines]};
 }
 
-function terraceItems(project,index,inputs,roof,foundation,platforms,balcony) {
-  const posts = balcony ? platforms.flatMap(p=>p.posts)
-    : (roof.terraceRoofs||[]).flatMap(e=>e.result.supportLayout?.posts||[]);
-  const area = platforms.reduce(
-    (sum, platform) => sum + platform.w * platform.h,
-    0,
-  );
-  const deckArea=platforms.filter(p=>platformDeckEnabled(p,project.settings.terrace)).reduce((n,p)=>n+p.w*p.h,0),frameArea=platforms.filter(p=>p.joistsEnabled!==false).reduce((n,p)=>n+p.w*p.h,0);
-  const perimeter = platforms.filter(p=>p.joistsEnabled!==false).reduce(
-    (sum, platform) => sum + 2 * (platform.w + platform.h),
-    0,
-  );
-  const stairs = platforms.reduce(
-    (sum, platform) => sum + (Math.round(platform.steps) || 0),
-    0,
-  );
-  const staircases = platforms.filter(
-    (platform) => Number(platform.steps) > 0,
-  ).length;
-  const deckBoard28 = project.settings.terrace?.deckBoard === '28x145';
-  const layouts=platforms.map(platform => platformDeckFrame(platform, deckBoard28 ? 28 : 45));
+const deckProfiles=[['MAT-028','45×145',.03915,'м³','Доска террасная'],['MAT-TERRACE-BOARD-28-145','28×145',6,'м.п.','Доска террасная']];
+
+function stockBalance(qty,each,minimum=0){
+  const count=Math.max(minimum,Math.ceil(qty/each-1e-8));
+  return {count,balance:round(count*each-qty,8)};
+}
+
+// The platform and the indoor addition share the same catalogue, reserves,
+// six-metre packing and labour rates. No outside posts, stairs or railings here.
+function deckLineItems(project,index,inputs,platforms,extension=null){
+  const deckArea=extension?extension.area:platforms.filter(p=>platformDeckEnabled(p,project.settings.terrace)).reduce((n,p)=>n+p.w*p.h,0);
+  const frameArea=extension?extension.area:platforms.filter(p=>p.joistsEnabled!==false).reduce((n,p)=>n+p.w*p.h,0);
+  const perimeter=extension?extension.perimeter:platforms.filter(p=>p.joistsEnabled!==false).reduce((sum,p)=>sum+2*(p.w+p.h),0);
+  const deckBoard28=(extension?.deckBoard??project.settings.terrace?.deckBoard)==='28x145';
+  const layouts=extension?[extension.layout]:platforms.map(platform=>platformDeckFrame(platform,deckBoard28?28:45));
   const geometricVolume=layouts.reduce((sum,layout)=>sum+layout.frameLengthMm,0)
     * PLATFORM_FRAME_BOARD_WIDTH_MM * PLATFORM_FRAME_BOARD_DEPTH_MM / 1e9 * PLATFORM_FRAME_RESERVE;
   const stringerVolume=layouts.reduce((sum,layout)=>sum+layout.stringerLengthMm,0)
@@ -3254,19 +3248,7 @@ function terraceItems(project,index,inputs,roof,foundation,platforms,balcony) {
   const budgeted=round(frameVolume,3)+round(stringerVolume,3);
   const required=Math.max(mapped.bars.length+provisional,Math.ceil((budgeted-1e-8)/.045));
   const stockExtra=Math.abs(savedFrameNorm-.024)>.000001?0:round(required*.045-budgeted,6);
-  return {
-    area: round(area),
-    lines: compact([
-      ...railingEstimateLines(project,roof,balcony ? platforms.map(p=>p.railing) : undefined),
-      ...(balcony ? ['100×100','150×100'].map(profile=>{
-        const matching=posts.filter(p=>p.profile===profile);
-        const length=matching.reduce((sum,p)=>sum+p.b[2]-p.a[2],0);
-        const [width,depth]=profile.split('×').map(Number);
-        return makeLine(index,'terrace',profile==='100×100'?'Брус ест.влажн. сосна 100×100 мм':'Брус мауэрлата ест.влажн. сосна 150×100 мм',
-          length*width*depth/1e9, { key:'posts-'+profile, catalogId:profile==='100×100'?'MAT-017':'MAT-020',
-            unit:'м³', digits:6, name:`Наружные стойки ${profile} мм · ${matching.length} шт.` });
-      }) : []),
-      ...['base','pile'].map(mode=>{const qty=posts.filter(p=>platformPostAnchor(p,foundation)===mode).length,id=mode==='base'?'MAT-POST-BASE-ANCHOR':'MAT-POST-PILE-ANCHOR',catalog=project.priceMat.find(r=>r.id===id);return {id:`terrace:post-anchor-${mode}`,section:'terrace',kind:'material',catalogId:id,name:mode==='base'?'Крепление столба к основанию':'Крепление столба к свае',unit:'шт',qty,price:Number(catalog?.price??(mode==='base'?4000:1500)),source:'Цена пользователя от 19.11.2026: основание 4000 ₽/шт., свая 1500 ₽/шт. Тип крепления задаётся для каждого столба; авто — по совпадению со сваей в пределах 100 мм.'};}).filter(line=>line.qty>0),
+  const rows=compact([
       stockExtra>0&&makeLine(index,'terrace','Доска 50×150',stockExtra,{
         key:'deck-stock-balance',catalogId:'MAT-023',unit:'м³',digits:6,exactQuantity:true,
         name:'Доска 50×150 мм · добор до '+required+' досок по 6 м для каркаса и тетив'+(long.length?' · предварительно, уточнить стыки ('+long.length+')':''),
@@ -3312,6 +3294,50 @@ function terraceItems(project,index,inputs,roof,foundation,platforms,balcony) {
         deckArea * inputs.formulas.terraceScrewKgPerM2,
         { key: "screws", unit: "кг" },
       ),
+  ]);
+  if(!extension)return rows;
+  for(const [catalogId,profile,each,unit,title] of deckProfiles){
+    const deck=rows.find(l=>l.catalogId===catalogId);
+    if(!deck)continue;
+    const {count,balance}=stockBalance(deck.qty,each);
+    if(balance>0)rows.push(makeLine(index,'terrace',catalogId,balance,{
+      key:'stock-balance-'+catalogId,catalogId,unit,exactQuantity:true,digits:8,
+      name:title+' '+profile+' мм · добор до '+count+' шт. по 6 м',
+    }));
+  }
+  return rows.map(line=>({...line,section:'sip',id:line.id.replace('terrace:', 'sip:'+extension.id+'-'),
+    source:'addition-floor',estimateGroup:extension.name+' · пол по лагам',
+    name:line.name.replace('каркаса и тетив','каркаса пола').replace('террасы','пристройки')}));
+}
+
+function terraceItems(project,index,inputs,roof,foundation,platforms,balcony) {
+  const posts = balcony ? platforms.flatMap(p=>p.posts)
+    : (roof.terraceRoofs||[]).flatMap(e=>e.result.supportLayout?.posts||[]);
+  const area = platforms.reduce(
+    (sum, platform) => sum + platform.w * platform.h,
+    0,
+  );
+  const stairs = platforms.reduce(
+    (sum, platform) => sum + (Math.round(platform.steps) || 0),
+    0,
+  );
+  const staircases = platforms.filter(
+    (platform) => Number(platform.steps) > 0,
+  ).length;
+  return {
+    area: round(area),
+    lines: compact([
+      ...railingEstimateLines(project,roof,balcony ? platforms.map(p=>p.railing) : undefined),
+      ...(balcony ? ['100×100','150×100'].map(profile=>{
+        const matching=posts.filter(p=>p.profile===profile);
+        const length=matching.reduce((sum,p)=>sum+p.b[2]-p.a[2],0);
+        const [width,depth]=profile.split('×').map(Number);
+        return makeLine(index,'terrace',profile==='100×100'?'Брус ест.влажн. сосна 100×100 мм':'Брус мауэрлата ест.влажн. сосна 150×100 мм',
+          length*width*depth/1e9, { key:'posts-'+profile, catalogId:profile==='100×100'?'MAT-017':'MAT-020',
+            unit:'м³', digits:6, name:`Наружные стойки ${profile} мм · ${matching.length} шт.` });
+      }) : []),
+      ...['base','pile'].map(mode=>{const qty=posts.filter(p=>platformPostAnchor(p,foundation)===mode).length,id=mode==='base'?'MAT-POST-BASE-ANCHOR':'MAT-POST-PILE-ANCHOR',catalog=project.priceMat.find(r=>r.id===id);return {id:`terrace:post-anchor-${mode}`,section:'terrace',kind:'material',catalogId:id,name:mode==='base'?'Крепление столба к основанию':'Крепление столба к свае',unit:'шт',qty,price:Number(catalog?.price??(mode==='base'?4000:1500)),source:'Цена пользователя от 19.11.2026: основание 4000 ₽/шт., свая 1500 ₽/шт. Тип крепления задаётся для каждого столба; авто — по совпадению со сваей в пределах 100 мм.'};}).filter(line=>line.qty>0),
+      ...deckLineItems(project,index,inputs,platforms),
       makeLine(index, "terrace", "Ступень лестницы", stairs, { key: "steps" }),
       makeLine(index, "terrace", "Изготовление лестниц", staircases, {
         key: "steps-work",
@@ -3875,14 +3901,14 @@ export function calculateProject(project, { nodeTypeRules = {}, stockCandidate =
   }
   for(const [section,rows,part] of [['roof',roof.lines,''],['terrace',terrace.lines,''],['terrace',terrace.lines,'balcony-']]){
     const profiles=section==='roof'?[['MAT-020','150×100',.09,'м³','Брус'],['MAT-018','100×150',.09,'м³','Мауэрлат'],['MAT-023','50×150',.045,'м³','Мауэрлат'],['MAT-025','25×100',.015,'м³','Обрешётка']]:
-      [['MAT-020','150×100',.09,'м³','Брус'],['MAT-028','45×145',.03915,'м³','Доска террасная'],['MAT-TERRACE-BOARD-28-145','28×145',6,'м.п.','Доска террасная']];
+      [['MAT-020','150×100',.09,'м³','Брус'],...deckProfiles];
     for(const [catalogId,profile,each,unit,title] of profiles){
       const group=rows.filter(l=>l.catalogId===catalogId&&l.unit.replace('3','³')===unit&&l.id.startsWith('terrace:balcony-')===!!part
         &&(title!=='Мауэрлат'||l.id==='roof:mauerlat-timber'));
       if(!group.length)continue;
       const qty=group.reduce((n,l)=>n+l.qty,0);
       const layout=section==='roof'?minimum.get(catalogId):null;
-      const count=Math.max(layout?.count||0,Math.ceil(qty/each-1e-8)),balance=round(count*each-qty,8);
+      const {count,balance}=stockBalance(qty,each,layout?.count||0);
       if(balance>0)rows.push(makeLine(index,section,catalogId,balance,{
         key:part+'stock-balance-'+catalogId,catalogId,unit,exactQuantity:true,digits:8,
         name:(part?'Балконы · ':'')+title+' '+profile+' мм · добор до '+count+' шт. по 6 м'+(layout?.pending?' · предварительно, уточнить стыки ('+layout.pending+')':''),

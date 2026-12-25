@@ -1,3 +1,4 @@
+import {coldAdditions,additionFloorDescription} from './addition-floors.js';
 import { foundationBlock } from './foundation-block.js';
 import { isClientLineIncluded, isEstimateCutting } from './client-estimate.js';
 import { estimateLayerId, estimateLayerStages } from './estimate-layer-scope.js';
@@ -57,7 +58,7 @@ function sipRows(project, calculation, section, lines, internal) {
   const hasStock = (thickness, type) => stock.some(l => l.id.startsWith('sip:mixed-panel-' + type + '-' + thickness + '-'));
   const panels = lines.filter(l => estimateLayerId(section, l).endsWith('|panel'));
   const surfaces = [
-    ['Пол', 'Пол 1 этажа', 'floor', m.floorArea, 'sipFloor'],
+    ['Пол', 'Пол 1 этажа', 'floor', m.sipFloorArea??m.floorArea, 'sipFloor'],
     ['Межэтажное перекрытие / пол 2 этажа', 'Межэтажное перекрытие', 'secondFloor', m.secondFloorArea, 'sipSecondFloor'],
     ['Наружные стены 1 этажа', 'Стены 1 этажа', 'wall', m.floorPlans?.[0]?.metrics?.sipWallNetArea ?? m.firstFloorExteriorWallNetArea, 'sipWalls'],
     ['Наружные стены 2 этажа', 'Стены 2 этажа', 'wall', m.floorPlans?.[1]?.metrics?.sipWallNetArea ?? m.secondFloorExteriorWallNetArea, 'sipWalls'],
@@ -70,6 +71,12 @@ function sipRows(project, calculation, section, lines, internal) {
     const remaining = lines.filter(l => l.estimateGroup === group);
     if (supplied) rows.push([label, join(thickness + ' мм', family(type), area(surfaceArea))]);
     else if (remaining.length) rows.push([label, 'Без панелей · ' + coverage(remaining)]);
+  }
+  for(const zone of coldAdditions(project.plan)){
+    const included=lines.some(l=>l.source==='addition-floor'&&l.id.startsWith('sip:'+zone.id+'-'));
+    const floor=zone.floorMode==='none'||included?additionFloorDescription(zone):'';
+    const ceiling=m.floorCount===1&&zone.ceilingMode==='none'?'Без СИП-потолка':'';
+    if(floor||ceiling)rows.push([zone.name,join(area(zone.area),floor,ceiling)]);
   }
   if(lines.some(l=>l.source==='cold-wall'))for(const {floor,metrics} of m.floorPlans){
     if(metrics.coldWallArea>0)rows.push(['Стены '+floor+' этажа · каркас',join('50×150 мм','ОСБ-3 12 мм снаружи','без утепления',area(metrics.coldWallArea))]);

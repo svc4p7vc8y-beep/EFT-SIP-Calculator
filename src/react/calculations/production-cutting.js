@@ -14,6 +14,7 @@ import {applyStructuralOffsets,applyManualWallFrames} from './structural-frame.j
 import { refreshPartitionNotches } from './partition-geometry.js';
 import { exteriorHeight, partitionHeight, hasHorizontalCeiling } from '../../calculations/floor-height.js';
 import { bearingEdges, bearingForSegment, partitionProfileForSegment, splitAtBearingEdges, splitConnectorsAtBearing } from './bearing-walls.js';
+import {sipFootprint} from './addition-floors.js';
 import {coldFrameMembers,coldSheets,COLD_WALL_DEPTH} from './cold-walls.js';
 import { partitionFrameMembers } from './partition-cutting.js';
 import { houseContourPoints, roomPoints, unifiedWallSegments, lineEndpoints, planIssues, partitionDepth } from '../planner/geometry.js';
@@ -889,7 +890,8 @@ export function calculateProductionCutting(project, calculation, {envelopeOnly=f
       }
     }
     if(wallEstimate)return;
-    if ((floorIndex === 0 && services.sipFloor) || (floorIndex > 0 && services.sipSecondFloor)) {
+    const floorScope=floorIndex===0?sipFootprint(plan,'floor'):null;
+    if ((floorIndex === 0 && services.sipFloor && (!floorScope||floorScope.shape.length)) || (floorIndex > 0 && services.sipSecondFloor)) {
       const stairs=floorIndex>0?floorOpenings(plan):[];
       const validStairs=stairs.filter(h=>['x','y','width','length'].every(k=>Number.isFinite(Number(h[k])))&&Number(h.width)>0&&Number(h.length)>0);
       const stairHoles=validStairs.map(h=>polygon(stairOpeningPolygon(h).map(([x,y])=>({x,y}))));
@@ -900,7 +902,7 @@ export function calculateProductionCutting(project, calculation, {envelopeOnly=f
       const blocked=stairBlocked||voidResult.incomplete.length>0;
       for(const name of voidResult.incomplete)issue('INTERFLOOR_OPENING',`${floor} этаж: второй свет «${name}» задан только площадью; задайте его контур в комнате нижнего этажа.`,`Э${floor}-ПОЛ`);
       if (stairBlocked) issue('STAIR_BOUNDS', `${floor} этаж: лестничный проём имеет неполный размер или выходит за контур. Перекрытие заблокировано.`, `Э${floor}-ПОЛ`);
-      const deck=addSurface({ id: `Э${floor}-ПОЛ`, name: `${floor} этаж · ${floorIndex ? 'Межэтажное перекрытие' : 'Пол'}`, floor, horizontal: true, thickness: Number(floorIndex ? sip.secondFloorThickness : sip.floorThickness), family: floorIndex ? sip.secondFloorPanelFamily : sip.floorPanelFamily, layoutWidth: mm(floorIndex ? sip.secondFloorPanelWidth : sip.floorPanelWidth), geometry: subtract(shape, holes), blocked,stairOpenings:validStairs });
+      const deck=addSurface({ id: `Э${floor}-ПОЛ`, name: `${floor} этаж · ${floorIndex ? 'Межэтажное перекрытие' : 'Пол'}`, floor, horizontal: true, thickness: Number(floorIndex ? sip.secondFloorThickness : sip.floorThickness), family: floorIndex ? sip.secondFloorPanelFamily : sip.floorPanelFamily, layoutWidth: mm(floorIndex ? sip.secondFloorPanelWidth : sip.floorPanelWidth), geometry: floorScope?.geometryMm??subtract(shape, holes), blocked,stairOpenings:validStairs });
       if(settings.floorPartitionAlignment){
         const longAxis=deck.layout.direction==='y'?'x':'y';
         const cuts=partitionSegments(plan).map(([a,b])=>({a,b})).filter(edge=>
@@ -916,7 +918,7 @@ export function calculateProductionCutting(project, calculation, {envelopeOnly=f
       }
       if(floorIndex>0&&settings.ceilingBearingAlignment){deck.bearingCuts=bearingEdges(plans[floorIndex-1]);deck.supportFloor=floor-1;deck.supportOuterThickness=mm(plans[floorIndex-1].wallThickness);}
     }
-    if (floorIndex === plans.length - 1 && services.sipCeiling && hasHorizontalCeiling(plan)) {
+    if (floorIndex === plans.length - 1 && services.sipCeiling && hasHorizontalCeiling(plan) && sipFootprint(plan,'ceiling')?.shape.length!==0) {
       const openings=ceilingOpenings(plan,{boundary:settings.ceilingVoidBoundary});
       for(const problem of openings.issues)issue(problem.code,`${floor} этаж: «${problem.room}»: ${problem.message}.`,`Э${floor}-ПТ`);
       const holes=openings.geometry.map(poly=>poly.map(r=>r.map(p=>p.map(mm))));

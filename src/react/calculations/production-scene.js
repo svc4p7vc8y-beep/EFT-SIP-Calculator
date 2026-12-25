@@ -1,3 +1,4 @@
+import {deckSkins} from './addition-floors.js';
 import {FRAME_DEPTH,OSB_THICKNESS} from './cold-walls.js';
 import {envelopeGeometry} from './envelope-geometry.js';
 import {roofCoverCenterOffset} from './roof-display-clearance.js';
@@ -144,7 +145,9 @@ export function productionScene(report,project,{includePlatforms=report.settings
     return bindingPlanRows(m).map(row=>({...row,layer:'binding',a:[...row.a,z],b:[...row.b,z]}));
   });
   const assembly=report.assembly;
-  const beams=[...roofBeams,
+  const roomDecks=assembly.additionDecks||[];
+  panels.push(...roomDecks.flatMap(deckSkins));
+  const beams=[...roofBeams,...roomDecks.flatMap(d=>d.layout.members),
     ...assembly.supports.filter(m=>!m.referenceOnly||m.trussTemplate||m.roofJunctionSketch&&!m.staleRoofSketch).flatMap(m=>{const count=m.type==='beam'&&m.packageProfile?Math.max(1,Math.min(8,Number(m.packageCount)||1)):1,base={...m,id:m.mark,layer:m.trussTemplate?'trussTemplates':'supports'};if(m.beamPackage)return beamPackagePlies(base).map((ply,i)=>({...ply,id:i?`${m.mark}:ply:${i+1}`:m.mark}));if(count===1)return [base];const dx=m.b[0]-m.a[0],dy=m.b[1]-m.a[1],L=Math.hypot(dx,dy)||1,width=Number(m.packageProfile.split(/[×xх]/)[0]);return Array.from({length:count},(_,i)=>{const t=(i-(count-1)/2)*width,offset=[-dy/L*t,dx/L*t,0];return {...base,id:i?`${m.mark}:ply:${i+1}`:m.mark,profile:m.packageProfile,a:m.a.map((v,j)=>v+offset[j]),b:m.b.map((v,j)=>v+offset[j]),packageIndex:i};});}),...binding];
   const bearingPoints=[...assembly.rafters,...(assembly.roofTimbers||[]).filter(item=>item.roofMemberKind==='hip'||item.roofMemberKind==='flat-frame-chord')]
     .filter(item=>!item.excluded&&item.bearingStatus==='geometry-only'&&item.bearingPoint)

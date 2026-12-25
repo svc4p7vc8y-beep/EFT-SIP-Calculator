@@ -72,7 +72,7 @@ export function attachedHouseContour(plan,openPoints,{cold=false}={}){
       return (original<0?cold:previous.has(original))?[i]:[];
     });
     const index=p=>points.findIndex(v=>same(v,p));
-    metadata.coldDividers=retainedWalls(plan).map(({a,b})=>({from:index(a),to:index(b)}));
+    metadata.coldDividers=retainedWalls(plan).map(({a,b,from,to})=>({...plan.coldDividers.find(d=>d.from===from&&d.to===to),from:index(a),to:index(b)}));
     if(cold){
       if(previous.has(edge))return {error:'Для холодной пристройки выберите примыкание к СИП-стене дома.'};
       const a=base[edge],b=base[(edge+1)%base.length];
