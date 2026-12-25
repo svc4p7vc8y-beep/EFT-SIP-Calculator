@@ -40,6 +40,9 @@ import {completeSipOpeningBoards} from './sip-opening-frame.js';
 import {sipOpeningInserts} from './sip-opening-inserts.js';
 import {BINDING_STOCK_MM} from './binding-rows.js';
 import {bindingReview,usesPileBoards,supportStations} from './binding-review.js';
+import {packMembers} from './timber-stock.js';
+export {packMembers} from './timber-stock.js';
+import {attachPlateAxes,isWallPlate} from './wall-plate-stock.js';
 import { stockJointPieces } from './member-stock-joints.js';
 import { roofFrameSource,FRAME_LAYOUT } from './roof-support-frame.js';
 import { effectiveRoofSupports } from './window-support-headers.js';
@@ -655,20 +658,6 @@ export function portalStock(assembly,settings){
   return packMembers(parts.filter(m=>!m.excluded),6000,Number(settings.kerfMm)||0);
 }
 
-export function packMembers(members, stockLength, kerf) {
-  const bars = [], unplaced = [];
-  for (const part of [...members].sort((a, b) => b.cutLength - a.cutLength || a.id.localeCompare(b.id))) {
-    const limit=part.stockLengthMm||stockLength;
-    if (part.cutLength > limit) { unplaced.push(part.id); continue; }
-    const candidates = bars.filter(b => b.profile === part.profile && b.material === part.material && (b.stockLengthMm||stockLength)===limit && b.used + kerf + part.cutLength <= limit).sort((a, b) => b.used - a.used);
-    let bar = candidates[0];
-    if (!bar) { bar = { id: `Х-${bars.length + 1}`, profile: part.profile, material: part.material, ...(limit!==stockLength?{stockLengthMm:limit}:{}), used: 0, parts: [] }; bars.push(bar); }
-    const start = bar.used + (bar.parts.length ? kerf : 0);
-    bar.parts.push({ id: part.id, displayMark:part.displayMark, start, length: part.cutLength }); bar.used = start + part.cutLength;
-  }
-  return { bars, unplaced };
-}
-
 // Price provisional layouts without authorising any saw cut or changing the project.
 // Price the same pieces as the shop list, without releasing unfinished joints.
 export function roofStockMinimum(project,calculation,existing){
@@ -686,8 +675,17 @@ export function roofStockMinimum(project,calculation,existing){
     groups.get(id).push({...m});
   }
   const minimum=new Map();
+  // If a wall plate was split, recheck its actual bearing in the same
+  // geometry that will go to the shop. Never price a stale unsupported cut.
+  const recheck=Object.entries(settings.memberOverrides).some(([key,o])=>key.startsWith('detail:КР-М')&&o?.stockBreaksMm);
+  const plates=recheck?calculateProductionCutting(project,calculation,{wallPlateOnly:true}):[];
   for(const [id,items] of groups){
     applyMemberOverrides(items,[],settings,()=>{},new Set());
+    if(recheck)for(const item of items.filter(isWallPlate)){
+      const checked=plates.find(m=>m.key===item.key);
+      item.plateAxes=checked?.plateAxes||[];
+      if(checked){item.a=checked.a;item.b=checked.b;}
+    }
     const pieces=stockJointPieces(items,settings,new Map()).pieces.filter(m=>!m.excluded);
     const stock=packMembers(pieces,6000,Number(settings.kerfMm)||0);
     const pending=pieces.filter(m=>m.cutLength>6000);
@@ -736,7 +734,7 @@ export function budgetBinding(project,foundation){
       review.packages.some(p=>p.options.length||p.requiresReview||p.blocked))};
 }
 
-export function calculateProductionCutting(project, calculation, {envelopeOnly=false,wallEstimate=false}={}) {
+export function calculateProductionCutting(project, calculation, {envelopeOnly=false,wallEstimate=false,wallPlateOnly=false}={}) {
   const settings = normalizeProductionCutting(project.settings?.productionCutting);
   const minimum=settings.minPanelWidthMm;
   if(!wallEstimate)validateProductionSettings(settings);
@@ -1390,6 +1388,8 @@ export function calculateProductionCutting(project, calculation, {envelopeOnly=f
   const markRegistry=assignProductionMarks(parts,members,settings.markRegistry);
   const marked=new Map(members.map(m=>[m.id,m.displayMark]));
   for(const list of [assembly.rafters,assembly.roofTimbers,assembly.laths,assembly.counterLaths])for(const m of list||[]){m.displayMark=marked.get(m.id)||m.id;const member=members.find(x=>x.id===m.id);if(member){m.profile=member.profile;m.excluded=member.excluded;if(assembly.usesRoofPlanes&&Math.abs(member.length-m.length)>1)issue('ROOF_MEMBER_OVERRIDE',`${m.displayMark}: ручная длина ${member.length} мм отличается от геометрии ${m.length} мм; согласуйте рабочий контур.`);}}
+  attachPlateAxes(assembly,surfaces,members);
+  if(wallPlateOnly)return members.filter(isWallPlate);
   const activeMauerlats=new Set(assembly.roofTimbers.filter(item=>item.name==='Мауэрлат'&&!item.excluded).map(item=>item.id));
   const missingBearings=new Map();
   for(const item of [...assembly.rafters,...assembly.roofTimbers.filter(member=>member.roofMemberKind==='hip')])if(item.bearingMauerlatId&&!activeMauerlats.has(item.bearingMauerlatId)){

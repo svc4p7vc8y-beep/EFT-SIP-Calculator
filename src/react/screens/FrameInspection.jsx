@@ -1,6 +1,7 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import {ChevronLeft,ChevronRight,Focus,X} from 'lucide-react';
+import PlateChoices from './PlateChoices.jsx';
 import {inspectFrame} from '../calculations/frame-inspection.js';
 import {frameViewer} from './frame-viewer.js';
 import './frame-inspection.css';
@@ -16,6 +17,9 @@ export default function FrameInspection({source,report,scene,close}){
   const group=filter||rows[0]?.group;
   const items=rows.filter(r=>r.group===group&&(!onlyProblems||r.level==='gap'));
   const current=items.find(r=>r.id===selected)||items[0];
+  const [variant,setVariant]=useState(null);
+  const choice=current&&variant?.row===current?variant.index:0;
+  const view=current?.variants?.[choice]||current;
   const index=items.indexOf(current);
   const step=n=>setSelected(items[(index+n+items.length)%items.length].id);
   useEffect(()=>{
@@ -29,7 +33,7 @@ export default function FrameInspection({source,report,scene,close}){
     catch{setError(true);}
     return ()=>{viewer.current?.dispose();viewer.current=null;};
   },[scene,source]);
-  useEffect(()=>{if(current)viewer.current?.show(current,context);},[current,context,scene]);
+  useEffect(()=>{if(current)viewer.current?.show(view===current?current:{...current,...view},context);},[current,context,scene,view]);
   useEffect(()=>{active.current?.scrollIntoView({block:'nearest'});},[current]);
   return createPortal(<dialog className="eft-check-frame" aria-label="Проверка каркаса" ref={dialog}
     onCancel={e=>{e.preventDefault();close();}} onKeyDown={e=>e.stopPropagation()}>
@@ -58,7 +62,8 @@ export default function FrameInspection({source,report,scene,close}){
           </div>
           {current&&<article key={current.id} data-level={current.level} aria-live="polite">
             <b>{current.title}</b><small>{status[current.level]}</small>
-            {current.details.map((text,i)=><p key={i}>{text}</p>)}
+            <PlateChoices options={current.options} value={choice} onChange={index=>setVariant({row:current,index})}/>
+            {view.details.map((text,i)=><p key={i}>{text}</p>)}
           </article>}
           <div className="frame-list" aria-label="Выбор узла">
             {items.map(row=><button type="button" ref={current===row?active:null} key={row.id} aria-pressed={current===row} onClick={()=>setSelected(row.id)} data-level={row.level}>

@@ -1,16 +1,21 @@
 import {useMemo,useState} from 'react';
 import {calculateProject} from '../calculations/estimate-engine.js';
 import {applyStockRoute,boardStation,distinctJointPreview,longMemberPlans} from '../calculations/frame-stock-review.js';
+import {plateAxisText} from '../calculations/wall-plate-stock.js';
+import PlateChoices from './PlateChoices.jsx';
 import './frame-inspection.css';
 
 function LongBoard({plan,settings,pending,update,project,calculation}){
   const [node,setNode]=useState(''),[checked,setChecked]=useState(false);
   const [preview,setPreview]=useState(null);
-  const {item,route,reason,basis}=plan;
-  const overrides=route&&applyStockRoute(settings,plan,node,checked);
+  const [choice,setChoice]=useState(0);
+  const {item,reason,basis,options,layout}=plan;
+  const route=options?.[choice]||plan.route;
+  const selected={...plan,route};
+  const overrides=route&&applyStockRoute(settings,selected,node,checked);
   const current=preview?.project===project&&preview.node===node?preview:null;
   function compare(){
-    const memberOverrides=applyStockRoute(settings,plan,node||'Предпросмотр',true);
+    const memberOverrides=applyStockRoute(settings,selected,node||'Предпросмотр',true);
     if(!memberOverrides)return;
     try{
       const copy=structuredClone(project);
@@ -23,12 +28,19 @@ function LongBoard({plan,settings,pending,update,project,calculation}){
     }catch{setPreview({project,node,description:'Проверьте параметры и раскрой. Смету пересчитать не удалось.'});}
   }
   return <details>
-    <summary>{item.displayMark} · {item.surface} · {item.length} мм · {route?'есть вариант':'проверить опору'}</summary>
+    <summary>{item.plateAxes?'Мауэрлат '+item.id:item.displayMark} · {item.surface} · {item.length} мм · {route?'есть вариант':'проверить опору'}</summary>
     <p>{item.material} · {item.profile} мм · {item.id.startsWith('platform:')?'сторона '+item.id.split(':').at(-1):item.id}</p>
     {reason?<p>{reason}</p>:<>
       <b>{basis}</b>
-      <p>От начала детали {route.stops.join(' / ')} мм. Части {route.lengths.join(' + ')} мм до торцевого припуска.</p>
-      <p>Разметка по проекции. Сверьте фактическую площадку опирания, врезки и крепёж. После применения проверьте закупку.</p>
+      <PlateChoices options={options} value={choice} onChange={n=>{
+        setChoice(n);setPreview(null);setChecked(false);setNode('');
+      }}/>
+      {route.axes?.map(a=><p className="plate-axis" key={a.d}>{plateAxisText(a)}</p>)}
+      {layout&&choice===0&&<p>Совместный подбор по сечению {item.profile} мм · {layout.bars} шт. × {layout.stock} мм.
+        {' '}Остаток {layout.rest.toLocaleString('ru-RU')} мм. {layout.preliminary?'Задайте пропил и припуски для точной проверки.':
+          'Пропил '+layout.kerf+' мм, припуск на торец '+layout.allowance+' мм.'}</p>}
+      <p>От начала детали {route.stops.join(' / ')} мм{layout?' (до целого мм)':''}. Части {route.lengths.join(' + ')} мм до торцевого припуска.</p>
+      <p>{layout?'Геометрический вариант. ':'Разметка по проекции. '}Сверьте фактическую площадку опирания, врезки и крепёж. После применения проверьте закупку.</p>
       <div className="frame-apply">
         <label>Рабочий узел<input value={node} onChange={e=>setNode(e.target.value)} placeholder="Лист и номер узла"/></label>
         <button type="button" className="button secondary" disabled={pending} onClick={compare}>Проверить изменение сметы</button>
@@ -72,7 +84,7 @@ export default function FrameStockReview({report,settings,pending,update,project
     {plans.length>0&&<details>
       <summary>Длинные детали без обвязки · {plans.length} · с вариантом {plans.filter(p=>p.route).length}</summary>
       <p>Без варианта показаны первыми. Ручные стыки можно задать в разделе «Длинные детали и проектные стыки». Длина заготовки по настройке {report.settings.stockLengthMm} мм.</p>
-      {plans.slice().sort((a,b)=>Number(!!a.route)-Number(!!b.route)).map(plan=><LongBoard key={plan.item.key+JSON.stringify(plan.route)} {...{plan,settings,pending,update,project,calculation}}/>)}
+      {plans.slice().sort((a,b)=>Number(!!a.route)-Number(!!b.route)).map(plan=><LongBoard key={plan.item.key+JSON.stringify([plan.options||plan.route,plan.layout])} {...{plan,settings,pending,update,project,calculation}}/>)}
     </details>}
   </section>;
 }

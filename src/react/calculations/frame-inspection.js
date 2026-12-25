@@ -1,3 +1,4 @@
+import {plateAxisText} from './wall-plate-stock.js';
 import {boardStation,longMemberPlans,projection} from './frame-stock-review.js';
 
 const xy=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
@@ -207,13 +208,30 @@ function stockChecks(report,scene){
     const points=a&&b?[a.a.map((v,i)=>(Math.max(Math.min(v,a.b[i]),Math.min(b.a[i],b.b[i]))+Math.min(Math.max(v,a.b[i]),Math.max(b.a[i],b.b[i])))/2)]:[];
     result.push({group:'binding',id:c.ids.join('/'),title:c.ids.join(' · '),ids:c.ids,points,level:'gap',details:['Пересечение пакетов '+c.sizes.map(round).join(' × ')+' мм. Сверьте оси и примыкание. Изменение свай требует отдельного согласования.']});
   }
-  for(const {item,route,reason,basis} of longMemberPlans(report)){
+  for(const {item,route,reason,basis,options} of longMemberPlans(report)){
+    if(item.plateAxes){
+      const variants=options?.map(option=>({
+        points:option.axes.map(s=>s.axis),ids:[item.id,...option.axes.map(s=>s.stud)],
+        details:[option.lengths.join(' + ')+' мм · геометрический вариант',...option.axes.map(plateAxisText),'До согласования рабочего узла рез не назначен.']
+      }));
+      result.push({group:'stock',id:item.key,title:'Мауэрлат '+item.id+' · '+item.length+' мм',
+        level:route?'review':'gap',plate:true,ids:[item.id],points:[],details:[reason],options,variants,...variants?.[0]});
+      continue;
+    }
     const pos=scene.placements?.get(item.surfaceId);
     const at=v=>v?.length===3?v:pos&&v?pos.origin.map((o,i)=>o+v[0]*pos.u[i]+v[1]*pos.v[i]):null;
     const a=at(item.a),b=at(item.b);
     const points=a&&b?(route?.stops||[item.length/2]).map(d=>mix(a,b,d/item.length)):[];
     result.push({group:'stock',id:item.key,title:item.displayMark+' · '+item.surface+' · '+item.length+' мм',ids:[item.id],points,level:route?'review':'gap',
       details:[item.name||item.material,route?basis+' · '+route.lengths.join(' + ')+' мм. Сверьте рабочий узел в настройках раскроя.':reason]});
+  }
+  for(const m of report.members.filter(m=>m.plateAxes&&!m.excluded&&m.nodeRef)){
+    const parts=(report.fabricationMembers||[]).filter(p=>p.assemblyMemberId===m.id&&p.stockJointNode);
+    if(parts.length<2)continue;
+    const axes=parts.slice(1).map(p=>m.plateAxes.find(s=>s.d===p.stockStartMm)).filter(Boolean);
+    result.push({group:'stock',id:m.key,plate:true,title:'Мауэрлат '+m.id+' · '+m.length+' мм',level:'axis',
+      ids:[m.id,...axes.map(s=>s.stud)],points:axes.map(s=>s.axis),
+      details:[parts.map(p=>p.length).join(' + ')+' мм · узел '+m.nodeRef,...axes.map(plateAxisText)]});
   }
   return result;
 }

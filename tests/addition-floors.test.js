@@ -147,6 +147,33 @@ test('Switching floor scope retains separate manual quantities, unit prices and 
     {section:'sip',lineId:'sip:cold-1-frame-work',excluded:true}]);
 });
 
+test('Bare joists retain the terrace frame, but not a single deck or deck fastener charge',()=>{
+  const p=fixture();
+  set(p,{floorMode:'joists',ceilingMode:'none'});
+  const before=calculateProject(p),frame=additionDecks(p)[0].layout.members;
+  set(p,{deckBoard:'none'});
+  const c=calculateProject(p),lines=addition(c),report=calculateProductionCutting(p,c);
+  assert.deepEqual(additionDecks(p)[0].layout.members,frame);
+  assert.deepEqual(lines.map(l=>l.catalogId).sort(),['LAB-108','MAT-023','MAT-023']);
+  near(lines.reduce((sum,l)=>sum+l.qty*l.price,0),26316);
+  near(before.totals.total-c.totals.total,45792.00018);
+  assert.deepEqual(c.sip.cutting,before.sip.cutting);
+  const scene=productionScene(report,p);
+  assert.equal(scene.beams.filter(m=>m.id.startsWith('cold-1-floor-')).length,11);
+  assert.ok(!scene.panels.some(m=>m.id.startsWith('cold-1-deck-')));
+  assert.equal(report.members.filter(m=>m.surfaceId==='cold-1-floor').length,11);
+  assert.match(assignmentSources(p).floor.value,/без настила/);
+  assert.match(JSON.stringify(buildEstimateParameters(p,c)),/без настила/);
+  const reopened=projectFromPlanFile(createDefaultProject(),JSON.parse(JSON.stringify(p)));
+  assert.deepEqual(addition(calculateProject(reopened)),lines);
+  p.services.terrace=true;
+  p.settings.terrace.deckBoard='none';
+  p.plan.platforms=[{id:'bare',x:0,y:14,w:3,h:4,steps:0,include:true,joistSpacingMm:500,roof:{mode:'none'}}];
+  assert.deepEqual(signature(calculateProject(p).terrace.lines),signature(lines));
+  set(p,{floorMode:'none'});
+  assert.equal(addition(calculateProject(p)).length,0);
+});
+
 test('Sloped exterior edge uses its polygon, not the bounding rectangle',()=>{
   const p=createDefaultProject();
   extend(p.plan,[{x:8.66,y:3},{x:11.66,y:4},{x:11.66,y:7},{x:8.66,y:7}]);

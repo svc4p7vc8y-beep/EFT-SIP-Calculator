@@ -8,7 +8,7 @@ export function additionFinish(raw={}){
   return {
     floorMode:['none','joists'].includes(raw.floorMode)?raw.floorMode:'sip',
     ceilingMode:raw.ceilingMode==='none'?'none':'sip',
-    deckBoard:raw.deckBoard==='28x145'?'28x145':'45x145',
+    deckBoard:['none','28x145'].includes(raw.deckBoard)?raw.deckBoard:'45x145',
     joistSpacingMm:Number(raw.joistSpacingMm)>=200&&Number(raw.joistSpacingMm)<=1200?Math.round(raw.joistSpacingMm):500,
   };
 }
@@ -60,11 +60,12 @@ export function sipFootprint(plan,layer){
 export function additionFloorDescription(zone){
   if(zone.floorMode==='none')return 'Без пола';
   if(zone.floorMode==='sip')return 'СИП-пол';
-  return 'Лаги 50×150 мм, шаг до '+zone.joistSpacingMm+' мм, настил '+zone.deckBoard.replace('x','×')+' мм';
+  return 'Лаги 50×150 мм, шаг до '+zone.joistSpacingMm+' мм, '+
+    (zone.deckBoard==='none'?'без настила':'настил '+zone.deckBoard.replace('x','×')+' мм');
 }
 
 export function additionLevel(project,zone){
-  const thickness=zone.deckBoard==='28x145'?28:45;
+  const thickness=zone.deckBoard==='none'?0:zone.deckBoard==='28x145'?28:45;
   return {thickness,deckZ:bindingTopMm(project)+PLATFORM_FRAME_BOARD_DEPTH_MM+thickness};
 }
 
@@ -118,6 +119,7 @@ export function additionDecks(project){
 
 // Boards run across the joists. Crop the last board at the actual perimeter.
 export function deckSkins(deck){
+  if(!deck.thickness)return [];
   const alongX=deck.w>=deck.h,swap=(u,v)=>alongX?[u,v]:[v,u];
   const min=(alongX?deck.x:deck.y)*1000,max=min+(alongX?deck.w:deck.h)*1000;
   const start=(alongX?deck.y:deck.x)*1000,end=start+(alongX?deck.h:deck.w)*1000;

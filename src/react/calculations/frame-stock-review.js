@@ -1,3 +1,4 @@
+import {choosePlateLayouts} from './plate-layout.js';
 import {bindingPlanRows} from './binding-rows.js';
 import {supportStations} from './binding-review.js';
 import {stockJointPieces} from './member-stock-joints.js';
@@ -95,13 +96,16 @@ export function longMemberPlans(report){
     const manual=settings.memberOverrides?.[item.key];
     let basis='',stations=[],reason='',group=item.surface;
     if(manual?.stockBreaksMm||manual?.nodeRef?.trim()||item.geometricLength!==item.length)reason='Есть ручная правка. Проверьте её в карточке детали.';
-    else if(item.surfaceId?.includes('-ПГ')&&item.a&&item.b&&item.a[1]===item.b[1]){
+    else if(item.plateAxes){
+      basis='Полноразмерные стойки и соединители наружных СИП-стен верхнего этажа';
+      stations=item.plateAxes.map(s=>s.d);
+    }else if(item.surfaceId?.includes('-ПГ')&&item.a&&item.b&&item.a[1]===item.b[1]){
       basis='Стойки перегородки';
       const studs=members.filter(m=>m.surfaceId===item.surfaceId&&!m.excluded&&m.a&&m.b&&m.a[0]===m.b[0]&&
         /стойк/i.test(m.material)&&!/проём|проем/i.test(m.material)&&!taken.get(item.surfaceId)?.has(m.a[0])&&
         Math.min(m.a[1],m.b[1])<=item.a[1]+25&&Math.max(m.a[1],m.b[1])>=item.a[1]-25);
       stations=studs.map(m=>Math.round((m.a[0]-item.a[0])*Math.sign(item.b[0]-item.a[0])));
-    }else if(item.kind==='rim'||item.name==='Мауэрлат'){
+    }else if(item.kind==='rim'||item.name==='Мауэрлат'&&!report.surfaces&&item.a?.length===2&&item.b?.length===2){
       const plate=item.name==='Мауэрлат';
       const openings=plate?wallOpenings(assembly):[];
       basis=plate?'Проекция свай на стену вне проёмов':'Проекция опор под краем настила';
@@ -127,14 +131,15 @@ export function longMemberPlans(report){
     }
     plans.push({item,group,stock,capacity,basis,reason,route});
   }
-  return plans;
+  return choosePlateLayouts(report,plans);
 }
 
 export function applyStockRoute(settings,plan,node,checked){
   const {item,route,capacity}=plan;
   const old=settings.memberOverrides?.[item.key]||{};
   if(!route||!checked||!node.trim()||old.stockBreaksMm||old.nodeRef?.trim()||old.exclude)return null;
-  const overrides={...settings.memberOverrides,[item.key]:{...old,nodeRef:node.trim(),stockBreaksMm:route.stops.join(' ')}};
+  const axisRef=route.axes?{plateReference:JSON.stringify([item.a,item.b,item.profile,route.axes])}:{};
+  const overrides={...settings.memberOverrides,[item.key]:{...old,...axisRef,nodeRef:node.trim(),stockBreaksMm:route.stops.join(' ')}};
   const {issues,pieces}=stockJointPieces([item],{...settings,memberOverrides:overrides});
   if(issues.length||!pieces.length||pieces.some(m=>m.length>capacity||m.cutLength>plan.stock))return null;
   return overrides;

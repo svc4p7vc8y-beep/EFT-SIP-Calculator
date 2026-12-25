@@ -61,7 +61,7 @@ export function frameViewer(host,source){
     }
     pins.clear();
     focus.color.setHex(color[row.level]);
-    dot.color.setHex(color[row.level]);
+    dot.color.setHex(row.plate?0x12364c:color[row.level]);
     if(row.splice){
       const {width,depth,angle}=row.splice;
       for(const sign of [-1,1]){

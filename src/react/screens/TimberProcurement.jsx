@@ -12,10 +12,15 @@ function Draft({value,onCommit,label,min=0,integer=false}) {
   return <label>{label}<input type="number" aria-label={label} min={min} step={integer?1:'any'} value={draft} onChange={e=>setDraft(e.target.value)} onBlur={()=>{if(draft!==String(value??''))onCommit(draft===''?0:Number(draft));}} onKeyDown={e=>{if(e.key==='Enter')e.currentTarget.blur();}}/></label>;
 }
 function save(file){const url=URL.createObjectURL(file),a=document.createElement('a');a.href=url;a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);}
-export default function TimberProcurement({project,calculation,report,source='estimate',layers=null,pending=false}) {
+import {longMemberPlans} from '../calculations/frame-stock-review.js';
+import {plateAxisText} from '../calculations/wall-plate-stock.js';
+
+export default function TimberProcurement({project,calculation,report,source='estimate',layers=null,pending=false,onReview}) {
   const {commit}=useProject();
   const [selected,setSelected]=useState(null),[notice,setNotice]=useState('');
   const register=useMemo(()=>timberProcurement(project,calculation,report,{source,layers}),[project,calculation,report,source,layers]);
+  const plates=useMemo(()=>source==='cutting'&&report?.unplacedMembers?.some(m=>m.plateAxes)
+    ?new Map(longMemberPlans(report).filter(p=>p.item.plateAxes).map(p=>[p.item.id,p])):new Map(),[report,source]);
   const settings=register.settings,title=project.meta.projectName||project.meta.projectNum||'Домокомплект';
   const rows=register.rows.filter(r=>selected==null||selected.includes(r.id));
   const chosen={...register,rows,totalLengthM:rows.reduce((n,r)=>n+r.lengthM,0),totalVolumeM3:rows.reduce((n,r)=>n+r.volumeM3,0),totalPieces:rows.reduce((n,r)=>n+r.pieces,0),orderLengthM:rows.reduce((n,r)=>n+r.orderLengthM,0),orderVolumeM3:rows.reduce((n,r)=>n+r.orderVolumeM3,0),totalAmount:rows.reduce((n,r)=>n+(r.amount||0),0)};
@@ -33,7 +38,15 @@ export default function TimberProcurement({project,calculation,report,source='es
     <div className="timber-order-options"><label className="timber-show-prices"><input type="checkbox" checked={settings.showPrices} onChange={e=>update({showPrices:e.target.checked})}/>Показывать цены в ведомости</label>{source!=='cutting'?<Draft label="Длина заготовки для закупки, м" value={settings.stockLengthM} min={0.1} onCommit={stockLengthM=>update({stockLengthM})}/>:null}</div><p>Заказ округляется вверх до целых заготовок отдельно по сечению, длине и цене. Потребность: {fmt(chosen.totalLengthM)} пог. м / {fmt(chosen.totalVolumeM3)} м³. Количества и цены исходной сметы сохраняются.</p><div className="timber-order-actions"><button disabled={pending||!rows.length} onClick={print}><Printer size={16}/>Печать / PDF</button><button disabled={pending||!rows.length} onClick={()=>save(new File([timberOrderCsv(chosen,details)],`${filename}.csv`,{type:'text/csv;charset=utf-8'}))}><Download size={16}/>CSV</button><button disabled={pending||!rows.length} onClick={()=>save(file())}><Download size={16}/>Ведомость</button><button disabled={pending||!rows.length} onClick={share}><Send size={16}/>Отправить</button></div>
     {notice?<p role="status">{notice}</p>:null}
     {register.warnings.map(w=><p role="alert" key={w}>{w}</p>)}
-    {register.unplacedMembers?.length?<details className="timber-unresolved" open><summary>Не помещаются в заготовку · {register.unplacedMembers.length}</summary><p>Эти детали есть в конструкции, но не включены в размещённые хлысты и итоги заказа ниже. Задайте длинную заготовку либо проектные стыки в свойствах детали.</p>{register.unplacedMembers.map(m=><p key={m.id}>{m.mark||m.id} · {m.name} · {m.profile} мм · {fmt(m.lengthMm/1000)} пог. м · {fmt(m.volumeM3)} м³</p>)}</details>:null}
+    {register.unplacedMembers?.length?<details className="timber-unresolved" open><summary>Не помещаются в заготовку · {register.unplacedMembers.length}</summary><p>Эти детали есть в конструкции, но не включены в размещённые хлысты и итоги заказа ниже. Задайте длинную заготовку либо проектные стыки в свойствах детали.</p>{register.unplacedMembers.map(m=>{
+      const plate=plates.get(m.id);
+      return <div key={m.id}>
+        <p>{plate?m.id+' · ':''}{m.mark||m.id} · {m.name} · {m.profile} мм · {fmt(m.lengthMm/1000)} пог. м · {fmt(m.volumeM3)} м³</p>
+        {plate?.route?<p>Вариант до согласования узла · {plate.route.lengths.join(' + ')} мм
+          {plate.route.axes.map(axis=><span key={axis.d}><br/>{plateAxisText(axis)}</span>)}</p>:plate&&<p>{plate.reason}</p>}
+      </div>;
+    })}
+    {onReview&&register.unplacedMembers.some(m=>plates.has(m.id))&&<button type="button" disabled={pending} onClick={onReview}>Настройки производства · варианты стыков</button>}</details>:null}
     <div className="timber-order-summary"><b>Заготовки: {fmt(chosen.totalPieces)} шт.</b><b>Заказ: {fmt(chosen.orderLengthM)} пог. м</b><b>Объём: {fmt(chosen.orderVolumeM3)} м³</b>{settings.showPrices?<b>Сумма позиций с ценой: {money(chosen.totalAmount)} ₽</b>:null}</div>
     <div className="timber-order-table"><table><thead><tr><th><input type="checkbox" aria-label="Включить все доски" checked={register.rows.length>0&&rows.length===register.rows.length} onChange={e=>setSelected(e.target.checked?null:[])}/></th><th>Пиломатериал / сечение</th><th>Заготовка, м</th><th>Шт.</th><th>Заказ, пог. м</th><th>Заказ, м³</th>{settings.showPrices?<><th>Цена, ₽/м³</th><th>Сумма, ₽</th></>:null}<th>Из чего сформировано</th></tr></thead><tbody>{register.rows.map(r=><tr key={r.id}><td><input type="checkbox" aria-label={`Включить ${r.name} · ${r.finish}`} checked={selected==null||selected.includes(r.id)} onChange={e=>setSelected(old=>{const ids=old??register.rows.map(r=>r.id);return e.target.checked?[...new Set([...ids,r.id])]:ids.filter(id=>id!==r.id);})}/></td><td><b>{r.name}</b><small>{r.finish}</small></td><td>{fmt(r.stockLengthM)}</td><td>{fmt(r.pieces)}</td><td>{fmt(r.orderLengthM)}</td><td>{fmt(r.orderVolumeM3)}</td>{settings.showPrices?<><td>{r.priceM3==null?'Уточнить':money(r.priceM3)}<small>{r.priceSource}</small></td><td>{r.amount==null?'—':money(r.amount)}</td></>:null}<td><details><summary>Источники · {r.sources.length}</summary>{r.sources.map((s,i)=><p key={i}>{s.name} · {s.layer}<br/>{fmt(s.assemblyLengthM)} м × {s.boards} досок = {fmt(s.lengthM)} пог. м</p>)}</details></td></tr>)}</tbody></table></div>
     {!register.rows.length?<p>В выбранном охвате нет досок с определённым составом и сечением.</p>:null}

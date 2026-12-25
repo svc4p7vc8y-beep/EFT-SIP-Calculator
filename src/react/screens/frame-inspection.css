@@ -27,6 +27,9 @@
 .eft-check-frame [data-level=axis]{--tint:#246749}
 .eft-check-frame article{box-sizing:border-box;background:#f4f7f5;border-left:4px solid var(--tint);padding:12px;border-radius:7px;overflow-wrap:anywhere;max-height:38dvh}
 .eft-check-frame article p{margin:8px 0 0}
+.plate-axis-choice{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;margin:8px 0;font-weight:600;min-width:0}
+.plate-axis-choice select{max-width:100%;width:100%;min-height:42px;border:1px solid #8eb099;color:#204630;background:white;border-radius:7px;padding:5px;font:inherit}
+.frame-joint-advice .plate-axis{overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .eft-check-frame [data-level] small{font-weight:600;color:var(--tint)}
 .frame-list button{display:flex;align-items:center;width:100%;text-align:left;justify-content:space-between;gap:6px;margin-bottom:4px;overflow-wrap:anywhere}
 .frame-list button small{flex:none}
@@ -34,6 +37,7 @@
 .frame-joint-advice details{border-top:1px solid #ccdccc;padding:8px 0}
 .frame-joint-advice summary{font-weight:600;cursor:pointer;line-height:1.55}
 .frame-joint-advice .frame-apply{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+.frame-joint-advice .frame-apply label:has(input[type=checkbox]){display:flex;align-items:center;gap:7px}
 .frame-joint-advice .frame-apply input[type=checkbox]{width:auto;min-width:17px}
 .frame-joint-advice .frame-apply input:not([type=checkbox]){min-width:0;max-width:100%}
 @media(max-width:740px),(max-height:500px){

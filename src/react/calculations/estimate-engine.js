@@ -3225,7 +3225,7 @@ function stockBalance(qty,each,minimum=0){
 // The platform and the indoor addition share the same catalogue, reserves,
 // six-metre packing and labour rates. No outside posts, stairs or railings here.
 function deckLineItems(project,index,inputs,platforms,extension=null){
-  const deckArea=extension?extension.area:platforms.filter(p=>platformDeckEnabled(p,project.settings.terrace)).reduce((n,p)=>n+p.w*p.h,0);
+  const deckArea=extension?(extension.deckBoard==='none'?0:extension.area):platforms.filter(p=>platformDeckEnabled(p,project.settings.terrace)).reduce((n,p)=>n+p.w*p.h,0);
   const frameArea=extension?extension.area:platforms.filter(p=>p.joistsEnabled!==false).reduce((n,p)=>n+p.w*p.h,0);
   const perimeter=extension?extension.perimeter:platforms.filter(p=>p.joistsEnabled!==false).reduce((sum,p)=>sum+2*(p.w+p.h),0);
   const deckBoard28=(extension?.deckBoard??project.settings.terrace?.deckBoard)==='28x145';
@@ -3306,7 +3306,7 @@ function deckLineItems(project,index,inputs,platforms,extension=null){
     }));
   }
   return rows.map(line=>({...line,section:'sip',id:line.id.replace('terrace:', 'sip:'+extension.id+'-'),
-    source:'addition-floor',estimateGroup:extension.name+' · пол по лагам',
+    source:'addition-floor',estimateGroup:extension.name+(extension.deckBoard==='none'?' · лаги без настила':' · пол по лагам'),
     name:line.name.replace('каркаса и тетив','каркаса пола').replace('террасы','пристройки')}));
 }
 

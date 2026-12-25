@@ -1,3 +1,4 @@
+import {wallPlacement} from './wall-placement.js';
 import { exteriorHeight } from '../../calculations/floor-height.js';
 import { gableLinks, drawingCategory } from './drawing-workbench.js';
 import { roofAxonometricLines } from './roof-drawings.js';
@@ -13,17 +14,11 @@ export function envelopeGeometry(report,project){
   const roofContext={roof:{mainRoofShape:report.assembly.roofShape,flatSlopeMode:project.settings.roof.flatSlopeMode,ridgeAxis:report.assembly.axis,flatSlopeDirection:project.settings.roof.flatSlopeDirection}};
   const roofRise=(x,y)=>structuralFlatRoofRise(project,roofContext,report.assembly.bounds,[x,y]);
   const links=gableLinks(report,report.settings.gableLinks),placements=new Map(),missing=[];
-  const wallPlacement=(s,base,layer)=>{
-    const dx=s.planEnd[0]-s.planStart[0],dy=s.planEnd[1]-s.planStart[1],l=Math.hypot(dx,dy)||1;
-    const contour=report.assembly.floors[(s.floor||1)-1]?.contour||[],area=contour.reduce((v,p,i)=>{const q=contour[(i+1)%contour.length];return v+p[0]*q[1]-p[1]*q[0];},0),sign=s.exterior&&area<0?-1:1;
-    const normal=[sign*dy/l,-sign*dx/l,0],inset=s.exterior?Number(s.thickness)/2:0;
-    return {origin:[s.planStart[0]-normal[0]*inset,s.planStart[1]-normal[1]*inset,base],u:[dx/l,dy/l,0],v:[0,0,1],normal,layer};
-  };
   for(const s of report.surfaces){
     const category=drawingCategory(s),base=bases[(s.floor||1)-1]||0;
     if(s.roofPlacement)placements.set(s.id,{...s.roofPlacement,layer:'roof'});
-    else if(s.planStart)placements.set(s.id,wallPlacement(s,base,category));
-    else if(category==='gables'){const link=links.find(l=>l.gable.id===s.id),wall=link?.wall,p=wall&&placements.get(wall.id);if(p){const offset=(link.offset||0)+(link.reverse?s.width:0),elevation=link.elevation||0;placements.set(s.id,{...p,origin:p.origin.map((n,i)=>n+p.u[i]*offset+p.v[i]*elevation),u:link.reverse?p.u.map(n=>-n):p.u,layer:'gables'});}else if(s.gableAnchor&&!report.settings.gableLinks[s.layoutKey])placements.set(s.id,wallPlacement(s.gableAnchor,s.gableAnchor.elevation,'gables'));else missing.push(s.id);}
+    else if(s.planStart)placements.set(s.id,wallPlacement(s,base,category,report.assembly.floors));
+    else if(category==='gables'){const link=links.find(l=>l.gable.id===s.id),wall=link?.wall,p=wall&&placements.get(wall.id);if(p){const offset=(link.offset||0)+(link.reverse?s.width:0),elevation=link.elevation||0;placements.set(s.id,{...p,origin:p.origin.map((n,i)=>n+p.u[i]*offset+p.v[i]*elevation),u:link.reverse?p.u.map(n=>-n):p.u,layer:'gables'});}else if(s.gableAnchor&&!report.settings.gableLinks[s.layoutKey])placements.set(s.id,wallPlacement(s.gableAnchor,s.gableAnchor.elevation,'gables',report.assembly.floors));else missing.push(s.id);}
     // Wall/partition datum is the top face of the floor, not its mid-plane.
     else if(category==='floor'||category==='ceiling'){
       const sloped=category==='ceiling'&&s.floor===plans.length&&project.settings.roof.flatSlopeMode==='structural'&&report.assembly.roofShape==='flat';
