@@ -43,17 +43,14 @@ import { useProject } from "../state/ProjectContext.jsx";
 import { APP_VERSION } from '../data/app-version.js';
 import {edgeMenuSwipe} from '../planner/mobile-viewport.js';
 import { normalizedProjectFilename, datedProjectFilename } from '../export/project-file-name.js';
-import { priceCatalogFingerprint, showLocalPriceChangeNotice } from '../state/price-change-notice.js';
-import { isPriceEditorUnlocked, verifyPricePasscode, setPriceEditorUnlocked } from '../security/price-access.js';
 import { calculateProject } from "../calculations/estimate-engine.js";
+import { priceSync } from '../cloud/price-catalog.js';
 import { calculateAdjustedPrice } from "../calculations/price-adjustments.js";
 import {
   createNewBlankProject,
   createProjectWithCurrentPrices,
-  createDefaultPriceLists,
   migrateProject,
   REACT_PROJECT_VERSION,
-  summarizePriceCatalogChanges,
 } from "../state/project-model.js";
 import { validateImportedProject } from "../state/project-import.js";
 import { reserveLocalProjectNumber } from "../storage/project-number.js";
@@ -232,7 +229,7 @@ export function App() {
   const reportError = message => setActionErrors(errors => (
     errors.includes(message) ? errors : [message, ...errors]
   ));
-  const [dismissedPriceFingerprint, setDismissedPriceFingerprint] = useState(() => localStorage.getItem('eft-dismissed-price-notice') || '');
+
   const [appUpdateReady, setAppUpdateReady] = useState(false);
   useEffect(() => {
     const ready = () => setAppUpdateReady(true);
@@ -257,11 +254,7 @@ export function App() {
     const catalog=new Map([...(project.priceMat||[]),...(project.priceLab||[])].map(item=>[item.id,Number(item.price)]));
     return (project.customEstimateLines||[]).some(line=>line.priceOverride!==undefined&&(!catalog.has(line.catalogId)||Math.abs(Number(line.priceOverride)-catalog.get(line.catalogId))>.005));
   },[project,calculation,adjustedPrice,team.nodeTypeRules]);
-  const priceChanges = useMemo(
-    () => summarizePriceCatalogChanges(project),
-    [project.priceMat, project.priceLab],
-  );
-  const priceFingerprint = useMemo(() => priceCatalogFingerprint(project), [project.priceMat, project.priceLab]);
+  const sync = useMemo(() => priceSync(team.priceCatalog,project),[team.priceCatalog,project.priceMat,project.priceLab,project.estimateOverrides,project.localPriceCatalog,project.customEstimateLines,project.request]);
   const selectedTab = tabs.find((item) => item.id === activeTabId);
 
   useEffect(() => {
@@ -762,37 +755,11 @@ export function App() {
             {team.mailError ? `Статус почты может быть неактуален: ${team.mailError}.` : ""}
             <button className="button secondary" onClick={() => { team.refresh().catch(() => {}); team.refreshMailStatus().catch(() => {}); }}>Повторить</button>
           </div> : null}
-          {showLocalPriceChangeNotice(team.user, priceChanges, priceFingerprint, dismissedPriceFingerprint) ? (
-            <div className="notice-item"><button
-              className="price-change-banner no-print" data-close-notices
-              onClick={() => setActive("price")}
-            >
-              <BadgeAlert />
-              <span>
-                <strong>Прайс-лист изменён</strong>
-                <small>
-                  {priceChanges.priceChanged
-                    ? `Цены: ${priceChanges.priceChanged}. `
-                    : ""}
-                  {priceChanges.added
-                    ? `Добавлено: ${priceChanges.added}. `
-                    : ""}
-                  {priceChanges.removed
-                    ? `Удалено: ${priceChanges.removed}.`
-                    : ""}{" "}
-                  Нажмите, чтобы проверить.
-                </small>
-              </span>
-            </button><button className="button secondary no-print" onClick={() => {
-              if (!isPriceEditorUnlocked()) {
-                const code = window.prompt('Введите код доступа к прайс-листу');
-                if (code === null) return;
-                if (!verifyPricePasscode(code)) { window.alert('Неверный код'); return; }
-                setPriceEditorUnlocked(true);
-              }
-              if (window.confirm('Восстановить базовый прайс? Изменённые цены и добавленные позиции будут сброшены. Действие можно отменить.')) commit(next => ({ ...next, ...createDefaultPriceLists() }));
-            }}>Сбросить прайс</button><button className="button secondary no-print" onClick={() => { localStorage.setItem('eft-dismissed-price-notice', priceFingerprint); setDismissedPriceFingerprint(priceFingerprint); }}>Скрыть уведомление</button></div>
-          ) : null}
+          {team.user && !team.offline && team.priceCatalog.status==='error' ?
+            <div className="notice-item" role="alert">Нет связи с общим прайсом. Сохранённые цены оставлены на устройстве.</div>
+          : team.user && sync.online && sync.changes?.length ?
+            <button className="notice-item" data-close-notices onClick={()=>setActive('price')}>Общий прайс · версия {sync.revision}. Изменений с подтверждения №{sync.confirmed} — {sync.changes.length}. Показать разницу</button>
+          : null}
         </AppNotices>
       </div>
       <div className={`app-layout${['plan', 'placement', 'estimate', 'local-backup', 'cutting'].includes(active) ? ' plan-app-layout' : ''}${active === 'placement' ? ' placement-app-layout' : ''}${sidebarCollapsed ? ' sidebar-collapsed' : ''}`}>

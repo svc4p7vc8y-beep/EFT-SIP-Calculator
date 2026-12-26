@@ -27,16 +27,23 @@ function eft_db(): PDO {
     static $pdo = null;
     if ($pdo instanceof PDO) return $pdo;
     $config = eft_config();
-    try {
-        $pdo = new PDO(
-            'mysql:host=' . $config['db_host'] . ';dbname=' . $config['db_name'] . ';charset=utf8mb4',
-            $config['db_user'],
-            $config['db_password'],
-            [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC, PDO::ATTR_EMULATE_PREPARES => false]
-        );
-    } catch (Throwable $error) {
-        error_log('EFT DB connection failed: ' . $error->getMessage());
-        eft_json(['ok' => false, 'code' => 'database_unavailable', 'message' => 'Общая база временно недоступна.'], 503);
+    // Retry only the initial connection, never a transaction or a statement.
+    for ($attempt = 1; $attempt <= 2; $attempt++) {
+        try {
+            $pdo = new PDO(
+                'mysql:host=' . $config['db_host'] . ';dbname=' . $config['db_name'] . ';charset=utf8mb4',
+                $config['db_user'], $config['db_password'],
+                [PDO::ATTR_TIMEOUT => 4, PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC, PDO::ATTR_EMULATE_PREPARES => false]
+            );
+            break;
+        } catch (Throwable $error) {
+            $code = (int)($error->errorInfo[1] ?? $error->getCode());
+            $retry = $attempt === 1 && in_array($code, [1040, 1203, 2002, 2003, 2006, 2013], true);
+            error_log('EFT DB connect mysql=' . $code . ' attempt=' . $attempt . ' retry=' . (int)$retry);
+            if ($retry) { usleep(random_int(180000, 430000)); continue; }
+            header('Retry-After: 3');
+            eft_json(['ok' => false, 'code' => 'database_unavailable', 'message' => 'Общая база временно недоступна.'], 503);
+        }
     }
     return $pdo;
 }

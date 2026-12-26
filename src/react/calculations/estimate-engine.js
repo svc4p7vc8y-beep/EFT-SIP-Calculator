@@ -24,7 +24,7 @@ import {partitionTopFit,partitionProfileArea,partitionProfileTopLength} from './
 import { SIP_ORDER_SECTION, SIP_ORDER_TITLE, sipPanelOrderLines } from './sip-panel-order.js';
 import {sipPartitionShares} from './partition-sip-selection.js';
 import {partitionLayers,shapeAreaM2} from './partition-layers.js';
-import {roofStockMinimum,budgetBinding,packMembers,calculateProductionCutting,portalStock} from './production-cutting.js';
+import {roofStockMinimum,budgetBinding,priceTails,packMembers,calculateProductionCutting,portalStock} from './production-cutting.js';
 import {calculateAssemblyPlan} from './production-assembly.js';
 import {normalizeProductionCutting} from '../state/production-cutting.js';
 import {roofProject} from './roof-project.js';
@@ -3913,6 +3913,31 @@ export function calculateProject(project, { nodeTypeRules = {}, stockCandidate =
         key:part+'stock-balance-'+catalogId,catalogId,unit,exactQuantity:true,digits:8,
         name:(part?'Балконы · ':'')+title+' '+profile+' мм · добор до '+count+' шт. по 6 м'+(layout?.pending?' · предварительно, уточнить стыки ('+layout.pending+')':''),
       }));
+    }
+  }
+  if(project.settings.productionCutting?.rafterExtensions){
+    const config=normalizeProductionCutting(project.settings.productionCutting);
+    const assembly=calculateAssemblyPlan(project,{metrics,inputs,foundation:foundation.foundation,sip,roof,terrace},config);
+    const tails=priceTails(assembly,config,project.priceMat||[]);
+    const timber=roof.lines.find(l=>l.id==='roof:rafters');
+    if(!tails.applied||!timber)roof.extensionWarning=tails.error||'Уточните состав стропильной системы.';
+    else {
+      const system=roof.rafterStructure.system;
+      const reserve=system==='truss'?inputs.formulas.trussRafterReserve:system==='hanging'?inputs.formulas.hangingRafterReserve:inputs.formulas.layeredRafterReserve;
+      const oldCount=roof.rafterBoardCount;
+      // Replace the removed tail length only. Keep the existing reserve and
+      // ridge, and never buy fewer 6 m boards than the actual main cuts need.
+      const required=roof.rafterRequiredLength-tails.removed/1000*reserve;
+      const packed=tails.mainStock;
+      const count=Math.max(Math.ceil(required/6),packed.bars.length+packed.unplaced.length*2);
+      timber.qty=round(timber.qty*count/oldCount,6);
+      timber.exactQuantity=true;
+      timber.name=timber.name.replace(oldCount+' шт × 6 м',count+' шт × 6 м');
+      Object.assign(roof,{rafterLegLength:round(roof.rafterLegLength-tails.removed/1000,3),rafterRequiredLength:round(required,3),rafterBoardCount:count,rafterPurchaseLength:count*6});
+      roof.lines.push(makeLine(index,'roof',tails.board.id,tails.volume,{key:'rafter-tails',catalogId:tails.board.id,unit:'м³',
+        name:'Кобылки '+tails.profile+' мм · '+tails.pairs.length+' шт · '+tails.boardCount+' досок × 6 м',digits:6,exactQuantity:true}),
+        makeLine(index,'roof',tails.fastener.id,tails.fastenerUnits,{key:'tail-fasteners',catalogId:tails.fastener.id,
+        name:tails.fastener.name+' · крепление кобылок · '+tails.fastenerCount+' шт',digits:6,exactQuantity:true}));
     }
   }
   if(project.settings.productionCutting?.openingPortal){

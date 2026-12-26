@@ -33,6 +33,10 @@ $patch = fn(array $old, float $price): array => ['key' => 'priceMat', 'id' => $o
 $result = eft_price_update($pdo, $admin, ['revision' => 1, 'changes' => [$patch($a, 1700)]]);
 check($result['revision'] === 2, 'Price revision increment');
 check($result['confirmation']['revision'] === 1, 'Review does not carry over');
+check($result['confirmedPayload']['priceMat'][0]['price'] == $a['price'], 'Confirmed prices remain a snapshot');
+$pdo->exec("UPDATE eft_shared_documents SET payload='{}' WHERE document_key='price-catalog-confirmed'");
+$legacy = eft_price_read($pdo);
+check(array_column($legacy['confirmedPayload']['priceMat'], 'price', 'id')[$a['id']] == $a['price'], 'Recover a legacy review from recorded history');
 reject(fn() => $review($manager, 1), 'price_conflict');
 check($review($manager, 2)['confirmation']['by'] === 'Сотрудник', 'Unlocked manager approves');
 check(eft_price_read($pdo)['confirmation']['revision'] === 2, 'Approval persists for all users');

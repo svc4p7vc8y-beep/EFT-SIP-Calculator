@@ -330,7 +330,7 @@ export function TeamProvider({ children }) {
     let active = true;
     let pending = false;
     const poll = async () => {
-      if (pending) return;
+      if (pending || document.hidden) return;
       pending = true;
       try {
         const result = await eftApi("intake-revision");
@@ -343,6 +343,7 @@ export function TeamProvider({ children }) {
       } finally { pending = false; }
     };
     const timer = window.setInterval(() => {
+      if (document.hidden || pending) return;
       poll();
       syncLibraries().catch((error) =>
         setSyncState({ status: "error", message: `Библиотеки: ${error.message}` }),
@@ -354,7 +355,7 @@ export function TeamProvider({ children }) {
 
   useEffect(() => {
     if (!session.user) return undefined;
-    const timer = window.setInterval(() => refreshMailStatus().catch((error) => setMailError(error.message)), 60000);
+    const timer = window.setInterval(() => !document.hidden && refreshMailStatus().catch((error) => setMailError(error.message)), 60000);
     return () => window.clearInterval(timer);
   }, [session.user, refreshMailStatus]);
 

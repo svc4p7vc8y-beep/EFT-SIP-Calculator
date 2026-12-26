@@ -16,6 +16,11 @@ eft_start_session();
 
 $action = (string)($_GET['action'] ?? 'session');
 $method = (string)($_SERVER['REQUEST_METHOD'] ?? 'GET');
+if ($action === 'session' && $method === 'GET') {
+    $user = eft_session_user();
+    eft_json(['ok' => true, 'user' => $user, 'csrf' => $user ? ($_SESSION['csrf'] ?? '') : '']);
+}
+
 $pdo = eft_db();
 
 function eft_valid_project_amount($value): bool {
@@ -133,11 +138,6 @@ function eft_login_rate_clear(PDO $pdo, array $keys): void {
     } catch (Throwable $error) {
         error_log('EFT login rate cleanup unavailable: ' . $error->getMessage());
     }
-}
-
-if ($action === 'session' && $method === 'GET') {
-    $user = eft_session_user();
-    eft_json(['ok' => true, 'user' => $user, 'csrf' => $user ? ($_SESSION['csrf'] ?? '') : '']);
 }
 
 if ($action === 'login' && $method === 'POST') {

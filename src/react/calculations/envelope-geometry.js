@@ -54,5 +54,11 @@ export function envelopeGeometry(report,project){
   const beams=[...roofAxonometricLines(assembly).map(m=>({...m,layer:'rafters',endCutOutline:m.endCutOutline||(report.settings.rafterEndCuts?rafterEndOutline(m.a,m.b,Number(m.profile.split(/[×xх]/)[1]))?.outline:null),a:[m.a[0],m.a[1],m.a[2]+roofBase],b:[m.b[0],m.b[1],m.b[2]+roofBase]})),
     ...(assembly.roofTimbers||[]).filter(m=>!m.excluded).flatMap(m=>detail(m,'roofTimbers')),...(assembly.laths||[]).filter(m=>!m.excluded).flatMap(m=>detail(m,'laths')),...(assembly.counterLaths||[]).filter(m=>!m.excluded).flatMap(m=>detail(m,'counterLaths')),
   ];
+  for(const {id,short,part} of assembly.rafterExtensions||[]){
+    const main=beams.find(b=>b.id===id&&b.layer==='rafters');
+    if(!main)continue;
+    Object.assign(main,{a:short.worldA,worldA:short.worldA,length:short.length,endCutOutline:short.endCutOutline||null,processing:short.processing});
+    beams.push({...part,a:part.worldA,b:part.worldB,layer:'rafters'});
+  }
   return {plans,bases,roofBase,defaultRoofBase,links,placements,missing,roofRise,flatFace,beams};
 }

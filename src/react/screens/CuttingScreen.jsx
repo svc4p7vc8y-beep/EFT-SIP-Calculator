@@ -44,7 +44,7 @@ function StockSheets(props){return <PanelCutMaps {...props}/>;}
 export default function CuttingScreen({calculation,onNavigate}) {
   const { project, commit, recordMarks } = useProject();
   const settings = normalizeProductionCutting(project.settings.productionCutting);
-  const inputKey = useMemo(()=>JSON.stringify({ project: { plan: project.plan, upperFloors: project.upperFloors, settings: project.settings, services: project.services, nodes: project.nodes, construction: project.construction }, calculation: { foundation: calculation.foundation, metrics: calculation.metrics, roof: calculation.roof, lines: calculation.lines } }),[project,calculation]);
+  const inputKey = useMemo(()=>JSON.stringify({ project: { priceMat: project.priceMat, plan: project.plan, upperFloors: project.upperFloors, settings: project.settings, services: project.services, nodes: project.nodes, construction: project.construction }, calculation: { foundation: calculation.foundation, metrics: calculation.metrics, roof: calculation.roof, lines: calculation.lines } }),[project,calculation]);
   const [result, setResult] = useState({});
   useEffect(()=>{
     const worker = new Worker(new URL('../calculations/production-cutting.worker.js', import.meta.url), { type: 'module' });

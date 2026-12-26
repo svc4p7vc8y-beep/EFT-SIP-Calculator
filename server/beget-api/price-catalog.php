@@ -81,11 +81,33 @@ function eft_price_add_bundled_positions(PDO $pdo): void {
     }
 }
 
+// Older confirmations only stored a revision. Require continuous before-images.
+function eft_price_previous(PDO $pdo, array $row): ?array {
+    $rows = json_decode($row['payload'], true);
+    $current = (int)$row['revision'];
+    $target = (int)$row['confirmed_revision'];
+    $query = $pdo->prepare('SELECT revision,catalog_key,catalog_id,before_row FROM eft_price_history WHERE revision > ? AND revision <= ? ORDER BY revision DESC, id DESC');
+    $query->execute([$target,$current]);
+    $seen = [];
+    foreach ($query as $change) {
+        $key = $change['catalog_key'];
+        if (!isset($rows[$key])) return null;
+        $seen[(int)$change['revision']] = true;
+        $i = array_search($change['catalog_id'], array_column($rows[$key], 'id'), true);
+        if ($i !== false) array_splice($rows[$key], $i, 1);
+        if ($change['before_row'] !== null) {
+            $before = json_decode($change['before_row'], true);
+            if (!isset($before['id'], $before['price'])) return null;
+            $rows[$key][] = $before;
+        }
+    }
+    return count($seen) === $current - $target ? $rows : null;
+}
+
 function eft_price_read(PDO $pdo): array {
-    static $checked = false;
-    if (!$checked && !$pdo->inTransaction()) { eft_price_seed($pdo); eft_price_add_bundled_positions($pdo); $checked = true; }
+    // Bundled rows are installed by migrate.php. Polling must not lock or change the price list.
     $sql = "SELECT d.revision, d.payload, d.updated_at, u.display_name AS updated_by,
-                   c.revision AS confirmed_revision, c.updated_at AS confirmed_at, author.display_name AS confirmed_by
+                   c.revision AS confirmed_revision, c.payload AS confirmed_payload, c.updated_at AS confirmed_at, author.display_name AS confirmed_by
             FROM eft_shared_documents d
             JOIN eft_users u ON u.id = d.updated_by
             LEFT JOIN eft_shared_documents c ON c.document_key = 'price-catalog-confirmed'
@@ -97,7 +119,13 @@ function eft_price_read(PDO $pdo): array {
         $row = $pdo->query($sql)->fetch();
         if (!$row) throw new RuntimeException('Price catalog could not be initialized');
     }
+    $confirmed = json_decode((string)($row['confirmed_payload'] ?? ''), true);
+    if ($row['confirmed_revision'] && (int)$row['confirmed_revision'] < (int)$row['revision']
+        && !isset($confirmed['priceLab'], $confirmed['priceMat'])) {
+        $confirmed = eft_price_previous($pdo, $row);
+    }
     return ['revision' => (int)$row['revision'], 'payload' => json_decode($row['payload'], true),
+        'confirmedPayload' => (int)$row['confirmed_revision'] < (int)$row['revision'] ? $confirmed : null,
         'updatedAt' => $row['updated_at'], 'updatedBy' => $row['updated_by'],
         'confirmation' => $row['confirmed_revision'] === null ? null : [
             'revision' => (int)$row['confirmed_revision'], 'by' => $row['confirmed_by'],
@@ -111,7 +139,8 @@ function eft_price_confirm(PDO $pdo, array $user, int $revision): array {
     eft_price_read($pdo);
     $pdo->beginTransaction();
     try {
-        $current = (int)$pdo->query("SELECT revision FROM eft_shared_documents WHERE document_key = 'price-catalog' FOR UPDATE")->fetchColumn();
+        $snapshot = $pdo->query("SELECT revision, payload FROM eft_shared_documents WHERE document_key = 'price-catalog' FOR UPDATE")->fetch();
+        $current = (int)$snapshot['revision'];
         if ($current !== $revision) {
             $pdo->rollBack();
             eft_json(['ok' => false, 'code' => 'price_conflict', 'currentRevision' => $current,
@@ -120,9 +149,9 @@ function eft_price_confirm(PDO $pdo, array $user, int $revision): array {
         $confirmed = (int)$pdo->query("SELECT revision FROM eft_shared_documents WHERE document_key = 'price-catalog-confirmed' FOR UPDATE")->fetchColumn();
         if ($confirmed !== $revision) {
             $save = $pdo->prepare("INSERT INTO eft_shared_documents (document_key, revision, payload, updated_by, updated_at)
-                VALUES ('price-catalog-confirmed', ?, '{}', ?, UTC_TIMESTAMP())
-                ON DUPLICATE KEY UPDATE revision = ?, updated_by = ?, updated_at = UTC_TIMESTAMP()");
-            $save->execute([$revision, (int)$user['id'], $revision, (int)$user['id']]);
+                VALUES ('price-catalog-confirmed', ?, ?, ?, UTC_TIMESTAMP())
+                ON DUPLICATE KEY UPDATE revision = ?, payload = ?, updated_by = ?, updated_at = UTC_TIMESTAMP()");
+            $save->execute([$revision, $snapshot['payload'], (int)$user['id'], $revision, $snapshot['payload'], (int)$user['id']]);
         }
         $result = eft_price_read($pdo);
         $pdo->commit();

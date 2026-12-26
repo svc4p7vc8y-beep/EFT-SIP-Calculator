@@ -19,8 +19,8 @@ export default function TimberProcurement({project,calculation,report,source='es
   const {commit}=useProject();
   const [selected,setSelected]=useState(null),[notice,setNotice]=useState('');
   const register=useMemo(()=>timberProcurement(project,calculation,report,{source,layers}),[project,calculation,report,source,layers]);
-  const plates=useMemo(()=>source==='cutting'&&report?.unplacedMembers?.some(m=>m.plateAxes)
-    ?new Map(longMemberPlans(report).filter(p=>p.item.plateAxes).map(p=>[p.item.id,p])):new Map(),[report,source]);
+  const plates=useMemo(()=>source==='cutting'&&report?.unplacedMembers?.some(m=>m.plateAxes||m.frameAxes)
+    ?new Map(longMemberPlans(report).filter(p=>p.item.plateAxes||p.item.frameAxes).map(p=>[p.item.id,p])):new Map(),[report,source]);
   const settings=register.settings,title=project.meta.projectName||project.meta.projectNum||'Домокомплект';
   const rows=register.rows.filter(r=>selected==null||selected.includes(r.id));
   const chosen={...register,rows,totalLengthM:rows.reduce((n,r)=>n+r.lengthM,0),totalVolumeM3:rows.reduce((n,r)=>n+r.volumeM3,0),totalPieces:rows.reduce((n,r)=>n+r.pieces,0),orderLengthM:rows.reduce((n,r)=>n+r.orderLengthM,0),orderVolumeM3:rows.reduce((n,r)=>n+r.orderVolumeM3,0),totalAmount:rows.reduce((n,r)=>n+(r.amount||0),0)};

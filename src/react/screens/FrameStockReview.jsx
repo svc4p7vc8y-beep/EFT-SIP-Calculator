@@ -2,6 +2,7 @@ import {useMemo,useState} from 'react';
 import {calculateProject} from '../calculations/estimate-engine.js';
 import {applyStockRoute,boardStation,distinctJointPreview,longMemberPlans} from '../calculations/frame-stock-review.js';
 import {plateAxisText} from '../calculations/wall-plate-stock.js';
+import TailReview from './TailReview.jsx';
 import PlateChoices from './PlateChoices.jsx';
 import './frame-inspection.css';
 
@@ -28,7 +29,7 @@ function LongBoard({plan,settings,pending,update,project,calculation}){
     }catch{setPreview({project,node,description:'Проверьте параметры и раскрой. Смету пересчитать не удалось.'});}
   }
   return <details>
-    <summary>{item.plateAxes?'Мауэрлат '+item.id:item.displayMark} · {item.surface} · {item.length} мм · {route?'есть вариант':'проверить опору'}</summary>
+    <summary>{(item.plateAxes||item.frameAxes)?(item.axisBasis?item.name||item.material:'Мауэрлат')+' '+item.id:item.displayMark} · {item.surface} · {item.length} мм · {route?'есть вариант':'проверить опору'}</summary>
     <p>{item.material} · {item.profile} мм · {item.id.startsWith('platform:')?'сторона '+item.id.split(':').at(-1):item.id}</p>
     {reason?<p>{reason}</p>:<>
       <b>{basis}</b>
@@ -64,10 +65,11 @@ export default function FrameStockReview({report,settings,pending,update,project
     });
     return {plans,previews};
   },[report]);
-  if(!data||(!data.plans.length&&!data.previews.length))return null;
+  if(!data||(!data.plans.length&&!data.previews.length&&!report.rafterExtensions?.checks?.length&&!settings.rafterExtensions))return null;
   const {plans,previews}=data;
   return <section className="frame-joint-advice" aria-label="Разбор стыков">
     <strong>Доски и стыки · варианты раскроя</strong>
+    <TailReview key={JSON.stringify(settings.rafterExtensions)} {...{report,settings,pending,update,project,calculation}}/>
     {previews.length>0&&<details>
       <summary>Обвязка · совпадений {previews.reduce((n,r)=>n+r.entry.shared.length,0)} · пакетов {previews.length}</summary>
       <p>В предложенной раскладке совпадают стыки досок 1 и 3. Во вкладке «Обвязка» можно проверить и подтвердить рабочий узел. Здесь показан второй вариант с разнесением на разные сваи.</p>

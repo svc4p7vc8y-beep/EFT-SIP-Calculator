@@ -6,7 +6,7 @@ export function forgetOfflineOwner(storage=globalThis.localStorage){try{storage.
 export function offlineSession(previous={},error='',storage=globalThis.localStorage){const saved=readOfflineOwner(storage);return {ready:true,user:null,csrf:'',offline:true,localOwnerId:String(previous.user?.id||previous.localOwnerId||saved?.owner||'local'),error:error||'Сервер недоступен. Работа сохраняется на этом устройстве.'};}
 export function validCachedCatalog(value){return !!value&&Number(value.revision)>0&&Array.isArray(value.payload?.priceMat)&&Array.isArray(value.payload?.priceLab);}
 export async function readCachedCatalog(owner){if(!owner)return null;const value=await readWorkspace('price:'+owner,'eft-offline-price-v1:'+owner);return validCachedCatalog(value)?value:null;}
-export function cacheCatalog(owner,result){if(!owner||!validCachedCatalog(result))return Promise.resolve();return writeWorkspace({owner:'price:'+owner,payload:result.payload,revision:result.revision,savedAt:Date.now()},'eft-offline-price-v1:'+owner).catch(()=>{});}
+export function cacheCatalog(owner,result){if(!owner||!validCachedCatalog(result))return Promise.resolve();return writeWorkspace({owner:'price:'+owner,payload:result.payload,revision:result.revision,confirmation:result.confirmation,confirmedPayload:result.confirmedPayload,savedAt:Date.now()},'eft-offline-price-v1:'+owner).catch(()=>{});}
 
 // Guest edits become additional local tabs on explicit sign-in; they never overwrite server projects.
 export function mergeGuestWorkspace(saved,guest,owner){

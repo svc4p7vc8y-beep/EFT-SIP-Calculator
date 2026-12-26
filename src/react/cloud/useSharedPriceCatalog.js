@@ -5,6 +5,8 @@ import { eftApi } from '../../shared/team-api.js';
 const EMPTY = { status: 'loading', payload: null, revision: 0, canEdit: false, error: '', saving: false };
 export function useSharedPriceCatalog(user, csrf, offlineOwner = null) {
   const [priceCatalog, setPriceCatalog] = useState(EMPTY);
+  const priceSnapshot=useRef(null);
+  priceSnapshot.current=priceCatalog;
   const currentUser = useRef(user?.id);
   currentUser.current = user?.id;
   const latestRevision = useRef(0);
@@ -14,8 +16,17 @@ export function useSharedPriceCatalog(user, csrf, offlineOwner = null) {
   const catalogOwner=useRef(null);
   const accept = useCallback((result, acceptAccess = true) => {
     if (!Array.isArray(result.payload?.priceMat) || !Array.isArray(result.payload?.priceLab) || !(result.revision > 0)) throw new Error('Сервер вернул некорректный прайс');
-    if (result.revision < latestRevision.current) return;
+    if (result.revision < latestRevision.current) {
+      if (result.revision < (priceSnapshot.current?.revision||0) && priceSnapshot.current?.status==='cached') {
+        throw new Error('Сервер вернул более раннюю версию. Сохранена последняя копия прайса.');
+      }
+      return;
+    }
     latestRevision.current = result.revision;
+    const previous=priceSnapshot.current;
+    if(previous?.confirmation?.revision===result.revision && result.confirmation?.revision!==result.revision) {
+      result={...result,confirmation:previous.confirmation,confirmedPayload:previous.payload};
+    }
     cacheCatalog(currentUser.current,result);
     setPriceCatalog(previous => ({ ...previous, ...result,
       // A GET started before confirmation can finish later at the same catalog revision.
@@ -37,17 +48,23 @@ export function useSharedPriceCatalog(user, csrf, offlineOwner = null) {
     return request.promise;
   }, [user?.id, accept]);
   useEffect(() => {
-    latestRevision.current = 0;
     pendingRead.current = null;
     const owner=String(user?.id||offlineOwner||'');
     const sameOwner=owner&&catalogOwner.current===owner;catalogOwner.current=owner;
+    if(!sameOwner)latestRevision.current=0;
     setPriceCatalog(previous=>sameOwner?{...previous,canEdit:false,status:previous.payload?'cached':'loading'}:EMPTY);
     let alive=true;
-    readCachedCatalog(user?.id||offlineOwner).then(cached=>{if(alive&&cached)setPriceCatalog(previous=>previous.status==='ready'||previous.payload?previous:{...previous,payload:cached.payload,revision:cached.revision,status:'cached',canEdit:false,cachedAt:cached.savedAt});});
+    readCachedCatalog(user?.id||offlineOwner).then(cached=>{
+      if(!alive||!cached||cached.revision<=latestRevision.current)return;
+      latestRevision.current=cached.revision;
+      setPriceCatalog(previous=>({...previous,payload:cached.payload,revision:cached.revision,
+        confirmation:cached.confirmation,confirmedPayload:cached.confirmedPayload,
+        status:'cached',canEdit:false,cachedAt:cached.savedAt}));
+    }).catch(()=>{});
     if (!user) return ()=>{alive=false;};
     const refresh = () => refreshPriceCatalog().catch(() => {});
     refresh();
-    const timer = window.setInterval(refresh, 15000);
+    const timer = window.setInterval(() => { if (!document.hidden) refresh(); }, 15000);
     window.addEventListener('focus', refresh);
     window.addEventListener('online', refresh);
     return () => { alive=false; window.clearInterval(timer); window.removeEventListener('focus', refresh); window.removeEventListener('online', refresh); };

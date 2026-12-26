@@ -8,6 +8,7 @@ import { formatMoney, uid } from '../utils/format.js';
 import { isPriceEditorUnlocked, setPriceEditorUnlocked, verifyPricePasscode } from '../security/price-access.js';
 import { useTeam } from '../cloud/TeamContext.jsx';
 import {restoreLocalPrices} from '../cloud/price-catalog.js';
+import {PriceSync} from './PriceSync.jsx';
 import SharedPriceEditor from './SharedPriceEditor.jsx';
 
 function downloadCatalog(project) {
@@ -119,6 +120,7 @@ function LocalPriceScreen({calculation}) {
     setNotice('Восстановлен встроенный прайс-лист');
   };
   return <div className="screen price-screen"><ScreenHeader title="Прайс-лист" description="Единый источник цен для всех калькуляторов и итоговой сметы" actions={<><button className="button secondary" disabled={!unlocked} title={!unlocked ? 'Сначала разблокируйте редактор' : ''} onClick={() => fileRef.current?.click()}><Upload />Загрузить</button><button className="button secondary" onClick={() => downloadCatalog(project)}><Download />Скачать</button><button className="button ghost" disabled={!unlocked} title={!unlocked ? 'Сначала разблокируйте редактор' : ''} onClick={reset}><RotateCcw />Исходный</button><input ref={fileRef} className="visually-hidden" type="file" accept=".json" disabled={!unlocked} onChange={importCatalog} /></>} />
+    <PriceSync calculation={calculation}/>
     <Panel className={`price-access-panel ${unlocked ? 'unlocked' : 'locked'}`} title={unlocked ? 'Редактор цен разблокирован' : 'Изменение цен защищено'} description={unlocked ? 'Доступ действует до закрытия этой вкладки браузера или до ручной блокировки.' : 'Для изменения цен, импорта, добавления и удаления позиций введите пароль.'}>
       {unlocked ? <div className="price-access-state"><ShieldCheck /><div><strong>Изменения разрешены</strong><span>{admin ? 'Администратор: резервная копия создаётся перед первой правкой в этой сессии.' : 'Перед разблокировкой автоматически создана резервная копия проекта.'}</span></div>{!admin ? <button className="button secondary" onClick={lock}><LockKeyhole />Заблокировать</button> : null}</div> : <form className="price-unlock-form" onSubmit={unlock}><LockKeyhole /><label><span>Пароль редактора</span><div><KeyRound /><PasswordInput inputMode="numeric" autoComplete="current-password" value={passcode} onChange={(event) => setPasscode(event.target.value)} placeholder="Введите пароль" ariaLabel="Пароль редактора цен" /></div></label><button className="button primary" type="submit"><LockOpen />Разблокировать</button></form>}
     </Panel>

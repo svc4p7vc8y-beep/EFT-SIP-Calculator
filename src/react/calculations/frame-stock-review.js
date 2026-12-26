@@ -92,13 +92,18 @@ export function longMemberPlans(report){
   }
   for(const item of members){
     const stock=Number(item.stockLengthMm||settings.stockLengthMm),capacity=stock-2*Number(settings.endAllowanceMm||0);
-    if(item.excluded||item.bindingId||item.length<=capacity||!pending.has(item.id))continue;
+    if(item.excluded||item.bindingId||(item.cutLength??item.length+stock-capacity)<=stock||!pending.has(item.id))continue;
     const manual=settings.memberOverrides?.[item.key];
     let basis='',stations=[],reason='',group=item.surface;
     if(manual?.stockBreaksMm||manual?.nodeRef?.trim()||item.geometricLength!==item.length)reason='Есть ручная правка. Проверьте её в карточке детали.';
-    else if(item.plateAxes){
-      basis='Полноразмерные стойки и соединители наружных СИП-стен верхнего этажа';
-      stations=item.plateAxes.map(s=>s.d);
+    else if(item.tailCheck){
+      const c=item.tailCheck;
+      reason=c.reason||('От опоры до конька '+Math.round(c.core)+' мм, свес по скату '+Math.round(c.eave)+' мм. Требуется согласованный узел кобылки.');
+    }
+    else if(item.plateAxes||item.frameAxes){
+      if(item.axisProblem)reason=item.axisProblem;
+      basis=item.axisBasis||'Полноразмерные стойки и соединители наружных СИП-стен верхнего этажа';
+      stations=(item.plateAxes||item.frameAxes).map(s=>s.d);
     }else if(item.surfaceId?.includes('-ПГ')&&item.a&&item.b&&item.a[1]===item.b[1]){
       basis='Стойки перегородки';
       const studs=members.filter(m=>m.surfaceId===item.surfaceId&&!m.excluded&&m.a&&m.b&&m.a[0]===m.b[0]&&
@@ -120,7 +125,7 @@ export function longMemberPlans(report){
     }
     stations=stations.filter(d=>!(item.notches||[]).some(n=>d>n.offsetMm&&d<n.offsetMm+n.lengthMm));
     const route=reason?null:stockRoute(item.length,capacity,stations);
-    if(route)reserve(item,route.stops);
+    if(route&&item.role!=='brace')reserve(item,route.stops);
     if(!route&&!reason){
       const positions=[0,...stations.filter(d=>d>0&&d<item.length).sort((a,b)=>a-b),item.length];
       const gap=positions.findIndex((d,i)=>i>0&&d-positions[i-1]>capacity);

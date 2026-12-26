@@ -12,9 +12,9 @@ export function stockJointPieces(members,settings,supportsByPackage=new Map()) {
       issues.push({code:'STOCK_JOINT',message:`${member.id}: для стыков задайте возрастающие отметки внутри длины детали и рабочий узел; стык не должен пересекать врезку.`,target:member.key});
       pieces.push(member);continue;
     }
-    const axes=member.plateAxes&&stops.map(stop=>member.plateAxes.find(s=>s.d===stop));
-    if(axes&&(axes.some(s=>!s)||value.plateReference&&value.plateReference!==JSON.stringify([member.a,member.b,member.profile,axes]))){
-      issues.push({code:'STOCK_JOINT',message:member.id+': нет подтверждаемой опоры на стене верхнего этажа. Проверьте отметки стыка и рабочий узел.',target:member.key});
+    const axes=(member.plateAxes||member.frameAxes)&&stops.map(stop=>(member.plateAxes||member.frameAxes).find(s=>s.d===stop));
+    if(axes&&(axes.some(s=>!s)||member.role==='brace'&&!value.plateReference||value.plateReference&&value.plateReference!==JSON.stringify([member.a,member.b,member.profile,axes]))){
+      issues.push({code:'STOCK_JOINT',message:member.id+(member.axisBasis?' · '+(member.axisProblem||'Проверьте опору и подтвердите рабочий узел в разборе стыков.'):': нет подтверждаемой опоры на стене верхнего этажа. Проверьте отметки стыка и рабочий узел.'),target:member.key});
       pieces.push(member);continue;
     }
     const stations=supportsByPackage.get(member.bindingId);
@@ -32,7 +32,7 @@ export function stockJointPieces(members,settings,supportsByPackage=new Map()) {
       const at=distance=>member.a&&member.b?member.a.map((n,k)=>n+(member.b[k]-n)*distance/member.length):undefined;
       const notches=(member.notches||[]).filter(n=>n.offsetMm>=start&&n.offsetMm+n.lengthMm<=points[i+1]).map(n=>({...n,offsetMm:n.offsetMm-start}));
       pieces.push({...member,id:`${member.id}/Д${i+1}`,assemblyMemberId:member.id,displayMark:`${member.displayMark||member.id}·${i+1}`,length,cutLength:length+2*allowance,a:at(start),b:at(points[i+1]),
-        ...(member.plateAxes?{worldA:at(start),worldB:at(points[i+1])}:{}),notches,stockJointNode:value.nodeRef,stockStartMm:start});
+        ...(member.plateAxes&&!member.axisBasis?{worldA:at(start),worldB:at(points[i+1])}:{}),notches,stockJointNode:value.nodeRef,stockStartMm:start});
     }
   }
   return {pieces,issues};

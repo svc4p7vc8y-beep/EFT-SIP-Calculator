@@ -37,7 +37,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 2
+          fetch-depth: 0
           persist-credentials: false
       - name: Lint server API
         run: |
@@ -66,8 +66,19 @@ jobs:
         if: steps.transfer.outputs.dry_run != 'true'
         env:
           SETUP_TOKEN: ${{ secrets.EFT_SETUP_TOKEN }}
+          BEFORE_SHA: ${{ github.event.before }}
         run: |
           : "${SETUP_TOKEN:?Missing EFT_SETUP_TOKEN}"
+          # A PHP-only deployment must not run the schema, project counters
+          # or price seed. A manual migration remains available.
+          if [[ -n "$BEFORE_SHA" ]]; then
+            CHANGED="$(git diff --name-only "$BEFORE_SHA" HEAD -- server/beget-api/{schema.sql,migrate.php,price-catalog.seed.json})"
+          fi
+          if [[ -n "$BEFORE_SHA" && -z "${CHANGED:-}" ]]; then
+            curl --fail --silent --show-error --max-time 20 'https://eftsip.ru/api/api.php?action=session' | jq -e '.ok == true' >/dev/null
+            echo 'PHP update only. No changes to shared data.'
+            exit 0
+          fi
           RESPONSE="$(curl --fail --silent --show-error --max-time 45 -X POST -H "X-EFT-Setup-Token: ${SETUP_TOKEN}" 'https://eftsip.ru/api/migrate.php')"
           printf '%s' "$RESPONSE" | jq '{ok, auditProbe, projectCreateProbe}'
           printf '%s' "$RESPONSE" | jq -e '.ok == true and .auditProbe.ok == true and .projectCreateProbe.ok == true' > /dev/null

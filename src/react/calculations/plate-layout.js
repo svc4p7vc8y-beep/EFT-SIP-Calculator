@@ -5,7 +5,7 @@ import {packMembers} from './timber-stock.js';
 // for long continuous walls so an import cannot freeze the plan editor.
 function alternatives(plan){
   const {item,capacity,route}=plan;
-  const points=[0,...item.plateAxes.map(s=>s.d),item.length];
+  const points=[0,...(item.plateAxes||item.frameAxes).map(s=>s.d),item.length];
   const min=[0];
   for(let i=1;i<points.length;i++){
     min[i]=Infinity;
@@ -25,8 +25,8 @@ function alternatives(plan){
     for(let j=i-1;j>=0&&points[i]-points[j]<=capacity;j--)walk(j,n-1,[points[i],...ends]);
   }
   const count=route.lengths.length;
-  for(let n=count;n<=count+2;n++)walk(points.length-1,n,[]);
-  return options.map(o=>({...o,axes:o.stops.map(d=>item.plateAxes.find(s=>s.d===d))}));
+  for(let n=count;n<=count+(item.role==='brace'?0:2);n++)walk(points.length-1,n,[]);
+  return options.map(o=>({...o,axes:o.stops.map(d=>(item.plateAxes||item.frameAxes).find(s=>s.d===d))}));
 }
 
 function cuts(plan,option,allowance){
@@ -42,7 +42,7 @@ export function choosePlateLayouts(report,plans){
   const groups=new Map(),{settings={}}=report;
   const kerf=Number(settings.kerfMm)||0,allowance=Number(settings.endAllowanceMm)||0;
   for(const plan of plans){
-    if(!plan.item.plateAxes||!plan.route)continue;
+    if(!(plan.item.plateAxes||plan.item.frameAxes)||!plan.route)continue;
     plan.options=alternatives(plan);
     const key=[plan.item.material,plan.item.profile,plan.stock].join('/');
     if(!groups.has(key))groups.set(key,[]);

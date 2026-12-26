@@ -208,13 +208,18 @@ function stockChecks(report,scene){
     const points=a&&b?[a.a.map((v,i)=>(Math.max(Math.min(v,a.b[i]),Math.min(b.a[i],b.b[i]))+Math.min(Math.max(v,a.b[i]),Math.max(b.a[i],b.b[i])))/2)]:[];
     result.push({group:'binding',id:c.ids.join('/'),title:c.ids.join(' · '),ids:c.ids,points,level:'gap',details:['Пересечение пакетов '+c.sizes.map(round).join(' × ')+' мм. Сверьте оси и примыкание. Изменение свай требует отдельного согласования.']});
   }
+  for(const {id,short,part} of report.assembly?.rafterExtensions||[]){
+    result.push({group:'stock',id:part.id,title:'Кобылка · '+id,level:'axis',
+      ids:[id,part.id],points:[short.worldA,part.worldB],
+      details:[part.processing,'Заготовки с припусками · стропило '+short.cutLength+' мм, кобылка '+part.cutLength+' мм · '+part.profile+' мм. Точки показывают границы нахлёста. Схема крепежа — по узлу.']});
+  }
   for(const {item,route,reason,basis,options} of longMemberPlans(report)){
-    if(item.plateAxes){
+    if(item.plateAxes||item.frameAxes){
       const variants=options?.map(option=>({
         points:option.axes.map(s=>s.axis),ids:[item.id,...option.axes.map(s=>s.stud)],
-        details:[option.lengths.join(' + ')+' мм · геометрический вариант',...option.axes.map(plateAxisText),'До согласования рабочего узла рез не назначен.']
+        details:[option.lengths.join(' + ')+' мм · геометрический вариант',...(item.axisBasis?[item.axisBasis]:[]),...option.axes.map(plateAxisText),'До согласования рабочего узла рез не назначен.']
       }));
-      result.push({group:'stock',id:item.key,title:'Мауэрлат '+item.id+' · '+item.length+' мм',
+      result.push({group:'stock',id:item.key,title:(item.axisBasis?item.name||item.material:'Мауэрлат')+' '+item.id+' · '+item.length+' мм',
         level:route?'review':'gap',plate:true,ids:[item.id],points:[],details:[reason],options,variants,...variants?.[0]});
       continue;
     }
@@ -225,11 +230,11 @@ function stockChecks(report,scene){
     result.push({group:'stock',id:item.key,title:item.displayMark+' · '+item.surface+' · '+item.length+' мм',ids:[item.id],points,level:route?'review':'gap',
       details:[item.name||item.material,route?basis+' · '+route.lengths.join(' + ')+' мм. Сверьте рабочий узел в настройках раскроя.':reason]});
   }
-  for(const m of report.members.filter(m=>m.plateAxes&&!m.excluded&&m.nodeRef)){
+  for(const m of report.members.filter(m=>(m.plateAxes||m.frameAxes)&&!m.excluded&&m.nodeRef)){
     const parts=(report.fabricationMembers||[]).filter(p=>p.assemblyMemberId===m.id&&p.stockJointNode);
     if(parts.length<2)continue;
-    const axes=parts.slice(1).map(p=>m.plateAxes.find(s=>s.d===p.stockStartMm)).filter(Boolean);
-    result.push({group:'stock',id:m.key,plate:true,title:'Мауэрлат '+m.id+' · '+m.length+' мм',level:'axis',
+    const axes=parts.slice(1).map(p=>(m.plateAxes||m.frameAxes).find(s=>s.d===p.stockStartMm)).filter(Boolean);
+    result.push({group:'stock',id:m.key,plate:true,title:(m.axisBasis?m.name||m.material:'Мауэрлат')+' '+m.id+' · '+m.length+' мм',level:'axis',
       ids:[m.id,...axes.map(s=>s.stud)],points:axes.map(s=>s.axis),
       details:[parts.map(p=>p.length).join(' + ')+' мм · узел '+m.nodeRef,...axes.map(plateAxisText)]});
   }

@@ -38,7 +38,7 @@ export function restoreLocalPrices(project, data, name='Резервный пр�
   return {...project,priceMat:data.priceMat.map(row=>({...row})),priceLab:data.priceLab.map(row=>({...row})),localPriceCatalog:{name,restoredAt:new Date().toISOString()}};
 }
 
-// Compare the shared list with all bundled variants, independently of any project overrides.
+// Compare snapshots by stable ID and numeric price, separately for labour and materials.
 export function sharedPriceDifferences(payload, baseline) {
   if (!payload) return [];
   return ['priceMat', 'priceLab'].flatMap(key => {
@@ -54,6 +54,21 @@ export function sharedPriceDifferences(payload, baseline) {
     for (const row of base.values()) differences.push({key, row, type: 'missing'});
     return differences;
   });
+}
+
+export function priceSync(catalog,project) {
+  const current=catalog?.payload, revision=catalog?.revision, confirmed=catalog?.confirmation?.revision;
+  const online=catalog?.status==='ready'&&!!current;
+  const baseline=confirmed===revision?current:confirmed&&confirmed<revision?catalog.confirmedPayload:null;
+  const changes=baseline?.priceLab&&baseline?.priceMat?sharedPriceDifferences(current,baseline):null;
+  const local=project?.localPriceCatalog&&current?sharedPriceDifferences(project,current):[];
+  const overrides=(Array.isArray(project?.estimateOverrides)?project.estimateOverrides:[]).filter(r=>r?.price!=null&&r.price!=='');
+  const manual=(rows,kind)=>(Array.isArray(rows)?rows:[]).filter(r=>r?.priceOverride!=null&&r.priceOverride!=='')
+    .map(r=>({id:kind+'-'+(r.id||r.catalogId),name:r.name||r.catalogId||r.id,price:r.priceOverride}));
+  return {online,revision,confirmed,changes,local,overrides:[
+    ...overrides.map(r=>({...r,id:r.lineId||r.id})),
+    ...manual(project?.customEstimateLines,'line'),...manual(project?.request?.items,'request')
+  ]};
 }
 
 export function parseCatalogPrice(value) {

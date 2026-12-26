@@ -42,6 +42,8 @@ import {BINDING_STOCK_MM} from './binding-rows.js';
 import {bindingReview,usesPileBoards,supportStations} from './binding-review.js';
 import {packMembers} from './timber-stock.js';
 export {packMembers} from './timber-stock.js';
+import {reviewTails} from './rafter-extensions.js';
+import {attachFrameAxes} from './frame-axes.js';
 import {attachPlateAxes,isWallPlate} from './wall-plate-stock.js';
 import { stockJointPieces } from './member-stock-joints.js';
 import { roofFrameSource,FRAME_LAYOUT } from './roof-support-frame.js';
@@ -652,6 +654,16 @@ function applyMemberOverrides(members,surfaces,settings,issue,overrideKeys){
   }
 }
 
+export function priceTails(assembly,settings,prices){
+  const members=assembly.members.map(m=>({...m}));
+  applyMemberOverrides(members,[],settings,()=>{},new Set());
+  const tails=reviewTails(assembly,members,settings,prices);
+  if(!tails.applied)return tails;
+  const cuts=new Map(tails.pairs.map(t=>[t.id,t.short]));
+  const main=members.filter(m=>m.material==='Стропило'&&!m.excluded).map(m=>cuts.get(m.id)||m);
+  return {...tails,mainStock:packMembers(main,6000,Number(settings.kerfMm))};
+}
+
 export function portalStock(assembly,settings){
   const parts=assembly.members.filter(m=>m.portal).map(m=>({...m}));
   applyMemberOverrides(parts,[],settings,()=>{},new Set());
@@ -732,6 +744,41 @@ export function budgetBinding(project,foundation){
   foundation.bindingBudget={axes,cut,count,unresolved,issues,
     preliminary:!!(issues.length||review.conflicts.length||unresolved||settings.kerfMm===''||settings.endAllowanceMm===''||
       review.packages.some(p=>p.options.length||p.requiresReview||p.blocked))};
+}
+
+// Compare complete tilings using the same supported & trimmed splines as the cut list.
+// The 4 m threshold is a diagnostic, not a declared load-carrying capacity.
+function chooseDeckGrid(surface, plan, settings, width, length, step) {
+  const config=surface.layout||{};
+  if (!surface.supportFloor || !plan || surface.blocked || config.direction&&config.direction!=='auto' ||
+      ['originX','originY','step'].some(k=>presentNumber(config[k])) ||
+      Object.keys(settings.memberOverrides).some(k=>k.startsWith(surface.layoutKey+':')||
+        surface.layoutFallbackKey&&k.startsWith(surface.layoutFallbackKey+':'))) return null;
+  const area=surface.geometry.reduce((sum,g)=>sum+polygonAreaMm(g),0);
+  const limit=Math.min(Number(settings.ceilingMaxSpanMm)>0?Number(settings.ceilingMaxSpanMm):4000,4000);
+  const face=settings.profileMode==='estimate'?45:Number(settings.edgeWidthMm);
+  const minimum=surface.minPanelWidthMm??MIN_PANEL_WIDTH_MM;
+  function evaluate(direction) {
+    let pieces;
+    try {pieces=tileSurface({...surface,layout:{...config,direction}},width,length,step,settings.staggered);}
+    catch(e){if(e.code==='MIN_PANEL_WIDTH')return null;throw e;}
+    if(!pieces.length || pieces.some(p=>Math.min(p.width,p.height)<minimum-.01) ||
+      Math.abs(pieces.reduce((sum,p)=>sum+p.area,0)-area)>Math.max(2,area*1e-7))return null;
+    const segments=splitConnectorsAtBearing(connectionSegments(pieces,true),surface.bearingCuts);
+    const edges=segments.filter(s=>!s.seam).map(s=>({...s,faceWidth:face}));
+    const seams=segments.filter(s=>s.seam).map(s=>fitSipSpline(s,edges,face));
+    if(!edges.length||!seams.length||seams.some(s=>s.fitInvalid||!(s.length>0)))return null;
+    const unsupported=seams.reduce((n,s)=>n+connectorSupportCheck(s,surface,plan,settings).endSupports.filter(v=>!v).length,0);
+    const max=Math.max(...seams.map(s=>s.length));
+    return {direction,pieces,max,unsupported,over:seams.filter(s=>s.length>limit).length};
+  }
+  const x=evaluate('x'),y=evaluate('y');
+  if(!x&&!y)return null;
+  const pick=!x?y:!y?x:x.over>0&&y.max<x.max&&y.over===0&&y.unsupported<=x.unsupported?y:x;
+  surface.directionReview={axis:pick.direction,maxMm:pick.max,missingEnds:pick.unsupported,limit,
+    xMm:x?.max??null,yMm:y?.max??null,verified:false};
+  if(pick.direction==='y')surface.automaticDirection='y';
+  return pick.pieces;
 }
 
 export function calculateProductionCutting(project, calculation, {envelopeOnly=false,wallEstimate=false,wallPlateOnly=false}={}) {
@@ -1161,7 +1208,11 @@ export function calculateProductionCutting(project, calculation, {envelopeOnly=f
         surface.gableColumns=positions.slice(0,-1).map((x,i)=>({x,width:positions[i+1]-x}));surface.gableAllowRotation=settings.allowRotation;surface.alignedWallId=wall.id;
       }else issue('GABLE_ALIGNMENT',`${surface.name}: нет однозначной сетки стоек верхнего ряда стены. Назначьте стену и проверьте опирание.`,surface.id);
     }
-    try { parts.push(...tileProductionSurface(surface, panelWidth, panelLength, surface.layoutWidth || settings.frameStepMm, settings.staggered)); }
+    try {
+      const step=surface.layoutWidth||settings.frameStepMm;
+      const selected=chooseDeckGrid(surface,plans[surface.supportFloor-1],settings,panelWidth,panelLength,step);
+      parts.push(...(selected||tileProductionSurface(surface,panelWidth,panelLength,step,settings.staggered)));
+    }
     catch (error) {
       if (error.code !== 'MIN_PANEL_WIDTH') throw error;
       surface.blocked = true;
@@ -1385,11 +1436,26 @@ export function calculateProductionCutting(project, calculation, {envelopeOnly=f
   assembly.issues.forEach(message=>issue('ASSEMBLY',message));
   if(services.roof && (roof.warmSlopeArea>0 || roof.rafterStructure?.system==='layered') && !assembly.supports.some(s=>s.type==='purlin'))
     issue('ROOF_SUPPORTS','Опоры кровли: задайте проектные прогоны, стойки и путь нагрузки до фундамента на вкладке «Крыша и опоры».');
+  const tails=reviewTails(assembly,members,settings,project.priceMat||[]);
+  if(tails.error)issue('RAFTER_EXTENSION',tails.error);
+  for(const check of tails.checks){
+    const m=members.find(m=>m.id===check.id);
+    m.tailCheck=check;
+  }
+  if(tails.applied){
+    for(const {id,short,part} of tails.pairs){
+      const idx=members.findIndex(m=>m.id===id);
+      members[idx]=short;
+      members.push(part);
+    }
+    assembly.rafterExtensions=tails.pairs;
+  }
   const markRegistry=assignProductionMarks(parts,members,settings.markRegistry);
   const marked=new Map(members.map(m=>[m.id,m.displayMark]));
   for(const list of [assembly.rafters,assembly.roofTimbers,assembly.laths,assembly.counterLaths])for(const m of list||[]){m.displayMark=marked.get(m.id)||m.id;const member=members.find(x=>x.id===m.id);if(member){m.profile=member.profile;m.excluded=member.excluded;if(assembly.usesRoofPlanes&&Math.abs(member.length-m.length)>1)issue('ROOF_MEMBER_OVERRIDE',`${m.displayMark}: ручная длина ${member.length} мм отличается от геометрии ${m.length} мм; согласуйте рабочий контур.`);}}
   attachPlateAxes(assembly,surfaces,members);
   if(wallPlateOnly)return members.filter(isWallPlate);
+  attachFrameAxes(assembly,surfaces,members,settings,project);
   const activeMauerlats=new Set(assembly.roofTimbers.filter(item=>item.name==='Мауэрлат'&&!item.excluded).map(item=>item.id));
   const missingBearings=new Map();
   for(const item of [...assembly.rafters,...assembly.roofTimbers.filter(member=>member.roofMemberKind==='hip')])if(item.bearingMauerlatId&&!activeMauerlats.has(item.bearingMauerlatId)){
@@ -1472,6 +1538,7 @@ export function calculateProductionCutting(project, calculation, {envelopeOnly=f
   if(settings.roofDesign.enabled)for(const check of report.roofChecks.filter(c=>c.status==='open'||c.status==='fail'))issue(`ROOF_CHECK:${check.code}`,`${check.message}. Где исправить: ${check.path}`);
   report.ceilingSupportChecks=surfaces.filter(s=>s.horizontal&&s.supportFloor).flatMap(s=>members.filter(m=>m.surfaceId===s.id&&m.seam&&!m.excluded).map(m=>connectorSupportCheck(m,s,plans[s.supportFloor-1],settings)));
   report.partitionFasteners=(calculation.lines||[]).filter(l=>/^(?:sip-)?partitions(?:SecondFloor)?$/.test(l.source)&&/саморез|крепёж|скоб/i.test(l.name)&&l.kind!=='labor').map(l=>({id:l.id,name:l.name,unit:l.unit,qty:l.qty,catalogId:l.catalogId}));
+  report.rafterExtensions=tails;
   report.fabricationMembers=fabrication.pieces;
   review.budget=calculation.foundation?.bindingBudget;
   report.bindingReview=review;

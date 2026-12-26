@@ -3,7 +3,8 @@ import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { CheckCircle2, Download, History, LockKeyhole, LockOpen, Plus, RefreshCw, Search, Upload } from 'lucide-react';
 import { Panel, PasswordInput, ScreenHeader } from '../components/ui.jsx';
 import { useTeam } from '../cloud/TeamContext.jsx';
-import { catalogChanges, parseCatalogPrice, sharedPriceDifferences, isPriceConfirmed } from '../cloud/price-catalog.js';
+import {PriceSync} from './PriceSync.jsx';
+import { catalogChanges, parseCatalogPrice, sharedPriceDifferences, priceSync, isPriceConfirmed } from '../cloud/price-catalog.js';
 import { createDefaultPriceLists } from '../state/project-model.js';
 import { formatMoney, uid } from '../utils/format.js';
 import { liningCatalogVariants } from '../data/shared-price-variants.js';
@@ -35,7 +36,8 @@ export default function SharedPriceEditor({calculation}) {
     base.priceMat.push(...liningCatalogVariants());
     return base;
   }, []);
-  const differences = useMemo(() => sharedPriceDifferences(catalog.payload, defaults), [catalog.payload, defaults]);
+  const differences = priceSync(catalog).changes||[];
+  const missingDefaults=useMemo(()=>sharedPriceDifferences(catalog.payload,defaults).filter(d=>d.type==='missing'),[catalog.payload,defaults]);
   const confirmed = isPriceConfirmed(catalog);
   const ready = catalog.status === 'ready';
   const [kind, setKind] = useState('priceMat');
@@ -127,6 +129,7 @@ export default function SharedPriceEditor({calculation}) {
     catch { /* The notice contains the server validation message. */ }
   };
   return <div className="screen price-screen shared-price-screen"><ScreenHeader title="Общий прайс-лист" description="Серверные цены материалов и работ для всех проектов сотрудников" actions={<><button className="button secondary" onClick={() => refreshPriceCatalog().catch(error => setNotice(error.message))}><RefreshCw />Обновить</button><button className="button secondary" onClick={download} disabled={!catalog.payload}><Download />Скачать</button><button className="button secondary" disabled={!catalog.canEdit || catalog.saving} onClick={() => fileRef.current?.click()}><Upload />Загрузить</button><input hidden ref={fileRef} type="file" accept=".json" onChange={importCatalog} /><button className="button ghost" disabled={!catalog.canEdit || catalog.saving} onClick={reset}>Базовые цены</button></>} />
+    <PriceSync calculation={calculation}/>
     <Panel title={catalog.canEdit ? 'Редактор общего прайса разблокирован' : 'Общий прайс · просмотр'} description={`Версия ${catalog.revision} · ${catalog.updatedBy || 'ЭФТ'}${catalog.checkedAt ? ` · связь с сервером в ${new Date(catalog.checkedAt).toLocaleTimeString('ru-RU')}` : ''}`}>
       {ready && <div className="shared-review">
         <div className="shared-review-head">
@@ -137,9 +140,10 @@ export default function SharedPriceEditor({calculation}) {
           </div>
           {!confirmed && catalog.canEdit && <button className="button primary" disabled={catalog.saving || accessBusy || !!newRow} onClick={confirmVersion}><CheckCircle2/>Подтвердить прайс</button>}
         </div>
+        {catalog.canEdit&&missingDefaults.length>0&&<details><summary>Добавить из справочника · {missingDefaults.length}</summary>{missingDefaults.map(({row,key})=><button key={row.id} className="button secondary" disabled={catalog.saving||!!newRow} onClick={()=>{if(window.confirm('Добавить в общий прайс '+row.name+' за '+row.price+' ₽?'))save([{key,id:row.id,before:null,after:row}]).catch(()=>{});}}>{row.id} · {row.name} · {row.price} ₽</button>)}</details>}
         {newRow && catalog.canEdit && <small>Чтобы подтвердить прайс, сохраните новую позицию или отмените добавление.</small>}
         {!!differences.length && <details>
-          <summary>Отличия от базового прайса · {differences.length}</summary>
+          <summary>От подтверждённой версии №{catalog.confirmation?.revision} · {differences.length}</summary>
           <div className="shared-differences">{differences.map(({row,original,type,key}) =>
             <div key={key+row.id}>
               <span>{row.name} ({row.unit})<small>{key==='priceMat'?'Материал':'Работа'} · {row.id}</small></span>
