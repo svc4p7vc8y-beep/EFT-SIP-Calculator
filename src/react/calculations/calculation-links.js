@@ -1,5 +1,5 @@
 import { resolveRoofAxes } from "../../calculations/roof-orientation.js";
-import { isInteriorDoor } from './opening-types.js';
+import { interiorDoorOpenings } from './opening-types.js';
 import { SYSTEM_VOLUMES, utilityModes, utilitySources } from './engineering-sources.js';
 import { DEFAULT_ENGINEERING, waterModes } from './engineering-model.js';
 import { networkLength3d, resolvedNetworkRoutes } from '../state/placement-networks.js';
@@ -127,7 +127,7 @@ export function deriveLinkedInputs(project, metrics) {
   const floorCount = Math.max(1, Math.min(2, Number(project.meta?.floors) || 1));
   const activePlans = [project.plan, ...(project.upperFloors || []).slice(0, floorCount - 1)];
   const wetRooms = activePlans.flatMap((plan) => plan.rooms || []).filter((room) => room.include !== false && WET_ROOM.test(room.name || '')).length;
-  const interiorDoors = activePlans.flatMap((plan) => plan.openings || []).filter(opening => isInteriorDoor(opening) && opening.include !== false && opening.includeInEstimate !== false).length;
+  const interiorDoors = interiorDoorOpenings(project).length;
   const detailed = settings.engineering.assemblyVersion === 1;
   const modes = detailed ? waterModes(settings.engineering, links.engineeringFromPlan)
     : { waterAuto: links.engineeringFromPlan, waterPointsAuto: links.engineeringFromPlan };

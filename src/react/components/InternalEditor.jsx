@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Brush, Building2, CheckCircle2, Droplets, Layers3 } from 'lucide-react';
-import { DEFAULT_INTERNAL, inferInternalPreset, internalRoomKey, interiorOpeningSlopeLengths } from '../calculations/internal-model.js';
+import { DEFAULT_INTERNAL, inferInternalPreset, internalRoomKey, interiorOpeningSlopeLengths, wallInsulationMm } from '../calculations/internal-model.js';
+import { interiorDoorOpenings } from '../calculations/opening-types.js';
 import { NumberField, SelectField, Stat, Toggle } from './ui.jsx';
 import { formatNumber } from '../utils/format.js';
 import { SaunaEditor } from './SaunaEditor.jsx';
@@ -20,7 +21,11 @@ const STRETCH=[{value:'pvc',label:'ПВХ-полотно'},{value:'fabric',label
 function DoorFinishingPanel({project,calculation,commit,detailed,onNavigate}) {
   const settings=project.settings.internal;
   const linked=calculation.inputs.links.internalFinishFromPlan;
-  const doors=calculation.inputs.internal.doors;
+  const doors=project.services.doors===false?0:calculation.inputs.internal.doors;
+  const planned=interiorDoorOpenings(project);
+  const uncut=planned.slice(0,doors).filter(({opening})=>opening.subtractFromSip===false).length;
+  const threshold=project.priceMat.find(row=>row.id==='MAT-217');
+  const work=project.priceLab.find(row=>row.id==='LAB-120');
   const slopes=interiorOpeningSlopeLengths(project);
   const update=(key,value)=>commit(next=>{next.settings.internal={...DEFAULT_INTERNAL,...next.settings.internal,[key]:value};return next;});
   const setLinked=value=>commit(next=>{if(!value)next.settings.internal.doors=doors;next.settings.links.internalFinishFromPlan=value;return next;});
@@ -29,12 +34,19 @@ function DoorFinishingPanel({project,calculation,commit,detailed,onNavigate}) {
     <div className="internal-door-summary"><Stat label="Межкомнатные двери" value={`${doors} шт`}/>{detailed?<><Stat label="Откосы входных дверей" value={`${formatNumber(slopes.entranceDoors)} м`}/><Stat label="Откосы окон" value={`${formatNumber(slopes.windows)} м`}/></>:null}</div>
     <Toggle label="Количество межкомнатных дверей из плана" checked={linked} onChange={setLinked}/>
     {!linked?<NumberField label="Межкомнатные двери вручную" value={settings.doors} suffix="шт" min={0} step={1} onChange={value=>update('doors',value)}/>:null}
-    {doors===0&&linked?<p>На плане нет межкомнатных дверей, включённых в смету. Добавьте их инструментом «Дверь / ворота» на внутренней стене.</p>:null}
+    {project.services.doors===false?<p className="assembly-warning">Двери отключены в составе расчёта. В смете и 3D останутся только проёмы.</p>
+      :!linked&&doors!==planned.length?<p className="assembly-warning">На плане {planned.length} шт., вручную задано {doors} шт. В 3D видны только существующие проёмы в порядке добавления, в пределах количества по смете.</p>
+      :doors===0&&linked?<p>На плане нет межкомнатных дверей, включённых в смету. Добавьте их инструментом «Дверь / ворота» на внутренней стене.</p>:null}
     {onNavigate?<button className="button secondary" type="button" onClick={()=>onNavigate('plan')}>Открыть план дома</button>:null}
     <p>Комплект межкомнатной двери уже содержит добор и замок; установка, крепёж и пена считаются во внутренней отделке, если раздел включён.</p>
+    {uncut>0&&<p className="assembly-warning">Дверей без выреза в раскрое — {uncut}. В 3D показаны условно. Для выреза выберите дверь на плане и включите «Вычитать проём из SIP и раскроя».</p>}
+    <Toggle label="Алюминиевые пороги межкомнатных дверей" checked={settings.includeThresholds!==false} onChange={value=>update('includeThresholds',value)}/>
+    {settings.includeThresholds!==false&&doors>0&&<>
+      <p>На каждую дверь один порог и один монтаж. По прайсу {formatNumber(threshold?.price||0)} ₽ + {formatNumber(work?.price||0)} ₽.</p>
+      {planned.slice(0,doors).some(({opening})=>opening.width>.9)&&<p className="assembly-warning">Есть проём шире 900 мм. Уточните длину и цену порога до заказа.</p>}
+    </>}
     {detailed?<>
       <div className="internal-door-options">
-        <Toggle label="Пороги межкомнатных дверей" checked={settings.includeThresholds!==false} onChange={value=>update('includeThresholds',value)}/>
         <Toggle label="Откосы окон и входных дверей" checked={settings.includeSlopes!==false} onChange={value=>update('includeSlopes',value)}/>
         <Toggle label="Дополнительная отделка откосов межкомнатных дверей" checked={settings.includeInteriorDoorSlopes===true} onChange={value=>update('includeInteriorDoorSlopes',value)}/>
       </div>
@@ -42,6 +54,25 @@ function DoorFinishingPanel({project,calculation,commit,detailed,onNavigate}) {
       <p>Входная дверь: верх и две боковые стороны, {formatNumber(slopes.entranceDoors)} пог. м по плану. Межкомнатные проёмы с доборами не включаются в эту строку. Их отдельная отделка добавляется только по переключателю, если добор не закрывает проём.</p>
     </>:null}
   </section>;
+}
+
+function WallLayers({room,values,updateRoom,calculation}){
+  const prefix='internal:'+room.floor+'-'+room.id+'-';
+  const insulation=calculation.lines.find(l=>l.id===prefix+(values.wallsFinish==='timber'?'wall':'drywall')+'-insulation-work');
+  const vapor=calculation.lines.find(l=>l.id===prefix+'wall-vapor-work');
+  const timber=values.wallsFinish==='timber';
+  if(!timber&&values.wallsFinish!=='drywall')return null;
+  return <>
+    <Toggle label={'Доп. изоляция под обшивкой · '+wallInsulationMm(values.wallFrame)+' мм'} checked={values.wallInsulation} onChange={value=>updateRoom({wallInsulation:value})}/>
+    <p className="assembly-info">Слой со стороны комнаты. Заполнение между стойками задаётся отдельно в перегородке.
+      {insulation&&<> Монтаж по смете {formatNumber(insulation.qty)} м².</>}
+    </p>
+    {values.wallInsulation&&values.wallFrame==='direct'&&<p className="assembly-warning">Для дополнительной изоляции учтено 25 мм, обрешётка отключена. Проверьте основание.</p>}
+    {timber&&<>
+      <Toggle label="Пароизоляция стен под имитацией бруса" checked={values.wallVaporBarrier} onChange={value=>updateRoom({wallVaporBarrier:value})}/>
+      {values.wallVaporBarrier&&<p className="assembly-info">Плёнка В, скобы и монтаж со стороны комнаты. {vapor&&<>Монтаж по смете {formatNumber(vapor.qty)} м².</>}</p>}
+    </>}
+  </>;
 }
 
 export function InternalEditor({project,calculation,commit,onNavigate,focus}) {
@@ -69,8 +100,8 @@ export function InternalEditor({project,calculation,commit,onNavigate,focus}) {
         <Toggle label="Учитывать отделку этого помещения" checked={values.enabled!==false} onChange={value=>updateRoom({enabled:value})}/>
         <div className={`internal-assembly-grid ${values.sauna?.enabled?'sauna-active':''}`}>
           <fieldset><legend><Layers3/> Пол</legend><SelectField label="Чистовое покрытие" value={values.floorFinish} options={FLOOR} onChange={value=>updateRoom({floorFinish:value,floorSubstrate:value==='tile'&&values.floorSubstrate==='osb12'?'gvl20':values.floorSubstrate})}/><SelectField label="Основание" value={values.floorSubstrate} options={SUBSTRATE} onChange={value=>updateRoom({floorSubstrate:value})}/><Toggle label="Плинтус" checked={values.skirting} onChange={value=>updateRoom({skirting:value})}/><Toggle label="Влажная зона" checked={values.wetZone} onChange={value=>updateRoom({wetZone:value,waterproofFloor:value||values.waterproofFloor})}/>{values.floorFinish==='tile'?<Toggle label="Гидроизоляция пола" checked={values.waterproofFloor} onChange={value=>updateRoom({waterproofFloor:value})}/>:null}<Toggle label="Тёплый пол (передать в инженерию)" checked={values.heatedFloor} onChange={value=>updateRoom({heatedFloor:value})}/><NumberField label="Площадь вручную" value={values.floorArea??room.area} suffix="м²" onChange={value=>updateRoom({floorArea:value})}/>{values.wetZone||values.sauna?.enabled||/бойлер|котель|технич/iu.test(room.name)||values.drain?.quantity>0?<RoomDrainEditor room={room} values={values} updateRoom={updateRoom} project={project}/>:null}{values.heatedFloor?<p className="assembly-info">Комплектация тёплого пола не задваивается здесь и добавляется в инженерные системы.</p>:null}{values.floorSubstrate==='gvl12'?<p className="assembly-warning">Один слой ГВЛВ 12,5 мм — проектное решение. Для жёсткости основания плитки проверьте допустимость по конструктиву пола.</p>:null}</fieldset>
-          <fieldset><legend><Brush/> Стены</legend><SelectField label="Отделка" value={values.wallsFinish} options={WALL} onChange={value=>updateRoom({wallsFinish:value})}/>{values.wallsFinish!=='none'?<SelectField label="Основание / каркас" value={values.wallFrame} options={values.wallsFinish==='timber'?FRAME.filter(item=>item.value!=='metal'):FRAME} onChange={value=>updateRoom({wallFrame:value})}/>:null}{values.wallsFinish==='drywall'?<><SelectField label="Лист" value={values.drywallType} options={BOARD} onChange={value=>updateRoom({drywallType:value})}/><NumberField label="Количество слоёв" value={values.drywallLayers} suffix="слой" step={1} min={1} max={2} onChange={value=>updateRoom({drywallLayers:value})}/><SelectField label="Финиш" value={values.wallFinal} options={FINAL} onChange={value=>updateRoom({wallFinal:value})}/>{values.wallFinal==='paint'?<NumberField label="Слоёв краски" value={values.wallPaintCoats||2} suffix="слой" step={1} min={1} onChange={value=>updateRoom({wallPaintCoats:value})}/>:null}{values.wallFinal==='tile'?<NumberField label="Доля стен под плитку" value={(values.waterproofWallShare||1)*100} suffix="%" step={5} min={5} max={100} onChange={value=>updateRoom({waterproofWallShare:value/100})}/>:null}</>:null}{values.wallsFinish==='timber'?<NumberField label="Слоёв краски" value={values.timberPaintCoats} suffix="слой" step={1} min={0} max={3} onChange={value=>updateRoom({timberPaintCoats:value})}/>:null}<Toggle label="Утепление / звукоизоляция" checked={values.wallInsulation} onChange={value=>updateRoom({wallInsulation:value})}/>{values.wallsFinish==='timber'?<Toggle label="Пароизоляция по проекту" checked={values.wallVaporBarrier} onChange={value=>updateRoom({wallVaporBarrier:value})}/>:null}<NumberField label="Площадь вручную" value={values.wallArea??room.wallArea} suffix="м²" onChange={value=>updateRoom({wallArea:value})}/>{values.wetZone&&values.wallsFinish==='drywall'?<p className="assembly-info"><Droplets/> Во влажной зоне применяйте ГКЛВ/ГВЛВ и гидроизоляцию мест прямого попадания воды.</p>:null}</fieldset>
-          <fieldset><legend><CheckCircle2/> Потолок</legend><SelectField label="Вид потолка" value={values.ceilingFinish} options={CEILING} onChange={value=>updateRoom({ceilingFinish:value})}/>{values.ceilingFinish==='timber'?<><SelectField label="Обрешётка" value={values.ceilingFrame} options={CEILING_FRAME} onChange={value=>updateRoom({ceilingFrame:value})}/><Toggle label="Пароизоляция по проекту" checked={values.ceilingVaporBarrier} onChange={value=>updateRoom({ceilingVaporBarrier:value})}/><NumberField label="Слоёв краски" value={values.ceilingPaintCoats} suffix="слой" step={1} min={0} max={3} onChange={value=>updateRoom({ceilingPaintCoats:value})}/></>:null}{values.ceilingFinish==='stretch'?<><SelectField label="Материал полотна" value={values.stretchType} options={STRETCH} onChange={value=>updateRoom({stretchType:value})}/><NumberField label="Светильники" value={values.stretchLights} suffix="шт" step={1} onChange={value=>updateRoom({stretchLights:value})}/><NumberField label="Обходы труб" value={values.stretchPipes} suffix="шт" step={1} onChange={value=>updateRoom({stretchPipes:value})}/><NumberField label="Ниша карниза" value={values.curtainNicheLength} suffix="м" onChange={value=>updateRoom({curtainNicheLength:value})}/></>:null}<NumberField label="Площадь вручную" value={values.ceilingArea??room.ceilingArea} suffix="м²" onChange={value=>updateRoom({ceilingArea:value})}/></fieldset>
+          <fieldset><legend><Brush/> Стены</legend><SelectField label="Отделка" value={values.wallsFinish} options={WALL} onChange={value=>updateRoom({wallsFinish:value})}/>{values.wallsFinish!=='none'?<SelectField label="Основание / каркас" value={values.wallFrame} options={values.wallsFinish==='timber'?FRAME.filter(item=>item.value!=='metal'):FRAME} onChange={value=>updateRoom({wallFrame:value})}/>:null}{values.wallsFinish==='drywall'?<><SelectField label="Лист" value={values.drywallType} options={BOARD} onChange={value=>updateRoom({drywallType:value})}/><NumberField label="Количество слоёв" value={values.drywallLayers} suffix="слой" step={1} min={1} max={2} onChange={value=>updateRoom({drywallLayers:value})}/><SelectField label="Финиш" value={values.wallFinal} options={FINAL} onChange={value=>updateRoom({wallFinal:value})}/>{values.wallFinal==='paint'?<NumberField label="Слоёв краски" value={values.wallPaintCoats||2} suffix="слой" step={1} min={1} onChange={value=>updateRoom({wallPaintCoats:value})}/>:null}{values.wallFinal==='tile'?<NumberField label="Доля стен под плитку" value={(values.waterproofWallShare||1)*100} suffix="%" step={5} min={5} max={100} onChange={value=>updateRoom({waterproofWallShare:value/100})}/>:null}</>:null}{values.wallsFinish==='timber'?<NumberField label="Слоёв краски" value={values.timberPaintCoats} suffix="слой" step={1} min={0} max={3} onChange={value=>updateRoom({timberPaintCoats:value})}/>:null}<WallLayers room={room} values={values} updateRoom={updateRoom} calculation={calculation}/><NumberField label="Площадь вручную" value={values.wallArea??room.wallArea} suffix="м²" onChange={value=>updateRoom({wallArea:value})}/>{values.wetZone&&values.wallsFinish==='drywall'?<p className="assembly-info"><Droplets/> Во влажной зоне применяйте ГКЛВ/ГВЛВ и гидроизоляцию мест прямого попадания воды.</p>:null}</fieldset>
+          <fieldset><legend><CheckCircle2/> Потолок</legend><SelectField label="Вид потолка" value={values.ceilingFinish} options={CEILING} onChange={value=>updateRoom({ceilingFinish:value})}/>{values.ceilingFinish==='timber'?<><SelectField label="Обрешётка" value={values.ceilingFrame} options={CEILING_FRAME} onChange={value=>updateRoom({ceilingFrame:value})}/><Toggle label="Пароизоляция потолка под имитацией бруса" checked={values.ceilingVaporBarrier} onChange={value=>updateRoom({ceilingVaporBarrier:value})}/><NumberField label="Слоёв краски" value={values.ceilingPaintCoats} suffix="слой" step={1} min={0} max={3} onChange={value=>updateRoom({ceilingPaintCoats:value})}/></>:null}{values.ceilingFinish==='stretch'?<><SelectField label="Материал полотна" value={values.stretchType} options={STRETCH} onChange={value=>updateRoom({stretchType:value})}/><NumberField label="Светильники" value={values.stretchLights} suffix="шт" step={1} onChange={value=>updateRoom({stretchLights:value})}/><NumberField label="Обходы труб" value={values.stretchPipes} suffix="шт" step={1} onChange={value=>updateRoom({stretchPipes:value})}/><NumberField label="Ниша карниза" value={values.curtainNicheLength} suffix="м" onChange={value=>updateRoom({curtainNicheLength:value})}/></>:null}<NumberField label="Площадь вручную" value={values.ceilingArea??room.ceilingArea} suffix="м²" onChange={value=>updateRoom({ceilingArea:value})}/></fieldset>
         </div>
         {(values.wetZone||/сануз|душ|моеч|помыв|ванн/iu.test(room.name)||values.showerCabin?.quantity>0)&&(!values.sauna?.enabled||values.showerCabin?.quantity>0)?<ShowerCabinEditor room={room} values={values} updateRoom={updateRoom} project={project}/>:null}
         {!values.sauna?.enabled?<section className="sauna-editor">

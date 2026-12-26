@@ -70,6 +70,7 @@ export function PartitionEditor({plan,project,commitPlan,wall,draft,setDraft,onD
         <Choices title="Доска, мм · 45 мм строганая" choices={PARTITION_BOARD_PROFILES.map(p=>[p.id,p.id.replace('x','×')])} value={profile} set={v=>update({frameProfile:v,bearingProfile:v,partitionType:'frame'})}/>
         <Choices title="Шаг стоек, мм" value={w.studStep||null} choices={[[null,'Общий'],[400,400],[600,600],[625,625]]} set={studStep=>update({studStep})}/>
         <strong>Заполнение · {total} из {depth} мм</strong>
+        <p className="pg-note">Между стойками, один раз за каждый слой. Учитывается при включённых перегородках независимо от внутренней отделки.</p>
         {total>depth&&<strong role="alert">Слои толще каркаса на {total-depth} мм</strong>}
         {fill.map((item,i)=><div className="pg-stack" key={i}>
           <select aria-label={'Изоляция '+(i+1)} value={item.id} onChange={e=>update({fill:fill.map((l,j)=>i===j?{...l,id:e.target.value}:l)})}>{materials.map(m=><option key={m.id} value={m.id}>{m.name}</option>)}</select>

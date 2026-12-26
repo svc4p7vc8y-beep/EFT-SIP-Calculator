@@ -56,7 +56,7 @@ import { envelopeGeometry } from './envelope-geometry.js';
 import { finishScene } from './finish-scene.js';
 import { shapeArea } from '../../calculations/opening-shape.js';
 import { calculateExterior, gableFinishMode } from './exterior-model.js';
-import { calculateInternal } from './internal-model.js';
+import { calculateInternal, doorThresholdLines } from './internal-model.js';
 import { saunaIncomplete } from './sauna-details.js';
 import { calculateEngineering } from './engineering-model.js';
 import { exteriorHeight, partitionHeight, hasHorizontalCeiling } from '../../calculations/floor-height.js';
@@ -3656,6 +3656,8 @@ function finishSections(project, index, inputs, metrics) {
           key: 'doors-foam', catalogId: 'MAT-OPENING-FOAM',
           source: 'Сметный запас: 1 баллон на дверь; уточняется в ведомости',
         }),
+        ...doorThresholdLines(project.settings.internal,internal.doors).map(row=>
+          makeLine(index,'internal',row.description,row.qty,{key:row.key,catalogId:row.catalogId,estimateGroup:row.group})),
       ])
     : [];
   const externalLines = project.services.externalFinish

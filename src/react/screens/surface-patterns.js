@@ -2,7 +2,7 @@
 // One repeat in millimetres. These dimensions only set the scale of the artwork.
 export const surfaceSizes = {
   osb:[1560,1560], timber:[1650,520], wood:[2400,1080], deck:[2600,1160],
-  laminate:[2400,1520], cedar:[1120,2600], ash:[1120,2600], graphite:[1120,2600],
+  laminate:[2400,1520], interiorDoor:[960,2200], cedar:[1120,2600], ash:[1120,2600], graphite:[1120,2600],
   walnut:[1120,2600], slats:[640,2400], sage:[1120,2600],
   st15:[900,1000], c21:[800,1000], metalTile:[1460,1400], shingle:[1300,1080],
   siding:[1800,1600], brick:[1300,830], bitumen:[1320,1000], clinker:[1600,600],
@@ -65,7 +65,8 @@ export function surfacePattern(key,atlas) {
   }
   const timber={
     wood:[false,8,1,'#a35d28',.54],deck:[false,8,2,'#8a562b',.76],
-    laminate:[false,8,2,'#ecddc5',.62],cedar:[true,8,2,'#a65223',.55],
+    laminate:[false,8,2,'#39281f',.17],interiorDoor:[true,5,1,'#89583d',.24],
+    cedar:[true,8,2,'#a65223',.55],
     ash:[true,8,1,'#ded6c6',.35],graphite:[true,8,2,'#181d24',.13],
     walnut:[true,8,2,'#432318',.34],sage:[true,8,1,'#425449',.16],
     slats:[true,16,2,'#95491d',.65]

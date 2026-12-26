@@ -1636,7 +1636,7 @@
       "id": "MAT-180",
       "kind": "material",
       "name": "Комплект межкомнатной двери с добором и замком",
-      "price": 9500,
+      "price": 14500,
       "unit": "шт"
     },
     {
@@ -2610,13 +2610,13 @@
     },
     {
       "id": "MAT-217",
-      "name": "Порог межкомнатный",
+      "name": "Порог алюминиевый межкомнатный KREAFORTA 30×900 мм · дуб инстер",
       "unit": "шт",
-      "price": 900,
+      "price": 250,
       "kind": "material",
       "cat": "Внутренняя отделка",
       "priceEstimated": true,
-      "priceNote": "Ориентировочная цена на 01.09.2026."
+      "priceNote": "Лемана ПРО, арт. 89464139. Ориентир 250 ₽ за профиль 900 мм. Для проёмов шире 900 мм уточните длину и цену. https://vsem-podryad.ru/product/porog-odnourovnevyj-styk-kreaforta-30x900-mm-alyuminij-cvet-dub-inster_f60717c5-3a20-4863-be91-5e69057f267e/"
     },
     {
       "id": "MAT-218",
@@ -4257,7 +4257,7 @@
       "id": "LAB-068",
       "kind": "labor",
       "name": "Установка межкомнатной двери с добором",
-      "price": 7500,
+      "price": 9000,
       "unit": "шт"
     },
     {

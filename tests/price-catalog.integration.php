@@ -64,6 +64,12 @@ check($snapshot['sharedPriceCatalog']['revision'] === 3, 'Snapshot revision');
 eft_price_seed($pdo); check(eft_price_read($pdo)['revision'] === 3, 'Redeploy preserves edited catalog');
 // Simulate an older live catalog, then deploy only the newly approved positions.
 $legacy = eft_price_read($pdo)['payload'];
+foreach (['priceMat'=>['MAT-180'=>9500,'MAT-217'=>900], 'priceLab'=>['LAB-068'=>7500]] as $key=>$oldRates) {
+    foreach ($legacy[$key] as $i=>$row) {
+        if (isset($oldRates[$row['id']])) $legacy[$key][$i]['price']=$oldRates[$row['id']];
+        if ($row['id']==='MAT-217') $legacy[$key][$i]['name']='Порог межкомнатный';
+    }
+}
 $bundledIds = ['MAT-250', 'MAT-251', 'MAT-252', 'MAT-PILE-KIT-108-2500', 'MAT-PILE-KIT-89-3000', 'MAT-PILE-KIT-89-2500', 'MAT-PILE-KIT-76-2500', 'MAT-SIP-BOARD-KIT-124', 'MAT-SIP-BOARD-KIT-174', 'MAT-SIP-BOARD-KIT-224', 'MAT-TERRACE-BOARD-28-145'];
 $legacy['priceMat'] = array_values(array_filter($legacy['priceMat'], static fn($row) => !in_array($row['id'], $bundledIds, true)));
 $statement = $pdo->prepare("UPDATE eft_shared_documents SET payload = ? WHERE document_key = 'price-catalog'");
@@ -71,6 +77,9 @@ $statement->execute([json_encode($legacy, JSON_UNESCAPED_UNICODE | JSON_THROW_ON
 eft_price_add_bundled_positions($pdo);
 $bundled = eft_price_read($pdo);
 check($bundled['revision'] === 4, 'New package revision');
+$rates = array_column(array_merge($bundled['payload']['priceMat'],$bundled['payload']['priceLab']),'price','id');
+check($rates['MAT-180'] == 14500 && $rates['LAB-068'] == 9000 && $rates['MAT-217'] == 250 && $rates['LAB-120'] == 300,'Door package and threshold rates');
+check((int)$pdo->query("SELECT COUNT(*) FROM eft_price_history WHERE revision=4 AND before_row IS NOT NULL AND catalog_id IN ('MAT-180','LAB-068','MAT-217')")->fetchColumn()===3,'All changed door rates have before images');
 check(count(array_filter($bundled['payload']['priceMat'], static fn($row) => in_array($row['id'], $bundledIds, true))) === count($bundledIds), 'All bundled positions inserted');
 check($bundled['payload']['priceMat'][0]['price'] === 1700, 'Existing edited price preserved');
 eft_price_add_bundled_positions($pdo);
@@ -91,4 +100,9 @@ $migrated = eft_price_read($pdo);
 $prices = array_column($migrated['payload']['priceMat'], 'price', 'id');
 check($migrated['revision'] === 5 && $prices['MAT-FOUNDATION-STONE'] === 2520 && $prices['MAT-FOUNDATION-XPS'] === 1405, 'Only untouched slab placeholders updated once');
 check((int)$pdo->query("SELECT COUNT(*) FROM eft_price_history WHERE revision=5 AND before_row IS NOT NULL")->fetchColumn() === 1, 'Placeholder change is reversible');
+$later = $migrated['payload'];
+foreach ($later['priceLab'] as $i=>$row) if ($row['id']==='LAB-068') $later['priceLab'][$i]['price']=7500;
+$statement->execute([json_encode($later, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)]);
+eft_price_add_bundled_positions($pdo);
+check(array_column(eft_price_read($pdo)['payload']['priceLab'],'price','id')['LAB-068']===7500,'Subsequent edits survive later deployments');
 echo "Price catalog integration passed: access, history, atomic edits, concurrent conflicts, current project prices.\n";

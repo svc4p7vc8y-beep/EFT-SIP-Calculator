@@ -19,8 +19,33 @@ function eft_price_seed(PDO $pdo): void {
     $statement->execute([$seed, (int)$owner]);
 }
 
-// A deploy may add bundled nomenclature to an already edited server catalog.
-// Append only missing IDs from the release catalog; never replace edited rows.
+// Apply the approved door and threshold rates once, under the catalog row lock.
+// Subsequent changes in the price editor take precedence over this release.
+function eft_price_interior_doors_514(PDO $pdo, array &$payload, array $seed, array &$before, array &$added): void {
+    $done = $pdo->query("SELECT 1 FROM eft_audit_log WHERE entity_type='price-catalog' AND entity_id='interior-doors-514' AND action_name='release.prices' LIMIT 1");
+    if ($done->fetchColumn()) return;
+    $rates = ['MAT-180' => 14500, 'LAB-068' => 9000, 'MAT-217' => 250, 'LAB-120' => 300];
+    foreach ($rates as $id => $price) {
+        $key = strncmp($id, 'MAT-', 4) === 0 ? 'priceMat' : 'priceLab';
+        // Missing positions are inserted by the normal seed loop below.
+        $i = array_search($id, array_column($payload[$key], 'id'), true);
+        if ($i === false) continue;
+        if ($payload[$key][$i]['unit'] !== 'шт') throw new RuntimeException('Unexpected door catalog unit');
+        $row = $payload[$key][$i];
+        $row['price'] = $price;
+        unset($row['pricePending']);
+        if ($id === 'MAT-217') {
+            foreach (['name','priceEstimated','priceNote'] as $field) $row[$field] = $seed[$id][$field];
+        }
+        if ($row == $payload[$key][$i]) continue;
+        $before[$id] = json_encode($payload[$key][$i], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+        $added[] = $payload[$key][$i] = $row;
+    }
+    $pdo->prepare("INSERT INTO eft_audit_log (action_name, entity_type, entity_id, details) VALUES ('release.prices', 'price-catalog', 'interior-doors-514', ?)")
+        ->execute([json_encode($rates, JSON_THROW_ON_ERROR)]);
+}
+
+// Append missing IDs, retaining existing rows outside explicit release migrations.
 function eft_price_add_bundled_positions(PDO $pdo): void {
     $owner = $pdo->query("SELECT id FROM eft_users WHERE role = 'admin' AND active = 1 ORDER BY id LIMIT 1")->fetchColumn();
     if (!$owner) return;
@@ -36,6 +61,7 @@ function eft_price_add_bundled_positions(PDO $pdo): void {
         $existing = array_column(array_merge($payload['priceMat'] ?? [], $payload['priceLab'] ?? []), null, 'id');
         $added = [];
         $before = [];
+        eft_price_interior_doors_514($pdo, $payload, array_column($newRows, null, 'id'), $before, $added);
         // Only untouched zero placeholders from the pre-485 catalog. An employee
         // edit removes priceNote, even when the new price is intentionally zero.
         $placeholders = [

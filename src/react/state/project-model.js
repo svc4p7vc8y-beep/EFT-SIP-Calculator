@@ -41,7 +41,7 @@ import { normalizeInsideSlab } from '../calculations/inside-slab.js';
 import { normalizeFoundationSlab } from '../calculations/foundation-slab.js';
 import { normalizeStructuralEngine } from './structural-engine.js';
 
-export const REACT_PROJECT_VERSION = 238;
+export const REACT_PROJECT_VERSION = 239;
 // Keep the established storage namespace so upgrading the application does not
 // hide the user's autosave or price list. migrateProject upgrades the payload.
 export const REACT_AUTOSAVE_KEY = "eft-react-project-v46";
@@ -1040,6 +1040,22 @@ export function migrateProject(raw) {
     if (c21 && Number(c21.price) === 620) c21.price = 800;
   }
   const normalizedPriceLab = normalizeCatalog(raw.priceLab, base.priceLab, laborUpgradeIds);
+  // Only replace the old bundled rates once. Restored catalogs, offline
+  // server snapshots, project overrides and subsequent edits stay untouched.
+  if ((!Number.isFinite(savedVersion) || savedVersion < 239) && !raw.localPriceCatalog && !raw.sharedPriceCatalog) {
+    for (const [rows,defaults,id,previous,oldName] of [
+      [normalizedPriceMat,base.priceMat,'MAT-180',9500],
+      [normalizedPriceLab,base.priceLab,'LAB-068',7500],
+      [normalizedPriceMat,base.priceMat,'MAT-217',900,'Порог межкомнатный'],
+    ]) {
+      const row=rows.find(item=>item.id===id);
+      const current=defaults.find(item=>item.id===id);
+      if (row && current && row.unit===current.unit && row.name===(oldName||current.name) && Number(row.price)===previous) {
+        row.price=current.price;
+        if (oldName) Object.assign(row,{name:current.name,priceNote:current.priceNote,priceEstimated:current.priceEstimated});
+      }
+    }
+  }
   // Replace only the untouched old reference rate; retain a saved custom rate.
   if (!Number.isFinite(savedVersion) || savedVersion < 178) {
     const snowWork = normalizedPriceLab.find((item) => item.id === "LAB-037");

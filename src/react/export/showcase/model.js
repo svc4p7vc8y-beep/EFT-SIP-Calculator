@@ -18,6 +18,8 @@ const skins = new Set(['roofSurface','sheetCover','roofCover','roofMembrane','ro
 
 function material(item) {
   const {layer}=item;
+  // Only entrance doors locate the outdoor camera and get the exterior stain.
+  if (item.interiorDoor) return 'inside';
   if (item.windowGlass) return 'glass';
   if (item.windowFrame || layer==='windows' || item.doorFrame) return 'frame';
   if (layer==='doors') return item.doorLeaf ? 'door' : 'frame';

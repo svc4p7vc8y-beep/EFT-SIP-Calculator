@@ -6,6 +6,7 @@ import {gableDisplayDepth,roofCoverCenterOffset} from './roof-display-clearance.
 import {EXTERIOR_TYPES} from './exterior-model.js';
 import {battenDepth,liningDepth} from './partition-layers.js';
 import {roomPoints} from '../planner/geometry.js';
+import {interiorDoorPanels} from './interior-doors.js';
 import clipping from 'polygon-clipping';
 
 export const FINISH_LAYERS={partitionFill:'Перегородки · заполнение',partitionRails:'Перегородки · обрешётка',partitionFilm:'Перегородки · плёнки',facadeFinish:'Отделка · фасад',facadeInsulation:'Утеплитель · фасад',windBarrier:'Плёнка · ветрозащита фасада',interiorFinish:'Отделка · внутренние стены',floorFinish:'Отделка · пол',ceilingFinish:'Отделка · потолок',vaporBarrier:'Плёнка · пароизоляция',roofMembrane:'Плёнка · гидроветрозащита кровли',roofCover:'Покрытие скатов',soffit:'Подшивка свесов',plinthFinish:'Отделка · цоколь'};
@@ -185,7 +186,7 @@ export function finishScene(report,project,placements,{beams=[],links=[],include
  const details=exteriorDetails(report,result,rows,gableWalls,placements,undersideDrop);
  const all=result.concat(details,windowCasings(report,result,ext,rows));
  if(ext?.settings.sidingTone==='dark')for(const item of all)if(item.materialKey==='siding'&&['facadeFinish','facadeTrim'].includes(item.layer))item.visualColor='#454e56';
- return all.concat(samples);
+ return all.concat(interiorDoorPanels(report,project,placements,rows),samples);
 }
 
 // The saved estimate uses the filtered original opening index. Keep this link read-only.

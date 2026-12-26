@@ -33,7 +33,7 @@ export function resolvePlan3DSelection(report,project,id){
   return {id,name:visual.visualName||rows[0]?.name||'Отделка',length,
     description:visual.visualNote,material:rows.map(l=>l.name).join(', '),
     purchase:rows.map(l=>l.qty.toLocaleString('ru-RU')+' '+l.unit).join(', '),
-    width:length?0:shapeWidth,height:length?0:shapeHeight};
+    width:length?0:visual.openingWidth||shapeWidth,height:length?0:visual.openingHeight||shapeHeight};
  }
  const length=item?.length||(visual?.layer==='foundation'?visual.length||visual.thickness:0)||(a&&b?Math.hypot(...a.map((n,k)=>b[k]-n)):0);
  const width=panel?.width||surface?.width||shapeWidth||(dims[0]||0)*(binding?.layers||1),height=panel?.height||surface?.height||shapeHeight||dims[1]||0,thickness=panel?.thickness||surface?.thickness||visual?.thickness||0;
