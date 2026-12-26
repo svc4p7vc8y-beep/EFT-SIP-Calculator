@@ -1,3 +1,6 @@
+import {drawHouseRectangle, projectDimensions} from './house-dimensions.js';
+import {applyParameterTemplate} from './parameter-templates.js';
+import {fitFoundationToFloor, needsBuildingFoundationDatum} from './foundation-fit.js';
 import { blockDimensions, blockRows } from '../calculations/foundation-block.js';
 import {validDimensions} from '../planner/dimensions-3d.js';
 import {normalizeTechnicalAssignment} from './technical-assignment.js';
@@ -789,10 +792,14 @@ export function createNewBlankProject(currentProject, details = {}) {
   next.meta.customer = String(details.customer || '').trim();
   next.meta.address = String(details.address || '').trim();
   next.meta.buildingType = details.buildingType || 'Жилой дом';
-  if (Number.isFinite(details.length) && Number.isFinite(details.width)) {
-    next.plan.house.w = details.length;
-    next.plan.house.h = details.width;
-  }
+  const size = projectDimensions(details.length, details.width);
+  if (size?.error) throw new Error(size.error);
+  if (size) drawHouseRectangle(next.plan, size);
+  if (details.template) applyParameterTemplate(next, details.template);
+  // Prepare the complete first revision before saving or opening a shared tab.
+  if (needsBuildingFoundationDatum(next)) fitFoundationToFloor(next);
+  next.plan.showPiles = false;
+  next.plan.showBinding = false;
   return next;
 }
 

@@ -11,6 +11,7 @@ import { ChoiceRenderer } from '../components/ui.jsx';
 import { navIcons, toolIcons } from '../components/ProjectIcons.jsx';
 import '../styles/plan-estimate-dialog.css';
 import {formatSavedAt} from '../utils/saved-at.js';
+import {canDrawRectangle, drawHouseRectangle} from '../state/house-dimensions.js';
 import {DesktopPlanViews, useDesktopViews} from '../components/DesktopPlanViews.jsx';
 import Production3DWarnings from './Production3DWarnings.jsx';
 import {repeatedWindowOpening,addRepeatedWindow} from '../state/repeat-window.js';
@@ -6050,6 +6051,18 @@ export default function PlanScreen({ openSections, onNavigate, planCommand, onPl
     setPolygonDraft([]);
     setTransferStatus(editAfterOpen ? `Проект «${entry.name}» открыт в новой вкладке для изменения.` : `Проект «${entry.name}» открыт в новой вкладке.`);
   };
+  const buildRectangle = () => {
+    if (activeFloor !== 1 || !canDrawRectangle(plan) || polygonDraft.length) return;
+    commitPlan(next => drawHouseRectangle(next, next.house));
+    setActiveLayer('plan');
+    setSelected(null);
+    setTool('select');
+    setViewportZoom(100);
+    setViewportPan({x: 0, y: 0});
+    if (isPhone) choosePair(null);
+    else desktop.show('plan');
+    setTransferStatus('Контур построен по наружным размерам дома.');
+  };
   const newPlan = () => {
     if (!window.confirm("Создать новый чистый план? Текущую геометрию можно вернуть кнопкой «Отменить»."))
       return;
@@ -6107,11 +6120,24 @@ export default function PlanScreen({ openSections, onNavigate, planCommand, onPl
     if (planCommand.kind === 'newProject') {
       setActiveFloor(1);
       setActiveLayer('plan');
-      setTool('houseContour');
-      if (window.matchMedia('(max-width: 700px)').matches) setMobilePlanEditing(true);
+      const defined = project.plan.house.contourDefined !== false;
+      setTool(defined ? 'select' : 'houseContour');
       setSelected(null);
+      setInspectorTab('house');
       setPolygonDraft([]);
-      setTransferStatus('Чистый проект открыт: нарисуйте замкнутый внешний контур дома');
+      setWallDraft(null);
+      setPartitionPoint(null);
+      setPartitionSketch(false);
+      setColdAddition(false);
+      setBearingSelection([]);
+      setViewportZoom(100);
+      setViewportPan({x: 0, y: 0});
+      setViewportRotation(0);
+      if (isPhone) {
+        setMobilePlanEditing(true);
+        choosePair(null);
+      } else desktop.show('plan');
+      setTransferStatus(defined ? '' : 'Замкните внешний контур на плане или укажите размеры в разделе «Дом и помещения».');
     }
     onPlanCommandHandled?.();
   }, [planCommand?.id]);
@@ -7097,7 +7123,8 @@ export default function PlanScreen({ openSections, onNavigate, planCommand, onPl
           <div className="planner-inspector-detail" hidden={inspectorTab !== 'house'}>
             <div className="plan-right-house">
               <Suspense fallback={<p role="status" className="plan-3d-loading">Загружаю параметры дома…</p>}>
-                <ParametersPanel onOpenFoundation={openFoundationSetup} planOpeningId={selected?.type==='opening'?selected.id:''}
+                <ParametersPanel onDrawRectangle={activeFloor === 1 && canDrawRectangle(plan) ? buildRectangle : null}
+                  drawingContour={polygonDraft.length > 0} onOpenFoundation={openFoundationSetup} planOpeningId={selected?.type==='opening'?selected.id:''}
                   studioFloor={activeFloor} openStudio={options=>setStudio({initialFloor:activeFloor,...options})}
                   partitionDraftOpen={partitionDraftOpen} editingPartitions={tool === 'bearingWall'||tool==='wall'} wallBuilder={<>
                     {tool==='partitionDesk'&&wallSetup&&wallDraft&&<section className="partition-board-family">

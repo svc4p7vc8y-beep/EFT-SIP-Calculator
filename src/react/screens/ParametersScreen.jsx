@@ -113,7 +113,7 @@ function AutoLink({ label, checked, onChange, hint }) {
   );
 }
 
-export default function PlanParameters({ planOpeningId='', onOpenFoundation, onOpenFasteners, openStudio, studioFloor = 1, estimatePreview, suppliedCalculation = null, activeSection = '', navigationKey, onSectionChange, editingPartitions = false, partitionDraftOpen = false, wallBuilder = null, partitionPlanControls = null, roofPlanControls = null, productionPlanControls = null }) {
+export default function PlanParameters({ onDrawRectangle, drawingContour, planOpeningId='', onOpenFoundation, onOpenFasteners, openStudio, studioFloor = 1, estimatePreview, suppliedCalculation = null, activeSection = '', navigationKey, onSectionChange, editingPartitions = false, partitionDraftOpen = false, wallBuilder = null, partitionPlanControls = null, roofPlanControls = null, productionPlanControls = null }) {
   const [focus,setFocus] = useState(null);
   const focusedOpeningId=focus?.planId===planOpeningId?focus.id:planOpeningId;
   const setFocusedOpeningId=id=>setFocus({planId:planOpeningId,id});
@@ -561,6 +561,14 @@ export default function PlanParameters({ planOpeningId='', onOpenFoundation, onO
                 options: thicknesses,
               },
             ])}
+            {onDrawRectangle && <div className="new-project-dimensions">
+              <small>{drawingContour
+                ? 'Завершите или отмените рисование контура на плане.'
+                : 'Контур ещё не задан. Проверьте наружные размеры выше или нарисуйте стены на плане.'}</small>
+              <button type="button" className="button primary" disabled={drawingContour} onClick={onDrawRectangle}>
+                Построить контур {project.plan.house.w.toLocaleString('ru-RU')} × {project.plan.house.h.toLocaleString('ru-RU')} м
+              </button>
+            </div>}
             <ExteriorWallTypes plan={floorPlans[studioFloor-1]} floor={studioFloor} enabled={services.sipWalls}
               estimate={calculation.sip.cold} onChange={indices=>commit(next=>{
                 const target=studioFloor===1?next.plan:next.upperFloors[studioFloor-2];

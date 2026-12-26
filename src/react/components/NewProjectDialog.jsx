@@ -1,3 +1,4 @@
+import {projectDimensions} from '../state/house-dimensions.js';
 import { BUILDING_TYPES } from '../data/building-types.js';
 import { useRef, useState } from 'react';
 import { X } from 'lucide-react';
@@ -12,23 +13,25 @@ export default function NewProjectDialog({ onCreate, onClose, owner }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const submitting = useRef(false);
-  const update = (key) => (event) => setDetails((current) => ({ ...current, [key]: event.target.value }));
+  const size = projectDimensions(details.length, details.width);
+  const ready = size && !size.error;
+  const update = (key) => (event) => {
+    const value = event.target.value;
+    setError('');
+    setDetails(current => ({ ...current, [key]: value }));
+  };
   const submit = async (event) => {
     event.preventDefault();
     if (submitting.current) return;
-    const hasLength = details.length.trim() !== '';
-    const hasWidth = details.width.trim() !== '';
-    const length = Number(details.length.replace(',', '.'));
-    const width = Number(details.width.replace(',', '.'));
-    if (hasLength !== hasWidth || (hasLength && (!Number.isFinite(length) || !Number.isFinite(width) || length < 3 || width < 3 || length > 100 || width > 100))) {
-      setError('Укажите обе стороны дома от 3 до 100 м или оставьте оба поля пустыми.');
+    if (size?.error) {
+      setError(size.error);
       return;
     }
     submitting.current = true;
     setBusy(true);
     setError('');
     try {
-      await onCreate({ ...details, template, length: hasLength ? length : null, width: hasWidth ? width : null });
+      await onCreate({ ...details, template, length: size?.w ?? null, width: size?.h ?? null });
     } catch (cause) {
       setError(cause.message || 'Не удалось создать проект.');
     } finally {
@@ -38,7 +41,7 @@ export default function NewProjectDialog({ onCreate, onClose, owner }) {
   };
   return <div className="modal-backdrop" role="presentation" onMouseDown={() => { if (!busy) onClose(); }}>
     <form className="modal new-project-modal" role="dialog" aria-modal="true" aria-labelledby="new-project-title" onMouseDown={(event) => event.stopPropagation()} onSubmit={submit}>
-      <header><div><h2 id="new-project-title">Новый проект</h2><p>Начните с чистого плана. Номер проекта присваивается автоматически.</p></div><button type="button" className="icon-button" onClick={onClose} disabled={busy} aria-label="Закрыть"><X /></button></header>
+      <header><div><h2 id="new-project-title">Новый проект</h2><p>Номер проекта присвоится автоматически.</p></div><button type="button" className="icon-button" onClick={onClose} disabled={busy} aria-label="Закрыть"><X /></button></header>
       <div className="new-project-fields">
         <label>Название проекта<input autoFocus maxLength={120} placeholder="Например, Дом в Сосновке" value={details.projectName} onChange={update('projectName')} /></label>
         <label>Заказчик<input maxLength={120} placeholder="Имя или организация" value={details.customer} onChange={update('customer')} /></label>
@@ -54,10 +57,19 @@ export default function NewProjectDialog({ onCreate, onClose, owner }) {
               return fields.length?<p key={g.id}><b>{g.title}</b> · {fields.map(f=>f.label+' — '+fieldText(f,template.values[f.path])).join(', ')}</p>:null;
             })}</details>}
         </div>}
-        <div className="new-project-dimensions"><strong>Габариты, если известны</strong><small>Контур и помещения вы нарисуете на плане. Без габаритов поле временно будет 10 × 8 м.</small><div><label>Длина, м<input type="number" min="3" max="100" step="0.1" placeholder="Не задана" value={details.length} onChange={update('length')} /></label><label>Ширина, м<input type="number" min="3" max="100" step="0.1" placeholder="Не задана" value={details.width} onChange={update('width')} /></label></div></div>
+        <div className="new-project-dimensions">
+          <strong>Наружные габариты дома</strong>
+          <div>
+            <label>Длина, м<input type="text" inputMode="decimal" placeholder="Например, 11,25" value={details.length} onChange={update('length')} /></label>
+            <label>Ширина, м<input type="text" inputMode="decimal" placeholder="Например, 8,5" value={details.width} onChange={update('width')} /></label>
+          </div>
+          <small aria-live="polite">{ready
+            ? `Построим прямоугольный контур ${size.w.toLocaleString('ru-RU')} × ${size.h.toLocaleString('ru-RU')} м. Площадь по наружным стенам ${(size.w * size.h).toLocaleString('ru-RU', {maximumFractionDigits: 2})} м².`
+            : 'Заполните обе стороны для прямоугольного дома. Для рисования от руки оставьте оба поля пустыми.'}</small>
+        </div>
       </div>
       {error ? <p className="field-error" role="alert">{error}</p> : null}
-      <footer><button type="button" className="button secondary" onClick={onClose} disabled={busy}>Отмена</button><button type="submit" className="button primary" disabled={busy}>{busy ? 'Создаём проект…' : 'Создать и рисовать'}</button></footer>
+      <footer><button type="button" className="button secondary" onClick={onClose} disabled={busy}>Отмена</button><button type="submit" className="button primary" disabled={busy}>{busy ? 'Создаём проект…' : ready ? 'Создать с контуром' : 'Создать и рисовать'}</button></footer>
     </form>
   </div>;
 }

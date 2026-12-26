@@ -61,7 +61,6 @@ import { PlanIcon, PanelOrderIcon, FurnitureIcon, SawIcon, ScrewIcon } from '../
 import ProjectSchemePreview from "../components/ProjectSchemePreview.jsx";
 import ScreenErrorBoundary from "../components/ScreenErrorBoundary.jsx";
 import NewProjectDialog from "../components/NewProjectDialog.jsx";
-import { applyParameterTemplate } from '../state/parameter-templates.js';
 import TeamLogin from "../components/TeamLogin.jsx";
 import { useTeam } from "../cloud/TeamContext.jsx";
 import { resolveEftApiUrl, standaloneCalculator } from "../../shared/team-api.js";
@@ -437,7 +436,6 @@ export function App() {
   const createNewProject = async (details) => {
     try {
       const next = createNewBlankProject(project, details);
-      if (details.template) applyParameterTemplate(next, details.template);
       await saveBeforeSwitch();
       if (team.user) {
         const created = await team.createProject(next);
@@ -458,7 +456,9 @@ export function App() {
     setActive("plan");
     setMenuOpen(false);
     setPlanCommand({ kind: 'newProject', id: Date.now() });
-    setNotice(`Создан чистый проект${team.user ? ' и сохранён в общей истории' : ''}. Нарисуйте контур дома.`);
+    setNotice(details.length && details.width
+      ? `Создан проект. Наружный контур ${details.length} × ${details.width} м построен.`
+      : 'Создан чистый план. Нарисуйте контур или задайте размеры в разделе «Дом и помещения».');
     setNewProjectOpen(false);
   };
 

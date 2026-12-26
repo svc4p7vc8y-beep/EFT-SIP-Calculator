@@ -281,6 +281,7 @@ function gridSegmentsInsideContour(contour, rowSpacing, grid) {
 }
 
 export function generateAutoPileRows(plan, spacing = 2.5, options = {}) {
+  if (plan?.house?.contourDefined === false) return [];
   const safeSpacing = Math.max(0.5, Number(spacing) || 2.5);
   const mode = ['nodes', 'uniform', 'contour'].includes(options.mode) ? options.mode : 'nodes';
   const rowSpacing = Math.max(0.5, Number(options.rowSpacing) || safeSpacing);
