@@ -43,7 +43,7 @@ import { normalizeInsideSlab } from '../calculations/inside-slab.js';
 import { normalizeFoundationSlab } from '../calculations/foundation-slab.js';
 import { normalizeStructuralEngine } from './structural-engine.js';
 
-export const REACT_PROJECT_VERSION = 240;
+export const REACT_PROJECT_VERSION = 241;
 // Keep the established storage namespace so upgrading the application does not
 // hide the user's autosave or price list. migrateProject upgrades the payload.
 export const REACT_AUTOSAVE_KEY = "eft-react-project-v46";

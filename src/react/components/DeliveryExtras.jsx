@@ -7,8 +7,9 @@ import '../styles/delivery-extras.css';
 export default function DeliveryExtras({project,calculation,commit}) {
   const d=normalizeDelivery(project.settings.delivery);
   const assembly=includesKitAssembly(calculation.sections,project.settings.print);
-  const cabin=d.cabinMode==='auto'?assembly:d.cabinMode==='on';
   const lines=calculation.sections.find(s=>s.key==='delivery')?.lines||[];
+  const cabin=d.cabinMode==='auto'?assembly:d.cabinMode==='on';
+  const sum=rows=>formatMoney(rows.reduce((total,l)=>total+l.price*l.qty,0));
   const change=(key,value,item,field='price')=>commit(next=>{
     next.settings.delivery[key]=value;
     // Only release the exact field the user has just re-entered here.
@@ -32,26 +33,26 @@ export default function DeliveryExtras({project,calculation,commit}) {
   return <div className="delivery-extras">
     <section>
       <Toggle icon={Truck} label="Общая доставка" checked={d.allIn} onChange={v=>change('allIn',v)}
-        hint="Одна сумма за весь раздел, включая бытовку и вывоз мусора."/>
-      {d.allIn&&rate('total','Сумма за всё')}
+        hint="Вместо рейсов, километража, разгрузки и вывоза мусора. Бытовка отдельно."/>
+      {d.allIn&&rate('total','Общая доставка без бытовки')}
     </section>
-    {!d.allIn&&<>
       <section>
-        <Toggle icon={House} label="Аренда бытовки" checked={cabin} onChange={v=>change('cabinMode',v?'on':'off')}
+        <Toggle icon={House} label="Бытовка с доставкой" checked={cabin} onChange={v=>change('cabinMode',v?'on':'off')}
           hint={d.cabinMode==='auto'?(assembly?'Авто · в смете есть сборка домокомплекта':'Авто · сборка домокомплекта не включена'):'Выбрано вручную'}/>
         {d.cabinMode!=='auto'&&<button type="button" className="delivery-reset" onClick={()=>change('cabinMode','auto')}>Включать при сборке автоматически</button>}
-        {cabin&&<>{rate('cabin','Аренда за весь срок')}{rate('cabinTrip','Доставка и забор вместе')}</>}
+        {cabin&&<>{rate('cabin','Аренда за весь срок')}{rate('cabinTrip','Доставка и забор вместе')}
+          <div className="delivery-sum"><span>За бытовку</span><b>{sum(lines.filter(l=>l.id==='delivery:cabin'||l.id==='delivery:cabinTrip'))}</b></div>
+        </>}
       </section>
-      <section>
+      {!d.allIn&&<section>
         <Toggle icon={Trash2} label="Вывоз мусора" checked={d.wasteEnabled} onChange={v=>change('wasteEnabled',v)}/>
         {d.wasteEnabled&&<>
           <NumberField label="Количество вывозов" min={1} step={1} suffix="шт" value={wasteQty}
             onChange={v=>change('wasteCount',Math.max(1,Math.ceil(v)),'waste','qty')}/>
           {rate('waste','Цена одного вывоза')}
         </>}
-      </section>
-    </>}
+      </section>}
     <small>Изменения цен здесь действуют только для этого проекта.</small>
-    <div className="delivery-sum"><span>Итого за доставку</span><b>{formatMoney(lines.reduce((sum,l)=>sum+l.price*l.qty,0))}</b></div>
+    <div className="delivery-sum"><span>Итого по разделу</span><b>{sum(lines)}</b></div>
   </div>;
 }

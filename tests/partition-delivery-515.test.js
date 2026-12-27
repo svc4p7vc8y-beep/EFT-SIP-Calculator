@@ -75,7 +75,7 @@ test('auto cabin requires actual installation, respects edits, project switches 
   p.settings.delivery.cabinMode='off';p.estimateOverrides=[];assert.equal(cabin(p),undefined);
   p.services.delivery=false;assert.deepEqual(priced(p),{});
 });
-test('overall delivery replaces every logistics row, retained project prices work with shared catalog',()=>{
+test('overall delivery replaces transport and waste only, cabin stays independent at project rates',()=>{
   const p=createDefaultProject();
   p.sharedPriceCatalog={source:'server',revision:25};
   Object.assign(p.settings.delivery,{wasteEnabled:true,wasteCount:3,cabinPrice:50000,cabinTripPrice:21000});
@@ -86,8 +86,16 @@ test('overall delivery replaces every logistics row, retained project prices wor
   assert.ok(unpricedClientLines(calculateProject(p)).some(l=>l.id==='delivery:total'));
   p.settings.delivery.totalPrice=80000;
   const restored=migrateProject(JSON.parse(JSON.stringify(p)));
+  assert.deepEqual(priced(restored),{'delivery:total':80000,'delivery:cabin':50000,'delivery:cabinTrip':21000});
+  const noWork=structuredClone(restored);
+  noWork.settings.print.includeLabor=false;
+  assert.deepEqual(priced(noWork),{'delivery:total':80000});
+  noWork.settings.delivery.cabinMode='on';
+  assert.deepEqual(priced(noWork),priced(restored));
+  restored.settings.delivery.cabinMode='off';
   assert.deepEqual(priced(restored),{'delivery:total':80000});
   assert.equal(rows(buildClientEstimate(calculateProject(restored),{maximumCompact:true})).length,1);
+  restored.settings.delivery.cabinMode='auto';
   restored.settings.delivery.allIn=false;
   assert.deepEqual(priced(restored),before);
   const seed=JSON.parse(readFileSync(new URL('../server/beget-api/price-catalog.seed.json',import.meta.url)));

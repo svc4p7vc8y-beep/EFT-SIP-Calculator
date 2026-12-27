@@ -1,7 +1,8 @@
 import {planIntersection} from './roof-fabrication.js';
 // Geometric framing proposal. Header capacity, bracing and connections require project nodes.
 import clipping from 'polygon-clipping';
-import { singleBevelBrace, partitionNotches,boardFootprint } from './partition-geometry.js';
+import { partitionBrace } from './partition-brace.js';
+import { partitionNotches,boardFootprint } from './partition-geometry.js';
 import { clearGapPositions } from './clear-gap-framing.js';
 import { profileHeight } from './attic-partition-profile.js';
 
@@ -78,23 +79,8 @@ export function partitionFrameMembers(surface,settings) {
     if(backing&&studTop(x)>t&&!holes.some(o=>x+t/2>o.x&&x-t/2<o.x+o.width))add([x,t],[x,studTop(x)],'Угловая стойка под обшивку',{reinforcement:true,backing:true,processing:'Угол / Т-примыкание; положение доски и крепёж по узлу'});
   }
   if((surface.bearing||surface.startExterior||surface.endExterior)&&settings.partitionBracing){
-    const braceProfile=settings.partitionBraceProfile||'25×150',faceWidth=Number(braceProfile.split(/[×xх]/)[1]);
-    const low=t;
-    const intersectsOpening=outline=>holes.some(o=>clipping.intersection([[...outline,outline[0]]],[[[o.x,Number(o.sill)],[o.x+o.width,Number(o.sill)],[o.x+o.width,Number(o.sill)+o.height],[o.x,Number(o.sill)+o.height],[o.x,Number(o.sill)]]]).length);
-    const sides=settings.partitionBraceDirection==='right-left'?['right']:settings.partitionBraceDirection==='left-right'?['left']:surface.startExterior&&!surface.endExterior?['left']:surface.endExterior&&!surface.startExterior?['right']:['left','right'];
-    for(const side of sides){
-      const x=side==='left'?t/2:W-t/2;
-      const high=studTop(x);if(high<=low)continue;
-      // Span the wall, stopping at the inner face of the opposite terminal stud.
-      // One horizontal bevel per end; the terminal stud is never cut through.
-      const span=W-t,proposal=singleBevelBrace(side,side==='left'?span:0,faceWidth,span,low,high);
-      if(proposal&&side==='right')for(const p of [proposal.a,proposal.b,...proposal.outline])p[0]+=t;
-      if(proposal&&!intersectsOpening(proposal.outline)&&proposal.outline.every(([u,v])=>v<=top(u)+.001)){
-        const {a,b,outline}=proposal,axis=Math.hypot(b[0]-a[0],high-low),along=outline.map(([u,v])=>(u-a[0])*(b[0]-a[0])/axis+(v-high)*(low-high)/axis),length=Math.ceil(Math.max(...along)-Math.min(...along));
-        add(a,b,'Укосина перегородки',{profile:braceProfile,faceWidth,outline,length,cutLength:length+2*Number(settings.endAllowanceMm||0),role:'brace',reinforcement:true,normalSide:settings.partitionNotchFace==='back'?-1:1,notchDepthMm:settings.partitionBraceNotchDepthMm==null||settings.partitionBraceNotchDepthMm===''?Number(braceProfile.split(/[×xх]/)[0]):settings.partitionBraceNotchDepthMm,processing:`Укосина ${braceProfile}; верхний ${side==='left'?'левый':'правый'} угол → внутренняя грань противоположной крайней стойки; один плоский срез на каждом торце ${Math.round(Math.atan2(high-low,Math.abs(b[0]-a[0]))*180/Math.PI*10)/10}°; врезки и крепёж по рабочему узлу`});
-        break; // One chosen direction; never a crossed pair in the same wall.
-      }
-    }
+    const brace=partitionBrace(surface,settings,members,studTop,top);
+    if(brace)add(brace.a,brace.b,'Укосина перегородки',brace);
   }
   const cutters=members.filter(m=>m.role==='brace'||m.role==='edge-board');
   for(const member of members){

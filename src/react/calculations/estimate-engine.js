@@ -3712,8 +3712,8 @@ function deliverySection(project, index, inputs) {
     const rate=d[item.key];
     return rate==null?row:{...row,price:rate,projectOverride:true,pricePending:rate<=0};
   };
-  if(d.allIn)return {lines:[service('total')]};
-  const cabin=d.cabinMode!=='off';
+  const cabin=d.cabinMode==='off'?[]:[service('cabin'),service('cabinTrip')];
+  if(d.allIn)return {lines:[service('total'),...cabin]};
   return {
     lines: compact([
       makeLine(
@@ -3737,8 +3737,7 @@ function deliverySection(project, index, inputs) {
         inputs.delivery.cargoVolume,
         { key: "unload", unit: "м³", price: d.unloadingPerM3 },
       ),
-      cabin && service('cabin'),
-      cabin && service('cabinTrip'),
+      ...cabin,
       d.wasteEnabled && service('waste',d.wasteCount),
     ]),
   };
@@ -4014,12 +4013,15 @@ export function calculateProject(project, { nodeTypeRules = {}, stockCandidate =
   const deliveryOptions=normalizeDelivery(project.settings.delivery);
   if(logistics && !project.services.delivery){
     logistics.lines=[];
-  }else if(logistics && deliveryOptions.allIn){
-    logistics.lines=logistics.lines.filter(l=>l.id==='delivery:total').map(l=>({...l,qty:1}));
-  }else if(logistics && deliveryOptions.cabinMode==='auto'){
-    const assembly=includesKitAssembly(sections,project.settings.print);
-    logistics.lines=logistics.lines.flatMap(l=>['delivery:cabin','delivery:cabinTrip'].includes(l.id)
-      ? (assembly?[{...l,autoCabin:true}]:[]) : [l]);
+  }else if(logistics){
+    const automatic=deliveryOptions.cabinMode==='auto';
+    const includeCabin=automatic?includesKitAssembly(sections,project.settings.print):deliveryOptions.cabinMode==='on';
+    logistics.lines=logistics.lines.flatMap(l=>{
+      if(l.id==='delivery:cabin'||l.id==='delivery:cabinTrip')
+        return includeCabin?[automatic?{...l,autoCabin:true}:l]:[];
+      if(deliveryOptions.allIn)return l.id==='delivery:total'?[{...l,qty:1}]:[];
+      return [l];
+    });
   }
   const lines = sections.flatMap((section) => section.lines);
   const totals = lines.reduce(

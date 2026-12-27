@@ -15,7 +15,8 @@ export default function ProductionSettings({project,report,pending,settings,upda
       <p>Пустая глубина — утопить на толщину выбранной доски; 0 — без врезки. Направление лицевой стороны проверяйте по 3D.</p>
       <NumberInput label="Глубина врезки укосины, мм · по проекту" value={settings.partitionBraceNotchDepthMm} onChange={partitionBraceNotchDepthMm=>update({partitionBraceNotchDepthMm})}/>
       <NumberInput label="Глубина врезки доски на ребре, мм · по проекту" value={settings.bearingEdgeNotchDepthMm} onChange={bearingEdgeNotchDepthMm=>update({bearingEdgeNotchDepthMm})}/>
-      <label className="cut-check"><input type="checkbox" checked={settings.partitionBracing} onChange={e=>update({partitionBracing:e.target.checked})}/>Укосины несущих и примыкающих к наружным стенам перегородок · 25×150, схема EFT</label>
+      <label className="cut-check"><input type="checkbox" checked={settings.partitionBracing} onChange={e=>update({partitionBracing:e.target.checked})}/>Укосины несущих и примыкающих к наружным стенам перегородок · {settings.partitionBraceProfile} мм</label>
+      {settings.partitionBracing&&<p>В режиме «Автоматически» при пересечении с проёмом подбирается простенок между целыми стойками. Укосина входит в смету и раскрой. Угол и крепление нужно проверить по рабочему узлу.</p>}
       <label className="cut-check"><input type="checkbox" checked={settings.bearingEdgeBoard} onChange={e=>update({bearingEdgeBoard:e.target.checked})}/>Доска на ребре под верхней обвязкой перегородок</label>
       <label className="cut-check"><input type="checkbox" checked={settings.partitionCornerBacking} onChange={e=>update({partitionCornerBacking:e.target.checked})}/>Закладные стойки в углах и Т-примыканиях под обшивку</label>
       <DraftText label="Сечение контробрешётки по проекту, мм" value={settings.counterLathProfile} placeholder="Например 50×50, после проверки узла" onChange={counterLathProfile=>update({counterLathProfile})}/>

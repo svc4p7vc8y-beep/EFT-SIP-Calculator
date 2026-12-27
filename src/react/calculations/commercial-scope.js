@@ -4,6 +4,7 @@ import { EXTERIOR_TYPES } from './exterior-model.js';
 import { isInteriorDoor } from './opening-types.js';
 import { buildClientEstimate, clientLineDescription, isClientLineIncluded } from './client-estimate.js';
 import { constructionDescription, internalDescription } from './proposal-description.js';
+import { includesKitAssembly } from './delivery-options.js';
 
 export const ROOF_TYPES = { cold: 'холодная', sip: 'тёплая SIP', combo: 'комбинированная' };
 const ROOF_SHAPES = { flat: 'плоская', gable: 'двускатная', hip: 'вальмовая', tiered: 'два односкатных уровня' };
@@ -196,11 +197,11 @@ export function scopeDescription(key, project, calculation, lineCount, lines) {
   };
   if (key === 'delivery') {
     const rows=lines||calculation.sections.find(s=>s.key==='delivery')?.lines||[];
-    if(rows.some(l=>l.id==='delivery:total'))return {
-      summary:'Общая доставка',details:'Единая стоимость за весь раздел доставки'
-    };
     const extras=rows.filter(l=>['delivery:cabin','delivery:cabinTrip','delivery:waste'].includes(l.id))
       .map(l=>l.name+(l.qty>1?' × '+l.qty:''));
+    if(rows.some(l=>l.id==='delivery:total'))return {
+      summary:'Общая доставка',details:joinParts(['Доставка материалов одной суммой',...extras])
+    };
     return {
       summary: `${formatNumber(project.settings.delivery.distance)} км, ${pluralRu(project.settings.delivery.trips, 'рейс', 'рейса', 'рейсов')}`,
       details: joinParts(['Доставка материалов и погрузочно-разгрузочные работы',...extras])
@@ -211,8 +212,10 @@ export function scopeDescription(key, project, calculation, lineCount, lines) {
 
 export function buildCommercialScope(project, calculation, options = {}, client = buildClientEstimate(calculation, options)) {
   const clientSections = new Map(client.sections.map(section => [section.key, section]));
+  const assembly=includesKitAssembly(calculation.sections,options);
   return calculation.sections.map(section => ({ ...section, lines: section.lines.filter(line =>
     Number(line.qty) > 0 &&
+    (!line.autoCabin||assembly) &&
     isClientLineIncluded(section, line, options)
   ).map(clientLineDescription) })).filter((section) => section.lines.length).map((section) => {
     const description = options.excludedEstimateLayers?.length

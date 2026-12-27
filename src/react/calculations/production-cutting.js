@@ -871,7 +871,15 @@ export function calculateProductionCutting(project, calculation, {envelopeOnly=f
       const height = topProfile?Math.max(...topProfile.map(p=>p[1])):Math.max(heightStart,heightEnd);
       const selectedOrigin=edge.outer?mm(edge.trimStart):0;
       if (edge.outer && height === 0 && !assigned.get(edge.id).length) continue;
-      const holes = [], selectedOpenings = assigned.get(edge.id).map(o=>({...o,x:o.x-selectedOrigin})); let blocked = blockedWalls.has(edge.id);
+      // gapFragments validated the whole gap on the outer contour. At a butt
+      // corner the return wall owns the trimmed strip, not this SIP panel.
+      const holes = [], selectedOpenings = assigned.get(edge.id).flatMap(o=>{
+        const x=o.x-selectedOrigin;
+        if(!o.gap||!edge.outer)return [{...o,x}];
+        const start=Math.max(0,x),end=Math.min(width,x+o.width);
+        return end>start?[{...o,x:start,width:end-start}]:[];
+      });
+      let blocked = blockedWalls.has(edge.id);
       if(edge.needsCornerDetail)issue('WALL_CORNER','Наклонный угол: размеры сопряжения и торцевые подрезки требуется задать по рабочему узлу.',edge.id);
       const wallShape=topProfile?[[[0,0],[width,0],...topProfile.toReversed(),[0,0]]]:[[[0,0],[width,0],[width,heightEnd],[0,heightStart],[0,0]]];
       if(topProfile&&height<baseHeight+addition-1)issue('ATTIC_PARTITION_CUT',`${edge.id}: максимальная заданная высота ${baseHeight+addition} мм; фактический каркас ограничен скатами, максимум ${Math.ceil(height)} мм. Сметная заготовка не уменьшена.`,edge.id);
@@ -1270,7 +1278,13 @@ export function calculateProductionCutting(project, calculation, {envelopeOnly=f
           const space=Math.min(o.x,surface.width-o.x-o.width);
           if(space<studWidth-.01)issue('PARTITION_JAMB',`${surface.id} · ${o.name}: до края перегородки ${Math.round(space)} мм. Для стойки ${studWidth} мм не хватает ${Math.ceil(studWidth-space)} мм. Проверьте положение двери или узел примыкания.`,surface.id);
         }
-        if((surface.bearing||surface.startExterior||surface.endExterior)&&settings.partitionBracing&&!frame.some(m=>m.material==='Укосина перегородки'))issue('PARTITION_BRACE',`${surface.id}: нет укосины, которая помещается без пересечения проёмов. Задайте рабочую схему связей.`,surface.id);
+        const brace=frame.find(m=>m.role==='brace');
+        if((surface.bearing||surface.startExterior||surface.endExterior)&&settings.partitionBracing&&!brace){
+          const reason=settings.partitionBraceDirection==='auto'?'нет подходящего простенка между целыми стойками. Проверьте длину заготовки и опирание':'выбранное направление не подходит. Проверьте режим «Автоматически»';
+          issue('PARTITION_BRACE',`${surface.id}: укосина не построена, ${reason}.`,surface.id);
+        }
+        if(brace?.autoBay&&Math.abs(brace.b[0]-brace.a[0])*2<Math.abs(brace.b[1]-brace.a[1]))
+          issue('PARTITION_BRACE_REVIEW',`${surface.id}: узкий простенок ${Math.round(brace.autoBay[1]-brace.autoBay[0])} мм. Укосина ${brace.angleDeg}° к горизонту учтена предварительно. Согласуйте схему связей до изготовления.`,surface.id);
         const beam=frame.find(m=>m.material==='Опорная доска на ребре');
         if(beam&&(surface.openings||[]).some(o=>!o.gap&&Number(o.sill)+o.height>beam.a[1]-Number(beam.faceWidth)/2))issue('PARTITION_HEADER',`${surface.id}: проём пересекает доску на ребре. Высоту проёма / верхний узел требуется согласовать.`,surface.id);
       }
