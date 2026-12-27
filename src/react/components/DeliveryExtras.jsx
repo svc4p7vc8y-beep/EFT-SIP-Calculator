@@ -12,6 +12,10 @@ export default function DeliveryExtras({project,calculation,commit}) {
   const sum=rows=>formatMoney(rows.reduce((total,l)=>total+l.price*l.qty,0));
   const change=(key,value,item,field='price')=>commit(next=>{
     next.settings.delivery[key]=value;
+    if(key==='wasteEnabled'&&value){
+      const removed=next.estimateOverrides?.find(e=>e.lineId==='delivery:waste');
+      if(removed)delete removed.excluded;
+    }
     // Only release the exact field the user has just re-entered here.
     if(item){
       const edit=next.estimateOverrides?.find(e=>e.lineId==='delivery:'+item);
@@ -29,12 +33,12 @@ export default function DeliveryExtras({project,calculation,commit}) {
       {!fromCatalog&&<button type="button" className="delivery-reset" onClick={()=>change(item.key,null,id)}>Вернуть цену из прайса</button>}
     </div>;
   };
-  const wasteQty=lines.find(l=>l.id==='delivery:waste')?.qty??d.wasteCount;
+  const waste=lines.find(l=>l.id==='delivery:waste');
   return <div className="delivery-extras">
     <section>
       <Toggle icon={Truck} label="Общая доставка" checked={d.allIn} onChange={v=>change('allIn',v)}
-        hint="Вместо рейсов, километража, разгрузки и вывоза мусора. Бытовка отдельно."/>
-      {d.allIn&&rate('total','Общая доставка без бытовки')}
+        hint="Заменяет рейсы, километраж и разгрузку. Бытовка и вывоз мусора считаются отдельно."/>
+      {d.allIn&&rate('total','Доставка материалов')}
     </section>
       <section>
         <Toggle icon={House} label="Бытовка с доставкой" checked={cabin} onChange={v=>change('cabinMode',v?'on':'off')}
@@ -44,14 +48,15 @@ export default function DeliveryExtras({project,calculation,commit}) {
           <div className="delivery-sum"><span>За бытовку</span><b>{sum(lines.filter(l=>l.id==='delivery:cabin'||l.id==='delivery:cabinTrip'))}</b></div>
         </>}
       </section>
-      {!d.allIn&&<section>
-        <Toggle icon={Trash2} label="Вывоз мусора" checked={d.wasteEnabled} onChange={v=>change('wasteEnabled',v)}/>
-        {d.wasteEnabled&&<>
-          <NumberField label="Количество вывозов" min={1} step={1} suffix="шт" value={wasteQty}
+      <section>
+        <Toggle icon={Trash2} label="Вывоз мусора" checked={!!waste} onChange={v=>change('wasteEnabled',v)}/>
+        {waste&&<>
+          <NumberField label="Количество вывозов" min={1} step={1} suffix="шт" value={waste.qty}
             onChange={v=>change('wasteCount',Math.max(1,Math.ceil(v)),'waste','qty')}/>
           {rate('waste','Цена одного вывоза')}
+          <div className="delivery-sum"><span>За вывоз мусора</span><b>{sum([waste])}</b></div>
         </>}
-      </section>}
+      </section>
     <small>Изменения цен здесь действуют только для этого проекта.</small>
     <div className="delivery-sum"><span>Итого по разделу</span><b>{sum(lines)}</b></div>
   </div>;

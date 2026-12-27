@@ -1,6 +1,7 @@
 import {coldAdditions,additionFloorDescription} from './addition-floors.js';
 import { foundationBlock } from './foundation-block.js';
 import { isClientLineIncluded, isEstimateCutting } from './client-estimate.js';
+import { includesKitAssembly } from './delivery-options.js';
 import { estimateLayerId, estimateLayerStages } from './estimate-layer-scope.js';
 import { CONNECTOR_TYPES, ROOF_COVERINGS, ROOF_TYPES, scopeDescription } from './commercial-scope.js';
 import { platformDeckEnabled, PLATFORM_FRAME_PROFILE } from './platform-deck-frame.js';
@@ -244,8 +245,9 @@ function finishRows(data) {
 
 // Read the final project values before presentation-only estimate grouping.
 export function buildEstimateParameters(project, calculation, options = project.settings.print || {}, {internal = false} = {}) {
+  const assembly=includesKitAssembly(calculation.sections||[],options);
   const sections = (calculation.sections || []).map(section => ({
-    ...section, lines: section.lines.filter(l => Number(l.qty) > 0 && isClientLineIncluded(section, l, options)),
+    ...section, lines: section.lines.filter(l => Number(l.qty) > 0 && (!l.autoCabin||assembly) && isClientLineIncluded(section, l, options)),
   })).filter(section => section.lines.length);
   const groups = [];
   const exclusions = [];
@@ -281,9 +283,9 @@ export function buildEstimateParameters(project, calculation, options = project.
       const data = scopeDescription(key, project, calculation, lines.length, lines);
       if (key === 'engineering') {
         add(key, 'Инженерия', key, data.systems);
-      } else if (key === 'delivery') add(key, 'Доставка', key, find('total')
-        ? [['Расчёт','Общая доставка одной суммой']]
-        : [['Маршрут',data.summary],...lines.filter(l=>['delivery:cabin','delivery:cabinTrip','delivery:waste'].includes(l.id))
+      } else if (key === 'delivery') add(key, 'Доставка', key, [
+          find('total') ? ['Расчёт','Доставка материалов одной суммой'] : ['Маршрут',data.summary],
+          ...lines.filter(l=>['delivery:cabin','delivery:cabinTrip','delivery:waste'].includes(l.id))
           .map(l=>[l.name,l.qty+' '+l.unit])]);
       else if (key === 'external' || key === 'internal') {
         const supplied = lines.some(l => l.kind !== 'labor');

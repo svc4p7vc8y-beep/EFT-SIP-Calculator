@@ -80,15 +80,15 @@ test('the trimmed outer corner changes only the production fragment of a full-he
   assert.ok(run().issues.some(i=>i.code==='OPENING_WALL'));
 });
 
-test('manual total plus cabin is itemized once in the client quote and scope',()=>{
+test('manual total plus cabin and waste are itemized once in the client quote and scope',()=>{
   const p=example();
   Object.assign(p.settings.delivery,{allIn:true,totalPrice:80000,wasteEnabled:true,wasteCount:2});
   const c=calculateProject(p);
   const lines=options=>buildClientEstimate(c,options).sections.find(s=>s.key==='delivery').lines;
   const amount=rows=>rows.reduce((s,l)=>s+l.qty*l.price,0);
-  assert.equal(amount(lines({})),150000);
-  assert.equal(amount(lines({includeLabor:false})),80000);
+  assert.equal(amount(lines({})),168000);
+  assert.equal(amount(lines({includeLabor:false})),98000);
   assert.match(buildCommercialScope(p,c).find(s=>s.key==='delivery').details,/бытовки/i);
   p.settings.delivery.cabinMode='off';
-  assert.deepEqual(calculateProject(p).lines.filter(l=>l.section==='delivery').map(l=>l.id),['delivery:total']);
+  assert.deepEqual(calculateProject(p).lines.filter(l=>l.section==='delivery').map(l=>l.id),['delivery:total','delivery:waste']);
 });

@@ -540,9 +540,10 @@ export default function ProjectSummarySidebar({
           {project.services.externalFinish ? "наружная" : "без наружной"}
         </p>
         <p className="summary-detail">
-          {!project.services.delivery?'Доставка выключена':project.settings.delivery.allIn?'Общая доставка без бытовки':
+          {!project.services.delivery?'Доставка выключена':project.settings.delivery.allIn?'Доставка материалов одной суммой':
             `Доставка · ${formatNumber(project.settings.delivery.distance)} км · ${project.settings.delivery.trips} рейс.`}
           {calculation.lines.some(l=>l.id==='delivery:cabin'||l.id==='delivery:cabinTrip')?' · Бытовка отдельно':''}
+          {calculation.lines.some(l=>l.id==='delivery:waste')?' · Вывоз мусора отдельно':''}
         </p>
         {['engineering', 'internal', 'external', 'delivery'].map((key) => <SectionMaterials key={key} calculation={calculation} sectionKey={key} />)}
       </SummarySection>

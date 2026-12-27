@@ -3712,8 +3712,9 @@ function deliverySection(project, index, inputs) {
     const rate=d[item.key];
     return rate==null?row:{...row,price:rate,projectOverride:true,pricePending:rate<=0};
   };
-  const cabin=d.cabinMode==='off'?[]:[service('cabin'),service('cabinTrip')];
-  if(d.allIn)return {lines:[service('total'),...cabin]};
+  const extras=d.cabinMode==='off'?[]:[service('cabin'),service('cabinTrip')];
+  if(d.wasteEnabled)extras.push(service('waste',d.wasteCount));
+  if(d.allIn)return {lines:[service('total'),...extras]};
   return {
     lines: compact([
       makeLine(
@@ -3737,8 +3738,7 @@ function deliverySection(project, index, inputs) {
         inputs.delivery.cargoVolume,
         { key: "unload", unit: "м³", price: d.unloadingPerM3 },
       ),
-      ...cabin,
-      d.wasteEnabled && service('waste',d.wasteCount),
+      ...extras,
     ]),
   };
 }
@@ -4019,6 +4019,7 @@ export function calculateProject(project, { nodeTypeRules = {}, stockCandidate =
     logistics.lines=logistics.lines.flatMap(l=>{
       if(l.id==='delivery:cabin'||l.id==='delivery:cabinTrip')
         return includeCabin?[automatic?{...l,autoCabin:true}:l]:[];
+      if(l.id==='delivery:waste')return deliveryOptions.wasteEnabled?[l]:[];
       if(deliveryOptions.allIn)return l.id==='delivery:total'?[{...l,qty:1}]:[];
       return [l];
     });
