@@ -1,0 +1,9 @@
+.delivery-extras,.delivery-extras>section,.delivery-rate {display:grid;grid-template-columns:minmax(0,1fr);gap:8px;min-width:0}
+.delivery-extras>section {padding:8px 10px;border:1px solid #c9dac4;border-radius:10px;background:#fff}
+.delivery-extras>section:has(input:checked) {border-color:#83aa72}
+.delivery-extras .toggle-row {margin:0;min-width:0}
+.delivery-extras .toggle-row span {min-width:0;overflow-wrap:anywhere}
+.delivery-extras .toggle-row svg {width:19px;height:19px;flex-shrink:0;color:#376732}
+.delivery-extras .delivery-reset {justify-self:start;background:none;border:0;padding:6px 0;color:#39652f;font:inherit;font-size:12px;text-align:left;text-decoration:underline;cursor:pointer}
+.delivery-extras>small {color:#4e6254;line-height:1.4}
+.delivery-sum {display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;padding:9px 10px;background:#ecf4e8;color:#274b25;border-radius:8px;font-size:13px}

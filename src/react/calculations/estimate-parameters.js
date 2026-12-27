@@ -281,7 +281,10 @@ export function buildEstimateParameters(project, calculation, options = project.
       const data = scopeDescription(key, project, calculation, lines.length, lines);
       if (key === 'engineering') {
         add(key, 'Инженерия', key, data.systems);
-      } else if (key === 'delivery') add(key, 'Доставка', key, [['Маршрут', data.summary]]);
+      } else if (key === 'delivery') add(key, 'Доставка', key, find('total')
+        ? [['Расчёт','Общая доставка одной суммой']]
+        : [['Маршрут',data.summary],...lines.filter(l=>['delivery:cabin','delivery:cabinTrip','delivery:waste'].includes(l.id))
+          .map(l=>[l.name,l.qty+' '+l.unit])]);
       else if (key === 'external' || key === 'internal') {
         const supplied = lines.some(l => l.kind !== 'labor');
         add(key, section.title, key, supplied ? [

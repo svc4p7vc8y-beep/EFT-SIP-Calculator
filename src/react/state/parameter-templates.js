@@ -61,7 +61,9 @@ export const templateGroups = [
     flag('external.counterEnabled','Контробрешётка'),flag('external.trimsEnabled','Доборные элементы'),
     flag('external.soffitEnabled','Подшивка свесов'),flag('external.plinthEnabled','Цоколь'),
     number('external.reserve','Запас отделки',0,100,'%')),
-  group('delivery','Доставка',service('delivery','Включить в смету'),number('delivery.distance','Расстояние',0,100000,'км'),number('delivery.trips','Рейсы',0,10000,'шт.',true))
+  group('delivery','Доставка',service('delivery','Включить в смету'),number('delivery.distance','Расстояние',0,100000,'км'),number('delivery.trips','Рейсы',0,10000,'шт.',true),
+    flag('delivery.allIn','Общая доставка'),choice('delivery.cabinMode','Аренда бытовки',{auto:'При сборке',on:'Вкл.',off:'Выкл.'}),
+    flag('delivery.wasteEnabled','Вывоз мусора'),number('delivery.wasteCount','Количество вывозов',1,10000,'шт.',true))
 ];
 export const templateFields = templateGroups.flatMap(g=>g.fields);
 export const templateFormat='eft-parameter-template-v1';

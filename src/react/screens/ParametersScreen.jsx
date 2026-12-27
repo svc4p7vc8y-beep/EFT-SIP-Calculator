@@ -32,6 +32,7 @@ import { SIP_JOINERY_TYPES } from "../calculations/sip-joinery.js";
 import { SCREW_PILE_KITS } from "../data/foundation-kits.js";
 import {EngineeringOptions, FinishOptions, ParameterTools} from '../components/ParameterServices.jsx';
 import DeliveryVolume from '../components/DeliveryVolume.jsx';
+import DeliveryExtras from '../components/DeliveryExtras.jsx';
 import InsideSlabEditor from '../components/InsideSlabEditor.jsx';
 import FoundationSlabEditor from '../components/FoundationSlabEditor.jsx';
 import StructuralEnginePanel from '../components/StructuralEnginePanel.jsx';
@@ -445,9 +446,9 @@ export default function PlanParameters({ onDrawRectangle, drawingContour, planOp
     {
       id: "delivery",
       title: "Доставка",
-      ready: !project.services.delivery || project.settings.delivery.trips > 0,
+      ready: !project.services.delivery || (project.settings.delivery.allIn ? calculation.lines.some(l=>l.id==='delivery:total'&&l.price>0) : project.settings.delivery.trips > 0),
       note: project.services.delivery
-        ? `${formatNumber(project.settings.delivery.distance)} км · ${project.settings.delivery.trips} рейс.`
+        ? project.settings.delivery.allIn?'Общая доставка':`${formatNumber(project.settings.delivery.distance)} км · ${project.settings.delivery.trips} рейс.`
         : "отключено",
     },
     { id: 'production', title: 'Производство и раскрой', ready: true, note: `Мин. деталь ${project.settings.productionCutting.minPanelWidthMm} мм` },
@@ -1599,6 +1600,8 @@ export default function PlanParameters({ onDrawRectangle, drawingContour, planOp
            <div className="service-pane">
             <Toggle label="Включить доставку в смету" checked={services.delivery} onChange={value=>write('services.delivery',value)}/>
             {services.delivery ? <>
+            <DeliveryExtras {...{project,calculation,commit}}/>
+            {!project.settings.delivery.allIn&&<>
             <ParameterGroup title="Маршрут и груз" icon={Truck} expanded>
             {fields([
               {
@@ -1648,6 +1651,7 @@ export default function PlanParameters({ onDrawRectangle, drawingContour, planOp
             <ParameterGroup title="Объёмы по категориям" icon={Layers3}>
               <DeliveryVolume project={project} calculation={calculation} onChange={volumeGroups => write('settings.delivery.volumeGroups', volumeGroups)} />
             </ParameterGroup>
+            </>}
             </>:<p className="inspector-note">Маршрут и тарифы сохранены. Доставка в смету не включена.</p>}
             <button type="button" className="button secondary" onClick={()=>onSectionChange('print')}><Printer size={16}/>Печать сметы и схем</button>
            </div>
@@ -2048,7 +2052,7 @@ function OpeningEditor({ opening, calculation, product, index, floor, commit, up
           }
         />
         <Toggle
-          label="Вычетать из SIP"
+          label={kind==='interior'?'Учитывать проём в каркасе и раскрое':'Вычитать проём из SIP и раскроя'}
           checked={opening.subtractFromSip !== false}
           onChange={(value) =>
             update(

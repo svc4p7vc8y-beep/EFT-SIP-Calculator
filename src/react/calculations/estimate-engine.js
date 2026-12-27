@@ -57,6 +57,7 @@ import { finishScene } from './finish-scene.js';
 import { shapeArea } from '../../calculations/opening-shape.js';
 import { calculateExterior, gableFinishMode } from './exterior-model.js';
 import { calculateInternal, doorThresholdLines } from './internal-model.js';
+import { deliveryItems, includesKitAssembly, normalizeDelivery } from './delivery-options.js';
 import { saunaIncomplete } from './sauna-details.js';
 import { calculateEngineering } from './engineering-model.js';
 import { exteriorHeight, partitionHeight, hasHorizontalCeiling } from '../../calculations/floor-height.js';
@@ -3704,7 +3705,15 @@ function finishSections(project, index, inputs, metrics) {
 
 function deliverySection(project, index, inputs) {
   if (!project.services.delivery) return { lines: [] };
-  const d = project.settings.delivery;
+  const d = normalizeDelivery(project.settings.delivery);
+  const service=(key,qty=1)=>{
+    const item=deliveryItems[key];
+    const row=makeLine(index,'delivery',item.label,qty,{key,catalogId:item.id});
+    const rate=d[item.key];
+    return rate==null?row:{...row,price:rate,projectOverride:true,pricePending:rate<=0};
+  };
+  if(d.allIn)return {lines:[service('total')]};
+  const cabin=d.cabinMode!=='off';
   return {
     lines: compact([
       makeLine(
@@ -3728,6 +3737,9 @@ function deliverySection(project, index, inputs) {
         inputs.delivery.cargoVolume,
         { key: "unload", unit: "м³", price: d.unloadingPerM3 },
       ),
+      cabin && service('cabin'),
+      cabin && service('cabinTrip'),
+      d.wasteEnabled && service('waste',d.wasteCount),
     ]),
   };
 }
@@ -3997,6 +4009,18 @@ export function calculateProject(project, { nodeTypeRules = {}, stockCandidate =
         (item) => item.section === section.key,
       ),
   );
+  // Respect deleted/edited assembly rows and exclusions from the client scope.
+  const logistics=sections.find(s=>s.key==='delivery');
+  const deliveryOptions=normalizeDelivery(project.settings.delivery);
+  if(logistics && !project.services.delivery){
+    logistics.lines=[];
+  }else if(logistics && deliveryOptions.allIn){
+    logistics.lines=logistics.lines.filter(l=>l.id==='delivery:total').map(l=>({...l,qty:1}));
+  }else if(logistics && deliveryOptions.cabinMode==='auto'){
+    const assembly=includesKitAssembly(sections,project.settings.print);
+    logistics.lines=logistics.lines.flatMap(l=>['delivery:cabin','delivery:cabinTrip'].includes(l.id)
+      ? (assembly?[{...l,autoCabin:true}]:[]) : [l]);
+  }
   const lines = sections.flatMap((section) => section.lines);
   const totals = lines.reduce(
     (acc, line) => {

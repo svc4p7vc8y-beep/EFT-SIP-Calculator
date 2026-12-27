@@ -7,6 +7,7 @@ import {flatSlopeAngle, setFlatSlopeAngle, flatWallDrop,setFlatWallDrop} from '.
 import { lazy, Suspense, useMemo } from "react";
 import { DraftText } from './CuttingControls.jsx';
 import DeliveryVolume from '../components/DeliveryVolume.jsx';
+import DeliveryExtras from '../components/DeliveryExtras.jsx';
 import { synchronizeWallThickness } from '../state/wall-thickness.js';
 import { calculateTerraceRoof } from "../../calculations/terrace-model.js";
 import { useProject } from "../state/ProjectContext.jsx";
@@ -1999,6 +2000,11 @@ export default function Calculators({ type, onNavigate }) {
       ) : null}
       {type === "delivery" ? (
         <>
+          <Panel title="Доставка и услуги">
+            <Toggle label="Включить доставку в смету" checked={project.services.delivery} onChange={v=>setService('delivery',v)}/>
+            {project.services.delivery&&<DeliveryExtras project={sourceProject} calculation={calculation} commit={commit}/>}
+          </Panel>
+          {project.services.delivery&&!project.settings.delivery.allIn&&<>
           <Panel title="Объём материалов по категориям"><DeliveryVolume project={sourceProject} calculation={calculation} onChange={value=>setSetting('delivery','volumeGroups',value)}/></Panel>
           <Panel title="Логистика">
             <div className="form-grid four">
@@ -2051,6 +2057,7 @@ export default function Calculators({ type, onNavigate }) {
               />
             </div>
           </Panel>
+          </>}
           <Panel title="Ведомость доставки">
             <SectionResult calculation={calculation} sectionKey="delivery" />
           </Panel>

@@ -6,6 +6,8 @@ import {validDimensions} from '../planner/dimensions-3d.js';
 import {normalizeTechnicalAssignment} from './technical-assignment.js';
 import { exteriorHeight, partitionHeight } from '../../calculations/floor-height.js';
 import { normalizeCargoVolumes } from '../calculations/delivery-volume.js';
+import { deliveryDefaults, normalizeDelivery } from '../calculations/delivery-options.js';
+import { upgradePartitionDoors } from './partition-door-upgrade.js';
 import { GATE_MATERIALS } from '../data/garage-gates.js';
 import catalog from "../data/default-catalog.json" with { type: "json" };
 import { normalizeSipPanelOrder } from '../calculations/sip-panel-order.js';
@@ -41,7 +43,7 @@ import { normalizeInsideSlab } from '../calculations/inside-slab.js';
 import { normalizeFoundationSlab } from '../calculations/foundation-slab.js';
 import { normalizeStructuralEngine } from './structural-engine.js';
 
-export const REACT_PROJECT_VERSION = 239;
+export const REACT_PROJECT_VERSION = 240;
 // Keep the established storage namespace so upgrading the application does not
 // hide the user's autosave or price list. migrateProject upgrades the payload.
 export const REACT_AUTOSAVE_KEY = "eft-react-project-v46";
@@ -711,6 +713,7 @@ export function createDefaultProject() {
         tiered: clone(DEFAULT_TIERED_ROOF),
       },
       delivery: {
+        ...deliveryDefaults,
         distance: 30,
         volumeGroups: {},
         trips: 2,
@@ -1007,6 +1010,7 @@ export function migrateProject(raw) {
     floors: Number(raw.floors) || 1,
   };
   const plan = normalizePlan(raw.plan);
+  upgradePartitionDoors(plan,savedVersion);
   if (params[3]) plan.wallHeight = params[3];
   const requestedFloorCount = Math.max(
     1,
@@ -1015,6 +1019,7 @@ export function migrateProject(raw) {
   const upperFloors = (Array.isArray(raw.upperFloors) ? raw.upperFloors : [])
     .slice(0, requestedFloorCount - 1)
     .map(normalizePlan);
+  for(const upper of upperFloors)upgradePartitionDoors(upper,savedVersion,false);
   // Older upper floors copied the footprint but lost the two host-wall links.
   // Repair only an unchanged copied footprint; an edited upper contour keeps
   // its own wall layout and must be reconciled by the project author.
@@ -1171,7 +1176,7 @@ export function migrateProject(raw) {
       productionCutting: normalizeProductionCutting(raw.settings?.productionCutting),
       delivery: {
         ...base.settings.delivery,
-        ...(raw.settings?.delivery || {}),
+        ...normalizeDelivery(raw.settings?.delivery),
         volumeGroups: normalizeCargoVolumes(raw.settings?.delivery?.volumeGroups),
       },
       engineering: {

@@ -2,6 +2,7 @@ import {validDimensions} from '../planner/dimensions-3d.js';
 import {copyFileStamp} from '../utils/saved-at.js';
 import { createProjectWithCurrentPrices, migrateProject, ensureProjectFloorCount, normalizePlan, REACT_PROJECT_VERSION } from '../state/project-model.js';
 import {validateImportedProject} from '../state/project-import.js';
+import { upgradePartitionDoors } from '../state/partition-door-upgrade.js';
 
 export function projectFromPlanFile(currentProject,raw) {
   if(raw?.format==='eft-project'||Array.isArray(raw?.priceMat)&&Array.isArray(raw?.priceLab))return migrateProject(validateImportedProject(raw));
@@ -40,11 +41,15 @@ export function validatePlanTransfer(raw) {
   if (!raw || typeof raw !== 'object') throw new Error('Файл плана пуст или повреждён');
   const plan = raw.format === 'eft-house-plan' ? raw.plan : raw.format === 'eft-project' || raw.plan ? raw.plan : null;
   if (!plan?.house || !Number(plan.house.w) || !Number(plan.house.h)) throw new Error('В файле не найден корректный план дома');
+  const first=normalizePlan(plan);
+  const upperFloors=Array.isArray(raw.upperFloors) ? raw.upperFloors.map(normalizePlan) : [];
+  upgradePartitionDoors(first,raw.appVersion);
+  for(const upper of upperFloors)upgradePartitionDoors(upper,raw.appVersion,false);
   return {
     dimensions3d: validDimensions(raw.dimensions3d),
-    plan: normalizePlan(plan),
+    plan: first,
     floors: Math.max(1, Math.min(2, Number(raw.floors || raw.meta?.floors) || 1)),
-    upperFloors: Array.isArray(raw.upperFloors) ? raw.upperFloors.map(normalizePlan) : [],
+    upperFloors,
     construction: raw.construction && typeof raw.construction === 'object' ? raw.construction : {},
     nodes: Array.isArray(raw.nodes) ? raw.nodes : [],
     settings: raw.settings || {},

@@ -1931,6 +1931,40 @@
       "unit": "шт"
     },
     {
+      "cat": "Доставка и логистика",
+      "id": "MAT-DELIVERY-CABIN",
+      "kind": "material",
+      "name": "Аренда бытовки",
+      "price": 45000,
+      "unit": "усл."
+    },
+    {
+      "cat": "Доставка и логистика",
+      "id": "MAT-DELIVERY-CABIN-TRIP",
+      "kind": "material",
+      "name": "Доставка и забор бытовки",
+      "price": 25000,
+      "unit": "усл."
+    },
+    {
+      "cat": "Доставка и логистика",
+      "id": "MAT-DELIVERY-WASTE",
+      "kind": "material",
+      "name": "Вывоз мусора",
+      "price": 9000,
+      "unit": "шт"
+    },
+    {
+      "cat": "Доставка и логистика",
+      "id": "MAT-DELIVERY-TOTAL",
+      "kind": "material",
+      "name": "Общая доставка",
+      "price": 0,
+      "unit": "усл.",
+      "pricePending": true,
+      "priceNote": "Единая сумма за всю доставку. Задайте цену в проекте или прайсе."
+    },
+    {
       "cat": "Прочее",
       "id": "MAT-088",
       "kind": "material",

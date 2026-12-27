@@ -39,7 +39,7 @@ function DoorFinishingPanel({project,calculation,commit,detailed,onNavigate}) {
       :doors===0&&linked?<p>На плане нет межкомнатных дверей, включённых в смету. Добавьте их инструментом «Дверь / ворота» на внутренней стене.</p>:null}
     {onNavigate?<button className="button secondary" type="button" onClick={()=>onNavigate('plan')}>Открыть план дома</button>:null}
     <p>Комплект межкомнатной двери уже содержит добор и замок; установка, крепёж и пена считаются во внутренней отделке, если раздел включён.</p>
-    {uncut>0&&<p className="assembly-warning">Дверей без выреза в раскрое — {uncut}. В 3D показаны условно. Для выреза выберите дверь на плане и включите «Вычитать проём из SIP и раскроя».</p>}
+    {uncut>0&&<p className="assembly-warning">Дверей без выреза в раскрое — {uncut}. В 3D показаны условно. Для выреза выберите дверь на плане и включите «Учитывать проём в каркасе и раскрое».</p>}
     <Toggle label="Алюминиевые пороги межкомнатных дверей" checked={settings.includeThresholds!==false} onChange={value=>update('includeThresholds',value)}/>
     {settings.includeThresholds!==false&&doors>0&&<>
       <p>На каждую дверь один порог и один монтаж. По прайсу {formatNumber(threshold?.price||0)} ₽ + {formatNumber(work?.price||0)} ₽.</p>

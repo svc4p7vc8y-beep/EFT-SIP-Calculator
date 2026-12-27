@@ -51,6 +51,6 @@ for(const scenario of cases)test(`v230 roof baseline: ${scenario.name}`,()=>{
   assert.equal(calculation.foundation.boardCount-calculation.foundation.axisBoardCount,10);
   // The terrace consumes whole 6 m stock for posts, frame boards and decking.
   const terraceStock=scenario.terrace?(.056+.018)*26400+.0135*52107.28:0;
-  assert.equal(Math.round((calculation.totals.total-10*1188-terraceStock-(scenario.stockDeltaM3||0)*26400)*100)/100,scenario.currentCost??Math.round((scenario.cost+rigelCost+lathDelta+fastenerDelta+endPairAndPlateDelta+terraceTieDelta+terraceFrameDelta)*100)/100);
+  assert.equal(Math.round((calculation.totals.total-45000-25000-10*1188-terraceStock-(scenario.stockDeltaM3||0)*26400)*100)/100,scenario.currentCost??Math.round((scenario.cost+rigelCost+lathDelta+fastenerDelta+endPairAndPlateDelta+terraceTieDelta+terraceFrameDelta)*100)/100);
   assert.equal(calculation.lines.find(line=>line.id==='roof:hanging-rigels')?.qty||0,scenario.rigelVolume??(rigelCost?.315:0));
 });

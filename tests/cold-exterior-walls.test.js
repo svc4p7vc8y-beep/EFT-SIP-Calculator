@@ -28,7 +28,7 @@ const cold=c=>c.lines.filter(l=>l.source==='cold-wall');
 
 test('Старый план без выбранных стен сохраняет смету, каркас можно снять',()=>{
   const p=createDefaultProject(),before=calculateProject(p);
-  assert.equal(Math.round(before.totals.total*100),371966885);
+  assert.equal(Math.round(before.totals.total*100),371966885+(45000+25000)*100);
   assert.equal(cold(before).length,0);
   p.plan.coldWallIndices=[1];
   const mixed=calculateProject(p);

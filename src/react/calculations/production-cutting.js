@@ -1264,6 +1264,12 @@ export function calculateProductionCutting(project, calculation, {envelopeOnly=f
       for(const id of surface.trussSupportConflicts||[])issue('TRUSS_PARTITION_OPENING',`${surface.id}: двойная стойка под фермой ${id} попадает в проём. Требуется рабочий узел опирания.`,surface.id);
       if(surface.partitionFrame&&(surface.junctionStuds||[]).some(x=>(surface.openings||[]).some(o=>x>o.x+.01&&x<o.x+o.width-.01)))issue('PARTITION_JUNCTION',`${surface.id}: примыкание попадает в проём. Стойку нельзя поставить без изменения рабочего узла.`,surface.id);
       if(surface.partitionFrame&&!surface.blocked){
+        const studWidth=Number(surface.frameProfile.split(/[×xх]/)[0]);
+        for(const o of surface.openings||[]){
+          if(o.gap||o.type!=='door')continue;
+          const space=Math.min(o.x,surface.width-o.x-o.width);
+          if(space<studWidth-.01)issue('PARTITION_JAMB',`${surface.id} · ${o.name}: до края перегородки ${Math.round(space)} мм. Для стойки ${studWidth} мм не хватает ${Math.ceil(studWidth-space)} мм. Проверьте положение двери или узел примыкания.`,surface.id);
+        }
         if((surface.bearing||surface.startExterior||surface.endExterior)&&settings.partitionBracing&&!frame.some(m=>m.material==='Укосина перегородки'))issue('PARTITION_BRACE',`${surface.id}: нет укосины, которая помещается без пересечения проёмов. Задайте рабочую схему связей.`,surface.id);
         const beam=frame.find(m=>m.material==='Опорная доска на ребре');
         if(beam&&(surface.openings||[]).some(o=>!o.gap&&Number(o.sill)+o.height>beam.a[1]-Number(beam.faceWidth)/2))issue('PARTITION_HEADER',`${surface.id}: проём пересекает доску на ребре. Высоту проёма / верхний узел требуется согласовать.`,surface.id);

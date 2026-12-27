@@ -71,6 +71,7 @@ foreach (['priceMat'=>['MAT-180'=>9500,'MAT-217'=>900], 'priceLab'=>['LAB-068'=>
     }
 }
 $bundledIds = ['MAT-250', 'MAT-251', 'MAT-252', 'MAT-PILE-KIT-108-2500', 'MAT-PILE-KIT-89-3000', 'MAT-PILE-KIT-89-2500', 'MAT-PILE-KIT-76-2500', 'MAT-SIP-BOARD-KIT-124', 'MAT-SIP-BOARD-KIT-174', 'MAT-SIP-BOARD-KIT-224', 'MAT-TERRACE-BOARD-28-145'];
+$bundledIds = array_merge($bundledIds, ['MAT-DELIVERY-CABIN','MAT-DELIVERY-CABIN-TRIP','MAT-DELIVERY-TOTAL','MAT-DELIVERY-WASTE']);
 $legacy['priceMat'] = array_values(array_filter($legacy['priceMat'], static fn($row) => !in_array($row['id'], $bundledIds, true)));
 $statement = $pdo->prepare("UPDATE eft_shared_documents SET payload = ? WHERE document_key = 'price-catalog'");
 $statement->execute([json_encode($legacy, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)]);
@@ -79,6 +80,7 @@ $bundled = eft_price_read($pdo);
 check($bundled['revision'] === 4, 'New package revision');
 $rates = array_column(array_merge($bundled['payload']['priceMat'],$bundled['payload']['priceLab']),'price','id');
 check($rates['MAT-180'] == 14500 && $rates['LAB-068'] == 9000 && $rates['MAT-217'] == 250 && $rates['LAB-120'] == 300,'Door package and threshold rates');
+check($rates['MAT-DELIVERY-CABIN'] == 45000 && $rates['MAT-DELIVERY-CABIN-TRIP'] == 25000 && $rates['MAT-DELIVERY-WASTE'] == 9000 && $rates['MAT-DELIVERY-TOTAL'] === 0,'Delivery services and manual total');
 check((int)$pdo->query("SELECT COUNT(*) FROM eft_price_history WHERE revision=4 AND before_row IS NOT NULL AND catalog_id IN ('MAT-180','LAB-068','MAT-217')")->fetchColumn()===3,'All changed door rates have before images');
 check(count(array_filter($bundled['payload']['priceMat'], static fn($row) => in_array($row['id'], $bundledIds, true))) === count($bundledIds), 'All bundled positions inserted');
 check($bundled['payload']['priceMat'][0]['price'] === 1700, 'Existing edited price preserved');

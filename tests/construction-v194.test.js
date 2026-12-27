@@ -34,7 +34,7 @@ test('cold structural slope cuts wall SIP and removes the former separate framed
  close(calculation.roof.gableArea,0);
  assert.ok(report.surfaces.filter(s=>/^Э1-С\d+$/.test(s.id)).some(s=>s.heightStart!==s.heightEnd));
  assert.ok(!report.surfaces.some(s=>s.id.startsWith('ФР-')));
- close(calculation.totals.total,724256.15,.02);
+ close(calculation.totals.total,724256.15+45000+25000,.02);
 });
 test('wall jamb lengths interpolate sloping top; opening near trimmed corner is diagnosed',()=>{
  const p=house();Object.assign(p.settings.roof,{shape:'flat',flatSlopeMode:'structural',flatSlopePercent:5,flatSlopeDirection:'back',gableType:'sip',type:'sip'});

@@ -4412,7 +4412,7 @@ function Inspector({ calculation,openStudio, plan, selected, commitPlan, issues,
           }
         />
         <Toggle
-          label="Вычитать проём из SIP и раскроя"
+          label={isInteriorDoor(opening)?"Учитывать проём в каркасе и раскрое":"Вычитать проём из SIP и раскроя"}
           checked={opening.subtractFromSip !== false}
           onChange={(value) =>
             update("openings", (item) => {

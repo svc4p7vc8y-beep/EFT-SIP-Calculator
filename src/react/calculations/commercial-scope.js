@@ -194,10 +194,18 @@ export function scopeDescription(key, project, calculation, lineCount, lines) {
     summary: `наружная отделка ${formatNumber(calculation.inputs.external.facadeArea)} м² фасада`,
     details: joinParts(['Фасадные материалы, крепёж и монтажные работы', calculation.inputs.external.metalArea > 0 && project.settings.external.legacyMetalType === 'metal-st15' && 'профлист ST-15', calculation.exterior?.plinthArea > 0 && `цоколь ${formatNumber(calculation.exterior.plinthArea)} м²`])
   };
-  if (key === 'delivery') return {
-    summary: `${formatNumber(project.settings.delivery.distance)} км, ${pluralRu(project.settings.delivery.trips, 'рейс', 'рейса', 'рейсов')}`,
-    details: 'Доставка материалов и погрузочно-разгрузочные работы'
-  };
+  if (key === 'delivery') {
+    const rows=lines||calculation.sections.find(s=>s.key==='delivery')?.lines||[];
+    if(rows.some(l=>l.id==='delivery:total'))return {
+      summary:'Общая доставка',details:'Единая стоимость за весь раздел доставки'
+    };
+    const extras=rows.filter(l=>['delivery:cabin','delivery:cabinTrip','delivery:waste'].includes(l.id))
+      .map(l=>l.name+(l.qty>1?' × '+l.qty:''));
+    return {
+      summary: `${formatNumber(project.settings.delivery.distance)} км, ${pluralRu(project.settings.delivery.trips, 'рейс', 'рейса', 'рейсов')}`,
+      details: joinParts(['Доставка материалов и погрузочно-разгрузочные работы',...extras])
+    };
+  }
   return { summary: `${lineCount} поз.`, details: 'Позиции, включённые в текущую смету проекта' };
 }
 

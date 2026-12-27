@@ -1,4 +1,5 @@
 import { isEstimateLayerIncluded } from './estimate-layer-scope.js';
+import { includesKitAssembly } from './delivery-options.js';
 import { isEstimateAccessory, isEstimateCutting } from './estimate-line-types.js';
 export { isEstimateAccessory, isEstimateCutting } from './estimate-line-types.js';
 
@@ -20,14 +21,17 @@ export function clientEstimateMeta(project) {
 
 export function isClientLineIncluded(section, line, options = {}) {
   return isEstimateLayerIncluded(section, line, options) &&
+    (!line.autoCabin || options.includeLabor!==false) &&
     (options.includeLabor !== false || line.kind !== 'labor' || isEstimateCutting(line)) &&
     (options.includeAccessories !== false || !isEstimateAccessory(line));
 }
 
 // Validate final project prices before grouping, and only for rows sent to the client.
 export function unpricedClientLines(calculation, options = {}) {
+  const assembly=includesKitAssembly(calculation.sections||[],options);
   return (calculation.sections || [{key:'',title:'',lines:calculation.lines||[]}]).flatMap(section => section.lines.filter((line) =>
     Number(line.qty) > 0 &&
+    (!line.autoCabin||assembly) &&
     isClientLineIncluded(section, line, options) &&
     (!Number.isFinite(Number(line.price)) || Number(line.price) <= 0)
   ));
@@ -193,8 +197,9 @@ export function buildClientEstimate(calculation, options = {}) {
   const compactAccessories = options.compactAccessories !== false;
   const maximumCompact = options.maximumCompact === true;
 
+  const assembly=includesKitAssembly(calculation.sections||[],options);
   let sections = (calculation.sections || []).map((section) => {
-    const visible = section.lines.filter(line => isClientLineIncluded(section, line, options));
+    const visible = section.lines.filter(line => (!line.autoCabin||assembly)&&isClientLineIncluded(section, line, options));
     if (maximumCompact && section.key === "roof") {
       return { ...section, lines: compactRoof(visible, section) };
     }
