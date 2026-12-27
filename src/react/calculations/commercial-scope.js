@@ -154,11 +154,14 @@ export function scopeDescription(key, project, calculation, lineCount, lines) {
   };
   if (key === 'engineering') {
     const s = calculation.engineering?.settings || project.settings.engineering || {};
+    const waterLines = lines ?? calculation.sections.find(section => section.key === 'engineering')?.lines ?? [];
+    const waterSource = waterLines.some(line => line.id === 'engineering:borehole') ? ', скважина (справочно)'
+      : waterLines.some(line => line.id === 'engineering:well-rings') ? `, колодец ${s.wellRings || 0} колец` : '';
     const stage = value => ({ rough: 'черновая', prefinish: 'предчистовая без приборов', complete: 'полная' }[value] || 'базовая');
     const ventilation = { natural: 'КИВ + вытяжка', decentralized: 'комнатные рекуператоры', supply: 'общий приток с подогревом' }[s.ventilationSolution];
     const systems = [
       project.services.engineeringElectric && ['Электрика', `${stage(s.electricStage)}`],
-      project.services.engineeringPlumbing && ['Водоснабжение', `${stage(s.waterStage)}${s.waterSource === 'well' ? `, колодец ${s.wellRings || 0} колец` : ''}`],
+      project.services.engineeringPlumbing && ['Водоснабжение', stage(s.waterStage) + waterSource],
       project.services.engineeringSewerage && ['Канализация', `${stage(s.sewerStage)}`],
       project.services.engineeringVentilation && ['Вентиляция', `${stage(s.ventilationStage)}${ventilation ? `, ${ventilation}` : ''}`],
       project.services.engineeringHeating && ['Отопление', `${stage(s.heatingStage)}, ${s.heatingBoilerType === 'none' ? 'без котла' : `${s.heatingBoilerType === 'gas' ? 'газовый' : 'электрический'} котёл ${s.heatingBoilerPowerKw || 0} кВт`}, тёплый пол ${formatNumber(s.heatingArea)} м², стяжка ${s.screedThicknessMm || 0} мм`],

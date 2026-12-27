@@ -288,6 +288,9 @@ function wellLines(s, group) {
   return lines;
 }
 
+// A separate quote for the water source, regardless of the indoor plumbing stage.
+export const BOREHOLE = descriptor('ENG-MAT-BOREHOLE', 1, 'Водоснабжение · скважина', 'borehole');
+
 function waterLines(s) {
   const group = `Водоснабжение · ${ENGINEERING_STAGES.find(item => item.value === s.waterStage)?.label.split(' · ')[0] || ''}`;
   const lines = [
@@ -297,6 +300,7 @@ function waterLines(s) {
     descriptor('ENG-LAB-WATER-ROUGH-POINT', s.waterPoints, group, 'water-points-work'),
   ];
   if (s.includeDesign) lines.push(descriptor('LAB-092', 1, group, 'water-design'));
+  if (s.waterSource === 'borehole') lines.push(BOREHOLE);
   if (rank[s.waterStage] >= 1 && s.waterSource === 'well') lines.push(...wellLines(s, 'Водоснабжение · колодец'));
   if (rank[s.waterStage] >= 1) lines.push(descriptor('LAB-081', 1, group, 'water-test'));
   if (rank[s.waterStage] >= 2) lines.push(

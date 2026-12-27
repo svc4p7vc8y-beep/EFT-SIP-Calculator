@@ -108,7 +108,8 @@ export default function ProjectSummarySidebar({
   const garage = openings.filter((item) => item.doorType === "garage").length;
   const activeEngineering = [
     project.services.engineeringElectric && "Электрика",
-    project.services.engineeringPlumbing && "Водоснабжение",
+    project.services.engineeringPlumbing && (calculation.sections.some(section => section.lines.some(line => line.id === 'engineering:borehole'))
+      ? "Водоснабжение со скважиной (справочно)" : "Водоснабжение"),
     project.services.engineeringSewerage && "Канализация",
     project.services.engineeringVentilation && "Вентиляция",
     project.services.engineeringHeating && "Отопление",

@@ -3,9 +3,11 @@ import { DEFAULT_ENGINEERING, EXTERNAL_SEWER_HINT, ELECTRIC_BOILER_POWERS, ENGIN
 import { SYSTEM_VOLUMES } from '../calculations/engineering-sources.js';
 import { NumberField, SelectField, Stat, Toggle } from './ui.jsx';
 import { formatMoney, formatNumber } from '../utils/format.js';
+import { changeEstimateLine } from '../state/estimate-edits.js';
 
 const WATER_SOURCES = [
   { value: 'well', label: 'Колодец с погружным насосом' },
+  { value: 'borehole', label: 'Скважина (справочно)' },
   { value: 'central', label: 'Центральный ввод / готовая точка' },
 ];
 const SEWER_SYSTEMS = [
@@ -136,6 +138,30 @@ function WaterVolumes({effective, calculation, commit, lines}) {
   </div>;
 }
 
+function BoreholePrice({project, lines, commit}) {
+  const line = lines.find(row => row.id === 'engineering:borehole');
+  const edit = project.estimateOverrides?.find(row => row.lineId === 'engineering:borehole');
+  const update = (patch) => commit(next => {
+    const override = next.estimateOverrides?.find(row => row.lineId === 'engineering:borehole');
+    if (patch) changeEstimateLine(next, line, patch);
+    else if (override) {
+      delete override.price;
+      delete override.excluded;
+      if (!['qty','name','kind','unit'].some(key => override[key] !== undefined))
+        next.estimateOverrides = next.estimateOverrides.filter(row => row !== override);
+    }
+    return next;
+  });
+  if (!line) return <button className="button" type="button" onClick={()=>update(null)}>Вернуть скважину в смету</button>;
+  return <div className="borehole-price">
+    <NumberField label="Скважина (справочно)" suffix="₽" min={0} step={1000} value={line.price}
+      onChange={price=>update({price})}/>
+    <small>Отдельная сумма на любой стадии. Изменение цены действует только в этом проекте.</small>
+    {line.price <= 0 && <small role="status">Укажите стоимость скважины.</small>}
+    {edit?.price != null && <button className="button" type="button" onClick={()=>update(null)}>Вернуть цену из прайса</button>}
+  </div>;
+}
+
 export function EngineeringEditor({ project, calculation, commit, focus }) {
   const detailed = project.settings.engineering?.assemblyVersion === 1;
   const inlineWarnings = new Set();
@@ -155,7 +181,14 @@ export function EngineeringEditor({ project, calculation, commit, focus }) {
   const service = (key, value) => commit(next => { next.services[key] = value; return next; });
   const ventilationLabor = lines.filter(line => line.kind === 'labor' && (line.estimateGroup?.startsWith('Вентиляция') || line.id === 'engineering:vent-work'));
   const ventilationWork = project.services.engineeringVentilation ? <details className="ventilation-labor-summary"><summary>Монтаж вентиляции · {formatMoney(ventilationLabor.reduce((sum, line) => sum + line.qty * line.price, 0))}</summary><ul>{ventilationLabor.map(line => <li key={line.id}>{line.name}: {formatNumber(line.qty)} {line.unit} × {formatMoney(line.price)} = {formatMoney(line.qty * line.price)}</li>)}</ul><p>Количество и цену можно изменить в ведомости. Базовые ставки: воздуховоды 400 ₽/м, решётки 800 ₽/шт. <a href="https://frostsystems.ru/montazh-ventilyacii" target="_blank" rel="noreferrer">Рыночные ориентиры монтажа</a>; окончательная стоимость зависит от трасс и доступа.</p></details> : null;
-  if (!detailed) return <><div className="internal-upgrade engineering-upgrade"><Layers3/><div><strong>Базовая комплектация инженерии</strong><p>Монтаж воздуховодов и решёток включён. Подробный режим добавит стадии, щит, колодец с насосом, канализацию и три схемы вентиляции.</p></div><button className="button primary" onClick={() => commit(next => { next.settings.engineering = { ...DEFAULT_ENGINEERING, ...next.settings.engineering, assemblyVersion: 1 }; return next; })}>Перейти на подробный расчёт</button></div>{ventilationWork}</>;
+  const borehole = effective.waterSource === 'borehole';
+  const boreholePrice = borehole && <BoreholePrice {...{project,lines,commit}}/>;
+  if (!detailed) return <>
+    {project.services.engineeringPlumbing && <>
+      <Toggle label="Скважина (справочно)" checked={borehole} onChange={on=>set('waterSource',on?'borehole':'central')}/>
+      {boreholePrice}
+    </>}
+    <div className="internal-upgrade engineering-upgrade"><Layers3/><div><strong>Базовая комплектация инженерии</strong><p>Монтаж воздуховодов и решёток включён. Подробный режим добавит стадии, щит, колодец с насосом, канализацию и три схемы вентиляции.</p></div><button className="button primary" onClick={() => commit(next => { next.settings.engineering = { ...DEFAULT_ENGINEERING, ...next.settings.engineering, assemblyVersion: 1 }; return next; })}>Перейти на подробный расчёт</button></div>{ventilationWork}</>;
 
   return <div className="engineering-editor">
     {!focus&&<section className="engineering-overview">
@@ -173,8 +206,10 @@ export function EngineeringEditor({ project, calculation, commit, focus }) {
     </section>}
 
     {(!focus||focus==='engineeringPlumbing')&&<section className={`engineering-block ${project.services.engineeringPlumbing ? 'enabled' : ''}`}>
-      <header><div><Droplets/><span><strong>Водоснабжение</strong><small>Колодец, насос, автоматика, зимний ввод и разводка</small></span></div><Toggle label="Включить" checked={project.services.engineeringPlumbing} onChange={value => service('engineeringPlumbing', value)}/></header>
-      {project.services.engineeringPlumbing ? <><div className="form-grid"><StageChoice value={effective.waterStage} onChange={value => set('waterStage', value)}/><SelectField label="Источник воды" value={effective.waterSource} options={WATER_SOURCES} onChange={value => set('waterSource', value)}/></div><StageNote stage={effective.waterStage} subject="сантехприборы"/><WaterVolumes {...{effective,calculation,commit,lines}}/><div className="form-grid four">{effective.waterSource === 'well' ? <><NumberField label="Кольца КС 10.9" value={effective.wellRings} suffix="шт" step={1} onChange={value => set('wellRings', value)}/><NumberField label="Колодец — дом" value={effective.wellRoute} suffix="м" onChange={value => set('wellRoute', value)}/></> : null}</div>{effective.waterSource === 'well' ? <><div className="well-ring-price"><span>Одно кольцо с работой</span><strong>5 000 ₽ материал + 5 500 ₽ работа = 10 500 ₽</strong></div><div className="engineering-toggles"><Toggle label="Погружной насос 55/50" checked={effective.wellPump} onChange={value => set('wellPump', value)}/><Toggle label="Автоматика БРА" checked={effective.wellAutomation} onChange={value => set('wellAutomation', value)}/><Toggle label="Утепление и греющий кабель" checked={effective.frostProtection} onChange={value => set('frostProtection', value)}/><Toggle label="Магистральный фильтр" checked={effective.waterFilter} onChange={value => set('waterFilter', value)}/></div></> : null}</> : null}
+      <header><div><Droplets/><span><strong>Водоснабжение</strong><small>Скважина, колодец или готовый ввод и разводка</small></span></div><Toggle label="Включить" checked={project.services.engineeringPlumbing} onChange={value => service('engineeringPlumbing', value)}/></header>
+      {project.services.engineeringPlumbing ? <><div className="form-grid"><StageChoice value={effective.waterStage} onChange={value => set('waterStage', value)}/><SelectField label="Источник воды" value={effective.waterSource} options={WATER_SOURCES} onChange={value => set('waterSource', value)}/></div>
+        {boreholePrice}
+        <StageNote stage={effective.waterStage} subject="сантехприборы"/><WaterVolumes {...{effective,calculation,commit,lines}}/><div className="form-grid four">{effective.waterSource === 'well' ? <><NumberField label="Кольца КС 10.9" value={effective.wellRings} suffix="шт" step={1} onChange={value => set('wellRings', value)}/><NumberField label="Колодец — дом" value={effective.wellRoute} suffix="м" onChange={value => set('wellRoute', value)}/></> : null}</div>{effective.waterSource === 'well' ? <><div className="well-ring-price"><span>Одно кольцо с работой</span><strong>5 000 ₽ материал + 5 500 ₽ работа = 10 500 ₽</strong></div><div className="engineering-toggles"><Toggle label="Погружной насос 55/50" checked={effective.wellPump} onChange={value => set('wellPump', value)}/><Toggle label="Автоматика БРА" checked={effective.wellAutomation} onChange={value => set('wellAutomation', value)}/><Toggle label="Утепление и греющий кабель" checked={effective.frostProtection} onChange={value => set('frostProtection', value)}/><Toggle label="Магистральный фильтр" checked={effective.waterFilter} onChange={value => set('waterFilter', value)}/></div></> : null}</> : null}
     </section>}
 
     {(!focus||focus==='engineeringSewerage')&&<section className={`engineering-block ${project.services.engineeringSewerage ? 'enabled' : ''}`}>

@@ -48,7 +48,7 @@ export const templateGroups = [
     ...[['Electric','Электрика','electric'],['Plumbing','Водоснабжение','water'],['Sewerage','Канализация','sewer'],['Ventilation','Вентиляция','ventilation'],['Heating','Отопление','heating']].flatMap(([key,label,id])=>[
       service('engineering'+key,label),choice('engineering.'+id+'Stage',label+' · стадия',stage)]),
     flag('engineering.electricPanel','Щит и защита'),flag('engineering.electricGrounding','Заземление'),
-    choice('engineering.waterSource','Источник воды',{well:'Колодец',central:'Центральный ввод'}),
+    choice('engineering.waterSource','Источник воды',{well:'Колодец',borehole:'Скважина (справочно)',central:'Центральный ввод'}),
     choice('engineering.sewerSystem','Канализация · система',{rings:'Кольца',bio:'Станция',central:'Сеть'}),
     choice('engineering.ventilationSolution','Вентиляция · система',{natural:'Естественная',decentralized:'Рекуперация',supply:'Общий приток'}),
     flag('engineering.underfloorHeating','Тёплый пол'),flag('engineering.includeDesign','Схемы и разметка')),

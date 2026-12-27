@@ -59,7 +59,7 @@ import { calculateExterior, gableFinishMode } from './exterior-model.js';
 import { calculateInternal, doorThresholdLines } from './internal-model.js';
 import { deliveryItems, includesKitAssembly, normalizeDelivery } from './delivery-options.js';
 import { saunaIncomplete } from './sauna-details.js';
-import { calculateEngineering } from './engineering-model.js';
+import { BOREHOLE, calculateEngineering } from './engineering-model.js';
 import { exteriorHeight, partitionHeight, hasHorizontalCeiling } from '../../calculations/floor-height.js';
 import { floorOpeningSummary } from '../planner/floor-openings.js';
 import {
@@ -3481,22 +3481,14 @@ function openingSection(project, index) {
 }
 
 function engineeringSection(project, index, inputs, metrics) {
+  const assemblyLine = item => makeLine(index, 'engineering', item.catalogId, item.qty, {
+    key: item.key, catalogId: item.catalogId, estimateGroup: item.group, source: 'engineering-assembly',
+  });
   if (project.settings.engineering?.assemblyVersion === 1) {
     const calculation = calculateEngineering(project, inputs, metrics);
     return {
       calculation,
-      lines: compact(calculation.lines.map((item) => makeLine(
-        index,
-        'engineering',
-        item.catalogId,
-        item.qty,
-        {
-          key: item.key,
-          catalogId: item.catalogId,
-          estimateGroup: item.group,
-          source: 'engineering-assembly',
-        },
-      ))),
+      lines: compact(calculation.lines.map(assemblyLine)),
     };
   }
   const s = inputs.engineering;
@@ -3531,6 +3523,7 @@ function engineeringSection(project, index, inputs, metrics) {
     );
   }
   if (project.services.engineeringPlumbing) {
+    if (project.settings.engineering?.waterSource === 'borehole') lines.push(assemblyLine(BOREHOLE));
     lines.push(
       makeLine(index, "engineering", "Труба полипропиленовая", s.waterPipe, {
         key: "water-pipe",

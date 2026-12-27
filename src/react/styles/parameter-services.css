@@ -32,6 +32,9 @@
 .service-choices small[data-on=true]{color:#256832;font-weight:700}
 .service-choices small[data-on=true]::before{content:'✓ '}
 .service-pane .service-stage {display:grid;grid-column:1/-1;gap:6px}
+.borehole-price{display:grid;min-width:0;grid-column:1/-1;gap:7px;padding:10px;border:1px solid #b1cfaa;background:#f3f9f1;border-radius:10px}
+.borehole-price small{color:#385038;line-height:1.4}
+.borehole-price .button{white-space:normal}
 .service-pane .service-stage>div{grid-template-columns:1fr 1.45fr 1fr}
 .service-pane .service-stage>.system-points {grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr))}
 .service-pane .water-volumes>[role=group]{grid-template-columns:repeat(3,minmax(0,1fr))}
