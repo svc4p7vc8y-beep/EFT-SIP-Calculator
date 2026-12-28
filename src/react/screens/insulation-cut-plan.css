@@ -1,0 +1,14 @@
+.insulation-cuts { min-width: 0; display: grid; gap: 10px; padding-block: 10px; color: #24352c; }
+.insulation-cuts h3, .insulation-cuts p { margin: 0; line-height: 1.4; }
+.insulation-cuts details { min-width: 0; border: 1px solid #d6e4d9; border-radius: 10px; padding: 0 9px; }
+.insulation-cuts summary { color: #225c34; font-weight: 700; cursor:pointer; padding: 12px 0; }
+.insulation-cuts details[open] { padding-bottom: 10px; }
+.insulation-cuts .insulation-pager { display:grid;grid-template-columns:40px minmax(0,1fr) 40px;align-items:center;gap:5px;margin:10px 0; }
+.insulation-cuts button { min-height:40px;border:1px solid #99bda1;border-radius:8px;background:#edf6ef;color:#185329;cursor:pointer;font-weight:600; }
+.insulation-cuts button:disabled { opacity:.45;cursor:default; }
+.insulation-pager button { font-size:23px;line-height:1; }
+.insulation-pager label,.insulation-pager select { width:100%;min-width:0;max-width:100%; }
+.insulation-pager select { height:40px;border:1px solid #c1d6c6;border-radius:7px;background:white;color:#20392b; }
+.insulation-cuts figcaption { font-weight:600;font-size:13px;padding-bottom:5px; }
+.insulation-cuts figure { min-width:0; }
+.insulation-cuts figure svg { display:block;margin-bottom:6px; }

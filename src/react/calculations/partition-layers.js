@@ -1,5 +1,6 @@
 import clipping from 'polygon-clipping';
-import {partitionReinforcements} from './partition-construction.js';
+import {partitionReinforcements,partitionSegments} from './partition-construction.js';
+import {autoInsulate,fullDepthLayers,insulationCuts} from './insulation-cutting.js';
 import {boardFootprint} from './partition-geometry.js';
 import {partitionDepth,roomPoints} from '../planner/geometry.js';
 
@@ -78,34 +79,41 @@ export function partitionLayers(project,metrics){
   const panels=[],lines=[],warnings=[],boards=[],work=[];
   const reserve=Math.max(1,Number(project.settings.internal.reserve)||1.1);
   const finish=project.services.internalFinish&&project.settings.internal.mode!=='legacy'&&project.settings.internal.assemblyVersion!==0;
-  if(!project.services.partitions)return {panels,lines,warnings,boards,work};
+  if(!project.services.partitions)return {panels,lines,warnings,boards,work,insulation:[]};
+  const full=autoInsulate(project);
   for(const {plan,floor} of metrics.floorPlans){
     const configured=(plan.walls||[]).filter(w=>w.include!==false&&(w.faces||w.fill?.length||w.studStep));
-    if(!configured.length)continue;
-    partitionReinforcements(project,plan,floor,true,metrics.partitionFitContext,({local:w,s,frame,isSip,geometry,a,b})=>{
-      if(!w||!configured.includes(w))return;
-      const depth=Math.round(partitionDepth(plan,a,b)*1000);
+    if(!configured.length&&!full)continue;
+    const seen=new Set();
+    partitionReinforcements(project,plan,floor,true,metrics.partitionFitContext,({local,s,frame,isSip,geometry,a,b})=>{
+      seen.add(s.id);
+      const auto=!isSip&&autoInsulate(project,local);
+      if(!auto&&(!local||!configured.includes(local)))return;
+      const w=local||{id:s.id,x1:a.x,y1:a.y,x2:b.x,y2:b.y};
+      const depth=auto?frameDepth(s.frameProfile):Math.round(partitionDepth(plan,a,b)*1000);
       const outline=s.topProfile?.length?clipping.intersection(geometry,[[[0,0],[s.width,0],...s.topProfile.slice().reverse()]]):geometry;
       const area=shapeAreaM2(outline),key='layer-'+floor+'-'+w.id+'-'+s.id;
-      const panel={id:s.id,wallId:w.id,floor,key,depth,area,faces:[],core:[],start:s.start,end:s.end};
+      const panel={id:s.id,wallId:w.id,floor,key,depth,area,width:s.width,height:s.height,openings:s.openings,faces:[],core:[],start:s.start,end:s.end};
       panels.push(panel);
       const reverse=(w.x2-w.x1)*(b.x-a.x)+(w.y2-w.y1)*(b.y-a.y)<0;
       const add=(catalogId,suffix,qty,group,name)=>{if(qty>0)lines.push({catalogId,key:key+'-'+suffix,qty,group:s.id+' · '+group,description:name,name,section:group==='Заполнение'?'sip':'internal'});};
-      if(!isSip&&w.fill?.length){
+      const fill=auto?fullDepthLayers(depth):w.fill;
+      if(!isSip&&fill?.length){
         const cuts=frame.map(m=>boardFootprint(m)).filter(r=>r?.length>=3).map(r=>[r]);
         const free=cuts.length?clipping.difference(outline,...cuts):outline;
         const available=shapeAreaM2(free);
-        const total=w.fill.reduce((n,l)=>n+Number(l.mm),0);
+        const total=fill.reduce((n,l)=>n+Number(l.mm),0);
         if(total>depth)warnings.push(s.id+' · заполнение '+total+' мм при каркасе '+depth+' мм');
         let offset=-total/2;
-        for(const [i,l] of w.fill.entries()){
+        for(const [i,l] of fill.entries()){
           const mm=clamp(l.mm,1,500);
           const suffix='fill-'+i;
           const material=project.priceMat.find(m=>m.id===l.id);
           if(!material?.price)warnings.push(s.id+' · проверьте цену заполнения');
-          add(l.id,suffix,available*mm/1000*reserve,'Заполнение',(material?.name||'Заполнение')+' · слой '+(i+1)+' · '+mm+' мм');
+          const stockMm=auto?l.stockMm:mm;
+          add(l.id,suffix,available*stockMm/1000*reserve,'Заполнение',(material?.name||'Заполнение')+' · слой '+(i+1)+' · '+mm+' мм');
           add('LAB-127',suffix+'-work',available,'Заполнение','Монтаж изоляции · слой '+(i+1));
-          panel.core.push({shape:free,mm,offset:offset+mm/2,suffix});offset+=mm;
+          panel.core.push({shape:free,mm,offset:offset+mm/2,suffix,auto,stockMm,catalogId:l.id,area:available,index:i+1});offset+=mm;
         }
       }
       if(!finish)return;
@@ -143,7 +151,26 @@ export function partitionLayers(project,metrics){
         }});
       }
     });
+    if(full)partitionSegments(plan).forEach((_,i)=>{
+      const id='Э'+floor+'-ПГ'+(i+1);
+      if(!seen.has(id))warnings.push(id+' · проверьте проёмы и границы. Автоматическое заполнение не рассчитано.');
+    });
     for(const w of configured)if(!panels.some(panel=>panel.floor===floor&&panel.wallId===w.id))warnings.push('Этаж '+floor+' · '+w.id+' · проверьте границы перегородки и проёмы. Слои не рассчитаны.');
   }
-  return {panels,lines,warnings,boards,work};
+  const insulation=insulationCuts(panels,project.settings.internal,reserve);
+  const byKey=new Map(lines.map(l=>[l.key,l]));
+  for(const stock of insulation){
+    let billed=0;
+    for(const panel of panels)for(const layer of panel.core){
+      if(!layer.auto||layer.catalogId!==stock.catalogId||layer.stockMm!==stock.stockMm)continue;
+      const line=byKey.get(panel.key+'-'+layer.suffix);
+      if(line)billed+=Math.round(line.qty*1e6)/1e6;
+    }
+    // Only charge the remaining fraction, after the reserve already included per wall.
+    const qty=Math.round((stock.volume-billed)*1e6)/1e6;
+    if(qty>0)lines.push({catalogId:stock.catalogId,section:'sip',key:'insulation-stock-'+stock.stockMm,
+      group:'Заполнение перегородок',name:'Утеплитель '+stock.stockMm+' мм · остаток до '+stock.ordered+' целых плит по раскрою',qty,stock:true});
+    if(!stock.sheets.length&&stock.area>0)warnings.push('Проверьте раскрой утеплителя '+stock.stockMm+' мм. В смете только объём с запасом.');
+  }
+  return {panels,lines,warnings,boards,work,insulation};
 }

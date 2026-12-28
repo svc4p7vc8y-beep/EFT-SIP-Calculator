@@ -1,4 +1,5 @@
 import React,{useState} from 'react';
+import {autoInsulate,fullDepthLayers} from '../calculations/insulation-cutting.js';
 import {roleProfile} from '../planner/partition-boards.js';
 import {PARTITION_BOARD_PROFILES} from '../data/partition-profiles.js';
 import {draftDepth,movePartition,wallClearances} from '../planner/partition-editing.js';
@@ -20,7 +21,7 @@ const presets=[
  ['Санузел',{frameProfile:'50x150',faces:{left:{...defaultFace,finish:'paint'},right:{...defaultFace,finish:'tile'}}}],
  ['SIP',{partitionType:'sip',sipThickness:124}]
 ];
-const defaultWall={partitionType:'frame',frameProfile:'50x100',bearing:false,bearingProfile:'',sipThickness:124,fill:[],faces:{},studStep:null};
+const defaultWall={partitionType:'frame',frameProfile:'50x100',bearing:false,bearingProfile:'',sipThickness:124,fill:[],fillMode:'auto',faces:{},studStep:null};
 export function PartitionEditor({plan,project,commitPlan,wall,draft,setDraft,onDraw,onConvert,calculation,floor=1}){
   const [tab,setTab]=useState('main'),[targets,setTargets]=useState([]);
   const defaults=project.settings.sip;
@@ -29,7 +30,8 @@ export function PartitionEditor({plan,project,commitPlan,wall,draft,setDraft,onD
   const profile=(w.bearing?w.bearingProfile:w.frameProfile)||defaults.partitionFrameSection||'50x100';
   const depth=sip?Number(w.sipThickness||defaults.partitionThickness):draftDepth({frameProfile:profile});
   const update=value=>wall?commitPlan(next=>Object.assign(next.walls.find(x=>x.id===wall.id),value)):setDraft({...w,...value});
-  const fill=w.fill||[],total=fill.reduce((n,l)=>n+l.mm,0);
+  const auto=!sip&&autoInsulate(project,w);
+  const fill=auto?fullDepthLayers(depth):w.fill||[],total=fill.reduce((n,l)=>n+Number(l.mm),0);
   const materials=project.priceMat.filter(m=>['м3','м³'].includes(m.unit)&&/вата|изоляц|утеплит/i.test(m.name));
   const options=sideNames.map((side,i)=>[side,(i?'Б':'А')+(wall?' · '+[...new Set(sideRooms(plan,w,side,depth).map(o=>o.room.name))].join(', '):'')]);
   const active=project.services.internalFinish&&project.settings.internal.assemblyVersion!==0&&project.settings.internal.mode!=='legacy';
@@ -70,6 +72,8 @@ export function PartitionEditor({plan,project,commitPlan,wall,draft,setDraft,onD
         <Choices title="Доска, мм · 45 мм строганая" choices={PARTITION_BOARD_PROFILES.map(p=>[p.id,p.id.replace('x','×')])} value={profile} set={v=>update({frameProfile:v,bearingProfile:v,partitionType:'frame'})}/>
         <Choices title="Шаг стоек, мм" value={w.studStep||null} choices={[[null,'Общий'],[400,400],[600,600],[625,625]]} set={studStep=>update({studStep})}/>
         <strong>Заполнение · {total} из {depth} мм</strong>
+        {autoInsulate(project)&&<Choices title="Утепление при внутренней отделке" choices={[[true,'Весь каркас'],[false,'Вручную']]} value={auto} set={enabled=>update({fillMode:enabled?'auto':'manual'})}/>}
+        {auto?<p className="pg-note">По глубине каркаса · {fill.map(l=>l.mm).join(' + ')} мм. Плиты {fill.map(l=>l.stockMm).join(' + ')} мм. Размеры плит задаются во внутренней отделке. Ручные слои сохранены отдельно.</p>:<>
         <p className="pg-note">Между стойками, один раз за каждый слой. Учитывается при включённых перегородках независимо от внутренней отделки.</p>
         {total>depth&&<strong role="alert">Слои толще каркаса на {total-depth} мм</strong>}
         {fill.map((item,i)=><div className="pg-stack" key={i}>
@@ -78,6 +82,7 @@ export function PartitionEditor({plan,project,commitPlan,wall,draft,setDraft,onD
           <button type="button" onClick={()=>update({fill:fill.filter((_,j)=>i!==j)})}>Убрать</button>
         </div>)}
         <Choices title="Добавить слой, мм" choices={[[0,'Без заполнения'],[50,'+ 50'],[100,'+ 100']]} set={mm=>update({fill:mm?[...fill,{mm,id:mm===100?'MAT-051':'MAT-100'}]:[]})}/>
+        </>}
       </>}
       <button type="button" onClick={()=>{const name=window.prompt('Название шаблона для этого этажа')?.trim();if(name&&!presets.some(p=>p[0]===name))commitPlan(next=>{next.partitionTemplates=[...(next.partitionTemplates||[]).filter(p=>p[0]!==name),[name,structuredClone(spec)]];});}}>Сохранить шаблон</button>
     </>}
@@ -110,6 +115,7 @@ export function PartitionEditor({plan,project,commitPlan,wall,draft,setDraft,onD
     </>}
     {wall&&tab==='sum'&&<>
       <strong>Заполнение и отделка</strong>
+      {auto&&<small>Здесь показан объём стены с запасом. Округление до целых плит учтено в общей смете перегородок.</small>}
       {calculation?.internal?.layers?.panels.filter(p=>p.wallId===w.id&&p.floor===floor).map(p=>{
         const lines=calculation.lines.filter(l=>l.id.includes(p.key+'-'));
         return <div key={p.key}><b>{p.id} · {p.area.toFixed(2)} м²</b>

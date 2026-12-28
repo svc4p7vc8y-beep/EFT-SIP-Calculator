@@ -3883,7 +3883,7 @@ export function calculateProject(project, { nodeTypeRules = {}, stockCandidate =
   for(const item of layers.lines){
     const row=makeLine(index,item.section,item.description||item.catalogId,item.qty,{
       catalogId:item.catalogId,key:item.key,name:item.name,estimateGroup:item.group,
-      source:'partition-layer',digits:6,exactQuantity:true
+      source:item.stock?'partition-stock':'partition-layer',digits:6,exactQuantity:true
     });
     if(row)(item.section==='sip'?sip.lines:finishes.internalLines).push(row);
   }

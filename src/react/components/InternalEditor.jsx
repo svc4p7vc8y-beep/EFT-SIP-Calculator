@@ -6,6 +6,8 @@ import { NumberField, SelectField, Stat, Toggle } from './ui.jsx';
 import { formatNumber } from '../utils/format.js';
 import { SaunaEditor } from './SaunaEditor.jsx';
 import { RoomDrainEditor } from './RoomDrainEditor.jsx';
+import InsulationCutPlan from '../screens/InsulationCutPlan.jsx';
+import {insulationBoard} from '../calculations/insulation-cutting.js';
 import { ShowerCabinEditor } from './ShowerCabinEditor.jsx';
 
 const FLOOR=[{value:'none',label:'Без чистового пола'},{value:'laminate',label:'Ламинат'},{value:'tile',label:'Плитка / керамогранит'}];
@@ -78,6 +80,8 @@ function WallLayers({room,values,updateRoom,calculation}){
 export function InternalEditor({project,calculation,commit,onNavigate,focus}) {
   const detailed=project.settings.internal?.assemblyVersion===1&&project.settings.internal?.mode!=='legacy';
   const rooms=calculation.internal?.rooms||[];
+  const board=insulationBoard(project.settings.internal);
+  const filled=project.settings.internal.fullPartitionInsulation!==false;
   const unpainted=rooms.filter(r=>r.settings.enabled!==false && r.settings.wallsFinish==='timber' && !Number(r.settings.timberPaintCoats));
   const [selectedKey,setSelectedKey]=useState('');
   useEffect(()=>{if(!rooms.length)return;if(!rooms.some(room=>internalRoomKey(room.floor,room.id)===selectedKey))setSelectedKey(internalRoomKey(rooms[0].floor,rooms[0].id));},[rooms,selectedKey]);
@@ -89,6 +93,20 @@ export function InternalEditor({project,calculation,commit,onNavigate,focus}) {
   const resetRoom=()=>{if(!room)return;commit(next=>{const key=internalRoomKey(room.floor,room.id);const finishes={...(next.settings.internal.roomFinishes||{})};delete finishes[key];next.settings.internal.roomFinishes=finishes;return next;});};
   if(!detailed)return <><DoorFinishingPanel project={project} calculation={calculation} commit={commit} detailed={false} onNavigate={onNavigate}/><div className="internal-upgrade"><Layers3/><div><strong>Отделка по общим объёмам</strong><p>Перейдите на расчёт по помещениям — будут учтены основания пола, каркасы, гидроизоляция, плинтусы и потолочные узлы.</p></div><button className="button primary" onClick={()=>commit(next=>{next.settings.internal={...DEFAULT_INTERNAL,...next.settings.internal,assemblyVersion:1,mode:'rooms',roomFinishes:next.settings.internal.roomFinishes||{}};return next;})}>Перейти на подробный расчёт</button></div></>;
   return <div className="internal-editor">
+    {(!focus||focus==='rooms')&&project.services.partitions&&<div>
+      <Toggle label="Заполнять перегородки на всю глубину" checked={filled} onChange={v=>updateGlobal('fullPartitionInsulation',v)}/>
+      {filled?<details>
+        <summary>Утеплитель · плиты {board.height} × {board.width} мм</summary>
+        <div className="form-grid">
+          <NumberField label="Длина плиты" suffix="мм" min={300} max={5000} step={10} value={board.height} onChange={v=>updateGlobal('insulationBoardLength',v)}/>
+          <NumberField label="Ширина плиты" suffix="мм" min={300} max={5000} step={10} value={board.width} onChange={v=>updateGlobal('insulationBoardWidth',v)}/>
+        </div>
+        {(calculation.internal.layers?.insulation||[]).map(s=><p key={s.stockMm}><b>{s.stockMm} мм · {s.ordered} шт.</b> · {formatNumber(s.volume,3)} м³</p>)}
+        <p>Без проёмов и досок. Монтаж по каждому слою. Остатки общие для всех этажей. Запас входит в количество плит. Карты также доступны в раскрое перегородок на вкладке «Комплектация».</p>
+        <InsulationCutPlan layers={calculation.internal.layers}/>
+        <p>Для отдельной стены доступен режим «Вручную». Дополнительная изоляция под обшивкой считается отдельно.</p>
+      </details>:<small>В смете остаются только слои, заданные в перегородках вручную.</small>}
+    </div>}
     {(!focus||focus==='rooms') && <div>
       <Toggle label="Отделка только по размеченным комнатам" checked={project.settings.internal.measuredRoomsOnly===true} onChange={value=>updateGlobal('measuredRoomsOnly',value)}/>
       <p className="assembly-info">{project.settings.internal.measuredRoomsOnly
