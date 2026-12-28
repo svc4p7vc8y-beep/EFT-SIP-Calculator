@@ -30,6 +30,7 @@ export const DEFAULT_INTERNAL = Object.freeze({
   slopeDepth: 0.2,
   stretchMinimumArea: 5,
   roomFinishes: {},
+  measuredRoomsOnly: false,
   wallArea: 300,
   ceilingArea: 72,
   laminateArea: 75,
@@ -135,11 +136,14 @@ export function buildInternalRooms(project, metrics, settingsInput) {
     const included=(plan.rooms||[]).filter(room=>room.include!==false);
     const records=included.map(room=>{const points=roomPoints(room);return {floor,id:room.id,name:room.name||`Помещение ${room.id}`,area:polygonArea(points),perimeter:perimeter(points),ceilingMode:room.ceilingMode};});
     const totalArea=records.reduce((sum,item)=>sum+item.area,0);
-    const totalPerimeter=records.reduce((sum,item)=>sum+item.perimeter,0);
     const floorArea=n(metrics.floorPlans?.[floorIndex]?.metrics.floorArea);
-    const unassigned=Math.max(0,floorArea-totalArea);
+    // Gross floor area includes the wall footprints. Only a complete room plan can omit the residual.
+    // Preserve the old allowance until explicitly disabled, and keep it on floors without rooms.
+    const onlyRooms=settings.measuredRoomsOnly===true && totalArea>0;
+    const unassigned=onlyRooms?0:Math.max(0,floorArea-totalArea);
     if(unassigned>.01) records.push({floor,id:'unassigned',name:'Нераспределённая площадь',area:unassigned,perimeter:0,ceilingMode:'flat'});
     if(!records.length&&floorArea>0) records.push({floor,id:'unassigned',name:'Нераспределённая площадь',area:floorArea,perimeter:n(metrics.floorPlans?.[floorIndex]?.metrics.perimeter),ceilingMode:'flat'});
+    const areaBasis=onlyRooms?totalArea:floorArea;
     const denominator=records.reduce((sum,item)=>sum+(item.perimeter||Math.sqrt(item.area)*4),0)||1;
     return records.map(record=>{
       const weight=(record.perimeter||Math.sqrt(record.area)*4)/denominator;
@@ -147,11 +151,11 @@ export function buildInternalRooms(project, metrics, settingsInput) {
       const atticTop=floorIndex===plans.length-1 && plan.floorType==='attic' && !hasHorizontalCeiling(plan);
       const finishWallArea=Math.max(0,(n(finishWallByFloor[floorIndex])+(atticTop?n(metrics.atticGableFinishArea):0))*weight);
       const openingWidth=n(openingWidthByFloor[floorIndex])*weight;
-      const floorOpening=floorCount>1?stairArea*(record.area/(floorArea||totalArea||1)):0;
+      const floorOpening=floorCount>1?stairArea*(record.area/(areaBasis||totalArea||1)):0;
       const usableArea=Math.max(0,record.area-floorOpening);
       // Top roof finish covers the stair void too; it is not an interfloor deck.
       const ceilingArea=record.ceilingMode==='open-rafter'?0:atticTop
-        ? n(metrics.atticRoofFinishArea)*record.area/(floorArea||1) : usableArea;
+        ? n(metrics.atticRoofFinishArea)*record.area/(areaBasis||1) : usableArea;
       return {...record,saunaGeometry:{height:partitionHeight(plan),upperHeight:plans.slice(floorIndex+1).reduce((sum,p)=>sum+n(p.wallHeight,2.5)+.224,0),ridgeHeight:n(project.settings.roof?.ridgeHeight),passages:plans.length-floorIndex},area:round(usableArea,3),wallArea:round(finishWallArea,3),ceilingArea:round(ceilingArea,3),openingArea:round(openingShare,3),openingWidth:round(openingWidth,3),settings:resolveInternalRoom(settings,record)};
     });
   });
