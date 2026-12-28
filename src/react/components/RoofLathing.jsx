@@ -20,7 +20,12 @@ export default function RoofLathing({ roof, result, onChange }) {
   return <div className="parameter-subgroup" style={{ gridColumn: '1 / -1', minWidth: 0 }}>
     <NumberField label="Шаг обрешётки по осям" value={Math.round(step * 1000)}
       min={100} max={1200} step={10} suffix="мм"
-      onChange={mm => onChange('lathStep', mm / 1000)} />
+      onChange={mm => {
+        // NumericInput also emits the final value on blur. Skip duplicates
+        // and unfinished digits so they don't create phantom undo steps.
+        if (mm >= 100 && mm <= 1200 && mm !== Math.round(step * 1000))
+          onChange('lathStep', mm / 1000);
+      }} />
     {!roll && step === preset && <p style={{color:'#336132',margin:'6px 0',fontWeight:600}}>Авто · {Math.round(preset * 1000)} мм</p>}
     {!roll && step !== preset && <button type="button" className="secondary" style={{minHeight:36,marginTop:6}}
       onClick={() => onChange('lathStep', preset)}>
