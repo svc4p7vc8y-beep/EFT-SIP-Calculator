@@ -851,6 +851,7 @@ export default function PlanParameters({ onDrawRectangle, drawingContour, planOp
             title="SIP-конструкции"
             description="Тип и толщина панелей выбираются отдельно для пола, стен, потолка и SIP-перегородок."
           >
+            <Toggle label="Огнебиозащита пиломатериалов" hint="Заводская обработка доски и бруса по объёму закупки. Без готовых клеёных изделий и чистовой облицовки. Ставка справочная." checked={!!project.settings.sip.timberTreatment} onChange={value=>write("settings.sip.timberTreatment",value)}/>
             {enabledSip.length < (floorCount>1?4:3) && scopeLink('Показаны только включённые SIP-конструкции.')}
             {services.sipFloor && (<ParameterGroup title="Пол" icon={Layers} expanded>
               {fields([

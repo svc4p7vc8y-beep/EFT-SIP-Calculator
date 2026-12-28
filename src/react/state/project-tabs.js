@@ -2,6 +2,7 @@ import {windowSupportHeaders} from '../calculations/window-support-headers.js';
 import {syncFoundationDatum} from './foundation-fit.js';
 import {syncPileAxisEnvelope} from './pile-axis-envelope.js';
 import { migrateProject } from './project-model.js';
+import { reconcilePlanProducts } from './window-opening-link.js';
 import { recordProductionRegistry } from './production-identities.js';
 
 export const PROJECT_TABS_KEY = 'eft-react-project-tabs-v1';
@@ -48,6 +49,7 @@ function reduceHistory(history, action) {
   if (action.type === 'replace') return makeHistory(action.project);
   if (action.type === 'commit') {
     const next=syncPileAxisEnvelope(history.present,syncFoundationDatum(history.present,action.update(structuredClone(history.present))));
+    reconcilePlanProducts(next,history.present);
     // Legacy files have no drive field. An explicit null retains the user's per-m² mode.
     [next.plan,...(next.upperFloors||[])].forEach((plan,i)=>{
       const before=i?history.present.upperFloors?.[i-1]:history.present.plan;

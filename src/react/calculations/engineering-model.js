@@ -166,14 +166,14 @@ function heatingLines(s) {
   const stageName = ENGINEERING_STAGES.find(item => item.value === s.heatingStage)?.label.split(' · ')[0] || '';
   const group = `Отопление · ${stageName}`;
   const area = s.heatingArea;
-  if (!(area > 0)) return [];
+  const floorEnabled = s.underfloorHeating && area > 0;
   const pipePerSquareMeter = (1000 / s.heatingPipeStepMm) * 1.05;
   const pipeLength = reserve(area * pipePerSquareMeter, s.reserve);
   const loops = Math.max(1, ceil(pipeLength / s.heatingMaxLoopLength));
   const extraScreedLayers = Math.max(0, (s.screedThicknessMm - 50) / 10);
   const lines = [];
   if (s.includeDesign) lines.push(descriptor('ENG-LAB-HEAT-DESIGN', 1, group, 'heating-design'));
-  if (s.underfloorHeating) {
+  if (floorEnabled) {
     if (s.heatingWaterproofing) lines.push(descriptor('ENG-MAT-HEAT-WATERPROOFING', reserve(area, s.reserve), group, 'heating-waterproofing'));
     if (s.heatingMesh) lines.push(descriptor('ENG-MAT-HEAT-MESH', reserve(area, s.reserve), group, 'heating-mesh'));
     lines.push(
@@ -190,7 +190,7 @@ function heatingLines(s) {
       descriptor('ENG-MAT-HEAT-SCREED-EXTRA', area * extraScreedLayers, `${group} · стяжка ${s.screedThicknessMm} мм`, 'heating-screed-extra'),
     );
   }
-  if (rank[s.heatingStage] >= 1) lines.push(descriptor('ENG-MAT-HEAT-THERMOSTAT', s.heatingRoomThermostats, group, 'heating-thermostats'));
+  if (floorEnabled && rank[s.heatingStage] >= 1) lines.push(descriptor('ENG-MAT-HEAT-THERMOSTAT', s.heatingRoomThermostats, group, 'heating-thermostats'));
   if (rank[s.heatingStage] >= 1 && s.heatingBoilerType !== 'none') lines.push(
     descriptor(heatingBoilerCatalogId(s), 1, group, 'heating-boiler'),
     descriptor('ENG-MAT-HEAT-SAFETY', 1, group, 'heating-safety'),
@@ -209,7 +209,8 @@ function electricLines(s, source) {
   const split = cables ? cables.unknown || 0 : route;
   const heavy = cables ? cables.heavy || 0 : s.cableRoute > 0 ? reserve(s.powerPoints * 8, factor) : 0;
   const prepPoints = s.socketPoints + s.switchPoints + s.powerPoints;
-  const powerCircuits = Math.min(s.electricCircuits, Math.max(1, ceil(s.powerPoints / 2)));
+  const powerCircuits = s.dedicatedPowerLines ? s.powerPoints
+    : Math.min(s.electricCircuits, Math.max(1, ceil(s.powerPoints / 2)));
   const group = `Электрика · ${ENGINEERING_STAGES.find(item => item.value === s.electricStage)?.label.split(' · ')[0] || ''}`;
   if (s.includeDesign) lines.push(descriptor('ENG-LAB-ELEC-DESIGN', 1, group, 'electric-design'));
   lines.push(
@@ -268,6 +269,12 @@ function wellLines(s, group) {
     descriptor('ENG-MAT-WELL-HATCH', 1, group, 'well-hatch'),
     descriptor('ENG-MAT-WELL-BOTTOM-FILTER', 1, group, 'well-filter-bed'),
     descriptor('ENG-LAB-WELL-HEAD', 1, group, 'well-head-work'),
+  ];
+  return [...lines,...waterEntryLines(s,group,false)];
+}
+
+function waterEntryLines(s,group,borehole) {
+  const lines=[
     descriptor('ENG-MAT-PND32', reserve(s.wellRoute, s.reserve), group, 'well-pnd'),
     descriptor('ENG-LAB-WATER-TRENCH', s.wellRoute, group, 'well-trench'),
   ];
@@ -276,15 +283,16 @@ function wellLines(s, group) {
     descriptor('ENG-MAT-WATER-HEAT-CABLE', reserve(Math.min(s.wellRoute, 10), s.reserve), group, 'well-heat-cable'),
   );
   if (s.wellPump) lines.push(
-    descriptor('ENG-MAT-WELL-PUMP', 1, group, 'well-pump'),
+    descriptor(borehole?'ENG-MAT-BOREHOLE-PUMP':'ENG-MAT-WELL-PUMP', 1, group, 'well-pump'),
     descriptor('ENG-MAT-WELL-SUSPENSION', 1, group, 'well-suspension'),
-    descriptor('ENG-LAB-WELL-PUMP', 1, group, 'well-pump-work'),
+    descriptor(borehole?'LAB-088':'ENG-LAB-WELL-PUMP', 1, group, 'well-pump-work'),
   );
   if (s.wellAutomation) lines.push(
-    descriptor('ENG-MAT-WELL-AUTOMATION', 1, group, 'well-automation'),
+    descriptor('ENG-MAT-WELL-AUTOMATION', 1, group, 'well-automation',
+      borehole?{name:'Автоматика скважинного насоса (справочно)'}:{}),
     descriptor('ENG-LAB-WELL-AUTOMATION', 1, group, 'well-automation-work'),
   );
-  if (s.waterFilter) lines.push(descriptor('ENG-MAT-WATER-FILTER', 1, group, 'well-water-filter'));
+  if (!borehole && s.waterFilter) lines.push(descriptor('ENG-MAT-WATER-FILTER', 1, group, 'well-water-filter'));
   return lines;
 }
 
@@ -301,6 +309,17 @@ function waterLines(s) {
   ];
   if (s.includeDesign) lines.push(descriptor('LAB-092', 1, group, 'water-design'));
   if (s.waterSource === 'borehole') lines.push(BOREHOLE);
+  if (rank[s.waterStage]>=1 && s.waterSource==='borehole' && s.boreholeEntry)
+    lines.push(...waterEntryLines(s,'Водоснабжение · скважинный ввод',true));
+  if (rank[s.waterStage]>=1 && s.waterSource!=='well' && s.mainFilter) lines.push(
+    descriptor('ENG-MAT-WATER-FILTER',1,group,'main-filter'),
+    descriptor('LAB-098',1,group,'main-filter-work'));
+  if (rank[s.waterStage]>=2) {
+    if (s.storageHeater) lines.push(descriptor('MAT-178',1,group,'water-heater'),descriptor('LAB-094',1,group,'water-heater-work'));
+    if (s.sanitaryFixtures) lines.push(
+      descriptor('MAT-182',1,group,'washbasin'),descriptor('MAT-185',1,group,'toilet'),
+      descriptor('MAT-184',ceil(s.mixerCount??2),group,'mixers'));
+  }
   if (rank[s.waterStage] >= 1 && s.waterSource === 'well') lines.push(...wellLines(s, 'Водоснабжение · колодец'));
   if (rank[s.waterStage] >= 1) lines.push(descriptor('LAB-081', 1, group, 'water-test'));
   if (rank[s.waterStage] >= 2) lines.push(
@@ -423,9 +442,17 @@ export function calculateEngineering(project, inputs, metrics) {
     warnings.push(EXTERNAL_SEWER_HINT);
   if (project.services?.engineeringVentilation) warnings.push('Расходы воздуха, баланс притока/вытяжки, шум и защиту от обмерзания нужно подтвердить схемой по СП 60.13330.2020. Котельная рассчитывается отдельно по паспорту оборудования.');
   if (project.services?.engineeringPlumbing && s.waterAuto && s.waterFromRoutes && inputs?.waterRoutes?.warning) warnings.push(inputs.waterRoutes.warning);
+  if (project.services?.engineeringPlumbing && s.waterSource==='borehole' && s.boreholeEntry && s.waterStage!=='rough') {
+    if (!(s.wellRoute>0)) warnings.push('Укажите длину ввода от скважины до дома.');
+    if (s.wellPump) warnings.push('Подбор насоса и автоматики требует паспорта скважины и расчёта напора.');
+  }
   if (project.services?.engineeringPlumbing && s.waterSource === 'well') warnings.push('Глубину колодца и модель насоса подтвердите по пробному бурению, дебиту, уровню воды, глубине промерзания и анализу воды.');
   if (project.services?.engineeringSewerage && s.sewerSystem === 'rings') warnings.push('Септик из колец применяйте только после проверки грунта, уровня грунтовых вод, санитарных расстояний и требуемой герметичности камер.');
   if (project.services?.engineeringElectric) warnings.push('Сечения кабелей, защита групп и заземление проверяются по выделенной мощности и однолинейной схеме; в SIP трассы не должны нарушать силовые узлы.');
+  if (project.services?.engineeringHeating && s.underfloorHeating) {
+    if (!(s.heatingArea>0)) warnings.push('Задайте площадь укладки тёплого пола. Контуры и стяжка пока не учтены.');
+    else warnings.push('Для стяжки нужен отдельный расчёт нагрузок на основание, перекрытие и фундамент.');
+  }
   if (project.services?.engineeringHeating) warnings.push('Мощность котла, теплопотери, длины и гидравлическое сопротивление контуров подтверждаются теплотехническим и гидравлическим расчётом. Стяжку над трубой выполняют по проекту пола и требованиям выбранной смеси.');
   return { mode: 'detailed', settings: s, lines, warnings, pendingExternal };
 }

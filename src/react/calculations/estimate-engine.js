@@ -1,3 +1,4 @@
+import {timberTreatmentVolume} from './timber-treatment.js';
 import { platformStairs } from "../../calculations/platform-stairs.js";
 import { foundationBlock } from './foundation-block.js';
 import {ceilingOpenings} from './ceiling-openings.js';
@@ -3514,7 +3515,7 @@ function openingSection(project, index) {
 
 function engineeringSection(project, index, inputs, metrics) {
   const assemblyLine = item => makeLine(index, 'engineering', item.catalogId, item.qty, {
-    key: item.key, catalogId: item.catalogId, estimateGroup: item.group, source: 'engineering-assembly',
+    key: item.key, catalogId: item.catalogId, estimateGroup: item.group, source: 'engineering-assembly', name:item.name,
   });
   if (project.settings.engineering?.assemblyVersion === 1) {
     const calculation = calculateEngineering(project, inputs, metrics);
@@ -3998,7 +3999,7 @@ export function calculateProject(project, { nodeTypeRules = {}, stockCandidate =
     }
   }
   const delivery = deliverySection(project, index, inputs);
-  const sections = applyProjectEstimateEdits(project, [
+  const sourceSections = [
     {
       key: "foundation",
       title: foundation.foundation.bindingOnly ? "Обвязка по готовым опорам · без свай" : project.services.foundation ? (project.settings.piles?.pileType==='slab' ? 'Фундаментная плита и основание' : project.settings.piles?.pileType==='concreteBlock' ? 'Фундамент на бетонных блоках и обвязка' : project.settings.piles?.pileType==='reinforcedConcrete' ? "Фундамент на железобетонных забивных сваях и обвязка" : "Свайно-винтовой фундамент и обвязка") : "Обвязка по готовому бетонному основанию",
@@ -4025,7 +4026,20 @@ export function calculateProject(project, { nodeTypeRules = {}, stockCandidate =
     },
     { key: "delivery", title: "Доставка и логистика", lines: delivery.lines },
     { key: SIP_ORDER_SECTION, title: SIP_ORDER_TITLE, lines: sipPanelOrderLines(project) },
-  ], roof.rafterStructure?.system, roof.windowHeaders).filter(
+  ];
+  const applyEdits=()=>applyProjectEstimateEdits(project, sourceSections,roof.rafterStructure?.system,roof.windowHeaders);
+  let edited=applyEdits();
+  if(project.settings.sip.timberTreatment){
+    const treatment=makeLine(index,"sip","Огнебиозащита",timberTreatmentVolume(edited),{
+      catalogId:"ENG-LAB-TIMBER-TREATMENT",key:"timber-treatment",kind:"labor",unit:"м³",digits:3,
+    });
+    if(treatment){
+      const group=sourceSections.find(s=>s.key==="sip");
+      group.lines=[...group.lines,treatment];
+      edited=applyEdits();
+    }
+  }
+  const sections = edited.filter(
     (section) =>
       section.lines.length ||
       section.custom ||

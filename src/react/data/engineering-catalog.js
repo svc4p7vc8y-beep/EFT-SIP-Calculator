@@ -23,6 +23,10 @@ const labor = (id, name, unit, price, note = estimate) => ({
 
 export const ENGINEERING_MATERIALS = [
   {
+    ...material('BOREHOLE-PUMP','Скважинный насос Джилекс Водомёт 55/75 ОК (справочно)','шт',18750),
+    priceNote:'Ориентир по арт. 5575 https://jeelex-rus.ru/pogruzhnoy-skvazhinnyy-nasos-dzhileks-vodomyet-55-75-ok-s-obratnym-klapanom-art/ Подбор после бурения.'
+  },
+  {
     ...material('BOREHOLE', 'Скважина (справочно)', 'компл', 250000),
     priceNote: 'Справочная сумма ЭФТ за одну скважину. Уточняется по предложению подрядчика.',
   },
@@ -80,6 +84,11 @@ export const ENGINEERING_MATERIALS = [
 ];
 
 export const ENGINEERING_LABOR = [
+  {
+    ...labor('TIMBER-TREATMENT','Заводская огнебиозащита пиломатериалов с составом (справочно)','м³',2500),
+    cat:'Обработка древесины',
+    priceNote:'БКМ-Строй https://bkmstroy.ru/ognebio · по объёму пиломатериалов. Состав и применимость согласовать с производителем.'
+  },
   labor('HEAT-DESIGN', 'План контуров и схема разводки отопления', 'проект', 12000, 'Предварительная схема; итоговые контуры подтверждаются теплотехническим и гидравлическим расчётом.'),
   labor('HEAT-FLOOR', 'Монтаж водяного тёплого пола по сетке с креплением хомутами', 'м2', 650),
   labor('HEAT-PRESSURE', 'Опрессовка контуров тёплого пола перед стяжкой', 'система', 6500),

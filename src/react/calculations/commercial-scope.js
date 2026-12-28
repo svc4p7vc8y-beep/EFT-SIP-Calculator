@@ -12,9 +12,9 @@ const ROOF_SHAPES = { flat: 'плоская', gable: 'двускатная', hip
 export const ROOF_COVERINGS = { profile: 'профлист С-21', 'profile-st15': 'профлист ST15', 'metal-tile': 'металлочерепица', soft: 'мягкая кровля с OSB', slate: 'шифер волновой 40/150, 8 волн' };
 export const CONNECTOR_TYPES = { thermal: 'термобрус', 'board-pack': 'клеёный пакет досок', 'board-kit': 'комплект для пакета досок', solid: 'брус естественной влажности' };
 
-function openingCounts(openings = []) {
+function openingCounts(openings = [], products = []) {
   return openings.reduce((counts, opening) => {
-    if (opening.type === 'window') counts.windows += 1;
+    if (opening.type === 'window' && !products.some(p=>p.openingId===opening.id && p.kind==='door')) counts.windows += 1;
     else if (opening.doorType === 'garage') counts.garage += 1;
     else counts.doors += 1;
     return counts;
@@ -53,7 +53,7 @@ export function scopeDescription(key, project, calculation, lineCount, lines) {
   ];
   const openings = openingCounts(
     floorPlans.flatMap((plan) => plan.openings || []).filter(o => !isInteriorDoor(o) && o.includeInEstimate !== false &&
-      o.include !== false && project.services.openings !== false && project.services[o.type === 'window' ? 'windows' : 'doors'] !== false),
+      o.include !== false && project.services.openings !== false && project.services[o.type === 'window' ? 'windows' : 'doors'] !== false),project.windowProducts,
   );
 
   if (key === 'foundation') return project.services.foundation ? (() => {
@@ -156,18 +156,32 @@ export function scopeDescription(key, project, calculation, lineCount, lines) {
   if (key === 'engineering') {
     const s = calculation.engineering?.settings || project.settings.engineering || {};
     const waterLines = lines ?? calculation.sections.find(section => section.key === 'engineering')?.lines ?? [];
+    const charged = key => waterLines.some(line=>line.id==='engineering:'+key && line.qty>0);
+    const heatedFloor = charged('heating-pex') && charged('heating-manifold');
+    const screed = charged('heating-screed-base-material');
+    const heat = [
+      charged('heating-boiler') && (s.heatingBoilerType==='gas'?'газовый':'электрический')+' котёл '+s.heatingBoilerPowerKw+' кВт',
+      heatedFloor && (charged('heating-floor-work')?'водяной тёплый пол ':'материалы для тёплого пола ')+formatNumber(s.heatingArea)+' м²',
+      screed && (charged('heating-screed-base-work')?'стяжка ':'материалы для стяжки ')+s.screedThicknessMm+' мм',
+      !heatedFloor && !screed && !charged('heating-boiler') && charged('heating-design') && 'схема отопления',
+    ].filter(Boolean).join(', ');
     const waterSource = waterLines.some(line => line.id === 'engineering:borehole') ? ', скважина (справочно)'
       : waterLines.some(line => line.id === 'engineering:well-rings') ? `, колодец ${s.wellRings || 0} колец` : '';
     const stage = value => ({ rough: 'черновая', prefinish: 'предчистовая без приборов', complete: 'полная' }[value] || 'базовая');
     const ventilation = { natural: 'КИВ + вытяжка', decentralized: 'комнатные рекуператоры', supply: 'общий приток с подогревом' }[s.ventilationSolution];
     const systems = [
       project.services.engineeringElectric && ['Электрика', `${stage(s.electricStage)}`],
-      project.services.engineeringPlumbing && ['Водоснабжение', stage(s.waterStage) + waterSource],
+      project.services.engineeringPlumbing && ['Водоснабжение', [
+        stage(s.waterStage)+waterSource, charged('well-pnd') && 'ввод '+formatNumber(s.wellRoute)+' м',
+        charged('well-pump') && 'насос', charged('water-heater') && 'бойлер 80 л',
+        (charged('main-filter') || charged('well-water-filter')) && 'магистральный фильтр',
+        charged('washbasin') && 'сантехника по ведомости',
+      ].filter(Boolean).join(', ')],
       project.services.engineeringSewerage && ['Канализация', `${stage(s.sewerStage)}`],
       project.services.engineeringVentilation && ['Вентиляция', `${stage(s.ventilationStage)}${ventilation ? `, ${ventilation}` : ''}`],
-      project.services.engineeringHeating && ['Отопление', `${stage(s.heatingStage)}, ${s.heatingBoilerType === 'none' ? 'без котла' : `${s.heatingBoilerType === 'gas' ? 'газовый' : 'электрический'} котёл ${s.heatingBoilerPowerKw || 0} кВт`}, тёплый пол ${formatNumber(s.heatingArea)} м², стяжка ${s.screedThicknessMm || 0} мм`],
+      project.services.engineeringHeating && heat && ['Отопление',heat],
     ].filter(Boolean);
-    return { systems, summary: systems.map(([label, value]) => label.toLowerCase() + ': ' + value).join(', '), details: 'Каждая система учитывает выбранную стадию; в предчистовой комплектации финальные приборы не входят' };
+    return { systems, summary: systems.map(([label, value]) => label.toLowerCase() + ': ' + value).join(', '), details: 'Состав оборудования и объёмы работ приведены в детализации инженерных систем.' };
   }
   if (key === 'internal') {
     const detailed=calculation.internal?.mode==='rooms';

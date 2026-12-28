@@ -110,6 +110,18 @@ export function resolveInternalRoom(settings, room) {
   return {...inferInternalPreset(room.name),...(settings.roomFinishes?.[key]||{})};
 }
 
+// Only an explicit bulk edit can add paint to an unpainted room.
+export function paintAllTimberRooms(project, rooms, coats=1) {
+  const finishes = project.settings.internal.roomFinishes ??= {};
+  for (const room of rooms) {
+    if (room.settings.enabled===false || room.settings.wallsFinish!=='timber') continue;
+    const key=internalRoomKey(room.floor,room.id);
+    if (Number(room.settings.timberPaintCoats)>=coats) continue;
+    finishes[key]={...room.settings,...finishes[key],timberPaintCoats:coats};
+  }
+  return project;
+}
+
 export function buildInternalRooms(project, metrics, settingsInput) {
   const settings=normalizeInternal(settingsInput);
   const floorCount=Math.max(1,Math.min(2,n(project.meta?.floors,1)));

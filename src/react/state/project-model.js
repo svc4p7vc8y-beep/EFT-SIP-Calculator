@@ -44,7 +44,8 @@ import { normalizeInsideSlab } from '../calculations/inside-slab.js';
 import { normalizeFoundationSlab } from '../calculations/foundation-slab.js';
 import { normalizeStructuralEngine } from './structural-engine.js';
 
-export const REACT_PROJECT_VERSION = 242;
+import {reconcilePlanProducts} from './window-opening-link.js';
+export const REACT_PROJECT_VERSION = 243;
 // Keep the established storage namespace so upgrading the application does not
 // hide the user's autosave or price list. migrateProject upgrades the payload.
 export const REACT_AUTOSAVE_KEY = "eft-react-project-v46";
@@ -1249,6 +1250,7 @@ export function migrateProject(raw) {
       ? raw.customEstimateGroups.filter((group) => group && typeof group.id === 'string' && typeof group.name === 'string')
       : [],
   };
+  reconcilePlanProducts(migrated);
   migrated.technicalAssignment = raw.technicalAssignment ? normalizeTechnicalAssignment(raw.technicalAssignment, migrated) : null;
   migrated.settings.residentialStandards = normalizeResidentialStandards(raw.settings?.residentialStandards, migrated);
   return migrated;

@@ -220,7 +220,7 @@ function openingRows(project, calculation, lines) {
     const product = products.get(line.id);
     const o = product ? openings.find(o => o.id === product.openingId) : openings[index];
     if (!o && !product) continue;
-    const title = product || o.type === 'window'
+    const title = product?.kind==='door' ? 'Стеклянные двери ПВХ' : product || o.type === 'window'
       ? o?.windowType === 'panoramic' ? 'Панорамные окна' : 'Окна'
       : o.doorType === 'garage' ? (o.garageDoorType === 'roller-shutter' ? 'Роллетные ворота' : 'Секционные ворота') + (o.garageDrive==='electric'?' · электропривод':o.garageDrive==='manual'?' · ручной подъём':'')
       : o.entranceDoorType === 'thermal-break' ? 'Двери с терморазрывом' : 'Входные двери';

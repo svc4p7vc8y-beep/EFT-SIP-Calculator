@@ -74,6 +74,7 @@ function SystemVolumes({id, effective, calculation, commit, lines}) {
       <small>Для силовых точек отдельно добавлен кабель 3×4 по 8 м на точку с запасом.</small>}
     {id === 'ventilation' && pointMode === 'placed' &&
       <small>Решётки и диффузоры взяты со схемы. Оборудование и проходки рассчитаны по помещениям.</small>}
+    {id==="electric" && !automatic && <Toggle label="Отдельная линия на каждую силовую точку" checked={!!effective.dedicatedPowerLines} onChange={value=>update({dedicatedPowerLines:value})}/>}
     {warnings.map(text => <small role="status" key={text}>{text}</small>)}
     <p className="inspector-note">{id === 'electric'
       ? 'Монтаж ' + quantity('LAB-072') + ' м · кабель к закупке ' + quantity('MAT-125','MAT-126','MAT-127') + ' м'
@@ -162,6 +163,33 @@ function BoreholePrice({project, lines, commit}) {
   </div>;
 }
 
+function WaterEquipment({effective:s,set,borehole}) {
+  if (s.waterStage==='rough') return null;
+  const flag=(key,label)=><Toggle label={label} checked={!!s[key]} onChange={value=>set(key,value)}/>;
+  return <div className="service-stage water-volumes">
+    {borehole && <>
+      {flag('boreholeEntry','Ввод от скважины и оборудование')}
+      {s.boreholeEntry && <>
+        <NumberField label="Скважина — дом" suffix="м" value={s.wellRoute} min={0} step={.5} onChange={value=>set('wellRoute',value)}/>
+        {flag('frostProtection','Теплоизоляция и греющий кабель')}
+        {flag('wellPump','Скважинный насос с подключением')}
+        {flag('wellAutomation','Автоматика насоса с монтажом')}
+        <small>Цены оборудования справочные. Насос подбирается по паспорту скважины.</small>
+      </>}
+    </>}
+    {s.waterSource!=='well' && flag('mainFilter','Магистральный фильтр с монтажом')}
+    {s.waterSource!=='well' && s.mainFilter && <small>Базовая фильтрация. Дополнительную водоподготовку подбирают по анализу воды.</small>}
+    {s.waterStage==='complete' && <>
+      {flag('storageHeater','Накопительный бойлер 80 л с монтажом')}
+      {flag('sanitaryFixtures','Раковина с тумбой, унитаз и смесители')}
+      {s.sanitaryFixtures && <>
+        <NumberField label="Смесители" value={s.mixerCount??2} suffix="шт" min={0} step={1} onChange={v=>set('mixerCount',Math.round(v))}/>
+        <small>Подключение считается по точкам. Душевая кабина выбирается в отделке санузла.</small>
+      </>}
+    </>}
+  </div>;
+}
+
 export function EngineeringEditor({ project, calculation, commit, focus }) {
   const detailed = project.settings.engineering?.assemblyVersion === 1;
   const inlineWarnings = new Set();
@@ -209,6 +237,7 @@ export function EngineeringEditor({ project, calculation, commit, focus }) {
       <header><div><Droplets/><span><strong>Водоснабжение</strong><small>Скважина, колодец или готовый ввод и разводка</small></span></div><Toggle label="Включить" checked={project.services.engineeringPlumbing} onChange={value => service('engineeringPlumbing', value)}/></header>
       {project.services.engineeringPlumbing ? <><div className="form-grid"><StageChoice value={effective.waterStage} onChange={value => set('waterStage', value)}/><SelectField label="Источник воды" value={effective.waterSource} options={WATER_SOURCES} onChange={value => set('waterSource', value)}/></div>
         {boreholePrice}
+        <WaterEquipment {...{effective,set,borehole}}/>
         <StageNote stage={effective.waterStage} subject="сантехприборы"/><WaterVolumes {...{effective,calculation,commit,lines}}/><div className="form-grid four">{effective.waterSource === 'well' ? <><NumberField label="Кольца КС 10.9" value={effective.wellRings} suffix="шт" step={1} onChange={value => set('wellRings', value)}/><NumberField label="Колодец — дом" value={effective.wellRoute} suffix="м" onChange={value => set('wellRoute', value)}/></> : null}</div>{effective.waterSource === 'well' ? <><div className="well-ring-price"><span>Одно кольцо с работой</span><strong>5 000 ₽ материал + 5 500 ₽ работа = 10 500 ₽</strong></div><div className="engineering-toggles"><Toggle label="Погружной насос 55/50" checked={effective.wellPump} onChange={value => set('wellPump', value)}/><Toggle label="Автоматика БРА" checked={effective.wellAutomation} onChange={value => set('wellAutomation', value)}/><Toggle label="Утепление и греющий кабель" checked={effective.frostProtection} onChange={value => set('frostProtection', value)}/><Toggle label="Магистральный фильтр" checked={effective.waterFilter} onChange={value => set('waterFilter', value)}/></div></> : null}</> : null}
     </section>}
 
@@ -222,22 +251,23 @@ export function EngineeringEditor({ project, calculation, commit, focus }) {
       {project.services.engineeringVentilation ? <><div className="form-grid"><StageChoice value={effective.ventilationStage} onChange={value => set('ventilationStage', value)}/><SelectField label="Решение" value={effective.ventilationSolution} options={VENTILATION_SOLUTIONS} onChange={value => set('ventilationSolution', value)}/></div><StageNote stage={effective.ventilationStage} subject="клапаны, вентиляторы или рекуператоры"/><SystemVolumes id="ventilation" {...{effective,calculation,commit,lines}}/><div className="ventilation-options"><article><strong>КИВ + вытяжка</strong><span>Самый доступный вариант. Даёт приток в жилые комнаты и принудительную вытяжку из санузлов.</span></article><article><strong>Комнатные рекуператоры</strong><span>Меньше теплопотерь, нет большой сети воздуховодов. Вытяжка мокрых зон остаётся.</span></article><article><strong>Общий приток</strong><span>Одна установка с фильтром и подогревом, разводка по комнатам и отдельная вытяжка.</span></article></div></> : null}
     </section>}
     {(!focus||focus==='engineeringHeating')&&<section className={`engineering-block ${project.services.engineeringHeating ? 'enabled' : ''}`}>
-      <header><div><Flame/><span><strong>Отопление и водяной тёплый пол</strong><small>Гидроизоляция → сетка → PEX на хомутах → опрессовка → полусухая стяжка</small></span></div><Toggle label="Включить" checked={project.services.engineeringHeating === true} onChange={value => service('engineeringHeating', value)}/></header>
+      <header><div><Flame/><span><strong>Отопление и водяной тёплый пол</strong><small>{effective.underfloorHeating?'Котёл, контуры и стяжка':'Без тёплого пола и стяжки'}</small></span></div><Toggle label="Включить" checked={project.services.engineeringHeating === true} onChange={value => service('engineeringHeating', value)}/></header>
       {project.services.engineeringHeating ? <>
         <div className="form-grid"><StageChoice value={effective.heatingStage} onChange={value => set('heatingStage', value)}/><SelectField label="Тип котла" value={effective.heatingBoilerType} options={HEATING_BOILERS} onChange={value => set('heatingBoilerType', value)}/></div>
-        <StageNote stage={effective.heatingStage} subject={effective.heatingBoilerType === 'none' ? "термостаты и автоматика контуров" : "котёл, автоматика, коллекторы и пусконаладка"}/>
-        <Toggle label="Площадь тёплого пола из плана" checked={effective.heatingAuto} onChange={value => set('heatingAuto', value)}/>
+        <StageNote stage={effective.heatingStage} subject={!effective.underfloorHeating ? (effective.heatingBoilerType==='none'?'схема отопления':'котёл и автоматика') : effective.heatingBoilerType === 'none' ? "термостаты и автоматика контуров" : "котёл, автоматика, коллекторы и пусконаладка"}/>
+        <Toggle label="Водяной тёплый пол" checked={!!effective.underfloorHeating} onChange={value=>set("underfloorHeating",value)}/>
+        {effective.underfloorHeating && <Toggle label="Площадь тёплого пола из плана" checked={effective.heatingAuto} onChange={value => set('heatingAuto', value)}/>}
         <div className="form-grid four">
-          <NumberField label="Площадь укладки" value={effective.heatingArea} suffix="м²" min={0} step={1} onChange={value => set('heatingArea', value, 'heating')}/>
-          <NumberField label="Шаг трубы" value={effective.heatingPipeStepMm} suffix="мм" min={100} max={300} step={25} onChange={value => set('heatingPipeStepMm', value)}/>
-          <NumberField label="Максимальная длина контура" value={effective.heatingMaxLoopLength} suffix="м" min={50} max={120} step={5} onChange={value => set('heatingMaxLoopLength', value)}/>
-          <NumberField label="Толщина полусухой стяжки" value={effective.screedThicknessMm} suffix="мм" min={50} max={150} step={10} onChange={value => set('screedThicknessMm', value)}/>
+          {effective.underfloorHeating && <NumberField label="Площадь укладки" value={effective.heatingArea} suffix="м²" min={0} step={1} onChange={value => set('heatingArea', value, 'heating')}/>}
+          {effective.underfloorHeating && <NumberField label="Шаг трубы" value={effective.heatingPipeStepMm} suffix="мм" min={100} max={300} step={25} onChange={value => set('heatingPipeStepMm', value)}/>}
+          {effective.underfloorHeating && <NumberField label="Максимальная длина контура" value={effective.heatingMaxLoopLength} suffix="м" min={50} max={120} step={5} onChange={value => set('heatingMaxLoopLength', value)}/>}
+          {effective.underfloorHeating && <NumberField label="Толщина полусухой стяжки" value={effective.screedThicknessMm} suffix="мм" min={50} max={150} step={10} onChange={value => set('screedThicknessMm', value)}/>}
           {effective.heatingBoilerType !== 'none' ? <SelectField label="Мощность котла" value={String(effective.heatingBoilerPowerKw)} options={effective.heatingBoilerType === 'gas' ? GAS_BOILER_POWERS : ELECTRIC_BOILER_POWERS} onChange={value => set('heatingBoilerPowerKw', Number(value))}/> : null}
-          <NumberField label="Комнатные термостаты" value={effective.heatingRoomThermostats} suffix="шт" min={0} step={1} onChange={value => set('heatingRoomThermostats', value)}/>
+          {effective.underfloorHeating && <NumberField label="Комнатные термостаты" value={effective.heatingRoomThermostats} suffix="шт" min={0} step={1} onChange={value => set('heatingRoomThermostats', value)}/>}
         </div>
-        <div className="engineering-toggles"><Toggle label="Водяной тёплый пол" checked={effective.underfloorHeating !== false} onChange={value => set('underfloorHeating', value)}/><Toggle label="Гидроизоляция под сеткой" checked={effective.heatingWaterproofing !== false} onChange={value => set('heatingWaterproofing', value)}/><Toggle label="Сварная сетка" checked={effective.heatingMesh !== false} onChange={value => set('heatingMesh', value)}/></div>
-        <div className="heating-assembly-note"><strong>Состав слоя</strong><span>Плёнка с нахлёстом и заводом на стены → сварная сетка → труба из сшитого полиэтилена, закреплённая хомутами → опрессовка → полусухая стяжка {effective.screedThicknessMm} мм.</span><small>Толщина задаётся как общая толщина слоя. Покрытие, утеплитель и несущая способность основания проверяются отдельно.</small></div>
-        <p className="internal-source-note">Цена стяжки — предварительный ориентир Московской области на 16.09.2026: база 840 ₽/м² при 50 мм и площади 101–150 м², плюс 55 ₽/м² за каждые следующие 10 мм. Для небольших площадей действует минимальный заказ, а точная цена подтверждается замером.</p>
+        {effective.underfloorHeating && <><div className="engineering-toggles"><Toggle label="Гидроизоляция под трубой" checked={!!effective.heatingWaterproofing} onChange={value => set('heatingWaterproofing', value)}/><Toggle label="Сварная сетка" checked={!!effective.heatingMesh} onChange={value => set('heatingMesh', value)}/></div>
+        <div className="heating-assembly-note"><strong>Состав слоя</strong><span>{effective.heatingWaterproofing && 'Плёнка → '}{effective.heatingMesh && 'сварная сетка → '}труба PEX → опрессовка → полусухая стяжка {effective.screedThicknessMm} мм.</span><small>Толщина задаётся как общая толщина слоя. Покрытие, утеплитель и несущая способность основания проверяются отдельно.</small></div>
+        <p className="internal-source-note">Цена стяжки — предварительный ориентир Московской области на 16.09.2026: база 840 ₽/м² при 50 мм и площади 101–150 м², плюс 55 ₽/м² за каждые следующие 10 мм. Для небольших площадей действует минимальный заказ, а точная цена подтверждается замером.</p><p className="internal-source-note">Смета не подтверждает допустимую нагрузку стяжки на перекрытие и фундамент.</p></>}
       </> : null}
     </section>}
     {(!focus||focus==='engineeringVentilation')&&ventilationWork}

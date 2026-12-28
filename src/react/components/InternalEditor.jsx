@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Brush, Building2, CheckCircle2, Droplets, Layers3 } from 'lucide-react';
-import { DEFAULT_INTERNAL, inferInternalPreset, internalRoomKey, interiorOpeningSlopeLengths, wallInsulationMm } from '../calculations/internal-model.js';
+import { paintAllTimberRooms, DEFAULT_INTERNAL, inferInternalPreset, internalRoomKey, interiorOpeningSlopeLengths, wallInsulationMm } from '../calculations/internal-model.js';
 import { interiorDoorOpenings } from '../calculations/opening-types.js';
 import { NumberField, SelectField, Stat, Toggle } from './ui.jsx';
 import { formatNumber } from '../utils/format.js';
@@ -78,6 +78,7 @@ function WallLayers({room,values,updateRoom,calculation}){
 export function InternalEditor({project,calculation,commit,onNavigate,focus}) {
   const detailed=project.settings.internal?.assemblyVersion===1&&project.settings.internal?.mode!=='legacy';
   const rooms=calculation.internal?.rooms||[];
+  const unpainted=rooms.filter(r=>r.settings.enabled!==false && r.settings.wallsFinish==='timber' && !Number(r.settings.timberPaintCoats));
   const [selectedKey,setSelectedKey]=useState('');
   useEffect(()=>{if(!rooms.length)return;if(!rooms.some(room=>internalRoomKey(room.floor,room.id)===selectedKey))setSelectedKey(internalRoomKey(rooms[0].floor,rooms[0].id));},[rooms,selectedKey]);
   const room=useMemo(()=>rooms.find(item=>internalRoomKey(item.floor,item.id)===selectedKey)||rooms[0],[rooms,selectedKey]);
@@ -88,6 +89,10 @@ export function InternalEditor({project,calculation,commit,onNavigate,focus}) {
   const resetRoom=()=>{if(!room)return;commit(next=>{const key=internalRoomKey(room.floor,room.id);const finishes={...(next.settings.internal.roomFinishes||{})};delete finishes[key];next.settings.internal.roomFinishes=finishes;return next;});};
   if(!detailed)return <><DoorFinishingPanel project={project} calculation={calculation} commit={commit} detailed={false} onNavigate={onNavigate}/><div className="internal-upgrade"><Layers3/><div><strong>Отделка по общим объёмам</strong><p>Перейдите на расчёт по помещениям — будут учтены основания пола, каркасы, гидроизоляция, плинтусы и потолочные узлы.</p></div><button className="button primary" onClick={()=>commit(next=>{next.settings.internal={...DEFAULT_INTERNAL,...next.settings.internal,assemblyVersion:1,mode:'rooms',roomFinishes:next.settings.internal.roomFinishes||{}};return next;})}>Перейти на подробный расчёт</button></div></>;
   return <div className="internal-editor">
+    {(!focus||focus==='rooms') && unpainted.length>0 && <div className="internal-upgrade">
+      <div><strong>Имитация бруса без окраски</strong><p>{unpainted.map(r=>r.floor+' эт. · '+r.name).join(', ')}</p></div>
+      <button type="button" className="button" onClick={()=>commit(next=>paintAllTimberRooms(next,rooms))}>Добавить один слой в этих помещениях</button>
+    </div>}
     {(!focus||focus==='rooms')&&<section className="internal-overview">
       <Stat label="Полы" value={`${formatNumber(calculation.internal?.totals.floorArea||0)} м²`}/><Stat label="Стены" value={`${formatNumber(calculation.internal?.totals.wallArea||0)} м²`}/><Stat label="Потолки" value={`${formatNumber(calculation.internal?.totals.ceilingArea||0)} м²`}/><Stat label="Помещения" value={`${rooms.length} шт`}/>
     </section>}
