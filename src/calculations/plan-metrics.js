@@ -456,7 +456,10 @@ export function roofGeometry({
   }
   const halfSpan = safeSpan / 2;
   const wallSlopeLength = Math.hypot(halfSpan, safeHeight);
-  const slopeLength = Math.hypot(halfSpan + safeEaveOverhang, safeHeight);
+  // Ridge height is measured over the wall. Continue the rafter's slope
+  // through the horizontal eave projection, as in the 3D roof model.
+  const slopeCoefficient = halfSpan > 0 ? wallSlopeLength / halfSpan : 1;
+  const slopeLength = wallSlopeLength + safeEaveOverhang * slopeCoefficient;
   if (shape === "hip") {
     const shortWall = Math.min(safeSpan, safeLength);
     const longWall = Math.max(safeSpan, safeLength);
@@ -490,7 +493,7 @@ export function roofGeometry({
     slopeArea: round(roofLength * slopeLength, 2),
     totalSlopeArea: round(roofLength * slopeLength * 2, 2),
     gableArea: round(safeSpan * safeHeight, 2),
-    slopeCoefficient: round(halfSpan > 0 ? wallSlopeLength / halfSpan : 1, 3),
+    slopeCoefficient: round(slopeCoefficient, 3),
     roofSpan: round(roofSpan, 3),
     roofLength: round(roofLength, 3),
     eaveOverhang: round(safeEaveOverhang, 3),

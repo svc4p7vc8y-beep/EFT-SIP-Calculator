@@ -30,7 +30,7 @@ test('Старый план без выбранных стен сохраняе�
   const p=createDefaultProject();
   p.settings.roof.lathStep=.35; // Legacy C-21 pitch
   const before=calculateProject(p);
-  assert.equal(Math.round(before.totals.total*100),371966885+4668720 /* v525, копейки */+(45000+25000+(2.28*4500-2*8000))*100);
+  assert.equal(Math.round(before.totals.total*100),371966885+279950 /* v527, уклон свеса */+4668720 /* v525, копейки */+(45000+25000+(2.28*4500-2*8000))*100);
   assert.equal(cold(before).length,0);
   p.plan.coldWallIndices=[1];
   const mixed=calculateProject(p);

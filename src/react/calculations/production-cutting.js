@@ -783,7 +783,7 @@ function chooseDeckGrid(surface, plan, settings, width, length, step) {
   return pick.pieces;
 }
 
-export function calculateProductionCutting(project, calculation, {envelopeOnly=false,wallEstimate=false,wallPlateOnly=false,sharedStockOnly=false}={}) {
+export function calculateProductionCutting(project, calculation, {envelopeOnly=false,wallEstimate=false,wallPlateOnly=false,sharedStockOnly=false,ceilingAxesOnly=false}={}) {
   const settings = normalizeProductionCutting(project.settings?.productionCutting);
   const minimum=settings.minPanelWidthMm;
   if(!wallEstimate)validateProductionSettings(settings);
@@ -1473,6 +1473,12 @@ export function calculateProductionCutting(project, calculation, {envelopeOnly=f
     assembly.rafterExtensions=tails.pairs;
   }
   planSpliceSupports(assembly,surfaces,members,settings,project);
+  // Derive the ceiling bearing lines before the wall take-off. No recursive
+  // estimate, no changes to the saved supports and no dependence on marks.
+  if(ceilingAxesOnly){
+    return members.filter(m=>m.designedSplice&&m.surfaceId==='Э1-ПТ'&&m.frameAxes?.[0]?.ends?.length)
+      .map(m=>({id:m.id,type:'beam',ceilingConnector:true,x1:m.a[0],y1:m.a[1],x2:m.b[0],y2:m.b[1]}));
+  }
   if(assembly.supportLayout){
     for(const message of assembly.supportLayout.warnings)issue('SPLICE_LAYOUT',message);
     if(assembly.supportLayout.parts.length)notices.push('Опоры стыков А и Б · предварительный подбор. Проверьте соединения, площадки опирания и путь нагрузки до свай.');
@@ -1567,6 +1573,7 @@ export function calculateProductionCutting(project, calculation, {envelopeOnly=f
     const unsplit=new Set(fabrication.pieces.map(p=>p.id));
     for(const joint of layout.axes){
       if(!unsplit.has(joint.id))continue;
+      for(const h of layout.headers)if(h.member===joint.id)for(const mark of h.marks)heldLayout.add(mark);
       const group=layout.parts.find(p=>p.id===joint.stud)?.group;
       if(group)for(const p of layout.parts.filter(p=>p.group===group))heldLayout.add(p.id);
       else heldLayout.add(joint.stud);
@@ -1617,6 +1624,12 @@ export function calculateProductionCutting(project, calculation, {envelopeOnly=f
   report.roofChecks=roofChecks(project,assembly);
   if(settings.roofDesign.enabled)for(const check of report.roofChecks.filter(c=>c.status==='open'||c.status==='fail'))issue(`ROOF_CHECK:${check.code}`,`${check.message}. Где исправить: ${check.path}`);
   report.ceilingSupportChecks=surfaces.filter(s=>s.horizontal&&s.supportFloor).flatMap(s=>members.filter(m=>m.surfaceId===s.id&&m.seam&&!m.excluded).map(m=>connectorSupportCheck(m,s,plans[s.supportFloor-1],settings)));
+  for(const check of report.ceilingSupportChecks){
+    const axis=members.find(m=>m.id===check.memberId&&m.designedSplice)?.frameAxes?.[0];
+    if(axis?.ends?.some(e=>e.header)){
+      check.draftHeaders=check.endSupports.map((_,i)=>axis.ends.find(e=>e.index===i&&e.header)?.name||null);
+    }
+  }
   report.partitionFasteners=(calculation.lines||[]).filter(l=>/^(?:sip-)?partitions(?:SecondFloor)?$/.test(l.source)&&/саморез|крепёж|скоб/i.test(l.name)&&l.kind!=='labor').map(l=>({id:l.id,name:l.name,unit:l.unit,qty:l.qty,catalogId:l.catalogId}));
   report.rafterExtensions=tails;
   report.fabricationMembers=fabrication.pieces;

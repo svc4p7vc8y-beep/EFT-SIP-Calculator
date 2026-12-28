@@ -1,4 +1,5 @@
 import {markStoreys,layerVisible} from '../calculations/scene-storeys.js';
+import {frameLayerKeys,inStructuralFrame} from '../calculations/structural-frame-view.js';
 import ModelLayers from '../components/ModelLayers.jsx';
 import { modelIcons, toolIcons } from '../components/ProjectIcons.jsx';
 import {OPAQUE_ROOF_LAYERS,panelDisplayAppearance} from '../calculations/roof-display-clearance.js';
@@ -88,6 +89,14 @@ export default memo(function ProductionHouse3D({report,project,selected=[],onSel
   const [display,setDisplay]=useState(viewerPreferences?.display||'solid');
   const [spliceView,setSpliceView]=useState(false);
   const layout=report.assembly?.supportLayout;
+  const headers=layout?.headers;
+  const headerView=spliceView==='headers'&&!!headers?.length;
+  const frameView=spliceView==='frame';
+  const [frameHidden,setFrameHidden]=useState([]);
+  const toggleFrame=()=>{
+    if(!frameView)setFrameHidden(hidden.filter(key=>key==='piles'||key==='foundation'));
+    setSpliceView(frameView?false:'frame');
+  };
   const [previousLayers,setPreviousLayers]=useState(null);
   const [inspect,setInspect]=useState(false);
   const [bearingsVisible,setBearingsVisible]=useState(viewerPreferences?.bearingsVisible??showBearingPoints);
@@ -113,8 +122,13 @@ export default memo(function ProductionHouse3D({report,project,selected=[],onSel
     return scene;
   },[report,project,planView]);
   const availableLayers = useMemo(() => sceneLayers(data), [data]);
-  const layerKeys = Object.keys(availableLayers);
+  const frameKeys=useMemo(()=>frameLayerKeys(data),[data]);
+  const menuLayers=frameView?Object.fromEntries(Object.entries(availableLayers).filter(([key])=>frameKeys.has(key))):availableLayers;
+  const menuHidden=frameView?frameHidden:hidden;
+  const changeLayers=frameView?setFrameHidden:setHidden;
+  const layerKeys = Object.keys(menuLayers);
   function isolatePortal(){
+    setSpliceView(false);
     const viewer=api.current;
     if(!viewer)return;
     const {camera,controls,meshes}=viewer;
@@ -143,7 +157,7 @@ export default memo(function ProductionHouse3D({report,project,selected=[],onSel
   const scopeRows=useMemo(()=>{const ids=new Set(materialItems.flatMap(item=>item.estimateIds||[]));return activeMaterialRows(report).map(row=>({...row,represented:ids.has(row.id)}));},[materialItems,report]);
   const pickedItem=useMemo(()=>materialItems.find(item=>item.id===picked),[materialItems,picked]);
   const pickedScope=pickedItem?visualScope(pickedItem,report):null;
-  const showMaterial=row=>{setScopeOpen(false);const items=materialItems.filter(item=>item.estimateIds?.includes(row.id));setHidden(old=>old.filter(key=>!items.some(item=>item.layer===key||item.storey===key)));setDisplay('solid');if(items[0]){setPicked(items[0].id);api.current?.focus(items[0].id);}};
+  const showMaterial=row=>{setSpliceView(false);setScopeOpen(false);const items=materialItems.filter(item=>item.estimateIds?.includes(row.id));setHidden(old=>old.filter(key=>!items.some(item=>item.layer===key||item.storey===key)));setDisplay('solid');if(items[0]){setPicked(items[0].id);api.current?.focus(items[0].id);}};
   const blockedPreviews=useMemo(()=>[...new Set(data.previews.map(item=>item.surfaceId))].map(id=>({id,reasons:blockedSurfaceReasons(report,id)})),[data,report]);
   const roofWarning=useMemo(()=>missingMainRoofReason(report,project,data),[report,project,data]);
   const warnings=useMemo(()=>productionViewerWarnings({report,scene:data,blockedPreviews,roofWarning,error,project}),[report,data,blockedPreviews,roofWarning,error,project]);
@@ -176,14 +190,14 @@ export default memo(function ProductionHouse3D({report,project,selected=[],onSel
       }
       if(OPAQUE_ROOF_LAYERS.includes(item.layer)){material.polygonOffset=true;material.polygonOffsetFactor=-1;material.polygonOffsetUnits=-1;}
       if(textureKey){material.map=textures.get(textureKey);if(!['osb','st15','c21','metalTile'].includes(textureKey)){material.bumpMap=material.map;material.bumpScale=.0008;}material.roughness=['st15','c21','metalTile','sectional','roller'].includes(textureKey)?.62:.9;}
-      const mesh=new THREE.Mesh(geo,material),p=item.placement;mesh.matrix.makeBasis(direction(p.u),direction(p.v),direction(p.normal));mesh.matrix.setPosition(vector(p.origin));mesh.matrixAutoUpdate=false;mesh.userData={id:item.preview?item.surfaceId:item.id,layer:item.layer,storey:item.storey,color,render:{exportable:!item.preview&&!item.blocker,id:item.id,sourceRef:item.surfaceId||item.id,layer:item.layer,color,materialKey:textureKey,estimateIds:item.estimateIds||[],windowGlass:!!item.windowGlass,windowOpeningMark:!!item.windowOpeningMark,profile:item.profile||null,surface:{shape:item.shape,placement:item.placement,outer:item.layer==='walls'}}};
+      const mesh=new THREE.Mesh(geo,material),p=item.placement;mesh.matrix.makeBasis(direction(p.u),direction(p.v),direction(p.normal));mesh.matrix.setPosition(vector(p.origin));mesh.matrixAutoUpdate=false;mesh.userData={structural:inStructuralFrame(item),id:item.preview?item.surfaceId:item.id,layer:item.layer,storey:item.storey,color,render:{exportable:!item.preview&&!item.blocker,id:item.id,sourceRef:item.surfaceId||item.id,layer:item.layer,color,materialKey:textureKey,estimateIds:item.estimateIds||[],windowGlass:!!item.windowGlass,windowOpeningMark:!!item.windowOpeningMark,profile:item.profile||null,surface:{shape:item.shape,placement:item.placement,outer:item.layer==='walls'}}};
       if(item.blocker){mesh.material.transparent=true;mesh.material.opacity=.4;mesh.material.depthTest=false;mesh.renderOrder=25;}mesh.userData.panel=!item.timber&&!item.blocker;mesh.userData.preview=!!item.preview;mesh.userData.referencePlane=referencePlane;mesh.userData.windowGlass=!!item.windowGlass;mesh.userData.windowOpeningMark=!!item.windowOpeningMark;if(item.windowOpeningMark)mesh.renderOrder=20;else if(item.windowGlass)mesh.renderOrder=10;
       if(!item.windowOpeningMark)mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo,item.flightDiameter?25:1),new THREE.LineBasicMaterial({color:referencePlane?'#7d8790':'#253229'})));model.add(mesh);meshes.push(mesh);
       if(item.flightDiameter)addPileFlight(mesh,item);
       if(item.notchContours?.length){const vertices=[];for(const ring of item.notchContours)for(let i=0;i<ring.length;i++){const a=ring[i],b=ring[(i+1)%ring.length],z=item.notchFaceOffsetMm/1000+.001;vertices.push(a[0]/1000,a[1]/1000,z,b[0]/1000,b[1]/1000,z);}const contours=new THREE.BufferGeometry();contours.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));mesh.add(new THREE.LineSegments(contours,new THREE.LineBasicMaterial({color:'#666666'})));}
       if(item.id.endsWith(':deck')){const ring=item.shape[0],xs=ring.map(p=>p[0]),ys=ring.map(p=>p[1]),vertices=[],minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);for(let x=minX+145;x<maxX&&vertices.length<12000;x+=145)vertices.push(x/1000,minY/1000,item.thickness/2000+.001,x/1000,maxY/1000,item.thickness/2000+.001);const lines=new THREE.BufferGeometry();lines.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));mesh.add(new THREE.LineSegments(lines,new THREE.LineBasicMaterial({color:'#735838'})));}
     }
-    for(const item of data.beams){const frame=beamFrame(item.a,item.b,item.normal),profile=String(item.profile).split(/[×xх]/).map(Number);if(!frame||!profile.every(n=>n>0))continue;const mauerlat=isWallPlate(item),[width,depth]=item.flat?[profile[1],profile[0]]:profile,color=item.roofJunctionSketch?'#437394':mauerlat?'#267248':item.layer==='drains'?'#667781':'#fff8ed',mesh=new THREE.Mesh(beamGeometry(item,width,depth||width,frame.length),new THREE.MeshStandardMaterial({color,map:textures.get(item.layer==='drains'?'steel':'timber'),roughness:.85}));mesh.matrix.makeBasis(direction(frame.across),direction(frame.along),direction(frame.depth));mesh.matrix.setPosition(vector(item.a.map((n,i)=>(n+item.b[i])/2)));if(item.layer==='rafters'){if(!bakeBeamWorldGeometry(mesh.geometry,mesh.matrix)){mesh.geometry.dispose();mesh.material.dispose();setError('Не удалось построить одну из стропил: некорректные координаты 3D.');continue;}mesh.matrix.identity();}mesh.matrixAutoUpdate=false;mesh.userData={id:item.id,layer:item.layer,storey:item.storey,color,render:{exportable:!item.lathPreview&&!item.roofJunctionSketch&&!(item.referenceOnly&&item.roofMemberKind),id:item.id,sourceRef:item.id,layer:item.layer,color,profile:item.profile||null}};model.add(mesh);meshes.push(mesh);
+    for(const item of data.beams){const frame=beamFrame(item.a,item.b,item.normal),profile=String(item.profile).split(/[×xх]/).map(Number);if(!frame||!profile.every(n=>n>0))continue;const mauerlat=isWallPlate(item),[width,depth]=item.flat?[profile[1],profile[0]]:profile,color=item.roofJunctionSketch?'#437394':mauerlat?'#267248':item.layer==='drains'?'#667781':'#fff8ed',mesh=new THREE.Mesh(beamGeometry(item,width,depth||width,frame.length),new THREE.MeshStandardMaterial({color,map:textures.get(item.layer==='drains'?'steel':'timber'),roughness:.85}));mesh.matrix.makeBasis(direction(frame.across),direction(frame.along),direction(frame.depth));mesh.matrix.setPosition(vector(item.a.map((n,i)=>(n+item.b[i])/2)));if(item.layer==='rafters'){if(!bakeBeamWorldGeometry(mesh.geometry,mesh.matrix)){mesh.geometry.dispose();mesh.material.dispose();setError('Не удалось построить одну из стропил: некорректные координаты 3D.');continue;}mesh.matrix.identity();}mesh.matrixAutoUpdate=false;mesh.userData={structural:inStructuralFrame(item),id:item.id,layer:item.layer,storey:item.storey,color,render:{exportable:!item.lathPreview&&!item.roofJunctionSketch&&!(item.referenceOnly&&item.roofMemberKind),id:item.id,sourceRef:item.id,layer:item.layer,color,profile:item.profile||null}};model.add(mesh);meshes.push(mesh);
       if(mauerlat){mesh.userData.layer='mauerlat';mesh.userData.render.layer='mauerlat';}
     }
 
@@ -205,17 +219,17 @@ export default memo(function ProductionHouse3D({report,project,selected=[],onSel
     const camera=new THREE.PerspectiveCamera(42,1,Math.max(.02,Math.min(.1,span/100)),span*30),controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.minDistance=.15;controls.maxDistance=span*8;
     // Manual placement matrices have not yet been propagated by the first render.
     // Project each member's bounds, so empty corners of the site don't shrink the preview.
-    const preview=el.closest('.eft-mobile-model, .estimate-3d-dialog');
+    const preview=planView||large||el.closest('.eft-mobile-model, .estimate-3d-dialog');
     const axis=new THREE.Vector3(1,.85,1).normalize();
     const right=new THREE.Vector3().crossVectors(camera.up,axis).normalize();
     const up=new THREE.Vector3().crossVectors(axis,right);
     const slope=Math.tan(camera.fov*Math.PI/360)*.88;
     const projected=[];
-    let autoFit=!!preview&&!view.current;
+    let autoFit=!!preview&&(!view.current||view.current.fitted===true);
     if(preview){
       model.updateMatrixWorld(true);
       const visibleBox=new THREE.Box3();
-      const visible=meshes.filter(m=>layerVisible(m.userData,hidden)&&!m.userData.referencePlane);
+      const visible=meshes.filter(m=>layerVisible(m.userData,hidden)&&!m.userData.referencePlane&&!m.userData.spliceMark);
       for(const m of visible)visibleBox.expandByObject(m);
       if(!visibleBox.isEmpty())visibleBox.getCenter(center);
       for(const m of visible){
@@ -244,7 +258,23 @@ export default memo(function ProductionHouse3D({report,project,selected=[],onSel
     const ray=new THREE.Raycaster(),mouse=new THREE.Vector2();let start;
     const down=e=>{start=e.button===0&&e.isPrimary?[e.clientX,e.clientY]:null;};const pick=e=>{if(e.button!==0||!start||Math.hypot(e.clientX-start[0],e.clientY-start[1])>4)return;const b=renderer.domElement.getBoundingClientRect();mouse.set((e.clientX-b.left)/b.width*2-1,-(e.clientY-b.top)/b.height*2+1);ray.setFromCamera(mouse,camera);const hit=ray.intersectObjects(meshes.filter(m=>m.visible&&m.userData.id&&(!measureRef.current||(!m.userData.referencePlane&&!m.userData.windowOpeningMark&&!m.userData.preview&&m.userData.layer!=='blockers'))),false)[0];if(hit){if(measureRef.current){const point=snapMeasurementPoint(hit,camera,b,e.clientX,e.clientY);setPoints(old=>old.length===1?[old[0],point]:[point]);}else {setPicked(hit.object.userData.id);callback.current?.(hit.object.userData.id);}}};renderer.domElement.addEventListener('pointerdown',down);renderer.domElement.addEventListener('pointerup',pick);
     let canvasWidth=0,canvasHeight=0;
-    const resize=()=>{if(el.closest('.plan-3d-preview.is-resizing'))return;const nextWidth=el.clientWidth,nextHeight=el.clientHeight;if(nextWidth<1||nextHeight<1||(nextWidth===canvasWidth&&nextHeight===canvasHeight))return;canvasWidth=nextWidth;canvasHeight=nextHeight;renderer.setSize(nextWidth,nextHeight,false);camera.aspect=nextWidth/nextHeight;camera.updateProjectionMatrix();if(autoFit||!view.current)reset();};
+    const resize=()=>{
+      if(el.closest('.plan-3d-preview.is-resizing'))return;
+      const nextWidth=el.clientWidth,nextHeight=el.clientHeight;
+      if(nextWidth<1||nextHeight<1||(nextWidth===canvasWidth&&nextHeight===canvasHeight))return;
+      const priorAspect=canvasWidth?camera.aspect:view.current?.aspect;
+      canvasWidth=nextWidth;canvasHeight=nextHeight;
+      renderer.setSize(nextWidth,nextHeight,false);
+      camera.aspect=nextWidth/nextHeight;
+      camera.updateProjectionMatrix();
+      if(autoFit||!view.current)reset();
+      else if(preview&&priorAspect&&priorAspect!==camera.aspect){
+        // Keep the user's orbit and relative zoom when the split view narrows.
+        const scale=Math.min(1,priorAspect)/Math.min(1,camera.aspect);
+        camera.position.sub(controls.target).multiplyScalar(scale).add(controls.target);
+        controls.update();
+      }
+    };
     const observer=new ResizeObserver(resize);observer.observe(el);el.addEventListener('eft-3d-resize-end',resize);resize();
     const captureRenderPreview=(resolution=1600)=>{
       const saved=meshes.map(mesh=>({mesh,visible:mesh.visible,color:mesh.material.color?.clone(),transparent:mesh.material.transparent,opacity:mesh.material.opacity,depthWrite:mesh.material.depthWrite,children:mesh.children.map(child=>[child,child.visible])})),size=renderer.getSize(new THREE.Vector2()),ratio=renderer.getPixelRatio();
@@ -272,18 +302,42 @@ export default memo(function ProductionHouse3D({report,project,selected=[],onSel
         finally{renderer.setSize(size.x,size.y,false);renderer.setPixelRatio(ratio);renderer.render(scene,camera);}
       },
     };
-    let frame;const animate=()=>{frame=requestAnimationFrame(animate);if(el.clientWidth<1||el.clientHeight<1)return;controls.update();view.current={position:camera.position.clone(),target:controls.target.clone()};for(const mesh of meshes)mesh.material.color.set(selection.current.includes(mesh.userData.id)?'#17734b':mesh.userData.focusColor||mesh.userData.color);renderer.render(scene,camera);};animate();
+    let frame;const animate=()=>{frame=requestAnimationFrame(animate);if(el.clientWidth<1||el.clientHeight<1)return;controls.update();view.current={position:camera.position.clone(),target:controls.target.clone(),aspect:camera.aspect,fitted:autoFit};for(const mesh of meshes)mesh.material.color.set(selection.current.includes(mesh.userData.id)?'#17734b':mesh.userData.focusColor||mesh.userData.color);renderer.render(scene,camera);};animate();
     return()=>{cancelAnimationFrame(frame);observer.disconnect();el.removeEventListener('eft-3d-resize-end',resize);controls.dispose();renderer.domElement.removeEventListener('pointerdown',down);renderer.domElement.removeEventListener('pointerup',pick);scene.traverse(n=>{n.geometry?.dispose();if(n.material)(Array.isArray(n.material)?n.material:[n.material]).forEach(m=>m.dispose());});textures.dispose();renderer.dispose();renderer.domElement.remove();api.current=null;if(captureRef)captureRef.current=null;};
-  },[data,foundation,controlsRef,captureRef,initialZoom,layout]);
+  },[data,foundation,controlsRef,captureRef,initialZoom,layout,planView,large]);
   useEffect(()=>{const current=api.current;if(!current)return;const group=drawDimensions3D(dimensionsVisible?dimensions:[],points);current.scene.add(group);return()=>{current.scene.remove(group);group.traverse(n=>{n.geometry?.dispose();n.material?.map?.dispose();n.material?.dispose();});};},[project.dimensions3d,dimensionsVisible,points,data]);
   useEffect(()=>{
-    const focused=spliceView&&layout?.axes?.length;
+    const focused=spliceView===true&&layout?.axes?.length;
+    const headerMarks=new Set(headers?.flatMap(h=>h.marks));
+    const context=new Set();
+    if(headerView){
+      for(const h of headers){
+        context.add(h.member);
+        const wall=report.surfaces.find(s=>s.exterior&&s.openings?.some(o=>o.id===h.openingId));
+        const opening=wall?.openings.find(o=>o.id===h.openingId);
+        if(!opening)continue;
+        const head=Number(opening.sill)+opening.height;
+        const left=opening.x-h.bearing,right=opening.x+opening.width+h.bearing;
+        // Show the actual SIP above the header and the framing at both seats.
+        // A bare header would appear suspended below the ceiling connector.
+        for(const p of report.parts){
+          if(p.surfaceId===wall.id&&p.y>=head&&p.x<opening.x+opening.width&&p.x+p.width>opening.x)context.add(p.id);
+        }
+        for(const m of report.members){
+          if(m.excluded||m.surfaceId!==wall.id||!m.a||!m.b)continue;
+          const x=Math.min(m.a[0],m.b[0]),end=Math.max(m.a[0],m.b[0]);
+          if(x>=left-1&&end<=right+1)context.add(m.id);
+        }
+      }
+      for(const axis of layout.axes)if(context.has(axis.id))context.add(axis.stud);
+      for(const p of layout.parts)if(p.group==='ПТ')context.add(p.id);
+    }
     const ids=new Set(layout?.axes.flatMap(j=>[j.id,j.stud]));
     for(const m of api.current?.meshes||[]){
       const {id,layer,spliceMark}=m.userData;
-      m.userData.focusColor=focused&&!spliceMark?(ids.has(id)||id?.startsWith?.('ОП-')?'#18b695':null):null;
-      m.visible=spliceMark?!!focused:focused?ids.has(id)||layer==='binding'||layer==='supports':
-        layerVisible(m.userData,hidden)&&!(display==='frame'&&m.userData.panel&&m.userData.layer!=='windows')&&(!m.userData.bearing||bearingsVisible);if(m.userData.panel){Object.assign(m.material,panelDisplayAppearance({layer:m.userData.layer,referencePlane:m.userData.referencePlane,windowGlass:m.userData.windowGlass,windowOpeningMark:m.userData.windowOpeningMark,display}));m.material.needsUpdate=true;}}},[hidden,display,data,bearingsVisible,spliceView,layout]);
+      m.userData.focusColor=(focused||headerView||frameView)&&headerMarks.has(id)?'#ff8100':headerView&&context.has(id)&&!m.userData.panel?'#18b695':focused&&!spliceMark?(ids.has(id)||id?.startsWith?.('ОП-')?'#18b695':null):null;
+      m.visible=spliceMark?!!focused:frameView?!!m.userData.structural&&layerVisible(m.userData,frameHidden):headerView?headerMarks.has(id)||context.has(id)||layer==='binding'||(['windows','doors'].includes(layer)&&headers.some(h=>id?.startsWith('window:'+h.openingId+':')||id?.startsWith('door:'+h.openingId+':'))):focused?ids.has(id)||layer==='binding'||layer==='supports':
+        layerVisible(m.userData,hidden)&&!(display==='frame'&&m.userData.panel&&m.userData.layer!=='windows')&&(!m.userData.bearing||bearingsVisible);if(m.userData.panel){Object.assign(m.material,panelDisplayAppearance({layer:m.userData.layer,referencePlane:m.userData.referencePlane,windowGlass:m.userData.windowGlass,windowOpeningMark:m.userData.windowOpeningMark,display}));m.material.needsUpdate=true;}}},[hidden,display,data,bearingsVisible,spliceView,layout,headerView,headers,report,frameView,frameHidden]);
   useEffect(()=>{if(api.current){api.current.controls.mouseButtons.LEFT=THREE.MOUSE.ROTATE;api.current.controls.mouseButtons.MIDDLE=THREE.MOUSE.PAN;api.current.controls.mouseButtons.RIGHT=THREE.MOUSE.PAN;}},[data]);
   const makeRenderPackage=async()=>{
     if(renderBusy)return;const source=api.current;if(!source){setRenderStatus('3D-модель ещё загружается.');return;}
@@ -293,9 +347,14 @@ export default memo(function ProductionHouse3D({report,project,selected=[],onSel
   };
   return <section className={`production-3d ${large?'is-large':''}`} aria-label="Интерактивный 3D домокомплекта">
     {inspect&&<Suspense fallback={<small>Проверяю узлы…</small>}><FrameInspection source={api} report={report} scene={data} close={()=>setInspect(false)}/></Suspense>}
-    <div className="production-3d-toolbar">{layout?.axes?.length>0&&<button type="button" aria-pressed={spliceView} title="Оранжевые точки — расчётные места стыков. Требуется согласование узлов" onClick={()=>setSpliceView(!spliceView)}>{spliceView?'Вернуть вид':'Стыки · '+layout.axes.length}</button>}{spliceView&&layout?.axes?.length>0&&<small role="status">Оранжевые точки · предварительные стыки</small>}<button type="button" className="frame-inspect-open" aria-label="Проверка узлов каркаса" title="Проверка опор и стыков" onClick={()=>setInspect(true)}>Узлы</button><button type="button" aria-label="Измерить в 3D" aria-pressed={measuring} onClick={()=>{setMeasuring(!measuring);setPoints([]);}}><toolIcons.dimension size={26}/></button>{(availableLayers.portalB||previousLayers)&&<button type="button" aria-pressed={!!previousLayers} onClick={isolatePortal}>{previousLayers?"Вернуть слои":"Усиление Б"}</button>}<AllLayersCheckbox compact label="Все слои 3D" count={layerKeys.filter(key=>!hidden.includes(key)).length} total={layerKeys.length} onChange={visible=>setHidden(old=>toggleLayerGroup(old,layerKeys,visible))}/><div className="production-3d-layer-menu"><button type="button" aria-label="Слои 3D" aria-expanded={showLayers} onClick={()=>setShowLayers(!showLayers)}><modelIcons.layers size={28}/></button>{showLayers&&<ModelLayers layers={availableLayers} hidden={hidden} setHidden={setHidden} display={display} setDisplay={setDisplay} close={()=>setShowLayers(false)}>
+    <div className="production-3d-toolbar">
+      {frameKeys.size>0&&<button type="button" className="quick-structural-frame" aria-label="Силовой каркас" title={frameView?'Вернуть прежние слои':'Силовой каркас · без обшивки и отделки'} aria-pressed={frameView} onClick={toggleFrame}><Frame size={20}/><span>Силовой каркас</span></button>}
+      {layout?.axes?.length>0&&<button type="button" aria-pressed={spliceView===true} title="Оранжевые точки — расчётные места стыков. Требуется согласование узлов" onClick={()=>setSpliceView(spliceView!==true)}>{spliceView===true?'Вернуть вид':'Стыки · '+layout.axes.length}</button>}{headers?.length>0&&<button type="button" aria-pressed={headerView} onClick={()=>setSpliceView(headerView?false:'headers')}>{headerView?'Вернуть вид':'Перемычки · '+new Set(headers.map(h=>h.openingId)).size}</button>}
+      {headerView&&<small role="status">Оранжевым выделены перемычки · предварительно</small>}
+      {spliceView===true&&layout?.axes?.length>0&&<small role="status">Оранжевые точки · предварительные стыки</small>}<button type="button" className="frame-inspect-open" aria-label="Проверка узлов каркаса" title="Проверка опор и стыков" onClick={()=>setInspect(true)}>Узлы</button><button type="button" aria-label="Измерить в 3D" aria-pressed={measuring} onClick={()=>{setMeasuring(!measuring);setPoints([]);}}><toolIcons.dimension size={26}/></button>{(availableLayers.portalB||previousLayers)&&<button type="button" aria-pressed={!!previousLayers} onClick={isolatePortal}>{previousLayers?"Вернуть слои":"Усиление Б"}</button>}<AllLayersCheckbox compact label="Все слои 3D" count={layerKeys.filter(key=>!menuHidden.includes(key)).length} total={layerKeys.length} onChange={visible=>changeLayers(old=>toggleLayerGroup(old,layerKeys,visible))}/><div className="production-3d-layer-menu"><button type="button" aria-label="Слои 3D" aria-expanded={showLayers} onClick={()=>setShowLayers(!showLayers)}><modelIcons.layers size={28}/></button>{showLayers&&<ModelLayers layers={menuLayers} hidden={menuHidden} setHidden={changeLayers} display={frameView?'structure':display} setDisplay={mode=>{setSpliceView(false);setDisplay(mode);}} close={()=>setShowLayers(false)}>
+      {frameKeys.size>0&&<label><Frame size={18}/>Силовой каркас<input type="checkbox" checked={frameView} onChange={toggleFrame}/></label>}
       {scopeRows.length > 0 && <button type="button" className="layer-materials" onClick={()=>{setShowLayers(false);setScopeOpen(true);}}>Сверить материалы со сметой</button>}
-      {hasColdRoofSurface && availableLayers.rafters?<label title="Показать стропила без покрытия и обрешётки"><input type="checkbox" checked={hidden.includes('roofSurface')} onChange={()=>setHidden(old=>old.includes('roofSurface')?old.filter(layer=>!roofCoverLayers.includes(layer)||!availableLayers[layer]):[...new Set([...old,...roofCoverLayers.filter(id=>availableLayers[id])])])}/><span>Стропильный каркас без покрытия</span></label>:null}</ModelLayers>}</div><span className="production-blocked-legend" title="Красные поверхности показывают контур, для которого раскрой заблокирован. Причина — в списке предупреждений.">{blockedPreviews.length?'Красный — раскрой заблокирован':''}</span>{taperedRoof&&slopeLayers.length&&(display==='frame'||slopeLayers.every(layer=>hidden.includes(layer)))?<button type="button" title="Разуклонка находится над горизонтальным SIP-основанием. Показать наклонное покрытие; конструкция и цены не изменятся." onClick={()=>{setHidden(old=>old.filter(layer=>!slopeLayers.includes(layer)));setDisplay('solid');}}>Показать уклон кровли</button>:null}<Production3DWarnings warnings={warnings} onOpen={()=>setShowLayers(false)} onFocus={id=>{setHidden(old=>old.filter(layer=>layer!=='blockers'));api.current?.focus(id);}}/><button aria-label="Сбросить 3D вид" title="Сбросить 3D вид" onClick={()=>api.current?.reset()}><RotateCcw size={18}/></button>{onScreenshot?<button type="button" aria-label="Сохранить квадратный снимок 3D" title="Квадратный снимок → Файлы / Скриншоты" disabled={screenshotBusy} onClick={onScreenshot}><Camera size={18}/></button>:null}<button type="button" className="render-package-button" aria-label="Пакет для рендера" title="Скачать ZIP: GLB, проект, render.json и PNG" disabled={renderBusy} onClick={makeRenderPackage}><Download size={18}/><span>{renderBusy?'Готовлю…':'Пакет для рендера'}</span></button>{onExpand?<button onClick={onExpand}>Крупнее</button>:null}</div>
+      {!frameView&&hasColdRoofSurface && availableLayers.rafters?<label title="Показать стропила без покрытия и обрешётки"><input type="checkbox" checked={hidden.includes('roofSurface')} onChange={()=>setHidden(old=>old.includes('roofSurface')?old.filter(layer=>!roofCoverLayers.includes(layer)||!availableLayers[layer]):[...new Set([...old,...roofCoverLayers.filter(id=>availableLayers[id])])])}/><span>Стропильный каркас без покрытия</span></label>:null}</ModelLayers>}</div><span className="production-blocked-legend" title="Красные поверхности показывают контур, для которого раскрой заблокирован. Причина — в списке предупреждений.">{blockedPreviews.length?'Красный — раскрой заблокирован':''}</span>{taperedRoof&&slopeLayers.length&&(display==='frame'||slopeLayers.every(layer=>hidden.includes(layer)))?<button type="button" title="Разуклонка находится над горизонтальным SIP-основанием. Показать наклонное покрытие; конструкция и цены не изменятся." onClick={()=>{setHidden(old=>old.filter(layer=>!slopeLayers.includes(layer)));setDisplay('solid');}}>Показать уклон кровли</button>:null}<Production3DWarnings warnings={warnings} onOpen={()=>setShowLayers(false)} onFocus={id=>{setHidden(old=>old.filter(layer=>layer!=='blockers'));api.current?.focus(id);}}/><button aria-label="Сбросить 3D вид" title="Сбросить 3D вид" onClick={()=>api.current?.reset()}><RotateCcw size={18}/></button>{onScreenshot?<button type="button" aria-label="Сохранить квадратный снимок 3D" title="Квадратный снимок → Файлы / Скриншоты" disabled={screenshotBusy} onClick={onScreenshot}><Camera size={18}/></button>:null}<button type="button" className="render-package-button" aria-label="Пакет для рендера" title="Скачать ZIP: GLB, проект, render.json и PNG" disabled={renderBusy} onClick={makeRenderPackage}><Download size={18}/><span>{renderBusy?'Готовлю…':'Пакет для рендера'}</span></button>{onExpand?<button onClick={onExpand}>Крупнее</button>:null}</div>
     {scopeOpen?createPortal(<div className="material-scope-backdrop" onClick={e=>{if(e.target===e.currentTarget)setScopeOpen(false);}}><div className="material-scope-panel" role="dialog" aria-modal="true" aria-label="Материалы и смета 3D"><div className="material-scope-heading"><strong>Материалы и смета</strong><button type="button" autoFocus aria-label="Закрыть материалы и смету" onClick={()=>setScopeOpen(false)}><X size={20}/></button></div><p>Слои отделки и плёнок можно включать отдельно в «Слои 3D». Нажмите материал, чтобы найти его на модели. Это количество по всей строке сметы, а не на одной поверхности.</p><div className="material-scope-list">{scopeRows.filter(row=>row.represented).map(row=><button key={row.id} type="button" onClick={()=>showMaterial(row)}><span>✓ {row.name}</span><span>{Number(row.qty).toLocaleString('ru-RU')} {row.unit} · {Number(row.price).toLocaleString('ru-RU')} ₽/{row.unit}{!Number(row.price)?' · цена не задана':''}</span></button>)}</div><details><summary>Другие материалы сметы без привязки к поверхности ({scopeRows.filter(row=>!row.represented).length})</summary><p>Здесь также крепёж и конструктив. Наличие в списке не означает отсутствия в 3D; для этих позиций пока нет прямой связи «поверхность — строка».</p>{scopeRows.filter(row=>!row.represented).map(row=><div key={row.id}>{row.name} · {Number(row.qty).toLocaleString('ru-RU')} {row.unit}</div>)}</details></div></div>,document.body):null}
     {pickedItem?.estimateIds?<div className="material-scope-picked" role="status"><button type="button" aria-label="Закрыть сведения о материале" onClick={()=>setPicked(null)}><X size={16}/></button><strong>{pickedItem.visualName||layers[pickedItem.layer]}</strong><span>{pickedItem.length>0?'Длина '+Math.round(pickedItem.length).toLocaleString('ru-RU')+' мм · ':''}{pickedScope.status==='included'?'Включено в смету':'Нет активной строки сметы'}</span>{pickedScope.rows.map(row=><small key={row.id}>{row.name} · {Number(row.qty).toLocaleString('ru-RU')} {row.unit} по проекту{!Number(row.price)?' · цена не задана':''}</small>)}{pickedItem.visualNote?<small>{pickedItem.visualNote}</small>:null}</div>:null}
     {(measuring||dimensions.length>0)?<div className="dimensions-3d-controls">

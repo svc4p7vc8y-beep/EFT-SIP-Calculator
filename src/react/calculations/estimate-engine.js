@@ -3837,6 +3837,15 @@ export function calculateProject(project, { nodeTypeRules = {}, stockCandidate =
       if(inputs.links.internalFinishFromPlan)inputs.internal.wallArea+=delta*2;
     }
   }
+  const layout=project.settings.productionCutting?.supportLayout;
+  if(layout?.ceiling&&layout.ceilingHeaders!==false&&project.services.sipCeiling&&project.services.sipWalls&&project.services.roof){
+    try{
+      const axes=calculateProductionCutting(project,{metrics,inputs,foundation:foundation.foundation,roof},{ceilingAxesOnly:true});
+      if(axes.length)roof.windowHeaders=calculatedWindowHeaders(project,roof,axes);
+    }catch(error){
+      roof.windowHeaders.issues.push({message:'Не удалось проверить перемычки под потолком. '+error.message});
+    }
+  }
   const sip = sipSection(project, metrics, index, inputs, roof);
   const terrace = terraceSection(project, index, inputs, roof, foundation);
   const openings = openingSection(project, index);

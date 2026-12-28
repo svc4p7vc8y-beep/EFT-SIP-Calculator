@@ -104,6 +104,20 @@ function connect(ctx,m,stop,axis,group,stud,basis){
 
 // The landing beam spans two longitudinal bindings. No pile is moved
 // and the beam's posts do not certify the capacity of the intervening bays.
+function ceilingHeader(ctx,member,x,y,name){
+  const boards=ctx.assembly.supports.filter(t=>t.ceilingOwners?.includes(member.id)&&
+    Math.abs(t.a[1]-y)<Number(ctx.project.plan.wallThickness)*1000+1&&within(x,t.a[0],t.b[0]));
+  if(boards.length!==3||boards.some(t=>t.headerOpeningId!==boards[0].headerOpeningId||
+    !ctx.members.some(b=>b.supportId===t.id&&!b.excluded&&b.length===t.length&&
+      b.profile===t.profile&&!b.notches?.length&&!ctx.settings.memberOverrides[b.key])))return null;
+  const first=boards[0];
+  const signature=boards.map(t=>[t.id,t.a,t.b,t.profile]);
+  ctx.info.headers.push({member:member.id,openingId:first.headerOpeningId,name,
+    length:first.length,bearing:first.headerBearingMm,marks:boards.map(t=>t.mark),
+    estimated:boards.every(t=>t.estimateEnabled!==false&&t.estimateCatalogId)});
+  return signature;
+}
+
 function ceilingA(ctx){
   const {assembly:a,members,surfaces,settings,capacity,project}=ctx;
   if(!supportEditable(settings,'ПТ'))return false;
@@ -141,10 +155,11 @@ function ceilingA(ctx){
         if(check.endSupports[i])return [];
         const opening=f.openings.find(o=>o.orientation==='h'&&Math.abs(o.y-y)<175&&Math.abs(o.x-x)<=o.width/2);
         const name=opening?opening.name+' · '+opening.width+' мм':'нет опоры';
-        return [{name,x,y}];
+        const header=opening&&ceilingHeader(ctx,m,x,y,name);
+        return [{name,x,y,index:i,...(header?{header}:{})}];
       });
       if(ends.length){
-        m.endCaution='Проверить перемычки и опирание концов · '+ends.map(e=>e.name).join(', ');
+        m.endCaution='Согласовать опирание концов · '+ends.map(e=>e.name+(e.header?' (усиление в модели)':' (нет проверенной перемычки)')).join(', ');
         ctx.info.warnings.push(m.id+' · '+m.endCaution);
       }
       connect(ctx,m,Math.round(Math.abs(y-m.a[1])),[m.a[0],y,bottom+deck.thickness/2],'ПТ',beam,'Потолок А · балка между стойками');
@@ -217,7 +232,7 @@ export function planSpliceSupports(assembly,surfaces,members,settings,project){
   const mode=settings.supportLayout;
   if(!mode)return;
   const allowance=Number(settings.endAllowanceMm||0),capacity=6000-2*allowance;
-  const info=assembly.supportLayout={parts:[],axes:[],splines:[],warnings:[]};
+  const info=assembly.supportLayout={parts:[],axes:[],splines:[],headers:[],warnings:[]};
   const ctx={assembly,surfaces,members,settings,project,info,capacity,allowance};
   if(settings.stockLengthMm!==6000||capacity<=0||assembly.floors.length!==1||
      assembly.floors[0].contour.length!==4||assembly.floors[0].contour.some(([x,y],i,arr)=>{const next=arr[(i+1)%4];return x!==next[0]&&y!==next[1]})||assembly.usesRoofPlanes||assembly.roofShape!=='gable'){

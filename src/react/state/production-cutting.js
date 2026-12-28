@@ -25,6 +25,7 @@ export function normalizeProductionCutting(value = {}) {
     ...(value.supportLayout&&typeof value.supportLayout==='object'?{supportLayout:{
       ceiling:value.supportLayout.ceiling===true,ridge:value.supportLayout.ridge===true,
       plates:value.supportLayout.plates===true,
+      ...(value.supportLayout.ceilingHeaders===false?{ceilingHeaders:false}:{}),
     }}:{}),
     ...(value.rafterExtensions&&typeof value.rafterExtensions==='object'?{rafterExtensions:{...value.rafterExtensions}}:{}),
     ...(value.openingPortal&&typeof value.openingPortal.gapId==='string'?{openingPortal:{...value.openingPortal}}:{}),

@@ -9,6 +9,15 @@ function Results({info}){
   if(!info)return null;
   return <>
     {info.warnings.map((t,i)=><div key={i} className="sl-warning">{t}</div>)}
+    {info.headers?.length>0&&<div>
+      <strong>Усиление под потолочными пакетами</strong>
+      {info.headers.map(h=><div className="sl-axis" key={h.openingId+'-'+h.member}>
+        <b>{h.name}</b> · {h.member}
+        <small>3 × 50×150 мм · длина {h.length} мм · опирание по {h.bearing} мм</small>
+        <small>{h.marks.join(', ')} · {h.estimated?'в смете':'проверить включение в смету'}</small>
+      </div>)}
+      <small>В 3D нажмите «Перемычки». Сечение и крепёж требуют проверки конструктором.</small>
+    </div>}
     {info.axes.length>0&&<details open>
       <summary>Предложенные стыки · {info.axes.length}</summary>
       {info.axes.map(m=><div className="sl-axis" key={m.id}>
@@ -53,6 +62,7 @@ export default function SupportLayout({project,calculation,commit,pending=false}
       {current&&<>
         {audit?.correctable&&<label><input type="checkbox" checked={current.remove} onChange={e=>preview(current.mode,e.target.checked)}/>Убрать добавку 1 м, сохранить свесы</label>}
         {options.map(([key,label])=><label key={key}><input type="checkbox" checked={!!current.mode[key]} onChange={e=>preview({...current.mode,[key]:e.target.checked},current.remove)}/>{label}</label>)}
+        {current.mode.ceiling&&<label><input type="checkbox" checked={current.mode.ceilingHeaders!==false} onChange={e=>preview({...current.mode,ceilingHeaders:e.target.checked},current.remove)}/>Усилить окна и двери под пакетами потолка А</label>}
         <strong role="status">Предпросмотр · {current.diff>0?'+':''}{money(current.diff)} · итог {money(current.total)}</strong>
         {current.audit&&<div>Длина конька после подбора · {current.audit.planned} мм</div>}
       </>}

@@ -6,17 +6,17 @@ import {calculateProductionCutting} from '../src/react/calculations/production-c
 import {roofAxonometricLines,snapAssemblyPoint} from '../src/react/calculations/roof-drawings.js';
 const run=p=>calculateProductionCutting(p,calculateProject(p));
 
-test('roof drawings preserve legacy accessory quantities, estimate and project inputs',()=>{
+test('roof drawings match the continuous estimated slope and preserve project inputs',()=>{
  const p=createDefaultProject();p.settings.roof.lathStep=.35;p.settings.piles.screwPileVariant='legacy';Object.assign(p.settings.roof,{includeEaveTrim:true,includeVergeTrim:true,includeRidgeSeal:true});
  p.settings.productionCutting.partitionSipAlignment=false; // Isolate the legacy roof fixture from the new wall-joint estimate.
  const before=structuredClone(p),c=calculateProject(p),r=run(p);
- assert.ok(Math.abs(c.totals.total-(3736663.09248+53773.2 /* v525 stock */+45000+25000+(2.28*4500-2*8000)+10*1188+(.054+.18+.33)*26400+.0052*52107.28))<.001);assert.equal(r.assembly.rafters.length,34);assert.ok(r.assembly.laths.length>88);
+ assert.ok(Math.abs(c.totals.total-(3736663.09248+2972 /* v527, eaves */+53773.2 /* v525 stock */+45000+25000+(2.28*4500-2*8000)+10*1188+(.054+.18+.33)*26400+.0052*52107.28))<.001);assert.equal(r.assembly.rafters.length,34);assert.ok(r.assembly.laths.length>88);
  assert.equal(r.assembly.roofDrawing.sections.length,2);assert.deepEqual(p,before);
  assert.equal(r.assembly.roofDrawing.warnings.length,0);
  for(const line of roofAxonometricLines(r.assembly)){const length=Math.hypot(...line.a.map((a,i)=>line.b[i]-a));assert.ok(Math.abs(length-r.assembly.rafters.find(r=>r.id===line.id).length)<1);}
- assert.ok(r.assembly.roofDrawing.estimateDifference>30);
+ assert.ok(Math.abs(r.assembly.roofDrawing.estimateDifference)<=1);
  const section=r.assembly.roofDrawing.sections[0],t=-section.a[0]/(section.b[0]-section.a[0]);assert.ok(Math.abs(section.a[1]+t*(section.b[1]-section.a[1]))<.01);
- p.settings.productionCutting.rafterGeometry='estimate';const old=run(p);assert.equal(old.assembly.rafters[0].length,7216);assert.ok(old.assembly.roofDrawing.warnings.some(s=>s.includes('уклон')));
+ p.settings.productionCutting.rafterGeometry='estimate';const old=run(p);assert.equal(old.assembly.rafters[0].length,7251);assert.ok(Math.abs(old.assembly.rafters[0].length-r.assembly.rafters[0].length)<=1);assert.deepEqual(old.assembly.roofDrawing.warnings,[]);
 });
 test('two-level rafters include eaves and junction overhang for both axes and mirrored sides',()=>{
  for(const ridgeAxis of ['x','y'])for(const upperSide of ['first','second'])for(const upperSlopeDirection of ['towardJunction','awayJunction']){

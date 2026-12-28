@@ -232,7 +232,7 @@ test('hidden group discounts and markups change only the separate adjusted price
   const adjusted = calculateAdjustedPrice(project, calculation);
 
   assert.equal(adjusted.baseTotal, calculation.totals.total);
-  assert.equal(adjusted.delta, foundationMaterials * -0.1 + roofLabor * 0.5);
+  assert.ok(Math.abs(adjusted.delta - (foundationMaterials * -0.1 + roofLabor * 0.5)) < 1e-8);
   assert.equal(adjusted.total, calculation.totals.total + adjusted.delta);
   assert.deepEqual(calculation.lines.map((line) => line.price), originalPrices);
   assert.equal(calculateProject(project).totals.total, calculation.totals.total);
@@ -706,7 +706,7 @@ test('gable roof uses a full-perimeter SIP mauerlat and adds the ridge board to 
   assert.equal(result.roof.mauerlatScrewCount, result.roof.mauerlatFastenerPoints * result.inputs.formulas.mauerlatScrewRows);
   assert.match(screws.name, new RegExp(`${result.roof.mauerlatScrewCount} шт`));
   assert.equal(rafters.catalogId, 'MAT-023');
-  assert.equal(rafters.qty, result.roof.rafterBoardCount * 6 * 0.05 * 0.15);
+  assert.equal(rafters.qty, result.roof.rafterBoardCount * 45 / 1000);
   assert.equal(result.roof.rafterStructure.step, 0.6);
   assert.equal(result.roof.rafterStructure.pairCount, Math.ceil(project.plan.house.w / 0.65) + 3);
   assert.match(rafters.name, /включая коньковый прогон/);

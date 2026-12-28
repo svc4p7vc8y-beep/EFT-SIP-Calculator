@@ -216,7 +216,17 @@ export function calculateAssemblyPlan(project,calculation,settings) {
       if(pointDistance(p,target.a,target.b)>50 || !facadeJoint&&Math.abs(p[2]-z)>50){item.connectionValid=false;issues.push(`${item.mark}: опирание на ${target.mark} не совпадает в плане или по высоте (расстояние более 50 мм).`);}
     }}
   }
-  supports.forEach(item=>{item.loadPath=trace(item.id);if(!item.referenceOnly&&!item.loadPath.complete)issues.push(`${item.mark}: путь нагрузки до фундамента не заполнен, содержит цикл или несовпадающее опирание.`);});
+  const checkedHeaders=new Set();
+  for(const item of supports){
+    item.loadPath=trace(item.id);
+    if(item.referenceOnly||item.loadPath.complete)continue;
+    if(item.ceilingOwners?.length){
+      item.loadPath.text='Предварительная перемычка · опирание и передача нагрузки до фундамента не подтверждены';
+      if(checkedHeaders.has(item.headerOpeningId))continue;
+      checkedHeaders.add(item.headerOpeningId);
+      issues.push(item.name.split(' · доска')[0]+' · '+item.ceilingOwners.join(', ')+'. Согласуйте сечение, крепёж, опирание на стойки и передачу нагрузки до фундамента.');
+    }else issues.push(`${item.mark}: путь нагрузки до фундамента не заполнен, содержит цикл или несовпадающее опирание.`);
+  }
   const roofOutline=rectangular?[at(-gable,-eave),at(axisLength+gable,-eave),at(axisLength+gable,span+eave),at(-gable,span+eave)]:contour;
   const assembly={insideSlab:calculation.foundation?.insideSlab,slab:calculation.foundation?.slab,floors,bounds,axis,roofOutline,ridge:roof.mainRoofShape==='gable'?[at(0,span/2),at(axisLength,span/2)]:[],rafters,roofTimbers,laths,counterLaths,supports,members,issues,binding,foundationType:project.settings.piles?.pileType||'screw',blockDimensions:project.settings.piles?.blockDimensions,blocksPerSupport:foundationBlock(project.settings.piles).rows,housePileAxes:(calculation.foundation?.points||[]).filter(p=>p.source!=='platform').map(p=>[mm(p.x),mm(p.y)]),piles:(calculation.foundation?.points||[]).map(p=>[mm(p.x),mm(p.y)])};
   assembly.roofDrawing=roofDrawingData(assembly,roof,project.settings.roof,settings.rafterGeometry);

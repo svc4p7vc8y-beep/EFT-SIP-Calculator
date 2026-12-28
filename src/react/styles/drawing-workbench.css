@@ -43,6 +43,17 @@
 .production-3d-issue-banner p { margin:5px 0 0; overflow-wrap:anywhere; }
 .production-3d-canvas { height:180px; min-width:0; border:1px solid #dae1dc; touch-action:none; }.production-3d-canvas canvas { display:block; width:100%; height:100%; }
 .production-3d small { display:block; font-size:10px; line-height:1.45; padding:5px 0; }.production-3d-layers { display:flex; flex-wrap:wrap; gap:5px; font-size:11px; }.production-3d-layers label { display:flex; align-items:center; gap:3px; }
+.production-3d .production-3d-toolbar .quick-structural-frame {
+  display:inline-flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap;
+  padding:5px 9px;min-height:36px;border:1px solid #89ab79;border-radius:7px;
+  background:#f4faef;color:#28521f;font-weight:650;flex:none;
+}
+.production-3d .production-3d-toolbar .quick-structural-frame[aria-pressed="true"] {
+  background:#346b2b;color:white;border-color:#346b2b;box-shadow:inset 0 0 0 1px #346b2b;
+}
+.production-3d .production-3d-toolbar>button[aria-pressed="true"]:not(.quick-structural-frame) {
+  border-color:#60964b;background:#e2f2d9;color:#244f25;
+}
 /* Leave room for the drawing tools that float over the 3D canvas. */
 .drawing-editor-grid .production-3d.is-large .production-3d-toolbar { padding-inline-start:54px; }
 .production-3d.is-large { padding:8px; margin:0; }.production-3d.is-large .production-3d-canvas { height:clamp(430px,58vh,760px); }.production-3d.is-large .production-3d-toolbar strong { width:auto; margin-right:auto; }
