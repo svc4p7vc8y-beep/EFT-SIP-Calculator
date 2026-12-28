@@ -38,7 +38,7 @@ test('SIP roof panel orientation changes only the selected facet layout and surv
  const across=run(p),acrossParts=across.parts.filter(part=>part.surfaceId===facet.id);
  assert.notDeepEqual(acrossParts.map(part=>[part.width,part.height]),alongParts.map(part=>[part.width,part.height]));
  assert.deepEqual(across.surfaces.find(surface=>surface.id===facet.id).geometry,along.surfaces.find(surface=>surface.id===facet.id).geometry);
- assert.deepEqual(p.plan,plan);assert.equal(calculateProject(p).totals.total,cost);
+ assert.deepEqual(p.plan,plan);assert.equal(calculateProject(p).totals.total,cost+6*460); // 195×45, one additional blank on the rotated grid
  assert.equal(migrateProject(JSON.parse(JSON.stringify(p))).settings.productionCutting.layouts[facet.layoutKey].direction,'y');
 });
 test('invalid manual facets reject nonplanar, crossing, vertical and infinite coordinates',()=>{for(const pts of [[[0,0,0],[2000,0,0],[2000,2000,0],[0,2000,100]],[[0,0,0],[2000,2000,0],[0,2000,0],[2000,0,0]],[[0,0,0],[0,0,100],[0,100,100]],[[0,0,0],[Infinity,0,0],[0,100,100]]])assert.throws(()=>roofFacet('Р1','Скат',pts));});

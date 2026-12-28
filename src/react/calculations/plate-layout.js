@@ -1,4 +1,16 @@
-import {packMembers} from './timber-stock.js';
+// A single homogeneous group. Count bars without allocating thousands of
+// temporary stock cards per estimate. Ties in length cannot change free space.
+function measure(lengths,stock,kerf){
+  const used=[];
+  for(const length of lengths.sort((a,b)=>b-a)){
+    if(length>stock)return null;
+    let best=-1;
+    for(let i=0;i<used.length;i++)if(used[i]+kerf+length<=stock&&(best<0||used[i]>used[best]))best=i;
+    if(best<0)used.push(length);
+    else used[best]+=length+kerf;
+  }
+  return {bars:used.length,rest:used.reduce((n,x)=>n+stock-x,0)};
+}
 
 // Enumerate paths through bearing axes only. Keep all single-joint options,
 // and consider extra cuts when they can consume a remnant. Bounded search
@@ -29,13 +41,6 @@ function alternatives(plan){
   return options.map(o=>({...o,axes:o.stops.map(d=>(item.plateAxes||item.frameAxes).find(s=>s.d===d))}));
 }
 
-function cuts(plan,option,allowance){
-  return option.lengths.map((length,i)=>({
-    id:plan.item.id+'/Д'+(i+1),material:plan.item.material,profile:plan.item.profile,
-    stockLengthMm:plan.stock,cutLength:length+2*allowance,
-  }));
-}
-
 // Use the very same packing order, profile matching and kerf as production.
 // Jointly plan parallel runs; two separately balanced halves can waste a bar.
 export function choosePlateLayouts(report,plans){
@@ -54,12 +59,16 @@ export function choosePlateLayouts(report,plans){
       m.material===item.material&&m.profile===item.profile&&(m.stockLengthMm||settings.stockLengthMm)===stock&&
       !ids.has(m.id)&&!ids.has(m.assemblyMemberId)&&m.cutLength<=stock);
     let winner,visits=0;
+    const fixedLengths=fixed.map(p=>p.cutLength);
     const price=options=>{
-      const pieces=options.flatMap((o,i)=>cuts(group[i],o,allowance));
-      const {bars,unplaced}=packMembers([...fixed,...pieces],stock,kerf);
-      if(unplaced.length)return null;
-      return {options,bars:bars.length,count:pieces.length,rest:bars.reduce((n,b)=>n+stock-b.used,0),
-        score:pieces.reduce((n,m)=>n+m.cutLength**2,0)};
+      const lengths=fixedLengths.slice();
+      let score=0;
+      for(const o of options)for(const l of o.lengths){
+        const length=l+2*allowance;
+        lengths.push(length);score+=length**2;
+      }
+      const layout=measure(lengths,stock,kerf);
+      return layout?{options,...layout,count:lengths.length-fixedLengths.length,score}:null;
     };
     const better=(a,b)=>a&&(!b||a.bars<b.bars||a.bars===b.bars&&(a.count<b.count||a.count===b.count&&a.score<b.score));
     function visit(options){

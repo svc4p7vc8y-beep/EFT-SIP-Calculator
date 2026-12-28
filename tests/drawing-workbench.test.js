@@ -62,7 +62,10 @@ test('support material is opt-in, follows geometry, and never changes the global
  const p=base(),s={id:'support',type:'purlin',name:'Прогон',profile:'100×150',x1:0,y1:0,z1:2500,x2:4000,y2:0,z2:2500,nodeRef:'КР-1',estimateCatalogId:'MAT-018'};
  p.settings.productionCutting.roofSupports=[s];const total=calculateProject(p).totals.total,prices=JSON.stringify(p.priceMat);
  assert.equal(productionEstimateLines(p).length,0);s.estimateEnabled=true;
- const row=productionEstimateLines(p)[0];assert.equal(row.qty,.06);assert.equal(row.price,26400);assert.ok(Math.abs(calculateProject(p).totals.total-total-1584)<.01);
+ const row=productionEstimateLines(p)[0];assert.equal(row.qty,.06);assert.equal(row.price,26400);const updated=calculateProject(p);
+ // The 4 m support requires a fifth 6 m blank. The extra 2 m are costed once.
+ assert.equal(updated.lines.find(l=>l.source==='common-stock'&&l.catalogId==='MAT-018').qty,.03);
+ assert.ok(Math.abs(updated.totals.total-total-1584-792)<.01);
  s.x2=6000;assert.equal(productionEstimateLines(p)[0].qty,.09);assert.equal(JSON.stringify(p.priceMat),prices);
  s.referenceOnly=true;assert.equal(productionEstimateLines(p).length,0);assert.equal(run(p).members.some(m=>m.source==='Проектная опора'),false);
 });

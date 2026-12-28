@@ -4029,6 +4029,52 @@ export function calculateProject(project, { nodeTypeRules = {}, stockCandidate =
   ];
   const applyEdits=()=>applyProjectEstimateEdits(project, sourceSections,roof.rafterStructure?.system,roof.windowHeaders);
   let edited=applyEdits();
+  // Price shortages once, after per-section stock minimums and before treatment.
+  // A project edit/removal must not silently reappear as a different material.
+  let commonStock;
+  try {
+    const baseLines=edited.flatMap(section=>section.lines);
+    commonStock=calculateProductionCutting(project,{metrics,inputs,foundation:foundation.foundation,
+      sip,roof,terrace,internal:finishes.internalCalculation,lines:baseLines},{sharedStockOnly:true});
+    const overrides=new Map((project.estimateOverrides||[]).map(o=>[o.lineId,o]));
+    const protectedIds=new Set();
+    for(const s of sourceSections)for(const l of s.lines){
+      const o=overrides.get(l.id);
+      if(o&&(!o.catalogId||o.catalogId===l.catalogId)&&(o.excluded||o.qty!=null||o.unit!=null||o.kind!=null))protectedIds.add(l.catalogId);
+    }
+    let changed=false;
+    for(const g of commonStock.groups){
+      if(!g.deficit)continue;
+      const {catalogId,section}=g;
+      const key='common-stock-'+catalogId;
+      if(protectedIds.has(catalogId)){
+        commonStock.warnings.push(catalogId+' · ручное количество сохранено. По карте недостаёт '+g.deficit+' '+g.unit);
+        continue;
+      }
+      const target=sourceSections.find(s=>s.key===section);
+      const line=makeLine(index,section,catalogId,g.deficit,{
+        catalogId,key,unit:g.unit,digits:9,exactQuantity:true,source:'common-stock',
+        estimateGroup:'Пиломатериалы по раскрою',
+        name:(index.byId.get(catalogId)?.name||g.name)+' · дополнительно по раскрою, 6 м',
+      });
+      if(!target||!line?.catalogId||!(line.price>0)){
+        commonStock.warnings.push(catalogId+' · для добора требуется цена в прайсе.');continue;
+      }
+      target.lines=[...target.lines,line];changed=true;
+    }
+    if(changed)edited=applyEdits();
+    const finalLines=edited.flatMap(section=>section.lines);
+    for(const g of commonStock.groups){
+      const line=finalLines.find(l=>l.source==='common-stock'&&l.catalogId===g.catalogId);
+      g.additional=Number(line?.qty)||0;
+      g.amount=g.additional*(Number(line?.price)||0);
+      g.missing=Math.max(0,Number((g.deficit-g.additional).toFixed(9)));
+      if(g.missing&&!protectedIds.has(g.catalogId))commonStock.warnings.push(g.catalogId+' · добор не покрывает потребность. Проверьте изменения сметы.');
+    }
+  }catch(error){
+    // Keep incomplete plans editable. Never present the original price as verified.
+    commonStock={groups:[],error:error.message,warnings:['Общий раскрой не рассчитан. '+error.message]};
+  }
   if(project.settings.sip.timberTreatment){
     const treatment=makeLine(index,"sip","Огнебиозащита",timberTreatmentVolume(edited),{
       catalogId:"ENG-LAB-TIMBER-TREATMENT",key:"timber-treatment",kind:"labor",unit:"м³",digits:3,
@@ -4075,6 +4121,7 @@ export function calculateProject(project, { nodeTypeRules = {}, stockCandidate =
   );
   totals.total = totals.materials + totals.labor;
   const result = {
+    commonStock,
     metrics,
     inputs,
     foundation: foundation.foundation,

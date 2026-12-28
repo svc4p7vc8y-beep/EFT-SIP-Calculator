@@ -12,7 +12,7 @@ const run = (project) => {
   return { calculation, report, scene: productionScene(report, project) };
 };
 
-test('old files retain lying 100 × 150 wall plate; board choice changes only its catalog volume', () => {
+test('old files retain lying 100 × 150 wall plate; board choice uses shared 50 × 150 offcuts', () => {
   const project = createDefaultProject();
   delete project.settings.roof.mauerlatProfile;
   const old = migrateProject(JSON.parse(JSON.stringify(project)));
@@ -38,7 +38,7 @@ test('old files retain lying 100 × 150 wall plate; board choice changes only it
   // Both variants reserve two additional blanks for runs without confirmed joints.
   assert.equal(timber.calculation.lines.find(l=>l.id==='roof:stock-balance-MAT-018').qty,.18);
   assert.equal(board.calculation.lines.find(l=>l.id==='roof:stock-balance-MAT-023').qty,.09);
-  assert.equal(board.calculation.totals.total, timber.calculation.totals.total - 10*1188);
+  assert.equal(board.calculation.totals.total, timber.calculation.totals.total - 10*1188 - 3*1188 /* three more boards shared */);
   assert.ok(board.scene.beams.filter(item => item.name === 'Мауэрлат').every(item => item.profile === '50×150' && item.flat));
 });
 

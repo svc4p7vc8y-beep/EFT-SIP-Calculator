@@ -7,6 +7,9 @@ import {calculateProductionCutting} from '../src/react/calculations/production-c
 // v230 costs remain the reference before the v232 rigel, v234 main roof lath rows,
 // and the terrace roof row alignment. v402 adds mandatory end-wall rafter stations. The terrace case includes its changed lath and fastener quantities.
 // v465 excludes gable cladding from roofing when exterior finishing is off, including the terrace.
+// Additional six-metre stock only. Preserve all previous unit, geometry and cost baselines.
+const commonStockCost={'cold gable':16254,'warm SIP gable':31926,'cold hip':9126,'cold tiered':24570,
+  'structural flat':21900,'tapered flat':9126,'L-shaped hip':24978,'gable with terrace roof':13878};
 const cases=[
   {name:'cold gable',stockDeltaM3:0.075,shape:'gable',faces:2,area:70.205,rafters:34,rigelVolume:.36,oldCost:1773629.50,cost:1773329.50,currentCost:1775981.10},
   {name:'warm SIP gable',shape:'gable',type:'sip',faces:2,area:70.205,warmArea:70.205,rafters:0,roofSurfaces:2,oldCost:2132073.90,cost:2131773.90,currentCost:2107709.10},
@@ -52,6 +55,8 @@ for(const scenario of cases)test(`v230 roof baseline: ${scenario.name}`,()=>{
   assert.equal(calculation.foundation.boardCount-calculation.foundation.axisBoardCount,10);
   // The terrace consumes whole 6 m stock for posts, frame boards and decking.
   const terraceStock=scenario.terrace?(.056+.018)*26400+.0135*52107.28:0;
-  assert.equal(Math.round((calculation.totals.total-45000-25000-10*1188-terraceStock-(scenario.stockDeltaM3||0)*26400)*100)/100,scenario.currentCost??Math.round((scenario.cost+rigelCost+lathDelta+fastenerDelta+endPairAndPlateDelta+terraceTieDelta+terraceFrameDelta)*100)/100);
+  const topUp=calculation.lines.filter(l=>l.source==='common-stock').reduce((sum,l)=>sum+l.qty*l.price,0);
+  assert.equal(Math.round(topUp*100)/100,commonStockCost[scenario.name]);
+  assert.equal(Math.round((calculation.totals.total-topUp-45000-25000-10*1188-terraceStock-(scenario.stockDeltaM3||0)*26400)*100)/100,scenario.currentCost??Math.round((scenario.cost+rigelCost+lathDelta+fastenerDelta+endPairAndPlateDelta+terraceTieDelta+terraceFrameDelta)*100)/100);
   assert.equal(calculation.lines.find(line=>line.id==='roof:hanging-rigels')?.qty||0,scenario.rigelVolume??(rigelCost?.315:0));
 });

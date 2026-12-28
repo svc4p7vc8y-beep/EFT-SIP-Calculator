@@ -17,6 +17,10 @@ export function stockJointPieces(members,settings,supportsByPackage=new Map()) {
       issues.push({code:'STOCK_JOINT',message:member.id+(member.axisBasis?' · '+(member.axisProblem||'Проверьте опору и подтвердите рабочий узел в разборе стыков.'):': нет подтверждаемой опоры на стене верхнего этажа. Проверьте отметки стыка и рабочий узел.'),target:member.key});
       pieces.push(member);continue;
     }
+    if(member.supportStops&&stops.some(stop=>!member.supportStops.includes(stop))){
+      issues.push({code:'STOCK_JOINT',message:member.id+' · нет подтверждённой опоры под стыком. Деталь оставлена целиком.',target:member.key});
+      pieces.push(member);continue;
+    }
     const stations=supportsByPackage.get(member.bindingId);
     if(stations){
       const outside=stops.filter(d=>!stations.includes(d));

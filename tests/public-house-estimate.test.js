@@ -56,7 +56,7 @@ test('extension position changes the outline used by the foundation and roof', (
     assert.equal(stock.length,extensionPosition==='left'?92:88);
     return stock.length * .015 * 26400;
   };
-  assert.equal(left.kit-lathCost('left'),right.kit-lathCost('right'));
+  assert.equal(left.kit-lathCost('left'),right.kit-lathCost('right')+6*460 /* one additional 195×45 board on the left */);
   assert.notEqual(center.piles, right.piles);
   assert.notEqual(center.roofArea, right.roofArea);
 });

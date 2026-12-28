@@ -6,9 +6,9 @@ const profileOf = text => {
 };
 const boardRoles=new Set(['Торцевая / обрамляющая доска','Стойка проёма','Нижняя обвязка перегородки','Верхняя обвязка перегородки','Стойка перегородки','Угловая стойка под обшивку','Опорная доска на ребре','Укосина перегородки','Обвязка фронтона','Стойка фронтона','Доска пакета обвязки','Стропило','Обрешётка','Контробрешётка','Коньковый прогон']);
 const familyOf = (material,profile) => {
-  if(boardRoles.has(material))return 'Пиломатериалы';
+  if(boardRoles.has(material)||material?.startsWith('Доска · MAT-'))return 'Пиломатериалы';
   if(material==='Мауэрлат')return profile[0]<100?'Пиломатериалы':'Брус';
-  if(material==='Брус обвязки')return 'Брус';
+  if(material==='Брус обвязки'||material?.startsWith('Брус · MAT-'))return 'Брус';
   if(material==='Элемент ребра кровли')return profile[0]>=100?'Брус':'Пиломатериалы';
   if(/пакет\s+кле[её]ных\s+досок/i.test(material))return 'Клеёный пакет';
   if(['Термобрус','Клеёный пакет','Брус'].includes(material))return material;

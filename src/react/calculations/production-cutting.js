@@ -39,6 +39,7 @@ import { fitSipTJunctions, sipMemberIntersections } from './sip-junctions.js';
 import {completeSipOpeningBoards} from './sip-opening-frame.js';
 import {sipOpeningInserts} from './sip-opening-inserts.js';
 import {BINDING_STOCK_MM} from './binding-rows.js';
+import {shopTimberStock,sharedTimberBudget} from './shared-timber-stock.js';
 import {bindingReview,usesPileBoards,supportStations} from './binding-review.js';
 import {packMembers} from './timber-stock.js';
 export {packMembers} from './timber-stock.js';
@@ -781,7 +782,7 @@ function chooseDeckGrid(surface, plan, settings, width, length, step) {
   return pick.pieces;
 }
 
-export function calculateProductionCutting(project, calculation, {envelopeOnly=false,wallEstimate=false,wallPlateOnly=false}={}) {
+export function calculateProductionCutting(project, calculation, {envelopeOnly=false,wallEstimate=false,wallPlateOnly=false,sharedStockOnly=false}={}) {
   const settings = normalizeProductionCutting(project.settings?.productionCutting);
   const minimum=settings.minPanelWidthMm;
   if(!wallEstimate)validateProductionSettings(settings);
@@ -1491,6 +1492,29 @@ export function calculateProductionCutting(project, calculation, {envelopeOnly=f
   if(usesPileBoards(assembly,calculation.foundation)){
     for(const line of assembly.binding)supportsByPackage.set(line.id,supportStations(line,assembly.piles));
   }
+  const priced=new Map((calculation.lines||[]).filter(l=>l.kind==='material'&&!l.materialVolumeM3).map(l=>[l.id,l.catalogId]));
+  for(const m of members){
+    // Do not charge reference supports, manual drawings without a price or
+    // equivalent-volume products as if they were extra structural boards.
+    if(m.supportId)m.stockCatalog=priced.get('production-support-'+m.supportId)||null;
+    if(m.source==='Ручная деталь'){
+      const item=settings.manualParts[Number(m.id.split('-')[1])-1];
+      m.stockCatalog=priced.get('production-manual-'+item?.id)||null;
+    }
+    if(!settings.memberOverrides[m.key]?.stockBreaksMm||m.source==='Ручная деталь'||
+        m.frameAxes||m.plateAxes||supportsByPackage.has(m.bindingId))continue;
+    // A node label alone does not prove bearing. The same vertical studs
+    // used by the route editor must still reach the selected board.
+    m.supportStops=[];
+    if(m.surfaceId?.includes('-ПГ')&&m.a&&m.b&&m.a[1]===m.b[1]){
+      for(const s of members){
+        if(s.excluded||s.surfaceId!==m.surfaceId||!s.a||!s.b||s.a[0]!==s.b[0]||
+          !/стойк/i.test(s.material)||/проём|проем/i.test(s.material))continue;
+        if(Math.min(s.a[1],s.b[1])<=m.a[1]+25&&Math.max(s.a[1],s.b[1])>=m.a[1]-25)
+          m.supportStops.push(Math.round((s.a[0]-m.a[0])*Math.sign(m.b[0]-m.a[0])));
+      }
+    }
+  }
   const fabrication=stockJointPieces(members,settings,supportsByPackage);
   const review=bindingReview(assembly,members,settings,calculation.foundation,
     new Map(fabrication.issues.map(i=>[i.target,i.message])),supportsByPackage);
@@ -1514,7 +1538,14 @@ export function calculateProductionCutting(project, calculation, {envelopeOnly=f
     return {...piece,stockLengthMm:BINDING_STOCK_MM};
   });
   issues.push(...fabrication.issues);
-  const timberStock = packMembers(fabrication.pieces, settings.stockLengthMm, Number(settings.kerfMm || 0));
+  if(sharedStockOnly){
+    const unplacedMembers=fabrication.pieces.filter(m=>m.cutLength>Number(m.stockLengthMm||settings.stockLengthMm));
+    const plan=sharedTimberBudget({settings,assembly,members,surfaces,unplacedMembers,
+      fabricationMembers:fabrication.pieces,bindingReview:review},calculation.lines);
+    if(surfaces.some(s=>s.blocked))plan.warnings.push('Есть заблокированные поверхности. Проверьте комплектность раскроя.');
+    return plan;
+  }
+  const timberStock = shopTimberStock(fabrication.pieces,settings);
   if(bindingIds.size&&!held.size&&!review.packages.some(p=>p.blocked||p.options.length)&&
       !timberStock.unplaced.some(id=>bindingIds.has(id))){
     const bars=timberStock.bars.filter(bar=>bar.parts.some(part=>bindingIds.has(part.id)));
