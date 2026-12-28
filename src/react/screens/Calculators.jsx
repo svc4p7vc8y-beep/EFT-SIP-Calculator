@@ -86,12 +86,8 @@ const PANEL_THICKNESSES = ["124", "174", "224"].map((value) => ({
   value,
   label: `${value} мм`,
 }));
-const ROOF_COVERINGS = [
-  { value: "profile", label: "Профлист С-21" },
-  { value: "profile-st15", label: "Профлист ST15" },
-  { value: "metal-tile", label: "Металлочерепица" },
-  { value: "soft", label: "Мягкая кровля + OSB" },
-];
+import RoofLathing, { ROOF_OPTIONS } from '../components/RoofLathing.jsx';
+import { updateRoofLathing } from '../calculations/roof-lathing.js';
 
 export function SectionResult({ calculation, sectionKey }) {
   const { project, commit } = useProject();
@@ -437,7 +433,7 @@ function RoofConstructionPanels({
               label="Кровельное покрытие"
               value={project.settings.roof.covering || "profile"}
               onChange={(value) => setSetting("roof", "covering", value)}
-              options={ROOF_COVERINGS}
+              options={ROOF_OPTIONS}
             /> : <div className="readout"><span>Кровельное покрытие</span><strong>{project.settings.roof.includeCovering === false?'Не учитывается':'Рулонная система плоской кровли'}</strong></div>}
             <SelectField
               label="Тип кровли"
@@ -677,15 +673,7 @@ function RoofConstructionPanels({
               <p className="inspector-note">Прогон и стойки — доска 50×150 мм, лежень — как мауэрлат. Схема размещения проектная; опирание стоек, соединения и сечения требуют расчёта.</p>
             </> : null}
           </> : null}
-          {project.settings.roof.includeCovering !== false ? <NumberField
-            label="Шаг обрешётки"
-            value={project.settings.roof.lathStep ?? 0.35}
-            suffix="м"
-            min={0.1}
-            max={1.2}
-            step={0.05}
-            onChange={(value) => setSetting("roof", "lathStep", value)}
-          /> : null}
+          <RoofLathing roof={project.settings.roof} result={calculation.roof} onChange={(key,value) => setSetting("roof",key,value)} />
           <SelectField label="Толщина SIP-панелей кровли" value={String(roofPanelThickness(project))} onChange={value=>setSetting('roof','sipPanelThickness',value)} options={['124','174','224'].map(value=>({value,label:`${value} мм`}))}/>
           {roofVisibility.showSipFrame ? <SelectField
             label="Каркас SIP-кровли"
@@ -1187,7 +1175,10 @@ export default function Calculators({ type, onNavigate }) {
       if(group==='roof'&&key==='flatSlopeAngleDeg'){setFlatSlopeAngle(next,value);releasePlanLinkedQuantityOverrides(next);return next;}
       if(group==='roof'&&key==='flatWallDropM'){setFlatWallDrop(next,value);releasePlanLinkedQuantityOverrides(next);return next;}
       if (group === 'roof' && key === 'shape') Object.assign(next.settings.roof,roofFormPatch(next.settings.roof,value));
-      else next.settings[group][key] = value;
+      else if (group === 'roof' && (key === 'covering' || key === 'lathStep')) {
+        if (key === 'covering') for (const line of calculation.lines) if (/^roof:.*cover(-work)?$/.test(line.id)) scopeEstimateOverrideToCurrentCatalog(next, line);
+        updateRoofLathing(next.settings.roof,key,value);
+      } else next.settings[group][key] = value;
       if(group==='roof'&&['eaveOverhang','gableOverhang'].includes(key))resetSeparateOverhangs(next.settings.roof,key);
       if(group==='roof'&&((key==='flatSlopeMode'&&value==='structural')||(key==='flatSlopePercent'&&next.settings.roof.flatSlopeMode==='structural')))next.settings.roof.flatWallHeightReference='high';
       if (group === "sip") synchronizeWallThickness(next,key);

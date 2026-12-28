@@ -7,7 +7,7 @@ import {roofAxonometricLines,snapAssemblyPoint} from '../src/react/calculations/
 const run=p=>calculateProductionCutting(p,calculateProject(p));
 
 test('roof drawings preserve legacy accessory quantities, estimate and project inputs',()=>{
- const p=createDefaultProject();p.settings.piles.screwPileVariant='legacy';Object.assign(p.settings.roof,{includeEaveTrim:true,includeVergeTrim:true,includeRidgeSeal:true});
+ const p=createDefaultProject();p.settings.roof.lathStep=.35;p.settings.piles.screwPileVariant='legacy';Object.assign(p.settings.roof,{includeEaveTrim:true,includeVergeTrim:true,includeRidgeSeal:true});
  p.settings.productionCutting.partitionSipAlignment=false; // Isolate the legacy roof fixture from the new wall-joint estimate.
  const before=structuredClone(p),c=calculateProject(p),r=run(p);
  assert.ok(Math.abs(c.totals.total-(3736663.09248+45000+25000+10*1188+(.054+.18+.33)*26400+.0052*52107.28))<.001);assert.equal(r.assembly.rafters.length,34);assert.ok(r.assembly.laths.length>88);

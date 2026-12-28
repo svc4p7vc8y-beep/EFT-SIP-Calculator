@@ -1,7 +1,7 @@
 // Project once into physical millimetres. Neither camera direction nor
 // screen dimensions affect grain direction or the positions of seams.
 function roofFinish(face){
-  return face.material==='roof'&&['c21','metalTile','shingle','zinc','st15','copper'].includes(face.finish);
+  return face.material==='roof'&&['c21','metalTile','shingle','slate','zinc','st15','copper'].includes(face.finish);
 }
 function canClad(face){
   return face.material==='wall'||face.zone==='gable'||['mineral','wind'].includes(face.finish)&&face.material!=='roof';
@@ -607,7 +607,7 @@ const stage=$('.stage');
 // Render small previews and the house from the same source textures.
 const atlas=$('#atlas'),woodMap=$('#cedar');
 const textures=new Map();
-const roofTypes=[['c21','Профлист'],['zinc','Фальц'],['metalTile','Металлочерепица'],['shingle','Гибкая черепица']];
+const roofTypes=[['c21','Профлист'],['zinc','Фальц'],['metalTile','Металлочерепица'],['shingle','Гибкая черепица'],['slate','Волновой шифер']];
 const tones=[['Графит',[68,77,85]],['Серебро',[164,173,179]],['Терракота',[160,71,47]],['Шоколад',[95,66,54]],['Хвоя',[46,88,76]]];
 let roofPreview=null;
 // Keep seams, relief and grain from the existing texture. Work on a private

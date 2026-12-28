@@ -1,3 +1,4 @@
+import { updateRoofLathing } from '../calculations/roof-lathing.js';
 import {importSiteLayout} from '../../shared/site-layout.js';
 import { synchronizeWallThickness } from '../state/wall-thickness.js';
 import {
@@ -37,6 +38,8 @@ const ROOF_SHAPES = {
 
 const ROOF_COVERINGS = {
   Профлист: "profile",
+  Шифер: "slate",
+  "Шифер волновой": "slate",
   Металлочерепица: "metal-tile",
   "Мягкая кровля": "soft",
 };
@@ -144,7 +147,7 @@ export function createProjectFromClientBrief(currentProject, raw) {
   const roofShape = ROOF_SHAPES[brief.roof?.shape];
   const roofCovering = ROOF_COVERINGS[brief.roof?.covering];
   if (roofShape) next.settings.roof.shape = roofShape;
-  if (roofCovering) next.settings.roof.covering = roofCovering;
+  if (roofCovering) updateRoofLathing(next.settings.roof, 'covering', roofCovering);
   if (brief.roof?.ridgeAxis === "Вдоль длины дома") next.settings.roof.ridgeAxis = "x";
   if (brief.roof?.ridgeAxis === "Вдоль ширины дома") next.settings.roof.ridgeAxis = "y";
   if (brief.roof?.type === "Тёплая SIP") next.settings.roof.type = "sip";

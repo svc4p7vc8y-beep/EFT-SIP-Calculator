@@ -28,7 +28,7 @@ test('all slope directions change actual wall panel profiles and SIP areas, not 
  }
 });
 test('cold structural slope cuts wall SIP and removes the former separate framed extension',()=>{
- const p=house();Object.assign(p.settings.roof,{shape:'flat',flatSlopeMode:'structural',flatSlopePercent:5,flatSlopeDirection:'back',type:'cold'});
+ const p=house();Object.assign(p.settings.roof,{lathStep:.35,shape:'flat',flatSlopeMode:'structural',flatSlopePercent:5,flatSlopeDirection:'back',type:'cold'});
  const calculation=calculateProject(p),report=run(p);
  close(calculation.metrics.firstFloorExteriorWallNetArea,44.56);
  close(calculation.roof.gableArea,0);

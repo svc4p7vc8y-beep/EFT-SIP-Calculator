@@ -21,6 +21,7 @@ const profiles = {
   layered: 'M2 19 16 4l14 15H2Zm14-15v15M9 12v7m14-7v7',
   truss: 'M2 19 16 4l14 15H2Zm7-7 7 7 7-7M16 4v15',
   profile: 'M1 16h3l2-8h3l2 8h5l2-8h3l2 8h8',
+  slate: 'M1 15q2-10 5 0t5 0t5 0t5 0t5 0t5 0',
   'profile-st15': 'M1 16h2V9h2v7h10V9h2v7h10V9h2v7h2',
   'metal-tile': 'M2 10q4-8 9 0t10 0 9 0M2 17q4-8 9 0t10 0 9 0',
   soft: 'M2 6h28M2 13h28M2 20h28M6 6v7m10-7v7m10-7v7M11 13v7m10-7v7',

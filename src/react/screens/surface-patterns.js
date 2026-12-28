@@ -4,7 +4,7 @@ export const surfaceSizes = {
   osb:[1560,1560], timber:[1650,520], wood:[2400,1080], deck:[2600,1160],
   laminate:[2400,1520], interiorDoor:[960,2200], cedar:[1120,2600], ash:[1120,2600], graphite:[1120,2600],
   walnut:[1120,2600], slats:[640,2400], sage:[1120,2600],
-  st15:[900,1000], c21:[800,1000], metalTile:[1460,1400], shingle:[1300,1080],
+  slate:[1050,1500], st15:[900,1000], c21:[800,1000], metalTile:[1460,1400], shingle:[1300,1080],
   siding:[1800,1600], brick:[1300,830], bitumen:[1320,1000], clinker:[1600,600],
   concrete:[1400,1400], plaster:[1400,1400], limestone:[2400,1200], travertine:[1800,1200],
   fiber:[2400,2400], zinc:[1600,2400], copper:[1600,2400], graphiteBrick:[1300,830],
@@ -122,6 +122,15 @@ export function surfacePattern(key,atlas) {
       rect(x,y,w-gap,1.5,'#ffffff42');
       if(key==='shingle'||key==='bitumen')ramp(x,y,w-gap,h*.28,true,[[0,'#13100d96'],[1,'#17130d00']]);
     }
+  } else if(key==='slate'){
+    // Seven waves per repeat, fine cement grain and a slight shadow at the lap.
+    for(let x=0;x<n;x++){
+      const t=x/n*14*Math.PI,shade=Math.round(155+28*Math.sin(t)+10*Math.cos(t));
+      rect(x,0,1,n,'rgb('+shade+','+(shade+2)+','+(shade+1)+')');
+    }
+    for(let i=0;i<26000;i++)rect(random()*n,random()*n,1,1,random()>.5?'#ffffff25':'#28282026');
+    ramp(0,0,n,7,true,[[0,'#3038359c'],[1,'#30383500']]);
+    rect(0,n-2,n,2,'#ffffff64');
   } else if(['st15','c21','zinc','copper','metalTile'].includes(key)){
     const standing=key==='zinc'||key==='copper',wide=standing||key==='st15';
     const step=wide||key==='metalTile'?128:64;

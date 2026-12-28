@@ -71,7 +71,7 @@ export function roofFabrication(model,project,calculation,settings,{includeWallP
     if(referenceOnly){laths.push({...item,referenceOnly:true,lathPreview:true});referenceRows++;}
     else append(item,'Обрешётка',laths);
    };
-   for(const row of roofLathRows(v1-v0,step)){const y=v0+row;for(const [a,b]of roofLineIntervals(transposed,y)){
+   for(const row of roofLathRows(v1-v0,step,100,project.settings.roof.covering,f.v[2]<0)){const y=v0+row;for(const [a,b]of roofLineIntervals(transposed,y)){
     const supports=faceRafters.filter(r=>y>=r.a-.01&&y<=r.b+.01&&r.x>=a-.01&&r.x<=b+.01).map(r=>r.x).sort((a,b)=>a-b);
     if(supports.length<2){if(showToEdge)addLath(a,b,y,true);continue;}
     const sideOverhang=f.group==='main'&&['gable','flat'].includes(calculation.roof.mainRoofShape)&&Number(calculation.roof.gableOverhang)>0;
@@ -91,7 +91,7 @@ export function roofFabrication(model,project,calculation,settings,{includeWallP
  for(const f of model.faces.filter(f=>f.warm&&(calculation.roof.includeCovering||f.group?.startsWith('terrace:')))){
   const xs=f.polygon.map(p=>p[0]),ys=f.polygon.map(p=>p[1]),lo=Math.min(...xs),hi=Math.max(...xs),v0=Math.min(...ys),v1=Math.max(...ys);
   const max=Number(settings.stockLengthMm)-2*Number(settings.endAllowanceMm||0);if(!(max>0))continue;
-  for(const row of roofLathRows(v1-v0,Number(calculation.roof.lathStep||.35)*1000))for(const [a,b]of roofLineIntervals(f.polygon.map(([x,y])=>[y,x]),v0+row)){
+  for(const row of roofLathRows(v1-v0,Number(calculation.roof.lathStep||.35)*1000,100,project.settings.roof.covering,f.v[2]<0))for(const [a,b]of roofLineIntervals(f.polygon.map(([x,y])=>[y,x]),v0+row)){
    for(let from=a;from<b-.01;){const to=Math.min(b,from+max),A=roofWorld(f,[from,v0+row]),B=roofWorld(f,[to,v0+row]);
     append({id:`${f.id}-СИП-ОБ${laths.length+1}`,name:f.name,faceId:f.id,normal:f.normal,a:A.slice(0,2),b:B.slice(0,2),worldA:A,worldB:B,length:Math.ceil(to-from),profile:'25×100',flat:true},'Обрешётка',laths);from=to;
    }

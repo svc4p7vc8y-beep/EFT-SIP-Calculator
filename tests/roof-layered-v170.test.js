@@ -7,6 +7,7 @@ import { normalizeTerracePlatform } from '../src/calculations/terrace-model.js';
 
 function roofCase(system, shape = 'gable') {
   const project = createDefaultProject();
+  project.settings.roof.lathStep = .35; // v170
   project.settings.piles.screwPileVariant = 'legacy';
   project.settings.productionCutting.partitionSipAlignment = false;
   project.settings.roof.structureMode = 'manual';

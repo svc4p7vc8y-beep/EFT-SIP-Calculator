@@ -20,6 +20,7 @@ const cases=[
 
 for(const scenario of cases)test(`v230 roof baseline: ${scenario.name}`,()=>{
   const project=createDefaultProject();
+  project.settings.roof.lathStep=.35; // Preserve the v230 roof fixture.
   project.settings.piles.screwPileVariant='legacy'; // Keep the v230 foundation price fixed while testing roof changes.
   project.plan.house={w:8,h:6};project.plan.rooms=[];project.plan.openings=[];project.plan.platforms=[];
   project.settings.productionCutting.roofDesign.enabled=true;

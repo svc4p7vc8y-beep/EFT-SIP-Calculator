@@ -67,12 +67,8 @@ const panelFamilies = [
   { value: "mineral-wool", label: "Минвата" },
   { value: "csp-pps", label: "CSP PPS" },
 ];
-const roofCoverings = [
-  { value: "profile", label: "Профлист С-21" },
-  { value: "profile-st15", label: "Профлист ST15" },
-  { value: "metal-tile", label: "Металлочерепица" },
-  { value: "soft", label: "Мягкая кровля + OSB" },
-];
+import RoofLathing, { ROOF_OPTIONS } from '../components/RoofLathing.jsx';
+import { updateRoofLathing } from '../calculations/roof-lathing.js';
 const sectionAppearance = {
   project: { icon: Building2, color: 'indigo' },
   house: { icon: sectionIcons.plan, color: 'green' },
@@ -260,7 +256,10 @@ export default function PlanParameters({ onDrawRectangle, drawingContour, planOp
         target = target[key];
       });
       if (path === 'settings.roof.shape') Object.assign(next.settings.roof,roofFormPatch(next.settings.roof,value));
-      else target[keys.at(-1)] = value;
+      else if (path === 'settings.roof.covering' || path === 'settings.roof.lathStep') {
+        if (path === 'settings.roof.covering') for (const line of calculation.lines) if (/^roof:.*cover(-work)?$/.test(line.id)) scopeEstimateOverrideToCurrentCatalog(next, line);
+        updateRoofLathing(target,keys.at(-1),value);
+      } else target[keys.at(-1)] = value;
       if(path==='settings.roof.eaveOverhang'||path==='settings.roof.gableOverhang')resetSeparateOverhangs(next.settings.roof,keys.at(-1));
       if((path==='settings.roof.flatSlopeMode'&&value==='structural')||(path==='settings.roof.flatSlopePercent'&&next.settings.roof.flatSlopeMode==='structural'))next.settings.roof.flatWallHeightReference='high';
       if (path.startsWith('settings.productionCutting.')) next.settings.productionCutting = normalizeProductionCutting(next.settings.productionCutting);
@@ -1184,7 +1183,7 @@ export default function PlanParameters({ onDrawRectangle, drawingContour, planOp
                 path: "settings.roof.covering",
                 label: "Кровельное покрытие",
                 type: "select",
-                options: roofCoverings,
+                options: ROOF_OPTIONS,
               },
               {
                 path: "settings.roof.wastePercent",
@@ -1193,6 +1192,7 @@ export default function PlanParameters({ onDrawRectangle, drawingContour, planOp
                 step: 1,
               },
             ])}
+            <RoofLathing roof={project.settings.roof} result={calculation.roof} onChange={(key,value) => write('settings.roof.' + key,value)} />
             <ParameterGroup title="Длина и свесы" icon={ArrowLeftRight}>
               <AutoLink
                 label={project.settings.roof.shape==='flat'?'Длина кровли из плана':'Длина конька из плана'}
@@ -1278,14 +1278,6 @@ export default function PlanParameters({ onDrawRectangle, drawingContour, planOp
                     { value: "50x150", label: "50×150 мм" },
                     { value: "50x200", label: "50×200 мм" },
                   ],
-                },
-                project.settings.roof.includeCovering !== false && {
-                  path: "settings.roof.lathStep",
-                  label: "Шаг обрешётки",
-                  suffix: "м",
-                  min: 0.1,
-                  max: 1.2,
-                  step: 0.05,
                 },
               ])}
               {project.settings.roof.shape === 'gable' && project.settings.roof.type === 'cold' && calculation.roof.rafterStructure?.system === 'hanging' ? <div className="parameter-subgroup"><strong>Висячие стропила</strong>

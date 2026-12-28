@@ -1,7 +1,7 @@
 import {roofWorld} from './roof-project.js';
 import {roofLineIntervals} from './roof-fabrication.js';
 import {roofMemberGeometry} from './roof-rafter-detail.js';
-import {roofLathRows} from './roof-lathing.js';
+import {roofLathRows,roofLathStep} from './roof-lathing.js';
 const area=p=>Math.abs(p.reduce((s,a,i)=>{const b=p[(i+1)%p.length];return s+a[0]*b[1]-b[0]*a[1];},0))/2;
 export const LATH_OVERHANG_FIELDS=[['lathOverhangFrontM','Вынос обрешётки · передний торец'],['lathOverhangBackM','Вынос обрешётки · задний торец']];
 export function lathOverhangMm(roof){return LATH_OVERHANG_FIELDS.map(([key])=>Math.max(0,Math.min(2,Number(roof[key])||0))*1000);}
@@ -16,13 +16,13 @@ export function roofCoverExtension(model,roof,axis='x',stepMm=350){
   const polygon=f.polygon.map(p=>{const x=roofWorld(f,p)[index],delta=Math.abs(x-min)<.01?-amounts[0]:Math.abs(x-max)<.01?amounts[1]:0;return [p[0]+delta/f.u[index],p[1]];});
   const before=area(f.polygon),after=area(polygon);extraAreaM2+=(after-before)/1e6;
   const ys=f.polygon.map(p=>p[1]),lo=Math.min(...ys),hi=Math.max(...ys);
-  for(const row of roofLathRows(hi-lo,stepMm)){const y=lo+row,span=p=>roofLineIntervals(p.map(([x,v])=>[v,x]),y).reduce((s,[a,b])=>s+b-a,0);extraLathM+=(span(polygon)-span(f.polygon))/1000;}
+  for(const row of roofLathRows(hi-lo,stepMm,100,roof.covering,f.v[2]<0)){const y=lo+row,span=p=>roofLineIntervals(p.map(([x,v])=>[v,x]),y).reduce((s,[a,b])=>s+b-a,0);extraLathM+=(span(polygon)-span(f.polygon))/1000;}
   return {...f,polygon,vertices:polygon.map(p=>roofWorld(f,p)),area:after/1e6,lathOverhang:true};
  });return {faces,extraAreaM2,extraLathM,issues};
 }
 export function applyLathOverhang(assembly,project,settings){
  const roof=project.settings.roof,amounts=lathOverhangMm(roof);if(!amounts.some(Boolean))return;
- const extension=roofCoverExtension(assembly.roofModel,roof,assembly.axis,Number(roof.lathStep||.35)*1000);
+ const extension=roofCoverExtension(assembly.roofModel,roof,assembly.axis,roofLathStep(roof)*1000);
  assembly.roofCoverModel={...assembly.roofModel,faces:extension.faces};assembly.issues.push(...extension.issues);
  if(!extension.faces.some(f=>f.lathOverhang))return;
  assembly.roofCoverPoints=extension.faces.filter(f=>f.group==='main').flatMap(f=>f.vertices.map(p=>p.slice(0,2)));

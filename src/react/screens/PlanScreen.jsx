@@ -1,3 +1,5 @@
+import RoofLathing from '../components/RoofLathing.jsx';
+import { roofLathStep, updateRoofLathing } from '../calculations/roof-lathing.js';
 import {PartitionEditor} from './PartitionEditor.jsx';
 import {faceDepth,finishedRoom,wallAxis} from '../calculations/partition-layers.js';
 import {movePartition,wallClearances,lineWithProfile} from '../planner/partition-editing.js';
@@ -849,7 +851,7 @@ function ContourRoofPlanOverlay({ plan, roof, model, p }) {
   return <g className="roof-plan-overlay" pointerEvents="none" aria-label="Кровля по контуру: схема скатов">
     {roof.showRoofCover !== false ? faces.map(face=><polygon key={face.id} className="roof-cover-plane" points={points(face.vertices)} />) : null}
     {roof.showMauerlat !== false && roof.type !== 'sip' ? <polygon className="roof-mauerlat" points={points(contour.map(({x,y})=>[x*1000,y*1000]))} /> : null}
-    {roof.showLath !== false ? <g className="roof-lath">{lines(true,Math.max(100,(Number(roof.lathStep)||.35)*1000))}</g> : null}
+    {roof.showLath !== false ? <g className="roof-lath">{lines(true,Math.max(100,roofLathStep(roof)*1000))}</g> : null}
     {roof.showRafters !== false ? <g className="roof-rafters">{lines(false,Math.max(300,(Number(roof.rafterStep)||.6)*1000))}</g> : null}
     {model.edges.filter(edge=>edge.faces.every(id=>ids.has(id)) && edge.kind!=='joint').map(edge=>segment(edge.a,edge.b,edge.id,
       {className:edge.faces.length===1?'roof-overhang-outline':'roof-ridge',style:edge.kind==='valley'?{stroke:'#b45e22',strokeDasharray:'6 3'}:undefined,'data-roof-edge':edge.kind}))}
@@ -1171,7 +1173,7 @@ function RectangularRoofPlanOverlay({ plan, roof, p }) {
     });
   }
   const rafters = [...commonRafters, ...jackRafters];
-  const lathStep = Math.max(0.1, Number(roof.lathStep) || 0.35);
+  const lathStep = roofLathStep(roof);
   let laths = [];
   if (shape === "hip" && !vertical) {
     const topBottom = spacedValues(y1, y2, lathStep).map((value, index) => {
@@ -3589,14 +3591,7 @@ function RoofLayerInspector({ roof, commitRoof }) {
           step={0.05}
           onChange={(value) => commitRoof("rafterStep", value)}
         /> : null}
-        {roof.includeCovering !== false ? <NumberField
-          label="Шаг обрешётки"
-          value={roof.lathStep || 0.35}
-          suffix="м"
-          min={0.1}
-          step={0.05}
-          onChange={(value) => commitRoof("lathStep", value)}
-        /> : null}
+        <RoofLathing roof={roof} onChange={commitRoof} />
       </div>
       {visibility.showRafterDimensions ? <SelectField
         label="Стропильная доска"
@@ -5632,6 +5627,7 @@ export default function PlanScreen({ openSections, onNavigate, planCommand, onPl
     (key, value) =>
       commit((next) => {
         if (key === 'shape') Object.assign(next.settings.roof,roofFormPatch(next.settings.roof,value));
+        else if (key === 'lathStep') updateRoofLathing(next.settings.roof,key,value);
         else next.settings.roof[key] = value;
         if (key === "includeCovering") {
           next.settings.roof.showRoofCover = value;

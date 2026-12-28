@@ -43,7 +43,7 @@ test('main and detailed laths reach both side overhang edges and agree with take
     assert.ok(mainLaths.every(lath => [lath.a[0], lath.b[0]].every(x =>
       x >= fullStart - .01 && x <= fullEnd + .01)));
     assert.ok(Math.min(...mainLaths.flatMap(lath=>[lath.a[0],lath.b[0]])) <= Math.min(...ends));
-    assert.equal(mainLaths.reduce((sum, lath) => sum + lath.length, 0), calculation.roof.mainLathRequiredLength * 1000);
+    assert.equal(mainLaths.reduce((sum, lath) => sum + lath.length, 0), Math.round(calculation.roof.mainLathRequiredLength * 1000));
   }
 });
 

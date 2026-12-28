@@ -31,6 +31,8 @@ test('template round-trip, project isolation, selective changes and price previe
   applyParameterTemplate(target,imported);
   assert.equal(calculateProject(target).totals.total,preview);
   before.settings.roof.covering='profile-st15';
+  before.settings.roof.lathStepCovering='profile-st15';
+  before.settings.roof.lathStep=.2;
   assert.deepEqual(target,before);
   assert.deepEqual(templateDiff(target,imported),[]);
 });

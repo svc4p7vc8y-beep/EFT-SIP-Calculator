@@ -1429,7 +1429,7 @@ export function calculateProductionCutting(project, calculation, {envelopeOnly=f
       if(excess>1)issue('SUPPORT_ROOF_INTERSECTION',`${support.mark}: стойка выступает над скатом на ${Math.ceil(excess)} мм. Проверьте абсолютные отметки в «Элементы»; ручная опора не изменена.`,support.id);
     }
   }
-  const roofCover=roofCoverLayout(assembly,settings.roofSheets);
+  const roofCover=calculation.roof.slate || roofCoverLayout(assembly,settings.roofSheets);
   roofCover.issues.forEach(message=>issue('ROOF_SHEETS',message));
   for(const [key,link] of Object.entries(settings.gableLinks)) {
     const gable=surfaces.find(s=>s.layoutKey===key),wall=surfaces.find(s=>s.layoutKey===link?.wallKey);

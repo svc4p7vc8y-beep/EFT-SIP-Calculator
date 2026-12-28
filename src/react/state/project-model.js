@@ -1,3 +1,4 @@
+import { automaticLathStep } from '../calculations/roof-lathing.js';
 import {drawHouseRectangle, projectDimensions} from './house-dimensions.js';
 import {applyParameterTemplate} from './parameter-templates.js';
 import {fitFoundationToFloor, needsBuildingFoundationDatum} from './foundation-fit.js';
@@ -692,7 +693,9 @@ export function createDefaultProject() {
         layeredFramePositions: [],
         layeredFramePostSpacingMode: 'auto',
         layeredFramePostSpacingMm: 1000,
-        lathStep: 0.35,
+        lathStep: automaticLathStep('profile'),
+        lathStepCovering: 'profile',
+        slateWindClips: false,
         mauerlatLayout: "perimeter",
         mauerlatProfile: "100x150",
         mauerlatFastener: "sip-screws",
@@ -1166,6 +1169,9 @@ export function migrateProject(raw) {
           includeEaveTrim:true,includeVergeTrim:true,includeRidgeSeal:true,
         } : {}),
         ...(raw.settings?.roof || {}),
+        lathStep: raw.settings?.roof?.lathStep > 0
+          ? raw.settings.roof.lathStep : automaticLathStep(raw.settings?.roof?.covering || 'profile'),
+        lathStepCovering: raw.settings?.roof?.lathStepCovering || raw.settings?.roof?.covering || 'profile',
         lathOverhangFrontM:Math.max(0,Math.min(2,Number(raw.settings?.roof?.lathOverhangFrontM)||0)),
         lathOverhangBackM:Math.max(0,Math.min(2,Number(raw.settings?.roof?.lathOverhangBackM)||0)),
         sipPanelThickness: ['124','174','224'].includes(String(raw.settings?.roof?.sipPanelThickness))?String(raw.settings.roof.sipPanelThickness):String(raw.settings?.sip?.ceilingThickness||base.settings.sip.ceilingThickness),

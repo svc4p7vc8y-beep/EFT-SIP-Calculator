@@ -11,7 +11,7 @@ import clipping from 'polygon-clipping';
 
 export const FINISH_LAYERS={partitionFill:'Перегородки · заполнение',partitionRails:'Перегородки · обрешётка',partitionFilm:'Перегородки · плёнки',facadeFinish:'Отделка · фасад',facadeInsulation:'Утеплитель · фасад',windBarrier:'Плёнка · ветрозащита фасада',interiorFinish:'Отделка · внутренние стены',floorFinish:'Отделка · пол',ceilingFinish:'Отделка · потолок',vaporBarrier:'Плёнка · пароизоляция',roofMembrane:'Плёнка · гидроветрозащита кровли',roofCover:'Покрытие скатов',soffit:'Подшивка свесов',plinthFinish:'Отделка · цоколь'};
 export const MATERIAL_LABELS={osb:'ОСБ-3 · обшивка каркасного фронтона 12 мм',st15:'ST-15 · широкая панель, узкие рёбра',c21:'Профлист С-21',siding:'Виниловый сайдинг',wood:'Строганая доска / имитация бруса',brick:'Фасадные панели под кирпич',bitumen:'Битумная фасадная плитка',shingle:'Гибкая черепица',metalTile:'Металлочерепица',wind:'Ветрозащитная мембрана',vapor:'Пароизоляция',mineral:'Минеральная вата',tile:'Керамогранит / плитка',laminate:'Ламинат',drywall:'Листовая облицовка',paint:'Окрашенная поверхность',waterproof:'Рулонная гидроизоляция',csp:'ЦСП',sectional:'Секционные тёплые ворота',roller:'Роллетные ворота'};
-export const roofTexture=cover=>({'profile-st15':'st15','metal-tile':'metalTile',soft:'shingle'}[cover]||'c21');
+export const roofTexture=cover=>({'profile-st15':'st15','metal-tile':'metalTile',soft:'shingle',slate:'slate'}[cover]||'c21');
 export function activeMaterialRows(report){return (report.visualEstimate?.lines||[]).filter(l=>l.kind!=='labor'&&Number(l.qty)>0&&l.include!==false&&l.excluded!==true);}
 export function visualScope(item,report){
  const rows=activeMaterialRows(report),ids=new Set(item.estimateIds||[]),matches=rows.filter(l=>ids.has(l.id));

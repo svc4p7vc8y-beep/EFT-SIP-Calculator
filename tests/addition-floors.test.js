@@ -33,7 +33,9 @@ const signature=rows=>rows.map(l=>[l.catalogId,l.unit,l.qty,l.price]).sort();
 const near=(a,b)=>assert.ok(Math.abs(a-b)<.00001,a+' <> '+b);
 
 test('Legacy addition defaults to SIP. Switching either field leaves the house, shared wall and foundation intact',()=>{
-  const p=fixture(),snapshot=structuredClone(p.plan),before=calculateProject(p);
+  const p=fixture();
+  p.settings.roof.lathStep=.35; // Legacy C-21 pitch
+  const snapshot=structuredClone(p.plan),before=calculateProject(p);
   assert.deepEqual(p.plan,snapshot);
   assert.equal(coldAdditions(p.plan)[0].area,12);
   near(before.totals.total,4058328.850336+45000+25000);

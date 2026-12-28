@@ -1,10 +1,11 @@
+import { automaticLathStep } from '../calculations/roof-lathing.js';
 export const RESIDENTIAL_PRESET = Object.freeze({
   id: 'residential-eft',
   title: 'Жилой дом — стандарт EFT',
   summary: [
     'SIP-пол и межэтажное перекрытие 224 мм, усиленная раскладка 625 мм',
     'SIP-стены 174 мм и SIP-потолок 174 мм',
-    'Двускатная холодная крыша из профлиста, свесы и обрешётка 500 мм',
+    'Двускатная холодная крыша из С-21, свесы 500 мм, шаг обрешётки 300 мм',
     'Клеёный пакет досок, равномерные сваи и кровли пристроек',
   ],
 });
@@ -74,7 +75,8 @@ export function applyResidentialPreset(project) {
     hangingRiegelHeightPercent: 50,
     rafterStep: 0.6,
     rafterSection: '50x150',
-    lathStep: 0.5,
+    lathStep: automaticLathStep('profile'),
+    lathStepCovering: 'profile',
     mauerlatLayout: 'perimeter',
     mauerlatFastener: 'sip-screws',
     rafterSupportConnection: 'nails',

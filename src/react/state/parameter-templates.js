@@ -1,3 +1,4 @@
+import { updateRoofLathing } from '../calculations/roof-lathing.js';
 import { SCREW_PILE_KITS } from '../data/foundation-kits.js';
 import { openingSupplyEnabled } from '../calculations/opening-scope.js';
 import { synchronizeWallThickness } from './wall-thickness.js';
@@ -37,7 +38,7 @@ export const templateGroups = [
   group('roof','Кровля',service('roof','Включить в смету'),
     choice('roof.type','Тип кровли',{cold:'Холодная',sip:'Тёплая SIP',combo:'Комбинированная'}),
     choice('roof.sipPanelThickness','Толщина SIP',thickness,['roof:sip-panel','roof:sip-frame']),
-    flag('roof.includeCovering','Покрытие'),choice('roof.covering','Материал',{profile:'Профлист С-21','profile-st15':'Профлист ST-15','metal-tile':'Металлочерепица',soft:'Мягкая кровля + OSB'}),
+    flag('roof.includeCovering','Покрытие'),choice('roof.covering','Материал',{profile:'Профлист С-21','profile-st15':'Профлист ST-15','metal-tile':'Металлочерепица',soft:'Мягкая кровля + OSB',slate:'Шифер волновой'}),
     flag('roof.includeEaveTrim','Карнизная планка'),flag('roof.includeVergeTrim','Торцевая планка'),
     flag('roof.includeRidgeSeal','Уплотнитель конька'),flag('roof.includeGutter','Водосток'),
     number('roof.wastePercent','Запас покрытия',0,100,'%')),
@@ -127,7 +128,10 @@ export function applyParameterTemplate(project,template,lines=[]){
     for(const id of ids||[])scopeEstimateOverrideToCurrentCatalog(project,lines.find(line=>line.id===id));
     const [section,key]=path.split('.');
     const target=section==='services'?project.services:(project.settings[section]??={});
-    target[key]=after;
+    if (path === 'roof.covering') {
+      for(const line of lines) if (/^roof:.*cover(-work)?$/.test(line.id)) scopeEstimateOverrideToCurrentCatalog(project,line);
+      updateRoofLathing(target,key,after);
+    } else target[key]=after;
     if(path==='roof.includeCovering'){
       target.showRoofCover=target.showLath=after;
       if(!after)target.showCounterLath=false;

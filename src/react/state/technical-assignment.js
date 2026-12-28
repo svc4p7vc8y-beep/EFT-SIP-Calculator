@@ -9,7 +9,7 @@ import {normalizeEstimateImages} from './estimate-images.js';
 export const ASSIGNMENT_TYPES=[['cabin','Бытовка / модульное строение'],['residential','ИЖС / жилой дом'],['garden','Садовый / дачный дом'],['bath','Баня'],['garage','Гараж / хозпостройка'],['utility','Хозяйственная постройка'],['custom','Другой тип строения']];
 const text=v=>typeof v==='string'?v:typeof v==='number'&&Number.isFinite(v)?String(v):'';
 const mm=v=>Number.isFinite(Number(v))?`${Math.round(Number(v)*1000)} мм`:'';
-const names={boards:'Пакет досок',beam:'Брус',screw:'Винтовые сваи',block:'Блоки',slab:'Плита',flat:'Плоская с уклоном',shed:'Односкатная',gable:'Двускатная',cold:'Холодная',warm:'Тёплая',sip:'SIP',profile:'Профилированный лист',pps:'ППС',frame:'Каркасная',shared:'Общие с домом',none:'Нет'};
+const names={boards:'Пакет досок',beam:'Брус',screw:'Винтовые сваи',block:'Блоки',slab:'Плита',flat:'Плоская с уклоном',shed:'Односкатная',gable:'Двускатная',cold:'Холодная',warm:'Тёплая',sip:'SIP',profile:'Профилированный лист','profile-st15':'Профлист ST15',slate:'Шифер волновой 40/150','metal-tile':'Металлочерепица',soft:'Мягкая кровля с ОСБ',pps:'ППС',frame:'Каркасная',shared:'Общие с домом',none:'Нет'};
 const label=v=>names[v]||text(v);
 const join=items=>items.filter(v=>v!==''&&v!==undefined&&v!==null).join('; ');
 const state=v=>v===false?'excluded':v===true?'included':'agree';

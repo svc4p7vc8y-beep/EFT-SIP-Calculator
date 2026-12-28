@@ -39,7 +39,8 @@ import {
 import { flatRoofSlopeDirection, resolveRoofAxes } from "../../calculations/roof-orientation.js";
 import { bearingEdges, partitionProfileShares } from './bearing-walls.js';
 import { clearGapPositions } from './clear-gap-framing.js';
-import { roofLathRows } from './roof-lathing.js';
+import { slateLayout } from './slate-roof.js';
+import { roofLathRows, roofLathStep } from './roof-lathing.js';
 import { gluedRidgeLayout } from './roof-glued-ridge.js';
 import { exteriorWallConstruction, wallTrimLength } from './wall-construction.js';
 import { partitionSegments, partitionReinforcements, reinforcementBoardCount } from './partition-construction.js';
@@ -343,6 +344,10 @@ function sipPanelName(thickness, family = "pps") {
 }
 
 function roofCoveringSpec(value) {
+  if (value === 'slate') return {
+    key: 'slate', material: 'Шифер волновой', labor: 'Монтаж волнового шифера (справочно)',
+    label: 'Шифер волновой 40/150 · 8 волн · 1750×1130×5,8 мм', screws: false, osb: false,
+  };
   if (value === "profile-st15")
     return {
       key: "profile-st15",
@@ -1792,8 +1797,14 @@ function roofSection(project, metrics, index, inputs, footprint) {
     : 0;
   const mainRafterPurchaseLength = mainRafterBoardCount * 6;
   const mainRafterVolume = mainRafterPurchaseLength * 0.05 * rafterDepth;
-  const lathExtension=lathOverhangMm(roof).some(Boolean)?roofCoverExtension(mainRoofModel(project,{geometry,footprint,pitched,mainRoofShape,ridgeAxis:roofAxes.ridgeAxis,flatSlopeMode,rafterStructure,mauerlatLength,terraceRoofs},metrics),roof,roofAxes.ridgeAxis,Number(roof.lathStep||.35)*1000):{extraAreaM2:0,extraLathM:0,issues:[]};
-  const mainCoverArea=mainArea+lathExtension.extraAreaM2;
+  const lathStep = roofLathStep(roof);
+  const flatBitumen = mainRoofShape === 'flat' && roof.flatCoverSystem === 'bitumen' && includeCovering;
+  const isSlate = covering.key === 'slate' && includeCovering && !flatBitumen;
+  const lathExtension = isSlate || lathOverhangMm(roof).some(Boolean)
+    ? roofCoverExtension(mainRoofModel(project,{geometry,footprint,pitched,mainRoofShape,ridgeAxis:roofAxes.ridgeAxis,flatSlopeMode,flatSlopeDirection:effectiveFlatDirection,rafterStructure,mauerlatLength,terraceRoofs},metrics), roof, roofAxes.ridgeAxis, lathStep * 1000)
+    : {extraAreaM2:0,extraLathM:0,issues:[]};
+  const slate = isSlate ? slateLayout(lathExtension.faces, roof) : null;
+  const mainCoverArea = slate?.groups.main?.area || mainArea + lathExtension.extraAreaM2;
   const coverAxisExtensionM=lathExtension.extraAreaM2>0?lathOverhangMm(roof).reduce((s,n)=>s+n,0)/1000:0;
   const ridgeCoverLength=ridgeBeamLength>0?ridgeBeamLength+coverAxisExtensionM:0;
   const mainEaveLength =
@@ -1826,7 +1837,6 @@ function roofSection(project, metrics, index, inputs, footprint) {
     ? Math.ceil(mainGableBoardRequiredLength / 6)
     : 0;
   const mainGableBoardVolume = mainGableBoardCount * 6 * 0.05 * 0.15;
-  const lathStep = Math.min(1.2, Math.max(0.1, Number(roof.lathStep) || 0.35));
   const lathRafterRun = rectangularRoof && mainColdSlopeArea > 0 && rafterStructure.system !== 'truss'
     && ['gable', 'tiered'].includes(mainRoofShape) && rafterStructure.positions.length > 1
     ? mainRoofShape === 'gable' && gableOverhang > 0
@@ -1835,13 +1845,13 @@ function roofSection(project, metrics, index, inputs, footprint) {
   const baseLathRequiredLength = includeCovering && mainArea
     ? mainRoofShape === 'tiered' && Number(geometry.upperSlopeLength) > 0 && Number(geometry.lowerSlopeLength) > 0
       ? ['upper', 'lower'].reduce((sum, level) => sum + (lathRafterRun ?? Number(geometry[`${level}Area`]) / Number(geometry[`${level}SlopeLength`]))
-        * roofLathRows(Number(geometry[`${level}SlopeLength`]) * 1000, lathStep * 1000).length, 0)
+        * roofLathRows(Number(geometry[`${level}SlopeLength`]) * 1000, lathStep * 1000, 100, covering.key).length, 0)
       : Number(geometry.slopeLength) > 0
       ? (lathRafterRun != null ? 2 * lathRafterRun : mainArea / Number(geometry.slopeLength))
-        * roofLathRows(Number(geometry.slopeLength) * 1000, lathStep * 1000).length
+        * roofLathRows(Number(geometry.slopeLength) * 1000, lathStep * 1000, 100, covering.key).length
       : mainArea / lathStep + mainEaveLength
     : 0;
-  const mainLathRequiredLength=baseLathRequiredLength+(includeCovering?lathExtension.extraLathM:0);
+  const mainLathRequiredLength = slate?.groups.main?.lathLength || baseLathRequiredLength + (includeCovering ? lathExtension.extraLathM : 0);
   const mainLathBoardCount = mainLathRequiredLength
     ? Math.ceil(mainLathRequiredLength / 6)
     : 0;
@@ -1914,6 +1924,22 @@ function roofSection(project, metrics, index, inputs, footprint) {
           Math.round(Number(inputs.formulas.roofTrussPlatesPerFrame) || 0),
         )
       : 0;
+  // Reuse this same sheet map in production. Shared roofs have no separate
+  // platform area. Fastener packs are rounded once for the whole project.
+  const slateTotals = slate?.totals;
+  function slateSheets(group, area, key, source, suffix = '') {
+    if (!slate || !area) return null;
+    let qty = slate.groups[group]?.purchased;
+    if (!qty) {
+      slate.issues.push('Шифер · нет раскладки ' + (suffix || 'основной кровли') + '. Количество ориентировочное по площади, крепёж требует проверки.');
+      qty = Math.ceil(area / 1.575 * (1 + roof.wastePercent / 100));
+      slateTotals.purchased += qty;
+    }
+    return makeLine(index, 'roof', covering.material, qty, {
+      key, source, catalogId: 'MAT-ROOF-SLATE', unit: 'шт', exactQuantity: true,
+      name: covering.label + suffix,
+    });
+  }
   const extensionLines = compact([
     ...terraceRoofs.flatMap(({ platform, result }) => {
       if(platform.roof?.mode==='shared'&&result.postCount){
@@ -1930,7 +1956,8 @@ function roofSection(project, metrics, index, inputs, footprint) {
       const coldGable = result.gableType === "cold" ? result.gableArea : 0;
       const warmSlope = result.mode === "warm" ? result.netArea : 0;
       const warmGable = result.gableType === "sip" ? result.gableArea : 0;
-      const constructionArea = result.netArea + (gableFinish === 'roof' ? result.gableArea : 0);
+      const terraceSlate = slate?.groups['terrace:' + platform.id];
+      const constructionArea = (terraceSlate?.area || result.netArea) + (gableFinish === 'roof' ? result.gableArea : 0);
       const slopeSip = calculateSipRoofCutting(warmSlope, {
         panelArea: inputs.formulas.panelArea,
         panelWidth: inputs.formulas.panelWidth,
@@ -2003,12 +2030,12 @@ function roofSection(project, metrics, index, inputs, footprint) {
         ? Math.ceil(gableBoardRequiredLength / 6)
         : 0;
       const gableBoardVolume = gableBoardCount * 6 * 0.05 * 0.15;
-      const lathRequiredLength = result.netArea && result.slopeLength
+      const lathRequiredLength = terraceSlate?.lathLength || (result.netArea && result.slopeLength
         ? result.netArea / result.slopeLength
           * (Math.max(0, (result.shape === 'gable' ? result.roofRun : result.roofWidth) - .05)
             / Math.max(.05, result.shape === 'gable' ? result.roofRun : result.roofWidth))
-          * roofLathRows(result.slopeLength * 1000, lathStep * 1000).length
-        : 0;
+          * roofLathRows(result.slopeLength * 1000, lathStep * 1000, 100, covering.key).length
+        : 0);
       const lathBoardCount = lathRequiredLength
         ? Math.ceil(lathRequiredLength / 6)
         : 0;
@@ -2200,7 +2227,7 @@ function roofSection(project, metrics, index, inputs, footprint) {
             source,
           },
         ),
-        makeLine(
+        covering.key === 'slate' ? slateSheets('terrace:' + platform.id, constructionArea, key + '-cover', source, ' · кровля ' + title) : makeLine(
           index,
           "roof",
           covering.material,
@@ -2212,11 +2239,11 @@ function roofSection(project, metrics, index, inputs, footprint) {
             source,
           },
         ),
-        makeLine(index, "roof", covering.labor, constructionArea, {
+        makeLine(index, "roof", covering.labor, covering.key === 'slate' && !isSlate ? 0 : constructionArea, {
           key: `${key}-cover-work`,
           kind: "labor",
-          ...(covering.key.startsWith("profile") ? { catalogId: "LAB-031" } : {}),
-          name: covering.key.startsWith("profile") ? `Монтаж профлиста · кровля ${title}` : `Монтаж: ${covering.label.toLocaleLowerCase("ru")} · кровля ${title}`,
+          ...(covering.key.startsWith("profile") ? { catalogId: "LAB-031" } : covering.key === 'slate' ? { catalogId: 'LAB-ROOF-SLATE' } : {}),
+          name: covering.key === 'slate' ? covering.labor + ' · кровля ' + title : covering.key.startsWith("profile") ? `Монтаж профлиста · кровля ${title}` : `Монтаж: ${covering.label.toLocaleLowerCase("ru")} · кровля ${title}`,
           unit: "м²",
           source,
         }),
@@ -2477,7 +2504,6 @@ function roofSection(project, metrics, index, inputs, footprint) {
     ...terraceRoofs.filter(e=>e.result.wallPlateLength>0).map(({platform,result})=>makeLine(index,'roof',plateProfile.catalogName,result.wallPlateVolume,{key:`platform-${platform.id}-wall-plate`,unit:'м³',digits:6,name:`Мауэрлат террасы у стены ${plateProfile.profile} мм · ${result.wallPlateLength} м`,source:'Фактическая опора стропил террасы у стены. Сечение мауэрлата из проекта; чистый объём без дополнительного запаса. Стыки на непрерывной стеновой опоре; крепёж по рабочему узлу.'})),
   ]);
   const gutterLength = includeCovering && roof.includeGutter === true ? mainEaveLength : 0;
-  const flatBitumen = mainRoofShape === 'flat' && roof.flatCoverSystem === 'bitumen' && includeCovering;
   const mainOsbArea =
     (includeCovering && covering.osb && !flatBitumen ? mainCoverPurchaseArea : 0) +
     mainColdGableArea * (1 + roof.wastePercent / 100);
@@ -2712,7 +2738,14 @@ function roofSection(project, metrics, index, inputs, footprint) {
       flatBitumen ? 0 : Math.ceil(mainConstructionArea / 70),
       { key: "membrane", unit: "рулон" },
     ),
-    makeLine(
+    ...(slateTotals ? [
+      ['NAILS', 'Гвозди шиферные', slateTotals.nailPacks],
+      ['WASHERS', 'Шайбы кровельные', slateTotals.washerPacks],
+      ['CLIPS', 'Скоба противоветровая', slateTotals.clips],
+    ].map(([code, label, qty]) => makeLine(index, 'roof', label, qty, {
+      catalogId: 'MAT-SLATE-' + code, key: 'slate-' + code.toLowerCase(), exactQuantity: true,
+    })) : []),
+    isSlate ? slateSheets('main', mainConstructionArea, 'cover', 'roof') : makeLine(
       index,
       "roof",
       covering.material,
@@ -2722,8 +2755,8 @@ function roofSection(project, metrics, index, inputs, footprint) {
     makeLine(index, "roof", covering.labor, flatBitumen ? 0 : mainConstructionArea, {
       key: "cover-work",
       kind: "labor",
-      ...(covering.key.startsWith("profile") ? { catalogId: "LAB-031" } : {}),
-      name: `Монтаж: ${covering.label.toLocaleLowerCase("ru")} · основная кровля`,
+      ...(covering.key.startsWith("profile") ? { catalogId: "LAB-031" } : covering.key === 'slate' ? { catalogId: 'LAB-ROOF-SLATE' } : {}),
+      name: isSlate ? covering.labor : `Монтаж: ${covering.label.toLocaleLowerCase("ru")} · основная кровля`,
       unit: "м²",
     }),
     covering.screws && !flatBitumen
@@ -3096,6 +3129,7 @@ function roofSection(project, metrics, index, inputs, footprint) {
     snowGuards,
     mainRoofShape,
     includeCovering,
+    slate, slateTotals,
     gableTimber,
     sipFrameMode,
     sipFrameStep,

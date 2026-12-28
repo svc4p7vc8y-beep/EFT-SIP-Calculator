@@ -1,3 +1,4 @@
+import { roofLathStep } from '../calculations/roof-lathing.js';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { hasHorizontalCeiling } from '../../calculations/floor-height.js';
 import * as THREE from 'three';
@@ -206,7 +207,7 @@ export default function NodeHouse3D({ project, floorPlans, nodes, selectedId, on
     const roofHeight = Math.max(0.3, Number(project.settings?.roof?.ridgeHeight) || 1.8);
     const roofShape = project.settings?.roof?.shape || 'gable';
     const rafterStep = Math.max(0.2, Number(project.settings?.roof?.rafterStep) || 0.6);
-    const lathStep = Math.max(0.2, Number(project.settings?.roof?.lathStep) || 0.35);
+    const lathStep = roofLathStep(project.settings?.roof || {});
     const roofMat = new THREE.MeshStandardMaterial({ color: 0x8cae99, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false });
     const x0 = minX - cx, x1 = maxX - cx, z0 = minY - cy, z1 = maxY - cy;
     const addTriangle = (a, b, c) => {

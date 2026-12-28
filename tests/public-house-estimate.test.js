@@ -53,7 +53,7 @@ test('extension position changes the outline used by the foundation and roof', (
     setHouseGeometry(p, {...initialHouseSize,extensionPosition}, true, []);
     const c = calculateProject(p);
     const stock = calculateProductionCutting(p,c).timberStock.bars.filter(b=>b.profile==='25×100');
-    assert.equal(stock.length,extensionPosition==='left'?84:81);
+    assert.equal(stock.length,extensionPosition==='left'?92:88);
     return stock.length * .015 * 26400;
   };
   assert.equal(left.kit-lathCost('left'),right.kit-lathCost('right'));
