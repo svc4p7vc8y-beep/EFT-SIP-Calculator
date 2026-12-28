@@ -5,6 +5,7 @@ import { productionMark as mark, productionFamily } from '../calculations/produc
 import DrawingWorkbench from './DrawingWorkbench.jsx';
 import PanelCutMaps from './PanelCutMaps.jsx';
 import ProductionSettings from './ProductionSettings.jsx';
+import SupportLayout from './SupportLayout.jsx';
 import OpeningPortal from './OpeningPortal.jsx';
 import FrameStockReview from './FrameStockReview.jsx';
 import '../styles/cutting.css';
@@ -57,5 +58,5 @@ export default function CuttingScreen({calculation,onNavigate}) {
   const pending=result.inputKey!==inputKey;
   const report=result.report;
   const update=patch=>commit(next=>{next.settings.productionCutting=normalizeProductionCutting({...next.settings.productionCutting,...patch});return next;});
-  return <DrawingWorkbench project={project} calculation={calculation} report={report} pending={pending} error={result.error} settings={settings} update={update} NumberInput={NumberInput} onAppNavigate={onNavigate} onNavigate={surface=>{sessionStorage.setItem('eft-drawing-plan-focus',JSON.stringify({floor:surface.floor||1,name:surface.name,a:surface.planStart,b:surface.planEnd,source:surface.constructionSourceRef}));onNavigate?.('plan');}} StarterBoardDiagram={StarterBoardDiagram} StockSheets={StockSheets} Documentation={ProjectDocumentation} settingsContent={<><OpeningPortal {...{project,report,calculation,commit,pending}}/><FrameStockReview {...{project,calculation,report,settings,pending,update}}/><ProductionSettings project={project} report={report} pending={pending} settings={settings} update={update} NumberInput={NumberInput}/></>}/>;
+  return <DrawingWorkbench project={project} calculation={calculation} report={report} pending={pending} error={result.error} settings={settings} update={update} NumberInput={NumberInput} onAppNavigate={onNavigate} onNavigate={surface=>{sessionStorage.setItem('eft-drawing-plan-focus',JSON.stringify({floor:surface.floor||1,name:surface.name,a:surface.planStart,b:surface.planEnd,source:surface.constructionSourceRef}));onNavigate?.('plan');}} StarterBoardDiagram={StarterBoardDiagram} StockSheets={StockSheets} Documentation={ProjectDocumentation} settingsContent={<><SupportLayout {...{project,calculation,commit,pending}}/><OpeningPortal {...{project,report,calculation,commit,pending}}/><FrameStockReview {...{project,calculation,report,settings,pending,update}}/><ProductionSettings project={project} report={report} pending={pending} settings={settings} update={update} NumberInput={NumberInput}/></>}/>;
 }

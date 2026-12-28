@@ -22,6 +22,10 @@ export function normalizeProductionCutting(value = {}) {
   const record = source => source && typeof source === 'object' && !Array.isArray(source) ? Object.fromEntries(Object.entries(source).slice(0, 2000).map(([key, item]) => [key, item !== '' && item != null && Number.isFinite(Number(item)) && Number(item) >= 0 && Number(item) <= 30000 ? Number(item) : ''])) : {};
   const jointTolerance = value.bindingJointToleranceMm;
   return {
+    ...(value.supportLayout&&typeof value.supportLayout==='object'?{supportLayout:{
+      ceiling:value.supportLayout.ceiling===true,ridge:value.supportLayout.ridge===true,
+      plates:value.supportLayout.plates===true,
+    }}:{}),
     ...(value.rafterExtensions&&typeof value.rafterExtensions==='object'?{rafterExtensions:{...value.rafterExtensions}}:{}),
     ...(value.openingPortal&&typeof value.openingPortal.gapId==='string'?{openingPortal:{...value.openingPortal}}:{}),
     timberProcurement:normalizeTimberProcurement(value.timberProcurement),

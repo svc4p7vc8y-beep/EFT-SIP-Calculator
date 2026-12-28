@@ -1,0 +1,10 @@
+.support-layout{min-width:0;max-width:100%;margin:8px 0;overflow-wrap:anywhere;border:1px solid #81ac79;border-radius:10px;background:#f5faf2;color:#203721;font-size:14px;line-height:1.42}
+.support-layout summary{white-space:normal;cursor:pointer;padding:10px;font-weight:650}
+.support-layout .sl-form{display:grid;gap:9px;padding:0 10px 12px;grid-template-columns:minmax(0,1fr)}
+.support-layout .sl-form label{display:flex;align-items:center;min-height:42px;gap:8px;font-size:14px}
+.support-layout .sl-form input[type=checkbox]{flex:none;width:20px;height:20px;accent-color:#427e37}
+.support-layout .sl-warning{border-left:3px solid #b26719;padding:6px 9px;background:#fff1d8;color:#754007}
+.support-layout .sl-axis{padding:7px 0;border-top:1px solid #cbdac8}
+.support-layout small{display:block;font-size:12px}
+.support-layout .sl-actions{display:flex;flex-wrap:wrap;gap:6px}
+.support-layout .sl-form button{white-space:normal;line-height:1.3;height:auto;min-height:42px;max-width:100%}

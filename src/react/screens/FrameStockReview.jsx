@@ -33,6 +33,7 @@ function LongBoard({plan,settings,pending,update,project,calculation}){
     <p>{item.material} · {item.profile} мм · {item.id.startsWith('platform:')?'сторона '+item.id.split(':').at(-1):item.id}</p>
     {reason?<p>{reason}</p>:<>
       <b>{basis}</b>
+      {item.designedSplice&&<p className="roof-cost-warning">Проектная опора. Подтвердите всю цепочку опирания и крепёж до распила. {item.endCaution}</p>}
       <PlateChoices options={options} value={choice} onChange={n=>{
         setChoice(n);setPreview(null);setChecked(false);setNode('');
       }}/>

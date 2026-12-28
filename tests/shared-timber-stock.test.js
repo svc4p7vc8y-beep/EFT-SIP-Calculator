@@ -34,6 +34,14 @@ test('SIP packs: pool floor and ceiling, no credit for two unsupported 6910 mm p
   assert.equal(g.proposed.length,0);
   check(g.bars);
   const assigned=[...g.bars.flatMap(b=>b.parts),...g.pending];
+  // Draft support is useful for planning but its tails are not free stock.
+  for(const m of parts.filter(p=>p.length===6910)){
+    Object.assign(m,{designedSplice:true,geometricLength:6910,a:[100,45],b:[100,6955],key:m.id,
+      axisBasis:'beam',frameAxes:[{d:3855,axis:[100,3900,2962],stud:'beam'}]});
+  }
+  const preview=sample(parts,{catalogId:'MAT-188',qty:168,unit:'м.п.'});
+  assert.deepEqual([preview.proposed.length,preview.count,preview.hold,preview.deficit],[2,29,1,6]);
+  check(preview.bars);
   assert.equal(assigned.length,106);
   assert.equal(new Set(assigned.map(p=>p.id)).size,106);
 });

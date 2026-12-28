@@ -1,3 +1,4 @@
+import SupportLayout from './SupportLayout.jsx';
 import PlatformStairsEditor from '../components/PlatformStairsEditor.jsx';
 import {changePartitionBoards,projectBoardFamily} from '../planner/partition-boards.js';
 import SharedBinding from './SharedBinding.jsx';
@@ -1200,6 +1201,7 @@ export default function PlanParameters({ onDrawRectangle, drawingContour, planOp
               },
             ])}
             <RoofLathing roof={project.settings.roof} result={calculation.roof} onChange={(key,value) => write('settings.roof.' + key,value)} />
+            <SupportLayout {...{project,calculation,commit}}/>
             <ParameterGroup title="Длина и свесы" icon={ArrowLeftRight}>
               <AutoLink
                 label={project.settings.roof.shape==='flat'?'Длина кровли из плана':'Длина конька из плана'}

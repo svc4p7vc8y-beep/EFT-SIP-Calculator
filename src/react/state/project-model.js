@@ -795,6 +795,9 @@ export function createProjectWithCurrentPrices(currentProject) {
 export function createNewBlankProject(currentProject, details = {}) {
   const next = createProjectWithCurrentPrices(currentProject);
   next.plan = createBlankPlan();
+  // New house geometry already includes both gable overhangs. Imported
+  // projects and any explicit template additions retain their own values.
+  next.settings.formulas.roofRidgeExtra=0;
   next.meta.projectName = String(details.projectName || '').trim();
   next.meta.customer = String(details.customer || '').trim();
   next.meta.address = String(details.address || '').trim();

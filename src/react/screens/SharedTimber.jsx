@@ -8,6 +8,7 @@ function download(plan){
   const rows=[['Расчёт закупки, не для распила','Сечение по модели, мм','Артикул','Хлыст','Деталь','Начало, мм','Длина, мм','Остаток на хлыст, мм','Статус']];
   for(const g of plan.groups){
     g.bars.forEach((bar,i)=>bar.parts.forEach((p,j)=>rows.push([g.name,g.profile,g.catalogId,i+1,p.id,p.start,p.length,j?'':6000-bar.used,p.proposed?'Вариант стыка на опоре. Согласовать узел':'По ведомости'])));
+    if(g.hold)rows.push([g.name,g.profile,g.catalogId,'Резерв × '+g.hold,'Потолок','','','','Сохранить до утверждения стыков']);
     for(const p of g.pending)rows.push([g.name,g.profile,g.catalogId,'Резерв × '+p.count,p.id,'',p.length,'','Нет согласованного стыка. Не пилить']);
   }
   const cell=v=>'"'+String(v).replace(/^[=+@-]/,"'$&").replaceAll('"','""')+'"';
@@ -32,12 +33,13 @@ export default function SharedTimber({plan,pending}){
       <div className="stock-types">{plan.groups.map(g=><button key={g.catalogId} type="button" aria-pressed={group===g} onClick={()=>setActive(g.catalogId)}>
         <b>{g.profile} мм</b><small>{g.catalogId} · {g.count} шт.</small>
         {g.additional>0&&<strong>+{n(g.amount)} ₽</strong>}
-        {!!g.pending.length&&<span>Резерв {g.reserve}</span>}
+        {!!g.reserve&&<span>Резерв {g.reserve}</span>}
       </button>)}</div>
       <h3>{group.name}</h3>
       {group.orderProfile!==group.profile&&<p>В модели {group.profile} мм. Для закупки по прайсу {group.orderProfile} мм.</p>}
       <dl>{[['В смете до добора',group.qty/group.each],['На карте',group.bars.length],['В резерве',group.reserve],['Всего нужно',group.count],['Добавлено',group.additional/group.each]].map(([label,v])=><div key={label}><dt>{label}</dt><dd>{n(v)} шт.</dd></div>)}</dl>
       {group.additional>0&&<p>Добор в смете <b>{n(group.additional)} {group.unit} · {n(group.amount)} ₽</b></p>}
+      {group.hold>0&&<p className="stock-caution">Дополнительный резерв до согласования потолочной балки и стыков · {group.hold} шт. Остатки заранее не зачтены.</p>}
       {!!group.pending.length&&<div className="stock-caution"><b>Не распиливать до согласования опор</b>
         {group.pending.map(p=><div key={p.id}>{p.id} · {n(p.length)} мм → {p.count} шт. без зачёта остатков</div>)}</div>}
       {!!group.proposed.length&&<details><summary>Предложенные стыки на опорах · {group.proposed.length}</summary>

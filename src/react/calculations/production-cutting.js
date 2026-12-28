@@ -45,6 +45,7 @@ import {packMembers} from './timber-stock.js';
 export {packMembers} from './timber-stock.js';
 import {reviewTails} from './rafter-extensions.js';
 import {attachFrameAxes} from './frame-axes.js';
+import {planSpliceSupports,ridgeAudit} from './support-splices.js';
 import {attachPlateAxes,isWallPlate} from './wall-plate-stock.js';
 import { stockJointPieces } from './member-stock-joints.js';
 import { roofFrameSource,FRAME_LAYOUT } from './roof-support-frame.js';
@@ -1471,10 +1472,18 @@ export function calculateProductionCutting(project, calculation, {envelopeOnly=f
     }
     assembly.rafterExtensions=tails.pairs;
   }
+  planSpliceSupports(assembly,surfaces,members,settings,project);
+  if(assembly.supportLayout){
+    for(const message of assembly.supportLayout.warnings)issue('SPLICE_LAYOUT',message);
+    if(assembly.supportLayout.parts.length)notices.push('Опоры стыков А и Б · предварительный подбор. Проверьте соединения, площадки опирания и путь нагрузки до свай.');
+  }
   const markRegistry=assignProductionMarks(parts,members,settings.markRegistry);
   const marked=new Map(members.map(m=>[m.id,m.displayMark]));
   for(const list of [assembly.rafters,assembly.roofTimbers,assembly.laths,assembly.counterLaths])for(const m of list||[]){m.displayMark=marked.get(m.id)||m.id;const member=members.find(x=>x.id===m.id);if(member){m.profile=member.profile;m.excluded=member.excluded;if(assembly.usesRoofPlanes&&Math.abs(member.length-m.length)>1)issue('ROOF_MEMBER_OVERRIDE',`${m.displayMark}: ручная длина ${member.length} мм отличается от геометрии ${m.length} мм; согласуйте рабочий контур.`);}}
   attachPlateAxes(assembly,surfaces,members);
+  if(assembly.supportLayout)for(const m of members.filter(x=>x.designedSplice&&isWallPlate(x))){
+    for(const s of m.plateAxes)assembly.supportLayout.axes.push({id:m.id,stop:s.d,length:m.length,axis:s.axis,stud:s.stud});
+  }
   if(wallPlateOnly)return members.filter(isWallPlate);
   attachFrameAxes(assembly,surfaces,members,settings,project);
   const activeMauerlats=new Set(assembly.roofTimbers.filter(item=>item.name==='Мауэрлат'&&!item.excluded).map(item=>item.id));
@@ -1542,10 +1551,30 @@ export function calculateProductionCutting(project, calculation, {envelopeOnly=f
     const unplacedMembers=fabrication.pieces.filter(m=>m.cutLength>Number(m.stockLengthMm||settings.stockLengthMm));
     const plan=sharedTimberBudget({settings,assembly,members,surfaces,unplacedMembers,
       fabricationMembers:fabrication.pieces,bindingReview:review},calculation.lines);
+    plan.ridgeAudit=ridgeAudit(project,assembly);
+    if(assembly.supportLayout){
+      plan.supportLayout=assembly.supportLayout;
+      plan.warnings.push(...assembly.supportLayout.warnings);
+    }
     if(surfaces.some(s=>s.blocked))plan.warnings.push('Есть заблокированные поверхности. Проверьте комплектность раскроя.');
     return plan;
   }
-  const timberStock = shopTimberStock(fabrication.pieces,settings);
+  // Keep draft supports in the assembly and procurement, never on shop
+  // cutting cards until the associated long members have validated nodes.
+  const layout=assembly.supportLayout;
+  const heldLayout=new Set();
+  if(layout){
+    const unsplit=new Set(fabrication.pieces.map(p=>p.id));
+    for(const joint of layout.axes){
+      if(!unsplit.has(joint.id))continue;
+      const group=layout.parts.find(p=>p.id===joint.stud)?.group;
+      if(group)for(const p of layout.parts.filter(p=>p.group===group))heldLayout.add(p.id);
+      else heldLayout.add(joint.stud);
+    }
+    if(heldLayout.size)issue('SPLICE_DRAFT','До подтверждения стыков в закупке, без карты распила · '+[...heldLayout].join(', '));
+  }
+  const timberStock = shopTimberStock(fabrication.pieces.filter(m=>!heldLayout.has(m.id)),settings);
+  if(heldLayout.size)timberStock.heldSupports=[...heldLayout];
   if(bindingIds.size&&!held.size&&!review.packages.some(p=>p.blocked||p.options.length)&&
       !timberStock.unplaced.some(id=>bindingIds.has(id))){
     const bars=timberStock.bars.filter(bar=>bar.parts.some(part=>bindingIds.has(part.id)));

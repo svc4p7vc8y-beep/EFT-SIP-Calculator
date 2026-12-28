@@ -43,6 +43,8 @@
 .production-3d-issue-banner p { margin:5px 0 0; overflow-wrap:anywhere; }
 .production-3d-canvas { height:180px; min-width:0; border:1px solid #dae1dc; touch-action:none; }.production-3d-canvas canvas { display:block; width:100%; height:100%; }
 .production-3d small { display:block; font-size:10px; line-height:1.45; padding:5px 0; }.production-3d-layers { display:flex; flex-wrap:wrap; gap:5px; font-size:11px; }.production-3d-layers label { display:flex; align-items:center; gap:3px; }
+/* Leave room for the drawing tools that float over the 3D canvas. */
+.drawing-editor-grid .production-3d.is-large .production-3d-toolbar { padding-inline-start:54px; }
 .production-3d.is-large { padding:8px; margin:0; }.production-3d.is-large .production-3d-canvas { height:clamp(430px,58vh,760px); }.production-3d.is-large .production-3d-toolbar strong { width:auto; margin-right:auto; }
 .drawing-inspector p { margin:8px 0; line-height:1.5; }.drawing-inspector select { display:block; width:100%; padding:8px; margin-top:6px; border:1px solid #d4ddd7; background:#fff; }
 .drawing-inspector .drawing-wall-selector { width:100%; }.drawing-inspector .wall-navigator-viewport { height:150px; }

@@ -180,6 +180,7 @@ export function sharedTimberBudget(report,lines){
       warnings.push(catalogId+' · сверьте сечения и единицы измерения.');continue;
     }
     const cuts=[],pending=[],proposed=[];
+    const heldCeiling=new Map();
     let reserve=0;
     for(const m of list){
       const route=plans.get(m.id);
@@ -187,6 +188,7 @@ export function sharedTimberBudget(report,lines){
         cuts.push({id:m.id,length:m.cutLength,displayMark:m.displayMark});
       }else if(route&&route.lengths.every(l=>l+2*allowance+trim+endKerf<=stock)&&
          Math.abs(route.lengths.reduce((n,l)=>n+l,0)-m.length)<.01){
+        if(m.designedSplice&&m.seam&&m.surfaceId?.endsWith('-ПТ'))heldCeiling.set(m.id,Math.ceil(m.length/Math.max(1,stock-2*allowance-trim-endKerf)));
         proposed.push({id:m.id,...route});
         route.lengths.forEach((length,i)=>cuts.push({id:m.id+'/Д'+(i+1),parent:m.id,length:length+2*allowance,proposed:true}));
       }else{
@@ -200,11 +202,20 @@ export function sharedTimberBudget(report,lines){
     const bars=makeBars(cuts.filter(p=>p.length+trim+endKerf<=stock),kerf,trim,catalogId,betweenOnly);
     for(const p of whole)bars.push({catalogId,used:stock,parts:[{...p,start:0}]});
     if(whole.some(p=>p.length<stock&&p.length+trim>stock))warnings.push(catalogId+' · на отдельном хлысте не остаётся полного припуска, проверьте торцы.');
+    // A draft beam is not an approved cut. Do not spend its prospective
+    // offcuts before approval. Only hold the difference from the preview.
+    let hold=0;
+    if(heldCeiling.size){
+      const pendingBars=[...heldCeiling.values()].reduce((n,k)=>n+k,0);
+      const other=cuts.filter(p=>!heldCeiling.has(p.parent)&&p.length+trim+endKerf<=stock);
+      hold=Math.max(0,pendingBars+whole.length+makeBars(other,kerf,trim,catalogId,betweenOnly).length-bars.length);
+      reserve+=hold;
+    }
     const count=bars.length+reserve;
     const qty=source.reduce((s,l)=>s+Number(l.qty),0);
     const deficit=Math.max(0,Number((count*each-qty).toFixed(9)));
     groups.push({catalogId,profile:section,orderProfile:profile(list[0].estimateProfile||section),section:base.section,unit:base.unit,each,qty,count,
-      name:base.catalogName||base.name,price:base.price,bars,pending,proposed,reserve,deficit,
+      name:base.catalogName||base.name,price:base.price,bars,pending,proposed,reserve,hold,deficit,
       preliminary:preliminary||!!(proposed.length||pending.length)});
   }
   return {groups,warnings,kerf,trim,allowance,preliminary};
