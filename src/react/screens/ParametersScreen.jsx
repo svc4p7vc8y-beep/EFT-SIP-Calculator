@@ -1,3 +1,4 @@
+import PlatformStairsEditor from '../components/PlatformStairsEditor.jsx';
 import {changePartitionBoards,projectBoardFamily} from '../planner/partition-boards.js';
 import SharedBinding from './SharedBinding.jsx';
 import { newGate } from '../data/garage-gates.js';
@@ -280,6 +281,11 @@ export default function PlanParameters({ onDrawRectangle, drawingContour, planOp
         floorIndex === 0 ? next.plan : next.upperFloors?.[floorIndex - 1];
       const item = floorPlan?.[list]?.find((candidate) => candidate.id === id);
       if (!item) return next;
+      if (typeof path === 'function') {
+        path(item);
+        releasePlanLinkedQuantityOverrides(next,o=>o.section==="terrace");
+        return next;
+      }
       const keys = path.split(".");
       let target = item;
       keys.slice(0, -1).forEach((key) => {
@@ -1443,7 +1449,7 @@ export default function PlanParameters({ onDrawRectangle, drawingContour, planOp
                   ))}
                 </div>}
                 {project.plan.platforms.map((platform, index) => currentPlatform === platform ? (
-                  <PlatformEditor
+                  <PlatformEditor calculation={calculation}
                     key={platform.id}
                     platform={platform}
                     index={index}
@@ -1744,7 +1750,7 @@ export default function PlanParameters({ onDrawRectangle, drawingContour, planOp
   );
 }
 
-function PlatformEditor({ platform, index, project, update }) {
+function PlatformEditor({ platform, index, project, update, calculation }) {
   const set = (path, value) => update("platforms", platform.id, path, value);
   const effective = resolveTerracePlatform(platform, project.settings.roof, project.plan.house).roof;
   const shared = platform.roof.mode === 'shared';
@@ -1783,35 +1789,19 @@ function PlatformEditor({ platform, index, project, update }) {
         {[
           ["w", "Ширина", "м"],
           ["h", "Глубина", "м"],
-          ["steps", "Ступени", "шт"],
-          ["stairWidth", "Ширина лестницы", "м"],
-          ["riser", "Высота ступени", "м"],
-          ["tread", "Глубина ступени", "м"],
-        ].filter(([key])=>platform.steps > 0 || ['w','h','steps'].includes(key)).map(([key, label, suffix]) => (
+        ].map(([key, label, suffix]) => (
           <NumberField
             key={key}
             label={label}
             value={platform[key] || 0}
             suffix={suffix}
             min={0}
-            step={key === "steps" ? 1 : 0.01}
-            onChange={(value) =>
-              set(key, key === "steps" ? Math.round(value) : value)
-            }
+            step={0.01}
+            onChange={value=>set(key,value)}
           />
         ))}
-        {platform.steps > 0 && (<SelectField
-          label="Сторона лестницы"
-          value={platform.stairSide || "bottom"}
-          onChange={(value) => set("stairSide", value)}
-          options={[
-            { value: "top", label: "Сверху" },
-            { value: "right", label: "Справа" },
-            { value: "bottom", label: "Снизу" },
-            { value: "left", label: "Слева" },
-          ]}
-        />)}
       </div>
+      <PlatformStairsEditor calculation={calculation} platform={platform} house={project.plan.house} change={set}/>
       <ParameterGroup title="Сваи и обвязка" icon={sectionIcons.piles}>
         <SelectField
           label="Сваи"

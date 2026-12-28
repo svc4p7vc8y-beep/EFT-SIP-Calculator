@@ -45,6 +45,25 @@ function eft_price_interior_doors_514(PDO $pdo, array &$payload, array $seed, ar
         ->execute([json_encode($rates, JSON_THROW_ON_ERROR)]);
 }
 
+// Migrate only the previous standard rates, once, within the same price revision.
+function eft_price_stairs_slate_521(PDO $pdo, array &$payload, array $seed, array &$before, array &$added): void {
+    $done = $pdo->query("SELECT 1 FROM eft_audit_log WHERE entity_type='price-catalog' AND entity_id='stairs-slate-521' AND action_name='release.prices' LIMIT 1");
+    if ($done->fetchColumn()) return;
+    $oldRates = ['LAB-044' => [8000,'шт'], 'LAB-ROOF-SLATE' => [700,'м2']];
+    foreach ($payload['priceLab'] as $i => $old) {
+        $id = $old['id'];
+        if (!isset($oldRates[$id], $seed[$id])) continue;
+        [$price,$unit] = $oldRates[$id];
+        if ($old['unit'] !== $unit || (float)$old['price'] !== (float)$price) continue;
+        $before[$id] = json_encode($old, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+        $row = array_replace($old, $seed[$id]);
+        unset($row['pricePending']);
+        $added[] = $payload['priceLab'][$i] = $row;
+    }
+    $pdo->prepare("INSERT INTO eft_audit_log (action_name, entity_type, entity_id, details) VALUES ('release.prices','price-catalog','stairs-slate-521',?)")
+        ->execute([json_encode(array_intersect_key($seed, $oldRates), JSON_THROW_ON_ERROR)]);
+}
+
 // Append missing IDs, retaining existing rows outside explicit release migrations.
 function eft_price_add_bundled_positions(PDO $pdo): void {
     $owner = $pdo->query("SELECT id FROM eft_users WHERE role = 'admin' AND active = 1 ORDER BY id LIMIT 1")->fetchColumn();
@@ -62,6 +81,7 @@ function eft_price_add_bundled_positions(PDO $pdo): void {
         $added = [];
         $before = [];
         eft_price_interior_doors_514($pdo, $payload, array_column($newRows, null, 'id'), $before, $added);
+        eft_price_stairs_slate_521($pdo, $payload, array_column($newLabor, null, 'id'), $before, $added);
         // Only untouched zero placeholders from the pre-485 catalog. An employee
         // edit removes priceNote, even when the new price is intentionally zero.
         $placeholders = [

@@ -1,3 +1,4 @@
+import { platformStairs } from "../../calculations/platform-stairs.js";
 import { foundationBlock } from './foundation-block.js';
 import {ceilingOpenings} from './ceiling-openings.js';
 import {referenceWindowInstallation,explicitWindowInstallation} from './window-installation.js';
@@ -3352,13 +3353,10 @@ function terraceItems(project,index,inputs,roof,foundation,platforms,balcony) {
     (sum, platform) => sum + platform.w * platform.h,
     0,
   );
-  const stairs = platforms.reduce(
-    (sum, platform) => sum + (Math.round(platform.steps) || 0),
-    0,
-  );
-  const staircases = platforms.filter(
-    (platform) => Number(platform.steps) > 0,
-  ).length;
+  const flights = platforms.flatMap(platformStairs);
+  const stairs = flights.reduce((sum,f)=>sum+f.steps,0);
+  const stairArea = flights.reduce((sum,f)=>sum+f.area,0);
+  const perPiece = index.byId.get("LAB-044")?.unit === "шт" || project.estimateOverrides?.some(o=>o.lineId==="terrace:steps-work" && o.unit==="шт");
   return {
     area: round(area),
     lines: compact([
@@ -3374,10 +3372,10 @@ function terraceItems(project,index,inputs,roof,foundation,platforms,balcony) {
       ...['base','pile'].map(mode=>{const qty=posts.filter(p=>platformPostAnchor(p,foundation)===mode).length,id=mode==='base'?'MAT-POST-BASE-ANCHOR':'MAT-POST-PILE-ANCHOR',catalog=project.priceMat.find(r=>r.id===id);return {id:`terrace:post-anchor-${mode}`,section:'terrace',kind:'material',catalogId:id,name:mode==='base'?'Крепление столба к основанию':'Крепление столба к свае',unit:'шт',qty,price:Number(catalog?.price??(mode==='base'?4000:1500)),source:'Цена пользователя от 19.11.2026: основание 4000 ₽/шт., свая 1500 ₽/шт. Тип крепления задаётся для каждого столба; авто — по совпадению со сваей в пределах 100 мм.'};}).filter(line=>line.qty>0),
       ...deckLineItems(project,index,inputs,platforms),
       makeLine(index, "terrace", "Ступень лестницы", stairs, { key: "steps" }),
-      makeLine(index, "terrace", "Изготовление лестниц", staircases, {
-        key: "steps-work",
-        kind: "labor",
-        unit: "шт",
+      makeLine(index, "terrace", "Изготовление лестниц", perPiece ? flights.length : stairArea, {
+        key: "steps-work", catalogId:"LAB-044", kind:"labor", digits:6,
+        name: perPiece ? "Изготовление лестниц (поштучно)" : "Изготовление лестниц террасы и крыльца (проекция сверху)",
+        unit: perPiece ? "шт" : "м²",
       }),
     ]),
   };

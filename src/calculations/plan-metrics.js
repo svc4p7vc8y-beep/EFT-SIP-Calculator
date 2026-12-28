@@ -1,3 +1,4 @@
+import { platformStairs, stairFootprint } from "./platform-stairs.js";
 import { exteriorHeight, partitionHeight, hasHorizontalCeiling } from './floor-height.js';
 import { partitionRuns } from '../react/planner/geometry.js';
 import clipping from 'polygon-clipping';
@@ -510,13 +511,10 @@ export function planFootprintBounds(plan) {
     let minY = Number(platform.y) || 0;
     let maxX = minX + (Number(platform.w) || 0);
     let maxY = minY + (Number(platform.h) || 0);
-    const stairDepth =
-      Math.max(0, Math.round(Number(platform.steps) || 0)) *
-      Math.max(0, Number(platform.tread) || 0.3);
-    if (platform.stairSide === "left") minX -= stairDepth;
-    if (platform.stairSide === "right") maxX += stairDepth;
-    if (platform.stairSide === "top") minY -= stairDepth;
-    if (platform.stairSide === "bottom") maxY += stairDepth;
+    for (const r of platformStairs(platform).map(stairFootprint)) {
+      minX=Math.min(minX,r.x); minY=Math.min(minY,r.y);
+      maxX=Math.max(maxX,r.x+r.w); maxY=Math.max(maxY,r.y+r.h);
+    }
     bounds.minX = Math.min(bounds.minX, minX);
     bounds.minY = Math.min(bounds.minY, minY);
     bounds.maxX = Math.max(bounds.maxX, maxX);

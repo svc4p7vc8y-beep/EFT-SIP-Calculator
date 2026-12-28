@@ -64,10 +64,11 @@ check($snapshot['sharedPriceCatalog']['revision'] === 3, 'Snapshot revision');
 eft_price_seed($pdo); check(eft_price_read($pdo)['revision'] === 3, 'Redeploy preserves edited catalog');
 // Simulate an older live catalog, then deploy only the newly approved positions.
 $legacy = eft_price_read($pdo)['payload'];
-foreach (['priceMat'=>['MAT-180'=>9500,'MAT-217'=>900], 'priceLab'=>['LAB-068'=>7500]] as $key=>$oldRates) {
+foreach (['priceMat'=>['MAT-180'=>9500,'MAT-217'=>900], 'priceLab'=>['LAB-068'=>7500,'LAB-044'=>8000,'LAB-ROOF-SLATE'=>700]] as $key=>$oldRates) {
     foreach ($legacy[$key] as $i=>$row) {
         if (isset($oldRates[$row['id']])) $legacy[$key][$i]['price']=$oldRates[$row['id']];
         if ($row['id']==='MAT-217') $legacy[$key][$i]['name']='Порог межкомнатный';
+        if ($row['id']==='LAB-044') $legacy[$key][$i]['unit']='шт';
     }
 }
 $bundledIds = ['MAT-250', 'MAT-251', 'MAT-252', 'MAT-PILE-KIT-108-2500', 'MAT-PILE-KIT-89-3000', 'MAT-PILE-KIT-89-2500', 'MAT-PILE-KIT-76-2500', 'MAT-SIP-BOARD-KIT-124', 'MAT-SIP-BOARD-KIT-174', 'MAT-SIP-BOARD-KIT-224', 'MAT-TERRACE-BOARD-28-145'];
@@ -81,6 +82,8 @@ check($bundled['revision'] === 4, 'New package revision');
 check(array_column($bundled['payload']['priceMat'], 'price', 'id')['ENG-MAT-BOREHOLE'] == 250000, 'Borehole reference rate');
 $rates = array_column(array_merge($bundled['payload']['priceMat'],$bundled['payload']['priceLab']),'price','id');
 check($rates['MAT-180'] == 14500 && $rates['LAB-068'] == 9000 && $rates['MAT-217'] == 250 && $rates['LAB-120'] == 300,'Door package and threshold rates');
+check($rates['LAB-044'] == 4500 && $rates['LAB-ROOF-SLATE'] == 1350 && array_column($bundled['payload']['priceLab'],'unit','id')['LAB-044']==='м2','Stair footprint and slate rates');
+check((int)$pdo->query("SELECT COUNT(*) FROM eft_price_history WHERE revision=4 AND before_row IS NOT NULL AND catalog_id IN ('LAB-044','LAB-ROOF-SLATE')")->fetchColumn()===2,'Stairs and slate history');
 check($rates['MAT-DELIVERY-CABIN'] == 45000 && $rates['MAT-DELIVERY-CABIN-TRIP'] == 25000 && $rates['MAT-DELIVERY-WASTE'] == 9000 && $rates['MAT-DELIVERY-TOTAL'] === 0,'Delivery services and manual total');
 check((int)$pdo->query("SELECT COUNT(*) FROM eft_price_history WHERE revision=4 AND before_row IS NOT NULL AND catalog_id IN ('MAT-180','LAB-068','MAT-217')")->fetchColumn()===3,'All changed door rates have before images');
 check(count(array_filter($bundled['payload']['priceMat'], static fn($row) => in_array($row['id'], $bundledIds, true))) === count($bundledIds), 'All bundled positions inserted');

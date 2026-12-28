@@ -1,3 +1,4 @@
+import {platformStairs} from '../../calculations/platform-stairs.js';
 import {coldAdditions,additionFloorDescription,sipFootprint} from '../calculations/addition-floors.js';
 import {houseContourPoints} from '../planner/geometry.js';
 import {existingWallEdge} from '../planner/existing-building.js';
@@ -51,7 +52,7 @@ export function assignmentSources(project){
  add('roof','Основная кровля',join([label(roof.shape),label(roof.type),roof.shape==='flat'?`Уклон ${roof.flatSlopePercent??''}%`:'',label(roof.covering)]),services.roof);
  add('rafters','Стропильная система',join([roof.rafterSection?`Доска ${roof.rafterSection.replace('x',' × ')} мм`:'',roof.rafterStep?`Шаг ${mm(roof.rafterStep)}`:'']),services.roof);
  add('overhangs','Свесы',join([roof.eaveOverhang!==undefined?`Карнизный ${mm(roof.eaveOverhang)}`:'',roof.gableOverhang!==undefined?`Фронтонный ${mm(roof.gableOverhang)}`:'']),services.roof);
- add('terraces','Террасы и крыльцо',(plan.platforms||[]).filter(p=>p.include!==false).map((p,i)=>join([`${i+1}. ${p.kind==='porch'?'Крыльцо':'Терраса'}`,`${mm(p.w)} × ${mm(p.h)}`,`Настил: ${platformDeckEnabled(p,settings.terrace)?'да':'нет'}`,`Лаги: ${p.joistsEnabled===false?'нет':'да'}`,p.steps!==undefined?`Ступеней: ${p.steps}`:'',p.roof?`Кровля: ${label(p.roof.mode)}`:''])).join('\n')||'В плане не добавлены',services.terrace);
+ add('terraces','Террасы и крыльцо',(plan.platforms||[]).filter(p=>p.include!==false).map((p,i)=>join([`${i+1}. ${p.kind==='porch'?'Крыльцо':'Терраса'}`,`${mm(p.w)} × ${mm(p.h)}`,`Настил: ${platformDeckEnabled(p,settings.terrace)?'да':'нет'}`,`Лаги: ${p.joistsEnabled===false?'нет':'да'}`,'Ступеней: '+(platformStairs(p).map(s=>s.steps).join(' + ')||'0'),p.roof?`Кровля: ${label(p.roof.mode)}`:''])).join('\n')||'В плане не добавлены',services.terrace);
  const deckPlatforms=(plan.platforms||[]).filter(p=>p.include!==false&&platformDeckEnabled(p,settings.terrace));
  add('deck','Настил веранды',deckPlatforms.length?join([`${(settings.terrace?.deckBoard||'45x145').replace('x',' × ')} мм`,...deckPlatforms.map(p=>p.name||(p.kind==='porch'?'Крыльцо':'Терраса'))]):'Нет · настил отключён',Boolean(services.terrace&&deckPlatforms.length));
  add('supports','Столбы, балки, фермы, узлы','Сечения, отметки, привязки и опирание — по согласованной схеме',services.roof);

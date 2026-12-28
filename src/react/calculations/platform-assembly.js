@@ -1,4 +1,4 @@
-import {platformStairPlacement} from '../../calculations/platform-stairs.js';
+import {platformStairs} from '../../calculations/platform-stairs.js';
 import {railingLayout,projectPlatformPosts} from './platform-railings.js';
 import { normalizeTerracePlatform } from '../../calculations/terrace-model.js';
 import { roofAt, roofHeight } from './roof-project.js';
@@ -13,14 +13,16 @@ export function platformAssembly(project, calculation, roofModel) {
   return [...(project.plan.platforms||[]),...(calculation.terrace?.balconies||[])].filter(p=>p.include!==false&&p.w>0&&p.h>0).map((raw,index)=>{
     const p=normalizeTerracePlatform(raw),x=(Number(p.x)||0)*1000,y=(Number(p.y)||0)*1000,w=Number(p.w)*1000,h=Number(p.h)*1000;
     const result=calculation.roof?.terraceRoofs?.find(r=>r.platform.id===p.id)?.result;
-    const count=Math.max(0,Math.min(200,Math.round(Number(p.steps)||0))),tread=(Number(p.tread)||.3)*1000,riser=(Number(p.riser)||.18)*1000;
     const deckZ=p.deckHeightMm!==''&&p.deckHeightMm!=null&&Number.isFinite(Number(p.deckHeightMm))?Number(p.deckHeightMm):0;
-    const side=p.stairSide||'bottom',vertical=['left','right'].includes(side),width=Math.min((Number(p.stairWidth)||1.2)*1000,vertical?h:w);
-    const offset=platformStairPlacement(p).offset*1000;
-    const treadAxis=vertical?[side==='left'?-1:1,0,0]:[0,side==='top'?-1:1,0];
-    const steps=Array.from({length:count},(_,i)=>{
-      const distance=i*tread,ring=side==='left'?rect(x-distance-tread,y+(h-width)/2+offset,tread,width):side==='right'?rect(x+w+distance,y+(h-width)/2+offset,tread,width):side==='top'?rect(x+(w-width)/2+offset,y-distance-tread,width,tread):rect(x+(w-width)/2+offset,y+h+distance,width,tread);
-      return {id:`platform:${p.id}:step:${i+1}`,ring,treadAxis,z:deckZ-(i+1)*riser,thickness:45};
+    const steps=platformStairs(p).flatMap(stair=>{
+      const count=stair.steps, tread=stair.tread*1000, riser=stair.riser*1000;
+      const side=stair.stairSide, vertical=['left','right'].includes(side), width=stair.stairWidth*1000;
+      const offset=stair.stairOffset*1000;
+      const treadAxis=vertical?[side==='left'?-1:1,0,0]:[0,side==='top'?-1:1,0];
+      return Array.from({length:count},(_,i)=>{
+        const distance=i*tread,ring=side==='left'?rect(x-distance-tread,y+(h-width)/2+offset,tread,width):side==='right'?rect(x+w+distance,y+(h-width)/2+offset,tread,width):side==='top'?rect(x+(w-width)/2+offset,y-distance-tread,width,tread):rect(x+(w-width)/2+offset,y+h+distance,width,tread);
+        return {id:`platform:${stair.id}:step:${i+1}`,ring,treadAxis,z:deckZ-(i+1)*riser,thickness:45};
+      });
     });
     const faces=(roofModel?.faces||[]).filter(f=>f.group===`terrace:${p.id}`),posts=[],ties=[];
     const supports=result&&(result.supportLayout||platformRoofSupportLayout(project,p,result,roofModel));

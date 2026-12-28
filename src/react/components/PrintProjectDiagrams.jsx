@@ -1,3 +1,4 @@
+import {mountingPlanStairs} from '../calculations/mounting-opening-plan.js';
 import RailingPlanLayer from './RailingPlanLayer.jsx';
 import {projectRailingLayouts} from '../calculations/platform-railings.js';
 import { useId } from 'react';
@@ -70,7 +71,7 @@ function planBounds(plan, options = {}, roof = {}) {
     ...(options.showRooms===false?[]:[...(plan.rooms||[]),...(plan.floorOpenings||[]),...(plan.floorOpening?[plan.floorOpening]:[])].filter(o=>Number.isFinite(Number(o.labelX))&&Number.isFinite(Number(o.labelY))).map(o=>({x:Number(o.labelX),y:Number(o.labelY)}))),
     ...roofPoints,
     ...(options.showRooms === false ? [] : (plan.rooms || []).flatMap(roomPoints)),
-    ...(options.showPlatforms === false ? [] : platforms.flatMap((item) => [
+    ...(options.showPlatforms === false ? [] : [...platforms,...mountingPlanStairs(plan)].flatMap((item) => [
       { x: item.x, y: item.y }, { x: item.x + item.w, y: item.y + item.h }
     ])),
     ...(options.showDimensions === false ? [] : (plan.dimensions || []).flatMap(item => [{ x: item.x1, y: item.y1 }, { x: item.x2, y: item.y2 }])),
@@ -229,6 +230,17 @@ export function PrintPlanDiagram({ project,railingRoof,plan, pileSettings, optio
         <text className="print-platform-area" style={{fontSize:labelSize * .8}} x={q.x + item.w * scale / 2} y={q.y + item.h * scale / 2 + labelSize}>{formatNumber(item.w * item.h)} м²</text>
       </g>;
     }) : null}
+    {showPlatforms && mountingPlanStairs(plan).map(s=>{
+      const q=p(s.x,s.y),w=s.w*scale,h=s.h*scale;
+      return <g key={s.id} stroke="#456456" strokeWidth={.9} fill="none">
+        <rect x={q.x} y={q.y} width={w} height={h}/>
+        {Array.from({length:s.steps-1},(_,i)=>{
+          const t=(i+1)/s.steps;
+          return s.vertical ? <line key={i} x1={q.x+w*t} x2={q.x+w*t} y1={q.y} y2={q.y+h}/>
+            : <line key={i} x1={q.x} x2={q.x+w} y1={q.y+h*t} y2={q.y+h*t}/>;
+        })}
+      </g>;
+    })}
     {showPlatforms&&project&&plan===project.plan?<RailingPlanLayer layouts={projectRailingLayouts(project,railingRoof)} p={p}/>:null}
     {showContour || showRooms || options.showRoof ? <polygon className="print-house-fill" points={houseScreen.map((point) => `${point.x},${point.y}`).join(' ')} /> : null}
     {options.showRoof ? <PrintRoofTopLayer plan={plan} roof={roofSettings} p={p} /> : null}

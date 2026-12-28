@@ -1,5 +1,5 @@
 import {boundsOf,houseContourPoints,pointInPolygon,roomPoints} from '../planner/geometry.js';
-import {platformStairPlacement} from '../../calculations/platform-stairs.js';
+import {platformStairs,stairFootprint} from '../../calculations/platform-stairs.js';
 import clipping from 'polygon-clipping';
 
 function openingsIntersect(a,b,wall){
@@ -13,12 +13,7 @@ function openingsIntersect(a,b,wall){
 }
 
 export function mountingPlanStairs(plan){
- return (plan.platforms||[]).filter(t=>t.include!==false&&Number(t.steps)>0&&t.stairSide!=='none').map(t=>{
-  const s=platformStairPlacement(t),steps=Math.max(0,Math.round(Number(t.steps))),depth=steps*(Number(t.tread)||.3);
-  const x=s.side==='left'?t.x-depth:s.side==='right'?t.x+t.w:s.x-s.width/2;
-  const y=s.side==='top'?t.y-depth:s.side==='bottom'?t.y+t.h:s.y-s.width/2;
-  return {id:t.id,x,y,w:s.vertical?depth:s.width,h:s.vertical?s.width:depth,vertical:s.vertical,steps};
- });
+ return (plan.platforms||[]).filter(t=>t.include!==false).flatMap(platformStairs).map(stairFootprint);
 }
 
 // Display-only chains: stations refer to the actual wall ends, never to the page box.

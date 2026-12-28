@@ -1,4 +1,4 @@
-import { platformStairPlacement } from '../../calculations/platform-stairs.js';
+import { platformStairs } from '../../calculations/platform-stairs.js';
 import { normalizeTerracePlatform } from '../../calculations/terrace-model.js';
 
 // Shared switch for estimate, 3D and the contract document. Per-platform overrides remain saved.
@@ -50,26 +50,24 @@ export function platformDeckFrame(raw, deckThicknessMm = PLATFORM_DECK_THICKNESS
       add('joist', [x + width, station], [x + w - width, station]);
     }
   }
-  const count = Math.max(0, Math.min(200, Math.round(Number(platform.steps) || 0)));
-  const tread = (Number(platform.tread) || .3) * 1000;
-  const riser = (Number(platform.riser) || .18) * 1000;
-  const stairWidth = Math.min((Number(platform.stairWidth) || 1.2) * 1000, ['left', 'right'].includes(platform.stairSide) ? h : w);
-  const side = platform.stairSide || 'bottom';
-  const placement = platformStairPlacement(platform);
-  const stringers = count ? (stairWidth > 1200 ? [-1, 0, 1] : [-1, 1]).map((sign, index) => {
-    const transverse = sign * (stairWidth - width) / 2 + placement.offset * 1000;
-    const a = side === 'left' ? [x, y + h / 2 + transverse, topZ]
-      : side === 'right' ? [x + w, y + h / 2 + transverse, topZ]
-        : side === 'top' ? [x + w / 2 + transverse, y, topZ]
-          : [x + w / 2 + transverse, y + h, topZ];
-    const b = side === 'left' ? [x - count * tread, a[1], topZ - count * riser]
-      : side === 'right' ? [x + w + count * tread, a[1], topZ - count * riser]
-        : side === 'top' ? [a[0], y - count * tread, topZ - count * riser]
-          : [a[0], y + h + count * tread, topZ - count * riser];
-    return { id: `platform:${platform.id}:stringer:${index + 1}`, a, b,
-      profile: PLATFORM_FRAME_PROFILE, length: Math.ceil(Math.hypot(...a.map((v, i) => b[i] - v))),
-      layer: 'platforms', structuralStatus: 'unverified', name: 'Тетива ступеней' };
-  }) : [];
+  const stringers = platformStairs(platform).flatMap(stair => {
+    const count = stair.steps, tread = stair.tread * 1000, riser = stair.riser * 1000;
+    const stairWidth = stair.stairWidth * 1000, side = stair.stairSide;
+    return (stairWidth > 1200 ? [-1, 0, 1] : [-1, 1]).map((sign, index) => {
+      const transverse = sign * (stairWidth - width) / 2 + stair.stairOffset * 1000;
+      const a = side === 'left' ? [x, y + h / 2 + transverse, topZ]
+        : side === 'right' ? [x + w, y + h / 2 + transverse, topZ]
+          : side === 'top' ? [x + w / 2 + transverse, y, topZ]
+            : [x + w / 2 + transverse, y + h, topZ];
+      const b = side === 'left' ? [x - count * tread, a[1], topZ - count * riser]
+        : side === 'right' ? [x + w + count * tread, a[1], topZ - count * riser]
+          : side === 'top' ? [a[0], y - count * tread, topZ - count * riser]
+            : [a[0], y + h + count * tread, topZ - count * riser];
+      return { id: `platform:${stair.id}:stringer:${index + 1}`, a, b,
+        profile: PLATFORM_FRAME_PROFILE, length: Math.ceil(Math.hypot(...a.map((v, i) => b[i] - v))),
+        layer: 'platforms', structuralStatus: 'unverified', name: 'Тетива ступеней' };
+    });
+  });
   return { members:platform.joistsEnabled===false?[]:members, stringers, joistSpacingMm: spacing,
     frameLengthMm: platform.joistsEnabled===false?0:members.reduce((sum, member) => sum + member.length, 0),
     stringerLengthMm: stringers.reduce((sum, member) => sum + member.length, 0),

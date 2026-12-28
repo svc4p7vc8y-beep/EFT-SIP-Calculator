@@ -1,3 +1,4 @@
+import { platformStairs, stairFootprint } from "../../calculations/platform-stairs.js";
 import {RAILING_LABOR_DEFAULT} from '../data/railing-rates.js';
 import {normalizeRailings} from '../../calculations/railing-model.js';
 export {normalizeRailings} from '../../calculations/railing-model.js';
@@ -12,10 +13,15 @@ export function platformRoofPostPlan(platform,result){
  return Array.from({length:n},(_,i)=>{const t=i/(n-1||1),q=side==='left'?[platform.x,platform.y+platform.h*t]:side==='right'?[platform.x+platform.w,platform.y+platform.h*t]:side==='top'?[platform.x+platform.w*t,platform.y]:[platform.x+platform.w*t,platform.y+platform.h];return {id:`platform:${platform.id}:post:${i+1}`,a:[q[0]*1000,q[1]*1000,Number(platform.deckHeightMm)||0],profile};});
 }
 export function railingFloorZ(platform,point){
- const deck=Number(platform.deckHeightMm)||0,side=platform.stairSide||'bottom',run=Number(platform.steps||0)*Number(platform.tread||.3);
- if(!run)return deck;
- const distance=Math.max(0,side==='top'?-point[1]:side==='left'?-point[0]:side==='right'?point[0]-platform.w:point[1]-platform.h);
- return deck-Math.min(1,distance/run)*Number(platform.steps||0)*Number(platform.riser||.18)*1000;
+ const deck=Number(platform.deckHeightMm)||0;
+ for(const f of platformStairs(platform)){
+  const r=stairFootprint(f),x=f.x+point[0],y=f.y+point[1];
+  if(x<r.x-.001||y<r.y-.001||x>r.x+r.w+.001||y>r.y+r.h+.001)continue;
+  const side=f.stairSide;
+  const distance=Math.max(0,side==='top'?-point[1]:side==='left'?-point[0]:side==='right'?point[0]-f.w:point[1]-f.h);
+  return deck-Math.min(1,distance/f.depth)*f.steps*f.riser*1000;
+ }
+ return deck;
 }
 export function railingLayout(platform,roofPosts=[],postProfile='150×100'){
  const members=[],runs=[],posts=new Map(),issues=[],seen=new Set(),cfg=platform.railingSettings||{};

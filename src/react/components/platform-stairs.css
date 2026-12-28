@@ -1,0 +1,29 @@
+.eft-flights {
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  gap:10px;
+  min-width:0;
+  padding:10px;
+  margin:10px 0;
+  border:1px solid #ccdcca;
+  border-radius:12px;
+  background:#f8fbf6;
+  color:#223923;
+  container-type:inline-size;
+}
+.eft-flight-tabs,.eft-flight-actions,.eft-flight-title {display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.eft-flight-title {justify-content:space-between;font-size:14px}
+.eft-flight-title b {color:#426b2c}
+.eft-flights .eft-flight-tabs button,.eft-flights .eft-flight-actions button {
+  display:inline-flex;align-items:center;justify-content:center;gap:4px;
+  flex:1 1 auto;min-height:42px;padding:6px 9px;border-radius:8px;
+  border:1px solid #bacdb7;background:white;color:#315234;font-size:13px;font-weight:600;
+  cursor:pointer;white-space:normal;
+}
+.eft-flights .eft-flight-tabs button[aria-pressed=true],.eft-flights .eft-flight-actions button:first-child {background:#e5f3d9;border-color:#679951;color:#244a13}
+.eft-flights .eft-flight-actions button:last-child:not(:only-child) {flex:0 0 42px;color:#ad2929}
+.eft-flights small {font-size:13px;line-height:1.35}
+.eft-flights [role=alert] {color:#9a420f}
+.eft-flights button:disabled {opacity:.6}
+.eft-flights .form-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+@container (max-width:290px) { .eft-flights .form-grid {grid-template-columns:minmax(0,1fr)!important} }

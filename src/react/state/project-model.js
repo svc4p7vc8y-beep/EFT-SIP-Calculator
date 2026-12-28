@@ -44,7 +44,7 @@ import { normalizeInsideSlab } from '../calculations/inside-slab.js';
 import { normalizeFoundationSlab } from '../calculations/foundation-slab.js';
 import { normalizeStructuralEngine } from './structural-engine.js';
 
-export const REACT_PROJECT_VERSION = 241;
+export const REACT_PROJECT_VERSION = 242;
 // Keep the established storage namespace so upgrading the application does not
 // hide the user's autosave or price list. migrateProject upgrades the payload.
 export const REACT_AUTOSAVE_KEY = "eft-react-project-v46";
@@ -1048,6 +1048,21 @@ export function migrateProject(raw) {
     if (c21 && Number(c21.price) === 620) c21.price = 800;
   }
   const normalizedPriceLab = normalizeCatalog(raw.priceLab, base.priceLab, laborUpgradeIds);
+  const oldStairs = normalizedPriceLab.find(row=>row.id==='LAB-044');
+  let estimateOverrides = Array.isArray(raw.estimateOverrides) ? raw.estimateOverrides : [];
+  if (!Number.isFinite(savedVersion) || savedVersion < 242) {
+    // Never reinterpret an explicitly priced flight as a square metre.
+    estimateOverrides = estimateOverrides.map(o=>o.lineId==='terrace:steps-work' &&
+      (o.price!=null || o.qty!=null) && (!o.unit || o.unit==='шт')
+      ? {...o,unit:'шт',price:o.price ?? (oldStairs?.unit==='шт' ? oldStairs.price : 8000)} : o);
+    if (!raw.localPriceCatalog && !raw.sharedPriceCatalog) {
+      for (const [id,unit,previous] of [['LAB-044','шт',8000],['LAB-ROOF-SLATE','м2',700]]) {
+        const row = normalizedPriceLab.find(item=>item.id===id);
+        if (row?.unit===unit && Number(row.price)===previous)
+          Object.assign(row,base.priceLab.find(item=>item.id===id));
+      }
+    }
+  }
   // Only replace the old bundled rates once. Restored catalogs, offline
   // server snapshots, project overrides and subsequent edits stay untouched.
   if ((!Number.isFinite(savedVersion) || savedVersion < 239) && !raw.localPriceCatalog && !raw.sharedPriceCatalog) {
@@ -1225,9 +1240,7 @@ export function migrateProject(raw) {
     priceMat: normalizedPriceMat,
     priceLab: normalizedPriceLab,
     request: normalizeRequest(raw.request, meta),
-    estimateOverrides: Array.isArray(raw.estimateOverrides)
-      ? raw.estimateOverrides
-      : [],
+    estimateOverrides,
     sipPanelOrder: normalizeSipPanelOrder(raw.sipPanelOrder),
     customEstimateLines: Array.isArray(raw.customEstimateLines)
       ? raw.customEstimateLines

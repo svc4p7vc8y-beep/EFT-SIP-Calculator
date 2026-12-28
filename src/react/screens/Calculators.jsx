@@ -1,3 +1,4 @@
+import {platformStairs} from '../../calculations/platform-stairs.js';
 import BlockInstallation from '../components/BlockInstallation.jsx';
 import {LATH_OVERHANG_FIELDS} from '../calculations/roof-lath-overhang.js';
 import PlatformBuildControls from './PlatformBuildControls.jsx';
@@ -1852,7 +1853,7 @@ export default function Calculators({ type, onNavigate }) {
             />
             <Stat
               label="Ступеней"
-              value={`${project.plan.platforms.reduce((sum, item) => sum + (item.steps || 0), 0)} шт`}
+              value={`${project.plan.platforms.filter(t=>t.include!==false).flatMap(platformStairs).reduce((sum, item) => sum + (item.steps || 0), 0)} шт`}
             />
             <Stat
               label="Сваи пристроек"

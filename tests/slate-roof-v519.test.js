@@ -37,7 +37,7 @@ test('Slate sheets, nails and washers use the same slopes as production and the 
   const c=calculateProject(p),r=calculateProductionCutting(p,c);
   assert.equal(r.roofCover.slopes.flatMap(s=>s.sheets).length,90);
   assert.deepEqual(c.roof.slateTotals,{installed:90,reserve:9,purchased:99,nails:232,clips:0,nailPacks:5,washerPacks:24});
-  for(const [key,qty,price] of [['cover',99,700],['slate-nails',5,195],['slate-washers',24,30],['cover-work',134.3,700]]){
+  for(const [key,qty,price] of [['cover',99,700],['slate-nails',5,195],['slate-washers',24,30],['cover-work',134.3,1350]]){
     assert.equal(row(c,key).qty,qty);
     assert.equal(row(c,key).price,price);
     assert.ok(row(c,key).catalogId);

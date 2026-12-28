@@ -1,3 +1,4 @@
+import {platformStairs} from '../../calculations/platform-stairs.js';
 import { foundationBlock } from './foundation-block.js';
 import { formatMoney, formatNumber } from '../utils/format.js';
 import { EXTERIOR_TYPES } from './exterior-model.js';
@@ -142,7 +143,7 @@ export function scopeDescription(key, project, calculation, lineCount, lines) {
   if (key === 'terrace') {
     const terraces = platforms.filter((platform) => platform.kind !== 'porch').length;
     const porches = platforms.filter((platform) => platform.kind === 'porch').length;
-    const steps = platforms.reduce((sum, platform) => sum + (Number(platform.steps) || 0), 0);
+    const steps = platforms.flatMap(platformStairs).reduce((sum, platform) => sum + (Number(platform.steps) || 0), 0);
     return {
       summary: `${pluralRu(platforms.length, 'площадка', 'площадки', 'площадок')}, ${formatNumber(terrace.area)} м²`,
       details: joinParts([terraces && `террасы: ${terraces}`, porches && `крыльца: ${porches}`, steps && `ступени: ${steps}`, lines.some(l=>l.id==='terrace:frame-board') && 'каркас', lines.some(l=>l.id==='terrace:deck') && 'настил'])

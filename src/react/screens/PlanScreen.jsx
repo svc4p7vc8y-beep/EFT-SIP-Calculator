@@ -1,3 +1,4 @@
+import PlatformStairsEditor from '../components/PlatformStairsEditor.jsx';
 import RoofLathing from '../components/RoofLathing.jsx';
 import { roofLathStep, updateRoofLathing } from '../calculations/roof-lathing.js';
 import {PartitionEditor} from './PartitionEditor.jsx';
@@ -63,7 +64,7 @@ import {limitDiagonalPartition} from '../planner/diagonal-partition.js';
 import {projectFromPlanFile} from '../storage/plan-transfer.js';
 import BearingRoomControls from './BearingRoomControls.jsx';
 import { normalizeTieredRoof } from '../calculations/tiered-roof.js';
-import { platformStairPlacement, movePlatformStairs } from '../../calculations/platform-stairs.js';
+import { platformStairPlacement, movePlatformStairs, platformStairs, updatePlatformStair } from '../../calculations/platform-stairs.js';
 import { stairStepGeometry, stairOpeningPolygon, STAIR_TYPES, normalizeStairType } from '../planner/stair-steps.js';
 import PlanLabelLeader from '../components/PlanLabelLeader.jsx';
 import { floorOpenings as getFloorOpenings, replaceFloorOpening, floorOpeningSummary } from '../planner/floor-openings.js';
@@ -336,7 +337,16 @@ function previewPlan(source, gesture) {
     gesture.type === "platform" ? gesture.id : null,
     { partitionFaces: gesture.type === 'room' },
   );
-  if(gesture.kind==='platformStairs'){const item=plan.platforms.find(p=>p.id===gesture.id);if(item){const s=platformStairPlacement(item), old=s.offset, result=movePlatformStairs(item,{x:s.x+dx,y:s.y+dy},[],0);item.stairOffset=result.offset;for(const run of item.railings||[])if(run.stairAttached)for(const key of ['a','b'])run[key][s.vertical?1:0]+=result.offset-old;}return plan;}
+  if(gesture.kind==='platformStairs') {
+    const item=plan.platforms.find(p=>p.id===gesture.id);
+    const flight=platformStairs(item).find(f=>f.stairId===(gesture.stairId||'main'));
+    if(flight){
+      const s=platformStairPlacement(flight);
+      const result=movePlatformStairs(flight,{x:s.x+dx,y:s.y+dy},[],0);
+      updatePlatformStair(item,flight.stairId,{stairOffset:result.offset});
+    }
+    return plan;
+  }
   if(gesture.type==='railing')return moveRailing(plan,gesture.id,dx,dy,gesture.kind==='railingEndpoint'?gesture.index:undefined,end);
   if(gesture.kind==='freePile'){const [x,y]=gesture.id.split(':').map(Number);moveFoundationPile(plan,{x,y},end,gesture.pileSettings);return plan;}
   if(['pileRow','bindingLine'].includes(gesture.type)&&gesture.kind==='move')return moveFoundationRow(plan,gesture.id,dx,dy,gesture.type==='pileRow'?'pileRows':'bindingLines',gesture.pileSettings);
@@ -485,8 +495,7 @@ function previewPlan(source, gesture) {
 function stairGeometry(platform, p) {
   const steps = Math.max(0, Math.round(platform.steps) || 0);
   if (!steps) return null;
-  const visibleSteps = 3;
-  const depth = steps * (Number(platform.tread) || 0.3);
+  const depth = platform.depth;
   const vertical =
     platform.stairSide === "left" || platform.stairSide === "right";
   const width = Math.min(
@@ -524,8 +533,8 @@ function stairGeometry(platform, p) {
       [cx - width / 2, platform.y + platform.h + depth],
     ];
   const screen = points.map(([x, y]) => p(x, y));
-  const dividers = Array.from({ length: visibleSteps - 1 }, (_, index) => {
-    const ratio = (index + 1) / visibleSteps;
+  const dividers = Array.from({ length: steps - 1 }, (_, index) => {
+    const ratio = (index + 1) / steps;
     if (vertical) {
       const x = screen[0].x + (screen[2].x - screen[0].x) * ratio;
       return { x1: x, y1: screen[0].y, x2: x, y2: screen[1].y };
@@ -1601,7 +1610,7 @@ function PlanCanvas({wallDraft,showFaces,desk,onShiftPartition,
       }
       return {point:result,snap:null};
     }
-    if(current?.kind==='platformStairs'){const platform=plan.platforms.find(p=>p.id===current.id);if(platform){const s=platformStairPlacement(platform),points=railingLayouts.filter(l=>l.platform.id===platform.id).flatMap(l=>[...(l.roofPosts||[]),...l.posts]).map(p=>({x:p.a[0]/1000,y:p.a[1]/1000}));const target={x:s.x+raw.x-current.start.x,y:s.y+raw.y-current.start.y},r=movePlatformStairs(platform,target,points,Math.min(.2,14/layout.scale));const axis=s.vertical?'y':'x',point={...raw,[axis]:current.start[axis]+r.offset-s.offset};return {point,snap:r.snapped?{kind:'point',displayPoint:{...target,[axis]:s[axis]+r.offset-s.offset}}:null};}}
+    if(current?.kind==='platformStairs'){const platform=plan.platforms.find(p=>p.id===current.id);const flight=platformStairs(platform).find(f=>f.stairId===(current.stairId||'main'));if(flight){const s=platformStairPlacement(flight),points=railingLayouts.filter(l=>l.platform.id===platform.id).flatMap(l=>[...(l.roofPosts||[]),...l.posts]).map(p=>({x:p.a[0]/1000,y:p.a[1]/1000}));const target={x:s.x+raw.x-current.start.x,y:s.y+raw.y-current.start.y},r=movePlatformStairs(flight,target,points,Math.min(.2,14/layout.scale));const axis=s.vertical?'y':'x',point={...raw,[axis]:current.start[axis]+r.offset-s.offset};return {point,snap:r.snapped?{kind:'point',displayPoint:{...target,[axis]:s[axis]+r.offset-s.offset}}:null};}}
     if(['roof','frame'].includes(activeLayer)&&(current?.type==='roofSupport'||['roofAxis','roofBeam','roofTruss','roofPost','frameBeam'].includes(tool))){
       const config=normalizeRoofEditor(roofEditor),excluded=[...(current?.ids||[current?.id])];
       if(current?.kind==='roofRotate')return {point:raw,snap:null};
@@ -3394,7 +3403,15 @@ function PlanCanvas({wallDraft,showFaces,desk,onShiftPartition,
       {!showPileDistances&&['piles','binding'].includes(activeLayer)?<FoundationGridLayer plan={shownPlan} p={p}/>:null}
       {visibleLayers.frame&&frameProject?<Suspense fallback={null}><g pointerEvents={activeLayer==='frame'&&tool!=='frameBeam'?undefined:'none'}><StructuralPlanLayer project={frameProject} floor={floorKey} p={p} onOpen={onOpenFrame} selected={frameSelection} onSelect={onSelectFrame} onMessage={onFrameMessage}/></g></Suspense>:null}
       {visibleLayers.frame?<RoofSupportPlanLayer groups={roofSupportGroups.filter(g=>g.members.some(m=>m.editorLayer==='frame'))} selected={selected} gesture={gesture} config={roofEditor} active={activeLayer==='frame'} p={p} objectDown={objectDown} scale={layout.scale}/>:null}
-      {visibleLayers.plan?(shownPlan.platforms||[]).map(platform=>(<TerraceStairs key={platform.id} interactive={activeLayer==='plan'&&tool==='select'} platform={platform} p={p} selected={selected?.id===platform.id&&selected?.part==='stairs'} onPointerDown={event=>{if(activeLayer!=='plan'||tool!=='select')return;selectExisting({type:'platform',id:platform.id,part:'stairs'});begin(event,{kind:'platformStairs',type:'platform',id:platform.id});}} />)):null}
+      {visibleLayers.plan && (shownPlan.platforms||[]).flatMap(platform=>platformStairs(platform).map(flight=>(
+        <TerraceStairs key={flight.id} interactive={activeLayer==='plan'&&tool==='select'} platform={flight} p={p}
+          selected={selected?.id===platform.id && selected?.part==='stairs' && selected.stairId===flight.stairId}
+          onPointerDown={event=>{
+            if(activeLayer!=='plan'||tool!=='select')return;
+            selectExisting({type:'platform',id:platform.id,part:'stairs',stairId:flight.stairId});
+            begin(event,{kind:'platformStairs',type:'platform',id:platform.id,stairId:flight.stairId});
+          }}/>
+      )))}
       <g ref={setLabelLayer} className="plan-label-foreground" opacity={["piles","binding"].includes(activeLayer) ? .22 : 1} pointerEvents={["piles","binding"].includes(activeLayer)?"none":undefined} visibility={shownPlan.showLabels===false?"hidden":undefined}/>
       {showPileDistances&&<PileDimensions plan={shownPlan} foundation={foundation} selection={pileSelection}
         project={p} scale={warningScale} rotation={viewportRotation}
@@ -3781,6 +3798,13 @@ function Inspector({ calculation,openStudio, plan, selected, commitPlan, issues,
       if (item) mutate(item);
     });
   const remove = () => {
+    if(selected.type==='platform' && selected.part==='stairs'){
+      commitPlan(next=>{
+        const item=next.platforms.find(p=>p.id===selected.id);
+        if(item)updatePlatformStair(item,selected.stairId||'main',{steps:0});
+      });
+      setSelected(null);return;
+    }
     if(selected.type==='railing'){commitPlan(next=>removeRailing(next,selected.id));setSelected(null);return;}
     if(selected.type==='room'&&plan.layoutMode==='walls'){
       window.alert('В режиме построения стенами удалите разделяющую стену, а не комнату.');
@@ -4066,7 +4090,15 @@ function Inspector({ calculation,openStudio, plan, selected, commitPlan, issues,
         <SelectField label="Крепление столбов" value={platform.postAnchorMode||'auto'} onChange={value=>change(p=>{p.postAnchorMode=value;})} options={[{value:'auto',label:'Авто · по наличию сваи'},{value:'base',label:'К основанию · 4000 ₽/шт.'},{value:'pile',label:'К свае · 1500 ₽/шт.'},{value:'none',label:'Не включать крепление в смету'}]}/>
         <NumberField label="Низ столбов от уровня пола дома" value={platform.postBaseZMm??platform.deckHeightMm??0} suffix="мм" min={-10000} step={10} onChange={value=>change(p=>{p.postBaseZMm=value;})}/>
         <p className="inspector-note">Для ограждения выберите инструмент «Ограждение» слева и проведите участок на плане. Высота 950 мм, три ригеля; промежуточные стойки добавляются автоматически.</p>
-        {Number(platform.steps)>0?<div className="button-row">{[0,1].map(side=><button key={side} onClick={()=>{const preview=structuredClone(plan),id=addStairRailing(preview,platform.id,side);if(id){commitPlan(next=>{next.platforms.find(p=>p.id===platform.id).railings=preview.platforms.find(p=>p.id===platform.id).railings;});setSelected({type:'railing',id});}}}>Ограждение лестницы · {side?'справа':'слева'}</button>)}</div>:null}
+        <PlatformStairsEditor key={platform.id} calculation={calculation} platform={platform} house={plan.house} change={change} selectedId={selected.stairId}
+          onSelect={stairId=>setSelected({type:'platform',id:platform.id,part:stairId?'stairs':undefined,stairId})}
+          onRailing={(stairId,side)=>{
+            const preview=structuredClone(plan),id=addStairRailing(preview,platform.id,side,stairId);
+            if(id){
+              commitPlan(next=>{next.platforms.find(p=>p.id===platform.id).railings=preview.platforms.find(p=>p.id===platform.id).railings;});
+              setSelected({type:'railing',id});
+            }
+          }}/>
         <div className="form-grid">
           <NumberField
             label="Размер X"
@@ -4091,48 +4123,6 @@ function Inspector({ calculation,openStudio, plan, selected, commitPlan, issues,
             }
           />
           <NumberField
-            label="Ступени"
-            value={platform.steps}
-            suffix="шт"
-            step={1}
-            onChange={(value) =>
-              change((item) => {
-                item.steps = Math.round(value);
-              })
-            }
-          />
-          <NumberField
-            label="Ширина лестницы"
-            value={platform.stairWidth || 1.2}
-            suffix="м"
-            onChange={(value) =>
-              change((item) => {
-                item.stairWidth = value;
-              })
-            }
-          />
-          <NumberField label="Смещение лестницы от центра" value={platformStairPlacement(platform).offset} suffix="м" step={0.05} min={-platformStairPlacement(platform).limit} max={platformStairPlacement(platform).limit} onChange={value=>change(item=>{const s=platformStairPlacement(item),delta=value-s.offset;item.stairOffset=value;for(const run of item.railings||[])if(run.stairAttached)for(const key of ['a','b'])run[key][s.vertical?1:0]+=delta;})}/>
-          <NumberField
-            label="Проступь"
-            value={platform.tread || 0.3}
-            suffix="м"
-            onChange={(value) =>
-              change((item) => {
-                item.tread = value;
-              })
-            }
-          />
-          <NumberField
-            label="Высота ступени"
-            value={platform.riser || 0.18}
-            suffix="м"
-            onChange={(value) =>
-              change((item) => {
-                item.riser = value;
-              })
-            }
-          />
-          <NumberField
             label="Шаг лаг настила"
             value={platform.joistSpacingMm ?? 500}
             suffix="мм"
@@ -4146,21 +4136,6 @@ function Inspector({ calculation,openStudio, plan, selected, commitPlan, issues,
             }
           />
         </div>
-        <SelectField
-          label="Сторона лестницы"
-          value={platform.stairSide || "bottom"}
-          onChange={(value) =>
-            change((item) => {
-              item.stairSide = value;
-            })
-          }
-          options={[
-            { value: "top", label: "Сверху" },
-            { value: "right", label: "Справа" },
-            { value: "bottom", label: "Снизу" },
-            { value: "left", label: "Слева" },
-          ]}
-        />
         <SelectField
           label="Свайное поле"
           value={platform.foundation.mode}
@@ -4776,6 +4751,13 @@ function MobileSelectionAdjuster({
                     : "piles";
   const deleteSelected = () => {
     if (!selected) return;
+    if(selected.type==='platform' && selected.part==='stairs'){
+      commitPlan(next=>{
+        const item=next.platforms.find(p=>p.id===selected.id);
+        if(item)updatePlatformStair(item,selected.stairId||'main',{steps:0});
+      });
+      setSelected(null);return;
+    }
     if(selected.type==='railing'){commitPlan(next=>removeRailing(next,selected.id));setSelected(null);return;}
     if(selected.type==='room'&&plan.layoutMode==='walls'){
       window.alert('В режиме построения стенами удалите разделяющую стену, а не комнату.');
@@ -6310,6 +6292,13 @@ export default function PlanScreen({ openSections, onNavigate, planCommand, onPl
         !editing
       ) {
         event.preventDefault();
+        if(selected.type==='platform' && selected.part==='stairs'){
+          commitPlan(next=>{
+            const item=next.platforms.find(p=>p.id===selected.id);
+            if(item)updatePlatformStair(item,selected.stairId||'main',{steps:0});
+          });
+          setSelected(null);return;
+        }
         if(selected.type==='railing'){commitPlan(next=>removeRailing(next,selected.id));setSelected(null);return;}
         if(selected.type==='roofSupport'){
           editRoofSupports(selected.ids||[selected.id],{kind:'delete'});
@@ -6414,6 +6403,10 @@ export default function PlanScreen({ openSections, onNavigate, planCommand, onPl
               x: roundCoord((next.outerDimensionOffset?.x || 0) + dx),
               y: roundCoord((next.outerDimensionOffset?.y || 0) + dy),
             };
+          } else if(selected.type==='platform' && selected.part==='stairs'){
+            const item=next.platforms.find(p=>p.id===selected.id);
+            const f=platformStairs(item).find(s=>s.stairId===selected.stairId);
+            if(f)updatePlatformStair(item,f.stairId,{stairOffset:f.stairOffset+(platformStairPlacement(f).vertical?dy:dx)});
           } else if(selected.type==='railing')moveRailing(next,selected.id,dx,dy);
           else if(['pileRow','bindingLine'].includes(selected.type))moveFoundationRow(next,selected.id,dx,dy,selected.type==='pileRow'?'pileRows':'bindingLines',project.settings.piles);
           else if(selected.type==='pile'){const item=next.piles.find(p=>p.id===selected.id);if(item)moveFoundationPile(next,item,{x:item.x+dx,y:item.y+dy},project.settings.piles);}

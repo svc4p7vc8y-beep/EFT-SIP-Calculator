@@ -1,3 +1,4 @@
+import {platformStairs} from '../../calculations/platform-stairs.js';
 import {coldAdditions,additionFloorDescription} from './addition-floors.js';
 import { foundationBlock } from './foundation-block.js';
 import { isClientLineIncluded, isEstimateCutting } from './client-estimate.js';
@@ -190,9 +191,9 @@ function platformGroups(project, calculation, lines, roofLines, add, internal) {
     const shared = t.roof?.mode === 'shared' && result && roofLines.length;
     const deck = platformDeckEnabled(t, settings) && has('deck');
     const joists = t.joistsEnabled !== false && has('frame-board');
-    const stairs = t.steps > 0 && has('steps');
+    const stairs = has('steps') ? platformStairs(t) : [];
     const railing = t.railings?.length && lines.some(l => l.id.startsWith('terrace:railing-material-'));
-    if (!deck && !joists && !stairs && !railing && !shared && !ownRoof.length && !lines.some(l => l.kind === 'labor')) continue;
+    if (!deck && !joists && !stairs.length && !railing && !shared && !ownRoof.length && !lines.some(l => l.kind === 'labor')) continue;
     const title = t.kind === 'porch' ? 'Крыльцо' : 'Терраса';
     const number = counters[title] = (counters[title] || 0) + 1;
     add('platform-' + t.id, title + (number > 1 ? ' ' + number : ''), 'extensions', [
@@ -204,7 +205,7 @@ function platformGroups(project, calculation, lines, roofLines, add, internal) {
       ['Кровля', shared ? 'Общая с домом' : ownRoof.length && join(ROOF_TYPES[t.roof?.mode] || 'Отдельная',
         ownRoof.some(l => l.id === prefix + 'cover') && ROOF_COVERINGS[project.settings.roof.covering])],
       ['Столбы', posts && result && join(result.postCount + ' шт.', result.postSection && profile(result.postSection))],
-      ['Лестница', stairs && join(t.steps + ' ступ.', t.stairWidth && 'ширина ' + mm(t.stairWidth) + ' мм')],
+      ...stairs.map((s,i)=>[stairs.length===1?'Лестница':'Лестница №'+(i+1), join(s.steps+' ступ.', 'ширина '+mm(s.stairWidth)+' мм', 'глубина '+mm(s.depth)+' мм', s.area.toLocaleString('ru-RU',{maximumFractionDigits:6})+' м²')]),
       ['Ограждение', railing && 'Высота ' + (t.railingSettings?.heightMm || 950) + ' мм'],
     ]);
   }
