@@ -6443,7 +6443,7 @@ export default function PlanScreen({ openSections, onNavigate, planCommand, onPl
                 : ["window", "door", "gap", "pile"].includes(tool)
                   ? "Щёлкните место установки. Тип гаражных ворот выбирается в параметрах двери."
                   : "Зажмите кнопку мыши и протяните объект. Зелёный — горизонталь или вертикаль, красный — отклонение.";
-  if(viewMode==='3d')return <section className="screen mobile-model-screen" aria-label="3D вид дома"><Suspense fallback={<p role="status">Загружаю 3D…</p>}><PlanFullscreen3D project={project} calculation={projectCalculation} view={plan3DMode} onViewChange={setPlan3DMode} viewerPreferences={plan3DPreferences} onViewerPreferencesChange={setPlan3DPreferences} cameraRef={plan3DCameraRef} onSelectElement={handle3DSelection}/></Suspense>{sceneSelection?<aside className="mobile-3d-selection"><Suspense fallback={null}><Plan3DElementInspector calculation={projectCalculation} selection={sceneSelection} onClose={()=>setSceneSelection(null)}/></Suspense></aside>:null}</section>;
+  if(viewMode==='3d')return <section className="screen mobile-model-screen" aria-label="3D вид дома"><Suspense fallback={<p role="status">Загружаю 3D…</p>}><PlanFullscreen3D project={project} calculation={projectCalculation} view={plan3DMode} onViewChange={setPlan3DMode} viewerPreferences={plan3DPreferences} onViewerPreferencesChange={setPlan3DPreferences} cameraRef={plan3DCameraRef} onSelectElement={handle3DSelection} onOpenCut={boardId=>onNavigate('cutting',{boardId})}/></Suspense>{sceneSelection?<aside className="mobile-3d-selection"><Suspense fallback={null}><Plan3DElementInspector calculation={projectCalculation} selection={sceneSelection} onClose={()=>setSceneSelection(null)}/></Suspense></aside>:null}</section>;
   const mobileEditor = (
     <div
       className={`mobile-plan-fullscreen ${gridVisible ? "" : "grid-hidden"}`}
@@ -6913,7 +6913,7 @@ export default function PlanScreen({ openSections, onNavigate, planCommand, onPl
           <Suspense fallback={<p role="status">Загружаю 3D…</p>}>
             {frameWall===null&&<PlanFullscreen3D project={project} calculation={projectCalculation} view="3d"
               viewerPreferences={plan3DPreferences} onViewerPreferencesChange={setPlan3DPreferences}
-              cameraRef={plan3DCameraRef} onSelectElement={handle3DSelection}/>}
+              cameraRef={plan3DCameraRef} onSelectElement={handle3DSelection} onOpenCut={boardId=>onNavigate('cutting',{boardId})}/>}
           </Suspense>
         </PlanMobileModel>}
         <div className="planner-canvas" data-pane={positionOf("plan")} ref={plannerCanvasRef} data-partitions={tool==='partitionDesk'||undefined}>
@@ -7088,7 +7088,7 @@ export default function PlanScreen({ openSections, onNavigate, planCommand, onPl
             {frameWall===null ? <PlanFullscreen3D project={project} calculation={projectCalculation}
               view={plan3DMode} onViewChange={setPlan3DMode} viewerPreferences={plan3DPreferences}
               onViewerPreferencesChange={setPlan3DPreferences} cameraRef={plan3DCameraRef}
-              onSelectElement={handle3DSelection}/> :
+              onSelectElement={handle3DSelection} onOpenCut={boardId=>onNavigate('cutting',{boardId})}/> :
               <p className="plan-3d-loading">3D приостановлен на время работы с развёрткой.</p>}
           </Suspense>
         </aside>}

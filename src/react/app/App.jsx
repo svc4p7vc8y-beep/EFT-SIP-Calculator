@@ -146,7 +146,7 @@ async function downloadProject(project, requestedName, downloadOnly=false) {
   return saveProjectFile(createProjectFile(project, requestedName), {downloadOnly:downloadOnly||standaloneCalculator});
 }
 
-function Screen({ active, openSections, calculation, teamProps, onNavigate, onOpenLibraryPlan, planCommand, onPlanCommandHandled }) {
+function Screen({ active, cutBoardId, openSections, calculation, teamProps, onNavigate, onOpenLibraryPlan, planCommand, onPlanCommandHandled }) {
   if (active === "team") return <TeamWorkspaceScreen {...teamProps} />;
   if (active === "mail") return <MailScreen />;
   if (active === "files") return <FilesScreen onOpenLibraryPlan={onOpenLibraryPlan} />;
@@ -162,7 +162,7 @@ function Screen({ active, openSections, calculation, teamProps, onNavigate, onOp
   if (active === "sip-guide") return <SipGuideScreen />;
   if (active === "nodes")
     return <NodeFastenersScreen calculation={calculation} />;
-  if (active === 'cutting') return <CuttingScreen calculation={calculation} onNavigate={onNavigate} />;
+  if (active === 'cutting') return <CuttingScreen initialBoardId={cutBoardId} calculation={calculation} onNavigate={onNavigate} />;
   if (active === "calculation-settings") return <CalculationSettingsScreen />;
   return <Calculators type={active} onNavigate={onNavigate} />;
 }
@@ -206,9 +206,14 @@ export function App() {
   useEffect(()=>{const key=e=>{if(e.key==='Escape')setMenuOpen(false);};window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key);},[]);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => localStorage.getItem('eft-sidebar-collapsed') !== 'false');
   useEffect(() => { localStorage.setItem('eft-sidebar-collapsed', String(sidebarCollapsed)); }, [sidebarCollapsed]);
-  const navigate = id => planSections.has(id)
+  const [cutRequest,setCutRequest]=useState(null);
+  useEffect(()=>{if(active!=='cutting'||cutRequest?.tab!==activeTabId)setCutRequest(null);},[active,activeTabId,cutRequest]);
+  const navigate = (id,options) => {
+    if(id==='cutting'&&options?.boardId)setCutRequest({tab:activeTabId,id:options.boardId});
+    return planSections.has(id)
     ? runPlanCommand('editSettings',{section:planSections.get(id)})
     : setActive(id);
+  };
   const [planCommand, setPlanCommand] = useState(null);
   const runPlanCommand = (kind, details = {}) => { setActive('plan'); setMenuOpen(false); setPlanCommand({kind,...details,id:Date.now()}); };
   const [backupOpen, setBackupOpen] = useState(false);
@@ -841,6 +846,7 @@ export function App() {
                 openSections={()=>setMenuOpen(true)}
                 active={active}
                 planCommand={planCommand}
+                cutBoardId={cutRequest?.tab===activeTabId?cutRequest.id:null}
                 onPlanCommandHandled={() => setPlanCommand(null)}
                 onOpenLibraryPlan={entryId => runPlanCommand('openLibraryEntry', { entryId })}
                 calculation={calculation}

@@ -42,8 +42,8 @@ function StarterBoardDiagram({ walls = [] }) {
 
 function StockSheets(props){return <PanelCutMaps {...props}/>;}
 
-export default function CuttingScreen({calculation,onNavigate}) {
-  const { project, commit, recordMarks } = useProject();
+export default function CuttingScreen({calculation,onNavigate,initialBoardId}) {
+  const { project, commit, recordMarks, activeTabId } = useProject();
   const settings = normalizeProductionCutting(project.settings.productionCutting);
   const inputKey = useMemo(()=>JSON.stringify({ project: { priceMat: project.priceMat, plan: project.plan, upperFloors: project.upperFloors, settings: project.settings, services: project.services, nodes: project.nodes, construction: project.construction }, calculation: { foundation: calculation.foundation, metrics: calculation.metrics, roof: calculation.roof, lines: calculation.lines } }),[project,calculation]);
   const [result, setResult] = useState({});
@@ -58,5 +58,5 @@ export default function CuttingScreen({calculation,onNavigate}) {
   const pending=result.inputKey!==inputKey;
   const report=result.report;
   const update=patch=>commit(next=>{next.settings.productionCutting=normalizeProductionCutting({...next.settings.productionCutting,...patch});return next;});
-  return <DrawingWorkbench project={project} calculation={calculation} report={report} pending={pending} error={result.error} settings={settings} update={update} NumberInput={NumberInput} onAppNavigate={onNavigate} onNavigate={surface=>{sessionStorage.setItem('eft-drawing-plan-focus',JSON.stringify({floor:surface.floor||1,name:surface.name,a:surface.planStart,b:surface.planEnd,source:surface.constructionSourceRef}));onNavigate?.('plan');}} StarterBoardDiagram={StarterBoardDiagram} StockSheets={StockSheets} Documentation={ProjectDocumentation} settingsContent={<><SupportLayout {...{project,calculation,commit,pending}}/><OpeningPortal {...{project,report,calculation,commit,pending}}/><FrameStockReview {...{project,calculation,report,settings,pending,update}}/><ProductionSettings project={project} report={report} pending={pending} settings={settings} update={update} NumberInput={NumberInput}/></>}/>;
+  return <DrawingWorkbench key={activeTabId} initialBoardId={initialBoardId} project={project} calculation={calculation} report={report} pending={pending} error={result.error} settings={settings} update={update} NumberInput={NumberInput} onAppNavigate={onNavigate} onNavigate={surface=>{sessionStorage.setItem('eft-drawing-plan-focus',JSON.stringify({floor:surface.floor||1,name:surface.name,a:surface.planStart,b:surface.planEnd,source:surface.constructionSourceRef}));onNavigate?.('plan');}} StarterBoardDiagram={StarterBoardDiagram} StockSheets={StockSheets} Documentation={ProjectDocumentation} settingsContent={<><SupportLayout {...{project,calculation,commit,pending}}/><OpeningPortal {...{project,report,calculation,commit,pending}}/><FrameStockReview {...{project,calculation,report,settings,pending,update}}/><ProductionSettings project={project} report={report} pending={pending} settings={settings} update={update} NumberInput={NumberInput}/></>}/>;
 }

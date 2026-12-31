@@ -20,6 +20,15 @@
 .frame-board-card b {color:#122b30}
 .frame-board-stock {margin-top:5px;border-top:1px solid #dae7e6;padding-top:5px}
 .frame-board-stock b {color:#006d96}
+.production-3d-canvas .frame-board-stock .board-cut-link {
+  pointer-events:auto;cursor:pointer;color:white;background:#12668a;border:0;border-radius:7px;
+  font:inherit;font-weight:700;min-height:32px;padding:4px 10px;margin-left:auto
+}
+.production-3d-canvas .frame-board-stock .board-cut-link:hover{background:#084965}
+@container(max-width:400px){
+  .frame-board-stock:has(.board-cut-link) span:nth-child(2):not(:has(b)){display:none}
+  .production-3d-canvas .frame-board-stock .board-cut-link{padding:3px 6px;min-height:30px}
+}
 .frame-board-status {margin-top:3px;color:#904810;font-weight:600}
 @container (max-width:450px){
   .production-3d-canvas .frame-board-card.at-top {top:5px}

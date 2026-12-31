@@ -1,0 +1,44 @@
+.timber-board-maps{display:grid;grid-template-columns:minmax(330px,2fr) minmax(0,3fr);gap:16px;padding:12px 0;color:#183327;align-items:start;font-size:14px}
+.board-cut-column,.board-cut-model{min-width:0;display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}
+.board-cut-picker,.board-cut-model>header,.board-cut-blank>div:last-child,.board-cut-related{display:flex;align-items:center;gap:8px;justify-content:space-between}
+.board-cut-picker select,.board-cut-search input{width:100%;min-width:0;min-height:40px;font:inherit;background:white;border:1px solid #b8cabb;border-radius:8px;padding:6px 10px}
+.board-cut-picker select{font-weight:700}
+.board-cut-search{position:relative}
+.board-cut-search>div{position:absolute;top:100%;left:0;right:0;background:white;z-index:6;border:1px solid #b8cabb;padding:6px;max-height:240px;overflow:auto;box-shadow:0 6px 16px #1234}
+.drawing-workbench .board-cut-search>div button{display:block;text-align:left;width:100%;font-size:13px}
+.board-cut-blank,.board-cut-hold{padding:12px;background:#f4f7f3;border-radius:10px;line-height:1.45;overflow-wrap:anywhere}
+.board-cut-blank>div:last-child,.board-cut-model>small{font-size:12px;color:#486052}
+.board-cut-hold{background:#fff3df;color:#844412}
+.board-cut-strip{position:relative;height:44px;border-radius:6px;overflow:hidden;background:repeating-linear-gradient(-45deg,#ebe9e2 0 5px,#dbd9d0 5px 6px);margin:8px 0}
+.drawing-workbench .board-cut-strip button{position:absolute;top:0;bottom:0;min-width:0;max-width:none;padding:0!important;border-radius:0;border:1px solid #fff;overflow:hidden;background:#c8e3b9;font-size:13px}
+.drawing-workbench .board-cut-strip button[aria-pressed=true]{background:#0079a8;color:#fff}
+.board-cut-rows{position:relative;display:grid;grid-auto-rows:max-content;gap:5px;max-height:clamp(190px,32vh,420px);overflow:auto;overscroll-behavior:contain}
+.drawing-workbench .timber-board-maps .board-cut-rows button{min-height:56px;height:auto;max-height:none}
+.drawing-workbench .board-cut-rows button{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;padding:10px;text-align:left;line-height:1.35;font-size:13px;overflow-wrap:anywhere;white-space:normal}
+.board-cut-rows strong{text-align:right}
+.board-cut-rows small{display:block;font-size:12px;font-weight:500;color:#52635d}
+.drawing-workbench .board-cut-rows button[aria-pressed=true]{background:#e3f6ff;border-color:#0084af;box-shadow:inset 3px 0 #0084af;color:#064367}
+.board-cut-model{border:1px solid #d4dfd6;border-radius:12px;padding:10px}
+.board-cut-model>header b{flex:1}
+.board-cut-related{flex-wrap:wrap}
+.timber-board-maps,.drawing-workbench .production-3d.is-large{scroll-margin-top:145px}
+.drawing-workbench .timber-board-maps .board-cut-strip button[aria-pressed=true]{background:#0085b7!important;color:#fff!important;border-radius:4px}
+.drawing-workbench .timber-board-maps .board-cut-rows button[aria-pressed=true]{background:#e3f6ff!important;border-color:#0084af!important}
+.drawing-workbench .board-cut-model header button,.drawing-workbench .board-cut-model header button svg{color:white!important}
+.drawing-workbench .drawing-inspector .board-cut-model .production-3d-canvas{height:205px}
+.drawing-workbench .drawing-inspector .board-cut-model{padding:6px;gap:4px}
+.drawing-workbench .production-3d .frame-board-card .board-cut-link{background:#12668a!important;color:white!important;min-height:30px}
+.drawing-workbench .board-cut-model .production-3d{display:block;padding:0;margin:0;min-height:0}
+.drawing-workbench .board-cut-model .production-3d>.production-3d-toolbar,.board-cut-model .production-3d>small:not([role=status]),.board-cut-model .dimensions-3d-controls{display:none}
+.drawing-workbench .board-cut-model .production-3d-canvas{height:clamp(300px,52dvh,650px);border:0}
+.drawing-workbench .board-cut-model header button{background:#376e2d;color:#fff;gap:6px}
+@media(max-width:950px){.timber-board-maps{gap:8px;grid-template-columns:minmax(280px,1fr) minmax(0,1fr)}}
+@media(max-width:690px){
+ .timber-board-maps{grid-template-columns:minmax(0,1fr);padding-bottom:70px;scroll-margin-top:116px}
+ .drawing-workbench .production-3d.is-large{scroll-margin-top:116px}
+ .board-cut-model{grid-row:1;padding:6px;gap:3px}
+ .drawing-workbench .board-cut-model .production-3d-canvas{height:clamp(155px,25dvh,275px)}
+ .board-cut-model>small{display:none}
+ .board-cut-column{gap:6px}
+ .board-cut-rows{max-height:200px}
+}

@@ -6,9 +6,12 @@ import '../styles/frame-board-card.css';
 // Reuse the display geometry, leaving stock, exports and normal view colours intact.
 // The clipping planes restrict the overlay to one confirmed cut or post ply.
 export function highlightFrameBoard(viewer,board){
-  const overlays=[];
+  const overlays=[],revealed=[];
   for(const [mesh,item] of viewer.frameItems){
-    if(!mesh.visible||!sameFrameBoard(item,board.item))continue;
+    if(!sameFrameBoard(item,board.item))continue;
+    // Shop stock also contains battens and stair stringers outside the frame preset.
+    if(!mesh.visible&&!mesh.userData.structural){mesh.visible=true;revealed.push(mesh);}
+    if(!mesh.visible)continue;
     const planes=[];
     for(const {axis,min,max} of board.clips){
       const normal=new Vector3(...axis);
@@ -30,12 +33,13 @@ export function highlightFrameBoard(viewer,board){
   viewer.renderer.localClippingEnabled=board.clips.length>0;
   return ()=>{
     viewer.renderer.localClippingEnabled=false;
+    for(const mesh of revealed)mesh.visible=false;
     for(const mesh of overlays){mesh.removeFromParent();mesh.material.dispose();}
   };
 }
 
 const mm=value=>Math.round(value).toLocaleString('ru-RU')+' мм';
-export default function FrameBoardCard({board,close,details}){
+export default function FrameBoardCard({board,close,details,onOpenCut}){
   const {name,mark,bar,partId,profile,length,cutLength,status,ply,packageOnly}=board;
   const code=partId&&partId!==mark&&!partId.includes(':')&&partId.length<=22?partId:null;
   return <div role="status" aria-label="Выбранная доска" className={'frame-board-card'+(board.top?' at-top':'')}>
@@ -49,7 +53,8 @@ export default function FrameBoardCard({board,close,details}){
       {cutLength>0&&Math.round(cutLength)!==Math.round(length)&&<span>Заготовка <b>{mm(cutLength)}</b></span>}
     </div>
     {mark&&<div className="frame-board-stock"><span>{packageOnly?'Пакет в раскрое':'Раскрой'} <b>{mark}</b></span>
-      {code&&<span>{code}</span>}{bar&&<span>Хлыст <b>{bar}</b></span>}</div>}
+      {code&&<span>{code}</span>}{bar&&<span>Хлыст <b>{bar}</b></span>}
+      {onOpenCut&&partId&&<button type="button" className="board-cut-link" onClick={()=>onOpenCut(partId)}>В раскрой ↗</button>}</div>}
     {status&&<div className="frame-board-status">{status}</div>}
   </div>;
 }

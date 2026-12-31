@@ -9,6 +9,7 @@ export function sameFrameBoard(a,b){
 
 function boardName(item,member){
   if(item.autoWindowHeader)return item.name;
+  if(item.layer==='laths'||item.layer==='counterLaths')return member.material||item.name;
   if(item.layer==='platforms'){
     if(item.id.includes(':post:'))return 'Стойка · '+member.surface;
     if(item.id.includes(':tie:'))return 'Балка · '+member.surface;
@@ -26,7 +27,7 @@ function boardAxis(item,member){
   return [[0,-half,0],[0,half,0]];
 }
 
-function cutAt(item,member,pieces,point,clips){
+function cutAt(item,member,pieces,point,clips,targetId){
   if(!pieces.length)return member;
   const [a,b]=boardAxis(item,member);
   const delta=b.map((v,i)=>v-a[i]),length=Math.hypot(...delta);
@@ -34,14 +35,14 @@ function cutAt(item,member,pieces,point,clips){
   const axis=delta.map(v=>v/length);
   const projection=p=>axis.reduce((s,v,i)=>s+p[i]*v,0);
   const start=projection(a),offset=(projection(point)-start)*member.length/length;
-  const part=pieces.find(p=>offset<p.stockStartMm+p.length)||pieces.at(-1);
+  const part=pieces.find(p=>p.id===targetId)||pieces.find(p=>offset<p.stockStartMm+p.length)||pieces.at(-1);
   const lo=part.stockStartMm,hi=lo+part.length;
   clips.push({axis,min:lo>0?start+lo*length/member.length:null,
     max:hi<member.length?start+hi*length/member.length:null});
   return part;
 }
 
-export function frameBoardSelection(report,item,point){
+export function frameBoardSelection(report,item,point,target=null){
   const clips=[];
   const row=item.layer==='binding'?item.row:undefined;
   const count=row!=null?item.layers:item.packageCount;
@@ -55,7 +56,7 @@ export function frameBoardSelection(report,item,point){
     if(ply==null){
       const width=Number(item.packageProfile.split(/[×xх]/)[0]);
       if(width>0){
-        ply=Math.min(count-1,Math.max(0,Math.floor(point[0]/width+count/2)));
+        ply=target?.ply??Math.min(count-1,Math.max(0,Math.floor(point[0]/width+count/2)));
         const min=(ply-count/2)*width;
         clips.push({axis:[1,0,0],min,max:min+width});
       }
@@ -69,7 +70,7 @@ export function frameBoardSelection(report,item,point){
       status:item.referenceOnly?'Справочно · без позиции в раскрое':'Без позиции в раскрое',clips,sourceId:item.id};
   }
   const pieces=(report.fabricationMembers||[]).filter(m=>m.assemblyMemberId===member.id);
-  const part=cutAt(item,member,pieces,point,clips);
+  const part=cutAt(item,member,pieces,point,clips,target?.id);
   const stock=report.timberStock;
   const bar=stock?.bars?.find(b=>b.parts.some(p=>p.id===part.id));
   const entry=bar?.parts.find(p=>p.id===part.id);
@@ -84,4 +85,24 @@ export function frameBoardSelection(report,item,point){
     length:part.length,cutLength:entry?.length??part.cutLength,clips,status,packageOnly,
     ply:ply!=null&&count>1?String(ply+1)+'/'+count:null
   };
+}
+
+// Display marks repeat. Navigate only by physical ID, following a cut back
+// to its assembly member before resolving the particular row / post ply.
+export function frameBoardById(report,items,id){
+  const piece=report.fabricationMembers?.find(p=>p.id===id);
+  const member=report.members.find(m=>m.id===(piece?.assemblyMemberId||id));
+  if(!member||member.excluded)return null;
+  for(const item of items){
+    let ply;
+    if(member.bindingId){
+      if(item.layer!=='binding'||item.id!==member.bindingId||item.row!==member.ply)continue;
+    }else if(item.mark&&member.supportId&&member.id.startsWith(item.mark+'-Д')){
+      ply=Number(member.id.slice(item.mark.length+2))-1;
+      if(!(ply>=0&&ply<item.packageCount)||item.packageIndex!=null&&item.packageIndex!==ply)continue;
+    }else if(item.id!==member.id)continue;
+    const board=frameBoardSelection(report,item,[0,0,0],{id,ply});
+    if(board.sourceId===member.id&&(!piece||piece.id===board.partId))return {...board,item};
+  }
+  return null;
 }
