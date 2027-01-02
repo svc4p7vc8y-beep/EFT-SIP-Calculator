@@ -35,6 +35,7 @@ let W,H,L,engine,animate,raf=0,last=-1,targ=0,now=0,frame,clock=0,prev=0,timer,p
  portal.after(overlay,jamb);
  home.inert=true;home.style.visibility='hidden';
  track.dataset.walk='on';
+ let lean=false,slowFrames=0;
  function size(keepLength=false){
    W=track.clientWidth;H=innerHeight;
    if(!keepLength)L=Math.round(Math.max(W<740?4650:5550,H*7.7));
@@ -57,15 +58,15 @@ let W,H,L,engine,animate,raf=0,last=-1,targ=0,now=0,frame,clock=0,prev=0,timer,p
  function arrive(t){
    const amount=sm(.893,.929,t);
    home.inert=t<.9999;
-   // Let the browser rasterize the day scene underneath the sketch
-   // before the monitor approaches, instead of on the first zoom frame.
-   home.style.visibility='visible';
+   // Keep the full page out of the pencil composition. Let it warm up
+   // under the room while the camera is still far from the display.
+   home.style.visibility=opening||(lean&&t<.845)?'hidden':'visible';
    host.style.visibility=t>=.9999?'hidden':'visible';
    if(!amount||t>=.9999){
      home.style.removeProperty('--arrival');
      home.style.removeProperty('--copy-shift');
      day.style.removeProperty('transform');
-     home.style.transform=''; home.style.clipPath=''; home.style.opacity=amount?'':'.004';
+     home.style.transform=''; home.style.clipPath=''; home.style.opacity=amount?'':'.001';
      return;
    }
    const [x,y,w]=frame.mon,sw=w*frame.scale,sh=sw*.5625;
@@ -91,7 +92,7 @@ let W,H,L,engine,animate,raf=0,last=-1,targ=0,now=0,frame,clock=0,prev=0,timer,p
    home.style.transform='translate('+tx+'px,'+ty+'px) scale('+z+')';
    home.style.setProperty('--arrival',Math.max(.004,sm(.962,.997,t)));
    home.style.setProperty('--copy-shift',Math.max(0,(H-sh/z)*.41)*(1-sm(.955,1,t))+'px');
-   home.style.opacity=Math.max(.004,amount);
+   home.style.opacity=Math.max(.001,amount);
  }
  function studyPoint(){return .646+.082*sm(.49,1,W/H)}
 function paint(t){
@@ -132,8 +133,8 @@ function paint(t){
  }
  function tick(ms){
  raf=0;if(document.hidden||!engine)return;
- const dt=cl(ms-prev,0,96);prev=ms;
- if(!paused&&!info.open)clock+=dt/1000;
+ const dt=cl(ms-prev,0,165);prev=ms;
+ if(!paused&&!info.open)clock+=Math.min(dt,96)/1000;
  // An anchor jump can skip the whole scene. A flick at the monitor
  // should still finish the zoom instead of replacing it in a single frame.
  const jump=last<0||scrollY>L+H||(scrollY>=L&&now<.68);
@@ -144,8 +145,14 @@ function paint(t){
   const gate=sm(.085,.147,now)*(1-sm(.253,.34,now));
   const monitor=sm(.692,.825,now);
   const leaving=scrollY>=L;
-  // Limit travel on a dropped frame, not the clock that drives the room.
-  const secs=Math.min(dt,40)*.001,rate=18-4*gate-3*monitor+(leaving?6:0),d=now-targ;
+  // Cap an isolated dropped frame. Under sustained load, advance by
+  // elapsed time and defer the hidden page. Keep canvas buffers intact
+  // so WebKit doesn't drop its live WebGL surface during the reveal.
+  if(!lean){
+    slowFrames=dt>53?slowFrames+1:0;
+    if(slowFrames>=4)lean=true;
+  }
+  const secs=(lean?dt:Math.min(dt,45))*.001,rate=18-4*gate-3*monitor+(leaving?6:0),d=now-targ;
   const omega=velocity+rate*d,decay=Math.exp(-secs*rate);
   const drive=leaving ? .58 : .34-.155*gate+.34*sm(.493,.66,now)-.47*monitor;
   const next=targ+(d+omega*secs)*decay;
@@ -260,6 +267,8 @@ $('.hint').onclick=()=>{
    await intro.finished;
    if(signal.aborted)return;
    opening=false;
+   lean=intro.slow;
+   home.style.visibility=lean?'hidden':'visible';
    if(W!==track.clientWidth||H!==innerHeight)size();
    prev=performance.now();
    onScroll()

@@ -224,9 +224,10 @@ export function drawOpening(scene, onBypass){
  const box=scene.querySelector('#drawing'),q=box.querySelector('canvas').getContext('2d'),folio=scene.querySelector('#folio');
  const line=box.querySelector('#lead'),skip=box.querySelector('#pastSketch'),main=scene.querySelector('#walk');
  const strokes=sketch(),grain=q.createPattern(paperGrain(),'repeat');
- const quality=Math.min(devicePixelRatio*1.4,1.65),art=sheet(Math.round(W*quality),Math.round(H*quality));
+ const quality=Math.min(devicePixelRatio*1.4,innerWidth<740?1.4:1.65),art=sheet(Math.round(W*quality),Math.round(H*quality));
  art.scale(quality,quality);art.lineCap='round';art.lineJoin='round';art.strokeStyle='#252823';
  let active=[],n=0,shade,gold,wash,edges,layers,toneAt=0,project=null,done=false,instant=false,wake,stamp=null,elapsed=0,task=0;
+ let samples=0,slowFrames=0;
  const finished=new Promise(resolve=>wake=resolve);
  function stroke(c,s,f=1){
    c.globalAlpha=s.op;c.lineWidth=s.w;
@@ -235,7 +236,7 @@ export function drawOpening(scene, onBypass){
    if(f<1)c.setLineDash([])
  }
  function paint(t){
-   let w=box.clientWidth,h=box.clientHeight,d=Math.min(2,devicePixelRatio,2600/w,2000/h);
+   let w=box.clientWidth,h=box.clientHeight,d=Math.min(w<740?1.6:2,devicePixelRatio,2600/w,2000/h);
    if(q.canvas.width!==Math.round(w*d)||q.canvas.height!==Math.round(h*d)){q.canvas.width=Math.round(w*d);q.canvas.height=Math.round(h*d)}
    q.resetTransform();q.globalAlpha=1;q.fillStyle=grain;
    if(wash&&t>4.06)q.clearRect(0,0,q.canvas.width,q.canvas.height);else q.fillRect(0,0,q.canvas.width,q.canvas.height);
@@ -270,13 +271,15 @@ export function drawOpening(scene, onBypass){
      q.save();q.globalAlpha=1;q.resetTransform();q.globalCompositeOperation='destination-over';
      q.fillRect(0,0,q.canvas.width,q.canvas.height);q.restore();q.globalCompositeOperation='source-over';
    }
-   if(shade&&tick>1.72){
+   if(shade&&tick>1.72&&t<6.67){
      q.globalAlpha=.76*sm(Math.max(2.08,toneAt),4.68,t)*(1-sm(5.01,6.67,t));
      q.drawImage(shade,0,0)
    }
-   q.globalAlpha=1-sm(4.9,6.55,t);
-   q.drawImage(art.canvas,0,0,W,H);
-   if(gold&&t>4.03){
+   if(t<6.55){
+     q.globalAlpha=1-sm(4.9,6.55,t);
+     q.drawImage(art.canvas,0,0,W,H);
+   }
+   if(gold&&t>4.03&&t<6.54){
      q.globalAlpha=.85*sm(4.03,5.41,t)*(1-sm(5.38,6.54,t));q.drawImage(gold,0,0)
    }
    line.style.transform='scaleX('+cl(t/5.18)+')';
@@ -304,6 +307,7 @@ export function drawOpening(scene, onBypass){
    if(instant&&project)return close();
    let dt=stamp===null?0:Math.max(0,(ms-stamp)/1000);
    stamp=ms;
+   if(project&&dt>0&&dt<.5){samples++;if(dt>.05)slowFrames++}
    // Spread the expensive line shading across frames so it cannot
    // interrupt a pencil stroke on a slower phone.
    if(layers){
@@ -316,8 +320,10 @@ export function drawOpening(scene, onBypass){
        }
      }while(performance.now()<deadline)
    }
-   const dtFrame=Math.min(.052,dt);
-   elapsed=Math.min(project&&wash?END:3.18,elapsed+dtFrame);
+   // Use elapsed foreground time. At low frame rates a fixed step cap
+   // holds the scroll lock for several times the actual sketch duration.
+   // resume() resets the stamp so a hidden tab never advances the drawing.
+   elapsed=Math.min(project&&wash?END:3.18,elapsed+dt);
    if(elapsed>=END)return close();
    paint(elapsed);
    task=requestAnimationFrame(loop)
@@ -340,7 +346,7 @@ export function drawOpening(scene, onBypass){
  document.addEventListener('visibilitychange',resume);
  skip.onclick=skipIntro;
  paint(.025);resume();
- return {finished,ready(frame,img){
+ return {finished,get slow(){return samples>=8&&slowFrames>samples*.4},ready(frame,img){
    project=frame;
    if(instant){close();return}
    layers=tone(img);
