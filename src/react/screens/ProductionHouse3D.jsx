@@ -116,8 +116,9 @@ export default memo(function ProductionHouse3D({report,project,selected=[],board
   const [bearingsVisible,setBearingsVisible]=useState(viewerPreferences?.bearingsVisible??showBearingPoints);
   const [renderBusy,setRenderBusy]=useState(false),[renderStatus,setRenderStatus]=useState('');
   useEffect(()=>{if(!previousLayers)onViewerPreferencesChange?.({showLayers,hidden,display,bearingsVisible,materialLayersVersion:1});},[showLayers,hidden,display,bearingsVisible,onViewerPreferencesChange,previousLayers]);
+  const fullRoofFrame=frameView&&report.assembly?.roofShape==='flat';
   const data=useMemo(()=>{
-    const scene=productionScene(report,project,{includeFinishes:true,pileView:planView?'plan':'working'}),rows=activeMaterialRows(report);
+    const scene=productionScene(report,project,{includeFinishes:true,pileView:planView?'plan':'working',fullRoofFrame}),rows=activeMaterialRows(report);
     const links=openingVisualLinks(project);
     for(const item of scene.panels){
       if(planView&&item.pileDisplay)item.layer='piles';
@@ -134,7 +135,7 @@ export default memo(function ProductionHouse3D({report,project,selected=[],board
     for(const beam of scene.beams)if(beam.portal)beam.layer='portalB';
     markStoreys(scene);
     return scene;
-  },[report,project,planView]);
+  },[report,project,planView,fullRoofFrame]);
   const linkedBoard=useMemo(()=>boardId?frameBoardById(report,[...data.panels,...data.beams],boardId):null,[data,report,boardId]);
   useEffect(()=>{
     if(!large||!boardId)return;

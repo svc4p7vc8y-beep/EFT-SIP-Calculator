@@ -30,7 +30,7 @@ function treadPanel(step){
    placement:{origin,u,v,normal:[0,0,1],layer:'platforms'}};
 }
 
-export function productionScene(report,project,{includePlatforms=report.settings.showPlatforms!==false,includeFinishes=false,includeGableSamples=false,pileView='document'}={}) {
+export function productionScene(report,project,{includePlatforms=report.settings.showPlatforms!==false,includeFinishes=false,includeGableSamples=false,pileView='document',fullRoofFrame=false}={}) {
   const {plans,bases,roofBase,defaultRoofBase,links,placements,missing,roofRise,flatFace,beams:roofBeams}=envelopeGeometry(report,project);
   const world=(p,x,y)=>p.origin.map((n,i)=>n+p.u[i]*x+p.v[i]*y);
   const roofFaces=new Map(report.surfaces.map(s=>[s.id,s.roofFaceId]));
@@ -275,6 +275,8 @@ export function productionScene(report,project,{includePlatforms=report.settings
     const b=hostPoints[(i+1)%hostPoints.length],dx=(b.x-a.x)*1000,dy=(b.y-a.y)*1000,length=Math.hypot(dx,dy);
     return length>1?{id:`existing:${host.id||'building'}:wall:${i}`,layer:'existingBuilding',referenceOnly:true,shape:[[[0,0],[length,0],[length,hostHeight||40],[0,hostHeight||40]]],placement:{origin:[a.x*1000,a.y*1000,hostBase],u:[dx/length,dy/length,0],v:[0,0,1],normal:[dy/length,-dx/length,0]},thickness:20}:null;
   }).filter(Boolean):[];
-  const sceneBeams=beams.filter(visible).flatMap(item=>displayContour&&['rafters','laths','counterLaths'].includes(item.layer)?clipFlatRoofBeam(item,displayContour):[item]);
+  // The parapet masks the edge boards only in the finished view. The
+  // structural viewer must use the same uninterrupted axes as the cut list.
+  const sceneBeams=beams.filter(visible).flatMap(item=>!fullRoofFrame&&displayContour&&['rafters','laths','counterLaths'].includes(item.layer)?clipFlatRoofBeam(item,displayContour):[item]);
   return {surfaces:report.surfaces,panels:[...concrete,...panels.filter(visible),...windowPanels,...(includeFinishes?finishScene(report,project,placements,{beams:sceneBeams,links,includeGableSamples}):[]),...coldRoofSurfaces,...roofSheetPanels,...flatSheetCover,...parapetPanels,...edgePanels,...boards.filter(visible),...platformPanels,...pileDisplay(foundation,project,pileView),...hostPanels],foundation,previews,blockers,beams:[...sceneBeams,...flatLathBeams,...drainBeams,...platforms.flatMap(p=>[...p.posts,...p.ties,...p.frameMembers,...p.stringers,...(p.railing?.members||[])])],bearingPoints,parapetRequirement,platforms,missing,world,roofBase,bases,placements};
 }

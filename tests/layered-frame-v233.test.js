@@ -30,8 +30,8 @@ test('10 × 8 m cold layered roof shares two geometric frames between estimate, 
   assert.deepEqual(calculation.roof.layeredFrame.fractions, [1 / 3, 2 / 3]);
   const items = report.assembly.supports.filter(item => item.autoLayout === 'layered-frame');
   assert.equal(items.length, calculation.roof.layeredFrame.items);
-  assert.equal(items.filter(item => item.role === 'purlin').length, 20);
-  assert.equal(items.filter(item => item.role === 'sleeper').length, 20);
+  assert.equal(items.filter(item => item.role === 'purlin').length, 4);
+  assert.equal(items.filter(item => item.role === 'sleeper').length, 4);
   assert.equal(items.filter(item => item.role === 'post').length, 22);
   assert.ok(items.filter(item => item.role === 'post').every(item => item.normal[1] === 1));
   assert.ok(items.filter(item => item.role === 'post').every(item => Math.abs(beamFrame(item.a,item.b,item.normal).depth[1]) === 1));

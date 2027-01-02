@@ -45,7 +45,7 @@ import {packMembers} from './timber-stock.js';
 export {packMembers} from './timber-stock.js';
 import {reviewTails} from './rafter-extensions.js';
 import {attachFrameAxes} from './frame-axes.js';
-import {planSpliceSupports,ridgeAudit} from './support-splices.js';
+import {planSpliceSupports,ridgeAudit,confirmedRidgeEnds} from './support-splices.js';
 import {attachPlateAxes,isWallPlate} from './wall-plate-stock.js';
 import { stockJointPieces } from './member-stock-joints.js';
 import { roofFrameSource,FRAME_LAYOUT } from './roof-support-frame.js';
@@ -1557,7 +1557,8 @@ export function calculateProductionCutting(project, calculation, {envelopeOnly=f
     const unplacedMembers=fabrication.pieces.filter(m=>m.cutLength>Number(m.stockLengthMm||settings.stockLengthMm));
     const plan=sharedTimberBudget({settings,assembly,members,surfaces,unplacedMembers,
       fabricationMembers:fabrication.pieces,bindingReview:review},calculation.lines);
-    plan.ridgeAudit=ridgeAudit(project,assembly);
+    plan.ridgeAudit=ridgeAudit(project,assembly,calculation.roof);
+    if(plan.ridgeAudit)plan.ridgeEndsConfirmed=confirmedRidgeEnds(assembly,plan.ridgeAudit,settings);
     if(assembly.supportLayout){
       plan.supportLayout=assembly.supportLayout;
       plan.warnings.push(...assembly.supportLayout.warnings);

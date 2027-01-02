@@ -1,6 +1,7 @@
 import {attachPlateAxes,isWallPlate} from './wall-plate-stock.js';
 import {connectorSupportCheck} from './ceiling-supports.js';
 import {exteriorHeight} from '../../calculations/floor-height.js';
+import {layeredRidgeTop,positionRidgeRow} from './rafter-end-cuts.js';
 
 const near=(x,y)=>Math.abs(x-y)<1;
 const within=(x,a,b)=>x>=Math.min(a,b)&&x<=Math.max(a,b);
@@ -9,27 +10,54 @@ const free=(m,settings)=>m&&!m.excluded&&!m.notches?.length&&!m.nodeRef&&!m.proc
 const supportEditable=(settings,group)=>!Object.keys(settings.memberOverrides||{}).some(key=>key.startsWith('support-layout:ОП-'+group+'-'));
 const idFor=(group,n)=>'ОП-'+group+'-'+n;
 
-export function ridgeAudit(project,assembly){
+export function ridgeAudit(project,assembly,roof){
   if(!assembly||assembly.roofShape!=='gable'||assembly.usesRoofPlanes||assembly.floors.length!==1||
      assembly.floors[0].contour.length!==4||!project.settings.links.roofRidgeFromPlan)return null;
   const axis=assembly.axis==='x'?0:1;
   const runs=assembly.rafters.filter(m=>m.ridgeMate&&!m.excluded&&m.worldB).map(m=>m.worldB[axis]);
   const lengths=assembly.roofTimbers.filter(t=>/^КР-КН[12]-1$/.test(t.id)&&!t.excluded);
-  if(!runs.length||lengths.length!==2||lengths[0].length!==lengths[1].length)return null;
+  // Replacing both timber rows by a central frame leaves the same roof
+  // covering. Compare its planned length against the very same end pairs.
+  const frameOnly=roof?.ridgeReplacedByFrame&&!lengths.length&&assembly.ridge?.length===2;
+  if(!runs.length||!frameOnly&&(lengths.length!==2||lengths[0].length!==lengths[1].length))return null;
   const measured=Math.round(Math.max(...runs)-Math.min(...runs));
   const extra=Math.round(project.settings.formulas.roofRidgeExtra*1000);
-  const delta=lengths[0].length-measured;
-  return {measured,planned:lengths[0].length,delta,extra,
+  const planned=frameOnly?Math.round(roof.ridgeBeamLength*1000):lengths[0].length;
+  const delta=planned-measured;
+  return {measured,planned,delta,extra,...(frameOnly?{frameOverhangMm:roof.gableOverhang*1000}:{}),
     correctable:delta===1000&&delta===extra&&!Object.keys(project.settings.productionCutting.memberOverrides||{}).some(k=>k.startsWith('detail:КР-КН'))};
 }
 
 export function setSupportLayout(project,options,removeExtra=false){
   const s=project.settings.productionCutting;
-  if(removeExtra&&project.settings.links.roofRidgeFromPlan&&Number(project.settings.formulas.roofRidgeExtra)===1)
+  if(removeExtra&&project.settings.links.roofRidgeFromPlan&&Number(project.settings.formulas.roofRidgeExtra)===1){
     project.settings.formulas.roofRidgeExtra=0;
+    delete project.settings.roof?.keepRidgeExtra;
+  }
   if(options.ceiling||options.ridge||options.plates)s.supportLayout={...options};
   else delete s.supportLayout;
   return project;
+}
+
+// Require both physical endpoints, including the two gable overhangs.
+// Matching a total length alone could hide a shifted or incomplete row.
+export function confirmedRidgeEnds(assembly,audit,settings){
+  if(!audit||assembly.ridgeChecks?.missing?.length||assembly.rafterSystem!=='layered')return false;
+  if(Object.keys(settings.memberOverrides||{}).some(k=>/^detail:КР-(КН|СТ)/.test(k)))return false;
+  const axis=assembly.axis==='x'?0:1;
+  const main=assembly.rafters.filter(r=>/^КР-СТ\d+$/.test(r.id));
+  const pairs=main.filter(r=>r.ridgeMate&&!r.excluded&&r.worldB);
+  if(pairs.length<4||pairs.length!==main.length)return false;
+  const xs=pairs.map(r=>r.worldB[axis]),lo=Math.min(...xs),hi=Math.max(...xs);
+  const rows=assembly.roofTimbers.filter(t=>/^КР-КН/.test(t.id));
+  if(!rows.length&&Number.isFinite(audit.frameOverhangMm)){
+    const [a,b]=assembly.ridge;
+    return near(a[axis]-audit.frameOverhangMm,lo)&&near(b[axis]+audit.frameOverhangMm,hi)&&
+      pairs.every(r=>near(r.worldB[1-axis],a[1-axis]));
+  }
+  return rows.length===2&&rows.every(t=>!t.excluded&&t.worldA&&t.worldB&&
+    near(t.worldA[axis],lo-audit.delta/2)&&near(t.worldB[axis],hi+audit.delta/2)&&
+    pairs.every(r=>near(r.worldB[1-axis],t.worldA[1-axis])));
 }
 
 // Consolidation is possible only along an uninterrupted line through the
@@ -187,15 +215,11 @@ function ridgeB(ctx){
   const rafters=a.rafters.filter(t=>t.ridgeMate&&!t.excluded&&t.worldB&&t.worldA&&near(t.worldB[1],y)&&t.worldA[1]<y&&
     a.rafters.some(o=>o.id===t.ridgeMate&&!o.excluded&&o.worldB&&o.worldB.every((v,i)=>near(v,t.worldB[i]))));
   if(!rafters.length||!rafters.every(t=>near(t.worldB[2],rafters[0].worldB[2])))return false;
-  const top=Math.min(...rafters.map(r=>{
-    const h=Number(r.profile.split(/[×xх]/)[1]),ny=Math.abs(r.normal?.[1]),nz=r.normal?.[2];
-    return r.worldB[2]-(h/2+50*ny)/nz;
-  }));
+  const top=layeredRidgeTop(rafters,1);
   if(!Number.isFinite(top))return false;
   function placeRows(){
     for(const [i,m] of rows.entries()){
-      const z=top-25-50*i;
-      Object.assign(wood[i],{worldA:[start,y,z],worldB:[end,y,z],normal:[0,0,1],flat:false});
+      positionRidgeRow(wood[i],m,top,i);
       Object.assign(m,{a:wood[i].worldA,b:wood[i].worldB,worldA:wood[i].worldA,worldB:wood[i].worldB});
     }
   }

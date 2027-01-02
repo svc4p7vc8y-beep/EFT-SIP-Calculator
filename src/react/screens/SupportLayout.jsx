@@ -54,6 +54,12 @@ export default function SupportLayout({project,calculation,commit,pending=false}
     <summary>Опоры и стыки · 6 м{audit?.delta?' · расхождение '+audit.delta+' мм':''}</summary>
     <div className="sl-form">
       {audit&&<div>Конёк {audit.planned} мм · крайние стропила {audit.measured} мм</div>}
+      {calculation.roof.ridgeAdjustment&&<div>Автоматически убрана добавка 1 м. Длина конька совпадает с расстоянием между крайними стропилами. Свесы сохранены.</div>}
+      {(calculation.roof.ridgeAdjustment||project.settings.roof.keepRidgeExtra)&&<label>
+        <input type="checkbox" checked={!!project.settings.roof.keepRidgeExtra}
+          onChange={e=>{const keep=e.target.checked;commit(next=>{next.settings.roof.keepRidgeExtra=keep;return next;});}}/>
+        Сохранить заданную добавку к длине конька
+      </label>}
       {audit?.correctable&&<div className="sl-warning">В длину добавлен 1 м сверх торцевых свесов. Проверьте, нужен ли вынос. При удалении пересчитаются кровля, покрытие и работы.</div>}
       <div>Схемы А и Б для прямоугольного одноэтажного дома. Сваи и проёмы остаются на месте. Перед сборкой согласуйте рабочие узлы, крепёж и путь нагрузки до основания.</div>
       <div>Опоры 100×150 мм · предварительно, в общем раскрое. Работа и крепёж отдельно не добавлены. Стойка в проходе и примыкание к перегородке требуют проверки.</div>

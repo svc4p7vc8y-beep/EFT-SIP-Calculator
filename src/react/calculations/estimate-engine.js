@@ -3205,6 +3205,7 @@ function roofSection(project, metrics, index, inputs, footprint) {
     lathNailKg: round(lathNailKg, 3),
     trussPlateCount,
     ridgeBeamLength: round(ridgeBeamLength, 3),
+    ridgeReplacedByFrame: replaceRidge,
     ridgeBeamPurchaseLength: round(ridgeBeamPurchaseLength, 3),
     layeredRidgeLength: round(layeredRidgeLength, 3),
     layeredRidgeBoardCount,
@@ -4083,6 +4084,19 @@ export function calculateProject(project, { nodeTypeRules = {}, stockCandidate =
   }catch(error){
     // Keep incomplete plans editable. Never present the original price as verified.
     commonStock={groups:[],error:error.message,warnings:['Общий раскрой не рассчитан. '+error.message]};
+  }
+  // A legacy extra metre can be removed only if a second, independent
+  // assembly agrees on both end rafters. Never mutate the saved project.
+  const audit=commonStock?.ridgeAudit;
+  if(audit?.correctable&&commonStock.ridgeEndsConfirmed&&Number(project.settings.formulas.roofRidgeExtra)===1&&
+      !project.settings.roof.keepRidgeExtra&&!roofDesign?.enabled){
+    const candidate={...project,settings:{...project.settings,formulas:{...project.settings.formulas,roofRidgeExtra:0}}};
+    const next=calculateProject(candidate,{nodeTypeRules,stockCandidate});
+    const check=next.commonStock?.ridgeAudit;
+    if(check?.delta===0&&next.commonStock.ridgeEndsConfirmed&&check.measured===audit.measured){
+      next.roof.ridgeAdjustment={previous:audit.planned,current:check.measured};
+      return next;
+    }
   }
   if(project.settings.sip.timberTreatment){
     const treatment=makeLine(index,"sip","Огнебиозащита",timberTreatmentVolume(edited),{

@@ -9,6 +9,104 @@ export const LAYERED_FRAME_SOURCE = 'layered-frame';
 const PACKAGE_HEIGHT_MM = 145;
 const CHORD_HEIGHT_MM = 50;
 
+// Each run is a sequence of uninterrupted bays on one support line.
+// Prefer fewer joints, then fewer blanks, then avoid short tails.
+// Only a station with a post can be a joint.
+export function chordPieces(start,end,posts,capacity,kerf=0){
+  if(end-start<=capacity+1e-6)return [[start,end]];
+  const xs=[start,...new Set(posts.filter(x=>x>start+.01&&x<end-.01).sort((a,b)=>a-b)),end];
+  const best=[{count:0,long:0,shortest:Infinity}];
+  for(let i=1;i<xs.length;i++){
+    for(let j=i-1;j>=0;j--){
+      const length=Math.ceil(xs[i]-xs[j]-1e-6);
+      if(length>capacity)break;
+      const prev=best[j];
+      if(!prev)continue;
+      const count=prev.count+1,long=prev.long+Number(2*length+kerf>capacity);
+      const shortest=Math.min(prev.shortest,length),b=best[i];
+      if(!b||count<b.count||count===b.count&&(long<b.long||long===b.long&&shortest>b.shortest))
+        best[i]={count,long,shortest,from:j};
+    }
+  }
+  // Keep the entire length visible and blocked if there is no valid cut.
+  if(!best[xs.length-1])return [[start,end]];
+  const pieces=[];
+  for(let i=xs.length-1;i>0;i=best[i].from)pieces.push([xs[best[i].from],xs[i]]);
+  pieces.reverse();
+  // The cut-off from one end can cover the other end. Explore only
+  // minimum-joint paths and bound the search on very long roof runs.
+  if(pieces.length<3||pieces.length>24)return pieces;
+  let choice=pieces,blanks=pieces.length,shortest=0,visits=0;
+  const path=[];
+  function visit(i){
+    if(++visits>4096)return;
+    if(!i){
+      const lengths=path.map(([a,b])=>Math.ceil(b-a-1e-6)).sort((a,b)=>b-a);
+      const free=[];
+      for(const size of lengths){
+        const k=free.findIndex(x=>x>=size+kerf);
+        if(k<0)free.push(capacity-size);
+        else free[k]-=size+kerf;
+      }
+      if(free.length<blanks||free.length===blanks&&lengths.at(-1)>shortest){
+        choice=path.slice().reverse();blanks=free.length;shortest=lengths.at(-1);
+      }
+      return;
+    }
+    for(let j=i-1;j>=0&&xs[i]-xs[j]<=capacity+1e-6&&visits<4096;j--){
+      if(best[j]?.count!==best[i].count-1)continue;
+      path.push([xs[j],xs[i]]);
+      visit(j);
+      path.pop();
+    }
+  }
+  visit(xs.length-1);
+  return choice;
+}
+
+function joinFrameBays(items,axis,capacity,settings,issues){
+  const along=axis==='x'?0:1;
+  const switches=Object.keys(settings.memberOverrides||{});
+  const lines=new Map(),posts=new Map();
+  for(const item of items){
+    if(item.role==='post'){
+      if(!posts.has(item.group))posts.set(item.group,[]);
+      posts.get(item.group).push(item.a[along]);
+    }else{
+      const key='КР-НФ'+item.group+'-'+item.role+'-';
+      if(!lines.has(key))lines.set(key,[]);
+      lines.get(key).push(item);
+    }
+  }
+  const replacements=new Map();
+  for(const [key,line] of lines){
+    if(switches.some(k=>k.startsWith('detail:'+key)&&!k.startsWith('detail:'+key+'Р')||
+      k.startsWith('detail:КР-НФ'+line[0].group+'-post-'))){
+      issues.push(line[0].name+' · сохранена разбивка по стойкам из-за ручных изменений.');
+      continue;
+    }
+    let number=0;
+    for(let i=0;i<line.length;){
+      const first=line[i],run=[];
+      do{run.push(line[i++]);}
+      while(i<line.length&&line[i].a.every((v,k)=>Math.abs(v-run.at(-1).b[k])<.001));
+      const start=first.a[along],end=run.at(-1).b[along];
+      const pieces=chordPieces(start,end,posts.get(first.group)||[],capacity,settings.kerfMm+2*settings.endAllowanceMm);
+      if(pieces.some(([a,b])=>b-a>capacity+1e-6))
+        issues.push(first.name+' · нет оси стойки для стыка в пределах заготовки. Нужен рабочий узел.');
+      for(const bay of run)replacements.set(bay,[]);
+      replacements.set(first,pieces.map(([lo,hi])=>{
+        const a=[...first.a],b=[...first.b];a[along]=lo;b[along]=hi;
+        const label=first.role==='purlin'?'Прогон':'Лежень';
+        number++;
+        return {...first,a,b,id:key+'Р'+number,name:label+' '+first.group+' · участок '+number,
+          length:Math.ceil(hi-lo-1e-6)};
+      }));
+    }
+  }
+  return items.flatMap(item=>replacements.get(item)||[item]);
+}
+
 export function layeredFrameFractions(spanMm, roof = {}) {
   const count = roof.layeredFrameMode === 'manual'
     ? Math.min(3, Math.max(1, Math.round(Number(roof.layeredFrameCount) || 1)))
@@ -213,7 +311,10 @@ export function layeredFrameLayout(project, calculation, bounds, axis, stockLeng
   }
   if (items.length) issues.push('Наслонные опорные рамы: положение прогонов принято по ширине здания; несущие стены, опирание лежней, стойки, узлы и сечения не проверены расчётом.');
   if (bridgeItems.length) issues.push('Пакетные балки над террасой и вторым светом продолжают только верхние прогоны основной кровли. Лежней и стоек под ними нет; пролёты, опирание на стены/стойки, клеевое соединение и несущая способность не подтверждены расчётом.');
-  return { items, bridgeItems, issues, fractions, reserve, stockLengthMm: stock, endAllowanceMm: allowance };
+  const cutting=project.settings.productionCutting||{};
+  const kerfMm=cutting.kerfMm===''?3:Math.max(0,Number(cutting.kerfMm)||0);
+  const members=joinFrameBays(items,axis,usable,{...cutting,kerfMm,endAllowanceMm:allowance},issues);
+  return {items:members,bridgeItems,issues,fractions,reserve,stockLengthMm:stock,endAllowanceMm:allowance,kerfMm};
 }
 
 export function layeredFramePurchases(layout) {
@@ -228,9 +329,14 @@ export function layeredFramePurchases(layout) {
     const blanks = [];
     for (const item of [...group.items].sort((a, b) => b.length - a.length)) {
       const cutLength = item.length + 2 * (layout.endAllowanceMm || 0);
-      let index = blanks.findIndex(remaining => remaining >= cutLength);
-      if (index < 0) { index = blanks.length; blanks.push(stock); }
-      blanks[index] -= cutLength;
+      const gap=layout.kerfMm||0;
+      const index=blanks.findIndex(remaining=>remaining>=cutLength+gap);
+      if(index<0){
+        blanks.push(Math.max(0,stock-cutLength));
+        // A blocked overlength part is still included in the purchasing reserve.
+        const usable=stock-2*(layout.endAllowanceMm||0);
+        if(usable>0)for(let i=1;i<Math.ceil(item.length/usable);i++)blanks.push(0);
+      }else blanks[index]-=cutLength+gap;
     }
     const count = Math.ceil(blanks.length * (layout.reserve || 1.1));
     const [width, height] = group.profile.split('×').map(Number);

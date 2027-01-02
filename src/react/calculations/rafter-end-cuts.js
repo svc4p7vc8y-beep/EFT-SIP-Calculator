@@ -7,6 +7,49 @@ export function rafterEndOutline(a,b,depth) {
 }
 
 const section=m=>String(m.profile).split(/[×xх]/).map(Number);
+
+// The two purchased 100 × 50 rows sit immediately below the paired rafters.
+// The top corner 50 mm off the ridge axis is lower than the apex.
+export function layeredRidgeTop(rafters,across){
+  return Math.min(...rafters.map(r=>{
+    const depth=section(r)[1],ny=Math.abs(r.normal?.[across]),nz=r.normal?.[2];
+    return nz>0&&depth>0?r.worldB[2]-(depth/2+50*ny)/nz:NaN;
+  }));
+}
+
+export function positionRidgeRow(wood,member,top,index){
+  const z=top-25-50*index;
+  Object.assign(wood,{worldA:[...wood.a.slice(0,2),z],worldB:[...wood.b.slice(0,2),z],
+    normal:[0,0,1],flat:false,estimateIds:['roof:layered-ridge-boards','roof:layered-ridge-work'],
+    name:index===0?'Коньковая доска · верхний ряд':'Коньковая доска · нижний ряд'});
+  // Keep the original local a/b fields out of the override fingerprint.
+  Object.assign(member,{worldA:wood.worldA,worldB:wood.worldB,name:wood.name});
+}
+
+export function placeLayeredRidges(assembly){
+  if(assembly.roofShape!=='gable'||assembly.usesRoofPlanes||assembly.rafterSystem!=='layered')return;
+  const across=assembly.axis==='x'?1:0;
+  const rows=assembly.roofTimbers.filter(t=>/^КР-КН[12]-\d+$/.test(t.id)&&t.a&&t.b);
+  if(!rows.length)return;
+  const pairs=assembly.rafters.filter(r=>r.ridgeMate&&!r.excluded&&r.worldB&&
+    Math.abs(r.worldB[across]-rows[0].a[across])<1);
+  const top=layeredRidgeTop(pairs,across);
+  if(!Number.isFinite(top)||pairs.some(r=>Math.abs(r.worldB[2]-pairs[0].worldB[2])>1)){
+    assembly.issues.push('Коньковые доски: нет общей отметки встречных стропил. Проверьте геометрию конька.');
+    return;
+  }
+  for(const row of rows){
+    const member=assembly.members.find(m=>m.id===row.id);
+    if(member)positionRidgeRow(row,member,top,row.id.startsWith('КР-КН1-')?0:1);
+  }
+  const along=1-across;
+  const clashes=assembly.supports.filter(s=>s.role==='purlin'&&s.autoLayout==='layered-frame'&&!s.excluded&&
+    rows.some(row=>Math.abs(s.a[across]-row.a[across])<125&&
+      Math.abs(s.a[2]-row.worldA[2])<(s.heightMm+50)/2&&
+      s.a[along]<row.b[along]&&s.b[along]>row.a[along]));
+  if(clashes.length)assembly.issues.push('Коньковые доски пересекают прогон рамы '+
+    [...new Set(clashes.map(s=>s.group))].join(', ')+'. Проверьте высоту и узел опирания до распила.');
+}
 function upperEnd(m){
  const a=m.worldA,b=m.worldB;
  if(!a||!b||Math.abs(a[2]-b[2])<.001||m.excluded)return null;

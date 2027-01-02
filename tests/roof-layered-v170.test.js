@@ -5,8 +5,9 @@ import { calculateProject } from '../src/react/calculations/estimate-engine.js';
 import { estimatePdfTitle } from '../src/react/export/estimate-pdf-title.js';
 import { normalizeTerracePlatform } from '../src/calculations/terrace-model.js';
 
-function roofCase(system, shape = 'gable') {
+function roofCase(system, shape = 'gable', keepRidgeExtra = false) {
   const project = createDefaultProject();
+  project.settings.roof.keepRidgeExtra = keepRidgeExtra;
   project.settings.roof.lathStep = .35; // v170
   project.settings.piles.screwPileVariant = 'legacy';
   project.settings.productionCutting.partitionSipAlignment = false;
@@ -20,11 +21,13 @@ function roofCase(system, shape = 'gable') {
 test('layered roof prices two 100×50 ridge rows and their installation without double counting ridge in rafters', () => {
   // v465 excludes 37,622 RUB of gable cladding in both roof systems.
   const hanging = roofCase('hanging');
-  const layered = roofCase('layered');
+  // Compare both systems at the same manual roof length.
+  const layered = roofCase('layered','gable',true);
   const byId = id => layered.lines.find(line => line.id === `roof:${id}`);
   assert.ok(Math.abs(hanging.totals.total-(3736663.09248+2972 /* v527, eaves */+53773.2 /* v525 stock */+45000+25000+(2.28*4500-2*8000)+10*1188+(.054+.18+.33)*26400+.0052*52107.28))<.001);
-  // v234 adds more posts at the automatic 1 m station interval.
-  assert.equal(layered.roof.layeredFrame.purchases.reduce((sum, row) => sum + row.volume, 0), 1.125);
+  // Continuous purlins use a blank formerly in the shared MAT-023 top-up.
+  assert.equal(layered.roof.layeredFrame.purchases.reduce((sum, row) => sum + row.volume, 0), 1.17);
+  assert.equal(byId('common-stock-MAT-023').qty,.855);
   assert.ok(Math.abs(layered.totals.total-(3768123.49248+2972 /* v527, eaves */+49572 /* v525 stock */+45000+25000+(2.28*4500-2*8000)+10*1188+(.054+.18+.33)*26400+.0052*52107.28))<.001);
   assert.ok(layered.totals.total > hanging.totals.total);
   assert.equal(layered.roof.rafterBoardCount, 47);
@@ -35,6 +38,10 @@ test('layered roof prices two 100×50 ridge rows and their installation without 
   assert.equal(byId('layered-ridge-boards').price, 26400);
   assert.equal(byId('layered-ridge-work').catalogId, 'LAB-111');
   assert.equal(byId('layered-ridge-work').qty, 20.52);
+  const auto=roofCase('layered');
+  assert.deepEqual(auto.roof.ridgeAdjustment,{previous:10260,current:9260});
+  assert.equal(auto.lines.find(l=>l.id==='roof:layered-ridge-work').qty,18.52);
+  assert.ok(Math.abs(layered.totals.total-auto.totals.total-62972.5)<.001);
   assert.equal(byId('layered-ridge-work').price, 750);
   assert.ok(!hanging.lines.some(line => line.id === 'roof:layered-ridge-boards'));
 });
