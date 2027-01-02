@@ -55,12 +55,14 @@ let W,H,L,engine,animate,raf=0,last=-1,targ=0,now=0,frame,clock=0,prev=0,timer,p
  function arrive(t){
    const amount=sm(.918,.953,t);
    home.inert=t<.9999;
-   home.style.visibility=amount?'visible':'hidden';
+   // Let the browser rasterize the day scene underneath the sketch
+   // before the monitor approaches, instead of on the first zoom frame.
+   home.style.visibility='visible';
    host.style.visibility=t>=.9999?'hidden':'visible';
    if(!amount||t>=.9999){
      home.style.removeProperty('--arrival');
      home.style.removeProperty('--copy-shift');
-     home.style.transform=''; home.style.clipPath=''; home.style.opacity='';
+     home.style.transform=''; home.style.clipPath=''; home.style.opacity=amount?'':'.001';
      return;
    }
    const [x,y,w]=frame.mon,sw=w*frame.scale,sh=sw*.5625;
@@ -74,12 +76,12 @@ let W,H,L,engine,animate,raf=0,last=-1,targ=0,now=0,frame,clock=0,prev=0,timer,p
    home.style.transform='translate('+tx+'px,'+ty+'px) scale('+z+')';
    home.style.setProperty('--arrival',sm(.981,.999,t));
    home.style.setProperty('--copy-shift',Math.max(0,(H-sh/z)*.41)*(1-sm(.955,1,t))+'px');
-   home.style.opacity=amount;
+   home.style.opacity=Math.max(.001,amount);
  }
  function studyPoint(){return .646+.082*sm(.49,1,W/H)}
 function paint(t){
  frame=stage(t,W,H,engine.flat);if(t<.9999)engine.draw(frame);
- if(t>.182){
+ if(t>.182&&t<.96){
  const [x,y,w]=frame.mon,sw=w*frame.scale,sh=sw*.5625;
  let offset=frame.offset;
  let left=W*.5+(x-X)*frame.scale-sw*.5,top=H*.5+(y-Y)*frame.scale-sh*.5;

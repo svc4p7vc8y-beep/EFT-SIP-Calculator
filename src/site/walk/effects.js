@@ -15,9 +15,17 @@ function noiseField(){
 const noise=noiseField();
 function fire(){
  const c=surface(155,170),p=c.getContext('2d'),f=p.createImageData(155,170);
+ const center=new Float64Array(8),height=new Float64Array(8),width=new Float64Array(8);
  let last=-1;
  return function(t){
  if(last===Math.floor(t*29))return c;last=Math.floor(t*29);
+ // The flame envelope depends on the clock, not the sampled pixel.
+ for(let m=0;m<8;m++){
+   center[m]=9+m*19.4+6*sin(m*2.5+t*3.2);
+   height[m]=.44+.19*sin(t*4.1+m*7.2)+.12*cos(t*6.73+m*.757);
+   width[m]=12+5*sin(m+2*t);
+ }
+ const flicker=.026*sin(7*t);
  for(let j=0;j<170;j++){
  let v=(169-j)/169;
  let drift=12*sin(v*5-t*3)+4*cos(v*11-t*4.7);
@@ -28,32 +36,36 @@ function fire(){
  let z=i+(.36+v)*(30*n+13*r+11*n2+drift);
  let d=0;
  for(let m=0;m<8;m++){
- let c1=9+m*19.4+6*sin(m*2.5+t*3.2);
- let h=.44+.19*sin(t*4.1+m*7.2)+.12*cos(t*6.73+m*.757);
- let rad=(z-c1)/(12+5*sin(m+2*t));
- d=Math.max(d,h-.42*rad*rad);
+   let rad=(z-center[m])/width[m];
+   d=Math.max(d,height[m]-.42*rad*rad);
  }
- let flame=d*.79-v+.52*n+.25*r+.149*n2+.026*sin(7*t)+.1;
+ let flame=d*.79-v+.52*n+.25*r+.149*n2+flicker+.1;
  let g=cl(flame*1.48+.10),a=sm(-.087,.092,flame)*sm(0,.09,v)*sm(.96,.81,v);
  f.data[b]=255;f.data[b+1]=50+197*sm(.02,.77,g);f.data[b+2]=4+157*sm(.34,1,g);f.data[b+3]=a*232;
  }}
  p.putImageData(f,0,0);return c}
 }
 function smoke(){
+ const offset=new Float64Array(3),spread=new Float64Array(3);
  const c=surface(154,208),p=c.getContext('2d'),f=p.createImageData(154,208);let last=-1;
  return function(t){
  if(last===Math.floor(t*26))return c;last=Math.floor(t*26);
  for(let j=0;j<208;j++){
  let h=(207-j)/207,u=sm(0,.068,h)*sm(1,.45,h);
  let d=16*sin(7*h-t*1.67)+9*sin(t*.89+14*h)+16*sin(t*.69);
+ // These steam currents are constant along each row.
+ for(let k=-1;k<2;k++){
+   offset[k+1]=12*sin(9*h-1.92*t+k*4)*(.24+h)+k*(11+6*cos(11*h-t+k));
+   spread[k+1]=4+10*h+1.7*cos(9*h-t+k*3);
+ }
+ const falloff=sm(0,.49,h);
  for(let i=0;i<154;i++){
  let b=(j*154+i)*4,px=i-77;
  let n=noise(i/48,j/68+t*.98),n2=noise(i/16+n,j/21+t*2.45);
- let x=px+(29*n+10*n2+d)*sm(0,.49,h);
+ let x=px+(29*n+10*n2+d)*falloff;
  let density=0;
- for(let k=-1;k<2;k++){
- let s=12*sin(9*h-1.92*t+k*4)*(.24+h)+k*(11+6*cos(11*h-t+k));
- let r=(x+s)/(4+10*h+1.7*cos(9*h-t+k*3));density+=1/(1+r*r);
+ for(let k=0;k<3;k++){
+   const r=(x+offset[k])/spread[k];density+=1/(1+r*r);
  }
  f.data[b]=243;f.data[b+1]=237;f.data[b+2]=227;
  f.data[b+3]=u*density*(60+43*n+21*n2);
@@ -178,13 +190,17 @@ export function effects(canvas,images,jamb){
  suspensions(q,f);
  if(t<.538){
  const k=L.at(Z/f.contact);
- q.save();q.transform(...basis(f,1533,609,Z/flank(1533),flank));q.translate(-1533,-609);fireplace(q,clock,burn);q.restore();
+ const wall=basis(f,1533,609,Z/flank(1533),flank);
+ const extent=270*(Math.abs(wall[0])+Math.abs(wall[2]));
+ if(Math.abs(wall[4]-X)<f.width/2+extent){
+   q.save();q.transform(...wall);q.translate(-1533,-609);fireplace(q,clock,burn);q.restore();
+ }
  const pet=.637*(f.sight.active?1/project(f.sight,1273,822,f.contact)[2]:k);
  q.save();q.translate(...f.dog);q.scale(pet,pet);shadow(q);dog(q,t,clock,f.portrait);q.restore();
  }
- if(t>.17&&t<.992){
- let [u,v,r]=cup;if(u+77*r>=X-f.width/2&&v-208*r<=Y+f.height/2){
- q.save();q.globalAlpha=.74*(1-sm(.927,.972,t));q.globalCompositeOperation='screen';q.drawImage(steam(clock),u-77*r,v-208*r,154*r,208*r);q.restore()
+ if(t>.17&&t<.972){
+ let [u,v,r]=cup;if(r>.058&&Math.abs(u-X)<f.width/2+77*r&&v-208*r<=Y+f.height/2&&v>Y-f.height/2){
+ q.save();q.globalAlpha=.74*sm(.058,.096,r)*(1-sm(.927,.972,t));q.globalCompositeOperation='screen';q.drawImage(steam(clock),u-77*r,v-208*r,154*r,208*r);q.restore()
  }}
  shell(f)
  }

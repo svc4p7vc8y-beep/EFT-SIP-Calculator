@@ -145,7 +145,9 @@ export function materials(img){
 }
 export function depth(x,y){return Z/span(x,y)}
 export function renderer(canvas,img){
- const gl=canvas.getContext('webgl2',{antialias:true,alpha:false,preserveDrawingBuffer:true,depth:false,powerPreference:'low-power'});
+ // The plates already use mipmaps and anisotropic texture filtering.
+ // Avoid multisampling all the overlapping full-screen planes as well.
+ const gl=canvas.getContext('webgl2',{antialias:false,alpha:false,preserveDrawingBuffer:true,depth:false,powerPreference:'low-power'});
  if(!gl)return basic(canvas,img);
  const show=frontGPU(gl,frontSet(materials(img),img));
  gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.disable(gl.DEPTH_TEST);gl.clearColor(.05,.033,.022,1);
