@@ -280,18 +280,20 @@ export default memo(function ProductionHouse3D({report,project,selected=[],board
       const height=Math.max(1,el.clientHeight);
       return {bottom:card?(card.offsetHeight+14)/height:0,top:toggle?(toggle.offsetHeight+13)/height:0};
     });
-    const reset=()=>{
-      cameraFocus.reset();
-      if(cutBoardRef.current)setOverview(cutBoardRef.current);
+    const overviewPose=()=>{
       if(projected.length){
         let distance=0;
         for(const [depth,x,y] of projected)distance=Math.max(distance,depth+Math.max(x/camera.aspect,y));
-        camera.position.copy(center).addScaledVector(axis,distance);
-      }else{
-        const distance=span*initialZoom/Math.max(.05,Math.min(1,camera.aspect));
-        camera.position.copy(center).add(new THREE.Vector3(distance,distance*.85,distance));
+        return {position:center.clone().addScaledVector(axis,distance),target:center};
       }
-      controls.target.copy(center);controls.update();
+      const distance=span*initialZoom/Math.max(.05,Math.min(1,camera.aspect));
+      return {position:center.clone().add(new THREE.Vector3(distance,distance*.85,distance)),target:center};
+    };
+    const reset=()=>{
+      cameraFocus.reset();
+      if(cutBoardRef.current)setOverview(cutBoardRef.current);
+      const full=overviewPose();
+      camera.position.copy(full.position);controls.target.copy(full.target);controls.update();
     };
     reset();if(view.current){camera.position.copy(view.current.position);controls.target.copy(view.current.target);controls.update();}
     const ray=new THREE.Raycaster(),mouse=new THREE.Vector2();let start;
@@ -359,7 +361,7 @@ export default memo(function ProductionHouse3D({report,project,selected=[],board
         const scale=Math.max(1,Math.min(resolution/Math.max(1,Math.min(size.x,size.y)),4096/Math.max(size.x,size.y),Math.sqrt(6000000/(size.x*size.y))));renderer.setPixelRatio(1);renderer.setSize(Math.round(size.x*scale),Math.round(size.y*scale),false);renderer.render(scene,camera);return renderer.domElement.toDataURL('image/png');
       }finally{for(const entry of saved){const {mesh}=entry;mesh.visible=entry.visible;if(entry.color)mesh.material.color.copy(entry.color);mesh.material.transparent=entry.transparent;mesh.material.opacity=entry.opacity;mesh.material.depthWrite=entry.depthWrite;entry.children.forEach(([child,visible])=>child.visible=visible);}renderer.setSize(size.x,size.y,false);renderer.setPixelRatio(ratio);renderer.render(scene,camera);}
     };
-    api.current={scene,meshes,renderer,frameItems,reset,controls,camera,boardCamera:cameraFocus,captureRenderPreview,focus:id=>{
+    api.current={scene,meshes,renderer,frameItems,reset,controls,camera,boardCamera:cameraFocus,overviewPose,captureRenderPreview,focus:id=>{
       const mesh=meshes.find(item=>item.userData.id===id);if(!mesh)return;
       mesh.visible=true;mesh.updateWorldMatrix(true,false);
       const box=new THREE.Box3().setFromObject(mesh),center=box.getCenter(new THREE.Vector3()),size=box.getSize(new THREE.Vector3()).length();
@@ -417,7 +419,7 @@ export default memo(function ProductionHouse3D({report,project,selected=[],board
   useEffect(()=>{if(api.current){api.current.controls.mouseButtons.LEFT=THREE.MOUSE.ROTATE;api.current.controls.mouseButtons.MIDDLE=THREE.MOUSE.PAN;api.current.controls.mouseButtons.RIGHT=THREE.MOUSE.PAN;}},[data]);
   useEffect(()=>{
     if(!api.current)return;
-    if(!closeUp)api.current.boardCamera.clear();
+    if(!closeUp)api.current.boardCamera.clear(api.current.overviewPose,!!cutBoard);
     if(!frameView||!board||measuring)return;
     if(!layerVisible({...board.item,layer:isWallPlate(board.item)?'mauerlat':board.item.layer},frameHidden)){
       setBoard(null);

@@ -93,7 +93,7 @@ export function boardCamera(camera,controls,home,getPadding=()=>({})){
   let flight=null,points=null,previous=null;
   const stop=()=>{flight=null;points=null;};
   controls.addEventListener('start',stop);
-  const pose=()=>({target:controls.target.clone(),position:camera.position.clone()});
+  const pose=()=>({target:controls.target.clone(),position:camera.position.clone(),aspect:camera.aspect});
   const polar=p=>new Spherical().setFromVector3(p.position.clone().sub(p.target));
   function place(p){
     camera.position.copy(p.position);
@@ -119,10 +119,11 @@ export function boardCamera(camera,controls,home,getPadding=()=>({})){
       points=vertices;
       move(fit());
     },
-    clear(){
+    clear(overviewPose,wholeFrame=false){
       if(!previous)return;
       stop();
-      move(previous);
+      // Refit after a tablet rotation instead of restoring the landscape zoom.
+      move(overviewPose&&(wholeFrame||previous.aspect!==camera.aspect)?overviewPose():previous);
       previous=null;
     },
     reset(){stop();previous=null;},

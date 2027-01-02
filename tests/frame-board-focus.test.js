@@ -78,3 +78,20 @@ test('Rapid changes replace the flight, drag interrupts it, overview returns to 
   assert.ok(c.position.distanceTo(start)<1e-6);assert.deepEqual(controls.target,v());
   focus.dispose();
 });
+
+test('Overview refits the current viewport after a tablet rotation or a manual zoom',()=>{
+  const camera=new PerspectiveCamera(42,1.5);
+  camera.position.set(1,2,4);
+  const controls=Object.assign(new EventDispatcher(),{target:v(),update(){}});
+  const focus=boardCamera(camera,controls,v());
+  const full=()=>({position:v(8,7,10/camera.aspect),target:v()});
+  const pts=boardVertices(piece(2),[]);
+  focus.show(pts);
+  camera.aspect=.5;focus.resize();
+  focus.clear(full);focus.update(performance.now()+600);
+  assert.ok(camera.position.distanceTo(full().position)<1e-6);
+  camera.position.set(1,1,1);
+  focus.show(pts);focus.clear(full,true);focus.update(performance.now()+600);
+  assert.ok(camera.position.distanceTo(full().position)<1e-6);
+  focus.dispose();
+});
