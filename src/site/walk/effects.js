@@ -45,18 +45,24 @@ function atmosphere(signal){
  }
  return {burn:stream('fire',fire(),155,170,29),steam:stream('smoke',smoke(),154,208,26)};
 }
-function radial(q,x,y,rx,ry,c){
+function radial(q,x,y,rx,ry,c,round=false){
  q.save();q.translate(x,y);q.scale(rx,ry);
  let g=q.createRadialGradient(0,0,0,0,0,1);
- g.addColorStop(0,c);g.addColorStop(1,'transparent');q.fillStyle=g;q.fillRect(-1,-1,2,2);q.restore()
+ g.addColorStop(0,c);g.addColorStop(1,'transparent');q.fillStyle=g;
+ // A round fill avoids switching rectangular clips as a wide halo
+ // leaves the viewport. The extra rim is beyond the transparent stop.
+ if(round){q.beginPath();q.arc(0,0,1.005,0,2*PI);q.fill()}
+ else q.fillRect(-1,-1,2,2);
+ q.restore()
 }
 function polygon(q,pts){q.beginPath();for(let i=0;i<pts.length;i+=2)q.lineTo(pts[i],pts[i+1]);q.closePath()}
-function fireplace(q,t,burn){
+function fireplace(q,t,burn,showFlames){
  q.save();
  q.globalCompositeOperation='screen';
  let intensity=.81+.09*sin(t*5)+.04*cos(t*11)+.08*sin(t*7.2);
  q.globalAlpha*=intensity;
- radial(q,1516,633,212,220,'#ff791e48');radial(q,1433,789,259,78,'#ff8b244b');
+ radial(q,1516,633,212,220,'#ff791e48',true);radial(q,1433,789,259,78,'#ff8b244b',true);
+ if(!showFlames){q.restore();return}
  q.save();polygon(q,[1525,526,1604,538,1604,694,1525,671]);q.clip();
  q.drawImage(burn(t),1454,515,155,166);
  radial(q,1569,641,60,85,'#ff7514a3');
@@ -166,7 +172,10 @@ export function effects(canvas,images,jamb,signal){
  const wall=basis(f,1533,609,Z/flank(1533),flank);
  const extent=270*(Math.abs(wall[0])+Math.abs(wall[2]));
  if(Math.abs(wall[4]-X)<f.width/2+extent){
-   q.save();q.transform(...wall);q.translate(-1533,-609);fireplace(q,clock,burn);q.restore();
+   // The ambient glow reaches well past the two windows. Once both
+   // panes are outside the picture, skip their clips and texture uploads.
+   const showFlames=Math.abs(wall[4]-X)<f.width/2+76*Math.abs(wall[0])+88*Math.abs(wall[2]);
+   q.save();q.transform(...wall);q.translate(-1533,-609);fireplace(q,clock,burn,showFlames);q.restore();
  }
  const pet=.637*(f.sight.active?1/project(f.sight,1273,822,f.contact)[2]:k);
  q.save();q.translate(...f.dog);q.scale(pet,pet);shadow(q);dog(q,t,clock,f.portrait);q.restore();

@@ -112,6 +112,10 @@ function paint(t){
  const [x,y,w]=frame.mon,sw=w*frame.scale,sh=sw*.5625;
  let offset=frame.offset*1600/W;
  let left=W*.5+(x-X)*frame.scale-sw*.5,top=H*.5+(y-Y)*frame.scale-sh*.5;
+ // In portrait the monitor begins entirely outside the viewport.
+ // Prepaint the texture at its initial scale, then align it with the
+ // physical display before the monitor begins to fade into view.
+ if(t<.177&&W<H)left+=((W-sw)*.5-left)*(1-sm(.123,.177,t));
  portal.style.transform='translate3d('+left+'px,'+top+'px,0) scale('+sw/1600+')';
  // Composite the miniature page during the sketch, before the doors open.
  portal.style.visibility='visible';portal.style.opacity=Math.max(.004,sm(.177,.244,t));
