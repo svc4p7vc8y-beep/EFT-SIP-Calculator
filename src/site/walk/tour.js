@@ -6,7 +6,14 @@ import styles from './scene.css?raw';
 
 export function mount(track,phone,signal,stop){
  const host=track.querySelector('.walk-scene'), home=track.querySelector('.walk-home');
- const day=home.querySelector('.river-frame');
+ const day=home.querySelector('.river-frame'),copy=home.querySelector('.river-hero .copy');
+ const chrome=home.querySelectorAll('.river-hero > :is(header,footer,.river-winter,.river-inspect)');
+ // Restrict transient styles to the affected elements. Custom properties
+ // on the whole hero invalidate its SVG paths and all their descendants.
+ function controls(opacity='',shift=''){
+   for(const node of chrome)node.style.opacity=opacity;
+   copy.style.setProperty('--copy-shift',shift);
+ }
  const scene=host.shadowRoot || host.attachShadow({mode:'open'});
  scene.innerHTML='<style>'+styles+'</style>'+template;
  for(const link of scene.querySelectorAll('a.phone')){
@@ -27,7 +34,7 @@ let W,H,L,engine,animate,raf=0,last=-1,targ=0,now=0,frame,clock=0,prev=0,timer,p
    intro?.fail();
    if(info.open)info.close();
    root.classList.remove('eft-walk-intro','eft-walk-plan','eft-walk-gutter');
-   home.inert=false;home.removeAttribute('style');day.style.removeProperty('transform');
+   controls();home.inert=false;home.removeAttribute('style');day.style.removeProperty('transform');
    host.replaceChildren();scene.replaceChildren();
    track.dataset.walk='off';
    if(scrollY>0 && !location.hash)scrollTo({top:Math.max(0,scrollY-(L||0)),behavior:'instant'});
@@ -35,7 +42,7 @@ let W,H,L,engine,animate,raf=0,last=-1,targ=0,now=0,frame,clock=0,prev=0,timer,p
  portal.after(overlay,jamb);
  home.inert=true;home.style.visibility='hidden';
  track.dataset.walk='on';
- let lean=false,slowFrames=0;
+ let lean=false,slowFrames=0,arrivalState;
  function size(keepLength=false){
    W=track.clientWidth;H=innerHeight;
    if(!keepLength)L=Math.round(Math.max(W<740?4650:5550,H*7.7));
@@ -51,26 +58,31 @@ let W,H,L,engine,animate,raf=0,last=-1,targ=0,now=0,frame,clock=0,prev=0,timer,p
      if(layer.width!==w)layer.width=w;
      if(layer.height!==h)layer.height=h;
    }
-   last=-1
+   last=-1;arrivalState=undefined
  }
  // The real React home remains mounted. Project it onto the visible monitor
  // until the camera fills the viewport, then release all transforms.
  function arrive(t){
    const amount=sm(.893,.929,t);
-   home.inert=t<.9999;
+   const state=t>=.9999?'landed':amount?'entering':opening||(lean&&t<.845)?'hidden':'ready';
+   if(state!=='entering'&&state===arrivalState)return;
+   arrivalState=state;
+   if(home.inert!==(t<.9999))home.inert=t<.9999;
    // Keep the full page out of the pencil composition. Let it warm up
    // under the room while the camera is still far from the display.
-   home.style.visibility=opening||(lean&&t<.845)?'hidden':'visible';
+   home.style.visibility=state==='hidden'?'hidden':'visible';
    host.style.visibility=t>=.9999?'hidden':'visible';
-   if(!amount||t>=.9999){
-     home.style.removeProperty('--arrival');
-     home.style.removeProperty('--copy-shift');
+   if(state==='hidden'||state==='landed'){
+     controls();
      day.style.removeProperty('transform');
      home.style.transform=''; home.style.clipPath=''; home.style.opacity=amount?'':'.001';
      return;
    }
-   const [x,y,w]=frame.mon,sw=w*frame.scale,sh=sw*.5625;
-   const dx=(x-X)*frame.scale,dy=(y-Y)*frame.scale;
+   // Raster the landing view once with its monitor clip and scale already
+   // applied. Otherwise the first partial dissolve allocates a new layer.
+   const view=amount?frame:stage(.904,W,H,engine.flat);
+   const [x,y,w]=view.mon,sw=w*view.scale,sh=sw*.5625;
+   const dx=(x-X)*view.scale,dy=(y-Y)*view.scale;
    // Keep the content centred on the physical display. In portrait the
    // camera travels across it towards the house on the right of the page.
    const z=Math.min(1,Math.max(sw/W,sh/H));
@@ -90,9 +102,8 @@ let W,H,L,engine,animate,raf=0,last=-1,targ=0,now=0,frame,clock=0,prev=0,timer,p
    const cut=(v)=>Math.max(0,v)+'px';
    home.style.clipPath='inset('+[cut(H/2+(dy-ty-sh/2)/z),cut(W/2-(dx-tx+sw/2)/z),cut(H/2-(dy-ty+sh/2)/z),cut(W/2+(dx-tx-sw/2)/z)].join(' ')+')';
    home.style.transform='translate('+tx+'px,'+ty+'px) scale('+z+')';
-   home.style.setProperty('--arrival',Math.max(.004,sm(.962,.997,t)));
-   home.style.setProperty('--copy-shift',Math.max(0,(H-sh/z)*.41)*(1-sm(.955,1,t))+'px');
-   home.style.opacity=Math.max(.001,amount);
+   controls(Math.max(.004,sm(.962,.997,t)),W<=H?Math.max(0,(H-sh/z)*.41)*(1-sm(.955,1,t))+'px':'');
+   home.style.opacity=Math.max(.004,amount);
  }
  function studyPoint(){return .646+.082*sm(.49,1,W/H)}
 function paint(t){
@@ -108,7 +119,7 @@ function paint(t){
  site.style.transform='translate3d('+(-50+offset*100)+'%,-50%,0) scale(var(--sc,1))';
  }else portal.style.visibility='hidden';
  arrive(t);
- hud.inert=t>.916;
+ if(hud.inert!==(t>.916))hud.inert=t>.916;
  hud.style.opacity=1-sm(.851,.92,t);hud.style.visibility=t>.923?'hidden':'visible';
  cover.style.opacity=1-sm(0,.081,t);
  if(stopLabel.hidden!==(t<.063)){stopLabel.hidden=t<.063;hint.hidden=!stopLabel.hidden}
@@ -248,16 +259,21 @@ $('.hint').onclick=()=>{
    }
    try{engine=renderer(c,images)}catch{fallback()}
    on(c,'webglcontextlost',()=>{try{fallback()}catch{stop()}});
-   animate=effects(overlay,images,jamb);
+   animate=effects(overlay,images,jamb,signal);
    let reference;
     // Draw one full elevation in scene units. Its glazing, lighting, pet
    // and perspective are the same even when the viewport is very narrow.
    for(const layer of [c,overlay,jamb]){layer.width=photoWidth;layer.height=photoHeight}
    const entrance=stage(0,photoWidth,photoHeight,engine.flat);
-   engine.draw(entrance);animate(entrance,0);
    reference=document.createElement('canvas');
    reference.width=photoWidth;reference.height=photoHeight;
    const ctx=reference.getContext('2d');
+   // Exercise the sliding panes and the close-up lighting before travel.
+   // Snapshot the layers on the GPU, without a synchronous pixel readback.
+   animate(stage(.239,photoWidth,photoHeight,engine.flat),0);
+   ctx.drawImage(jamb,0,0);ctx.drawImage(overlay,0,0);
+   ctx.clearRect(0,0,photoWidth,photoHeight);
+   engine.draw(entrance);animate(entrance,0);
    for(const layer of [c,overlay,jamb])ctx.drawImage(layer,0,0);
    size()
  now=targ;paint(targ);animate(frame,clock);
@@ -268,7 +284,7 @@ $('.hint').onclick=()=>{
    if(signal.aborted)return;
    opening=false;
    lean=intro.slow;
-   home.style.visibility=lean?'hidden':'visible';
+   arrive(now);
    if(W!==track.clientWidth||H!==innerHeight)size();
    prev=performance.now();
    onScroll()

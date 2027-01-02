@@ -1,4 +1,4 @@
-import {sm,cl,mix,X,Y} from './stage.js';
+import {sm,X,Y} from './stage.js';
 const head=x=>395+.0509*(x-905);
 const roof=x=>x<=1215?363-(x-905)*.481:214+(x-1215)*.842;
 const floor=x=>619-(x-905)*.007;
@@ -6,16 +6,21 @@ function trace(q,pts,close=true){q.beginPath();for(let i=0;i<pts.length;i+=2)q.l
 function opening(q){
  q.moveTo(905,363);q.lineTo(1215,212);q.lineTo(1427,391);q.lineTo(1427,616);q.lineTo(905,620);q.closePath()
 }
-export function entry(q,images,f){
+function entry(q,images,f,bounds){
  const {gate:{x,y,g,open},t}=f;
  if(t>.38)return;
- let l=1204+(X-f.width/2-x)/g,r=l+f.width/g;
- if(open===1&&l>1145&&r<1262&&g>6)return;
+ // Cull only outside the inverse-projected viewport, including the
+ // sealing strips and handles. The aperture grows beyond the camera.
+ const [l,r,top,bottom]=bounds;
+ const inside=l>916&&r<1416&&top>head(r)+12&&bottom<605;
+ if(inside&&open===1&&l>1145&&r<1262)return;
  q.save();q.translate(x,y);q.scale(g,g);q.translate(-1204,-508);
  // The five-sided glazed facade sits behind the roof return, between the original jambs.
+ if(!inside){
  q.save();q.beginPath();q.rect(-1,-1,1674,943);opening(q);q.clip('evenodd');
  q.drawImage(images.river,0,0);q.restore();
  q.save();q.beginPath();opening(q);q.clip();
+ }
  function tint(p){
   q.save();trace(q,p);q.clip();
   const ext=1-sm(.09,.328,t);
@@ -29,15 +34,17 @@ export function entry(q,images,f){
   grad.addColorStop(0,'#160c0800');grad.addColorStop(.11,'#22181105');grad.addColorStop(.9,'#20150c08');grad.addColorStop(1,'#130e0ab3');
   q.fillStyle=grad;q.fillRect(890,368,552,263);q.restore();
  }
- function pane(a,b){tint([a,head(a),b,head(b),b,floor(b),a,floor(a)])}
+ function pane(a,b){if(a>r||b<l)return;tint([a,head(a),b,head(b),b,floor(b),a,floor(a)])}
  const left=1131-94*open,right=1280+94*open;
- tint([904,362,1215,210,1429,390,1429,head(1429)+1,904,head(904)+1]);
+ if(!inside)tint([904,362,1215,210,1429,390,1429,head(1429)+1,904,head(904)+1]);
  pane(902,1132);pane(1278,1430);pane(left,1204-94*open);pane(1204+94*open,right);
+ if(!inside){
  // Reveal and glazing seal shadows
  q.lineJoin='miter';q.beginPath();opening(q);q.lineWidth=15;q.strokeStyle='#06060585';q.stroke();
  q.beginPath();opening(q);q.lineWidth=7;q.strokeStyle='#17110d';q.stroke();
  q.beginPath();opening(q);q.lineWidth=2.5;q.strokeStyle='#35251a';q.stroke();
  q.restore();
+ }
  function profile(x0,y0,x1,y1,w,side=1){
   let dx=x1-x0,dy=y1-y0,dist=Math.hypot(dx,dy);
   q.save();q.translate(x0,y0);q.rotate(Math.atan2(dy,dx));q.scale(1,side);
@@ -47,13 +54,17 @@ export function entry(q,images,f){
   q.fillStyle=g;q.fillRect(0,-w/2,dist,w);
   q.fillStyle='rgba(247,197,132,.22)';q.fillRect(0,-w*.398,dist,.27);q.restore();
  }
- function upright(a,y1,y2,w,side=1){profile(a,y1,a,y2,w,side)}
+ function upright(a,y1,y2,w,side=1){if(a+w<l||a-w>r)return;profile(a,y1,a,y2,w,side)}
+ if(!inside){
  profile(905,363,1215,213,4);profile(1215,213,1428,391,4);
  upright(905,364,618,4);upright(1427,391,617,5,-1);
+ }
  for(let a of [1026,1131,1280])upright(a,roof(a),floor(a),8.3,a<1204?1:-1);
+ if(!inside){
  profile(903,head(903),1429,head(1429),7.7);
  profile(906,618,1427,614.5,5.9);
  profile(1125,619,1287,618,1.4);
+ }
  function pull(x,side){
   let y=515,grad=q.createLinearGradient(x-1.42,0,x+1.42,0);
   ['#27160d','#764822','#d0955b','#ffdd9e','#774323','#352113'].forEach((c,i)=>grad.addColorStop(i*.2,c));
@@ -66,6 +77,7 @@ export function entry(q,images,f){
  }
  for(const side of [-1,1]){
   let a=side<0?left:right,b=1204+side*(2+94*open),p=Math.min(a,b),j=Math.max(a,b);
+  if(p>r+12||j<l-12)continue;
   upright(a,head(a)+2,floor(a)-2,5.2,side);
   upright(b,head(b)+2,floor(b)-2,4.5,-side);
   profile(p,head(p)+5,j,head(j)+5,3.3);
@@ -81,8 +93,11 @@ export function facade(layer,images){
  layer.style.transformOrigin='0 0';
  return f=>{
   if(last===f)return;last=f;
-  if(f.t>=.38){layer.hidden=true;layer.style.display='none';return}
-  layer.style.display='block';layer.hidden=false;
+  const hidden=f.t>=.38;
+  if(layer.hidden!==hidden){
+    layer.hidden=hidden;layer.style.display=hidden?'none':'block';
+  }
+  if(hidden)return;
   let {x,y,g,turn}=f.gate;
   const a=-turn/g,dx=x+11*g,dy=y+77*g;
   let left=X-f.width*.5,right=left+f.width,top=Y-f.height*.5,bottom=top+f.height;
@@ -99,6 +114,6 @@ export function facade(layer,images){
     'translate3d('+(-X0)+'px,'+(-Y0)+'px,0) scale('+sxBox+','+syBox+')';
   const sx=layer.width/(r-l),sy=layer.height/(v-u);
   q.resetTransform();q.clearRect(0,0,layer.width,layer.height);q.setTransform(sx,0,0,sy,-l*sx,-u*sy);
-  entry(q,images,f);
+  entry(q,images,f,[1204+(l-x)/g,1204+(r-x)/g,508+(u-y)/g,508+(v-y)/g]);
  }
 }

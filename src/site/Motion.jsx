@@ -87,7 +87,7 @@ export function ScrollProgress({ expandedCategory, onCollapse }) {
 // Read the declared track length instead of measuring the whole document.
 export function insideTour(track) {
   return track?.dataset.walk === 'on' &&
-    window.scrollY < parseFloat(track.style.getPropertyValue('--tour-length'));
+    window.scrollY <= parseFloat(track.style.getPropertyValue('--tour-length'));
 }
 
 export function useSiteMotion() {
@@ -105,20 +105,23 @@ export function useSiteMotion() {
     }), { rootMargin: '0px 0px -8% 0px', threshold: 0.08 });
     revealItems.forEach((item) => observer.observe(item));
     const track = document.querySelector('.walk-track');
+    // Keep progress updates out of the catalogue's inherited styles.
+    const indicator = document.querySelector('.site-progress');
     let frame = 0;
     const update = () => {
       frame = 0;
       if (insideTour(track)) {
-        if (root.style.getPropertyValue('--page-progress')) {
-          root.style.removeProperty('--page-progress');
+        if (indicator?.style.getPropertyValue('--page-progress')) {
+          indicator?.style.removeProperty('--page-progress');
           root.dataset.buildStage = '0';
         }
         return;
       }
       const max = Math.max(1, root.scrollHeight - window.innerHeight);
       const progress = Math.min(1, Math.max(0, window.scrollY / max));
-      root.style.setProperty('--page-progress', String(progress));
-      root.dataset.buildStage = String(Math.min(3, Math.floor(progress * 4)));
+      indicator?.style.setProperty('--page-progress', String(progress));
+      const stage = String(Math.min(3, Math.floor(progress * 4)));
+      if (root.dataset.buildStage !== stage) root.dataset.buildStage = stage;
       revealItems.forEach((item) => {
         const rect = item.getBoundingClientRect();
         if (rect.top < window.innerHeight * 0.94 && rect.bottom > 0) item.dataset.inView = 'true';
@@ -133,6 +136,6 @@ export function useSiteMotion() {
     update();
     window.addEventListener('scroll', schedule, { passive: true });
     window.addEventListener('resize', schedule, { passive: true });
-    return () => { observer.disconnect(); root.classList.remove('motion-ready'); root.style.removeProperty('--page-progress'); window.removeEventListener('scroll', schedule); window.removeEventListener('resize', schedule); if (frame) cancelAnimationFrame(frame); };
+    return () => { observer.disconnect(); root.classList.remove('motion-ready'); indicator?.style.removeProperty('--page-progress'); window.removeEventListener('scroll', schedule); window.removeEventListener('resize', schedule); if (frame) cancelAnimationFrame(frame); };
   }, []);
 }

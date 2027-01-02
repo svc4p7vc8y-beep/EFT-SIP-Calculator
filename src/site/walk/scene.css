@@ -17,7 +17,7 @@ header,nav{position:absolute;top:0;left:0;width:100%;height:clamp(80px,7vw,128px
 .button:hover,.ghost:hover{background:var(--fg);color:#14221f}
 .arrow{stroke:currentColor;fill:none;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round;width:1.28em;height:1.28em}
 .down{transform:rotate(90deg)}
-#hud{position:absolute;inset:0;pointer-events:none;transition:visibility .12s;background:linear-gradient(#03090796,transparent 19%,transparent 76%,#020c0bd7)}
+#hud{position:absolute;inset:0;will-change:opacity;pointer-events:none;transition:visibility .12s;background:linear-gradient(#03090796,transparent 19%,transparent 76%,#020c0bd7)}
 #hud button,#hud a{pointer-events:auto}
 #cover{position:absolute;left:var(--gx);width:47%;top:46%;transform:translateY(-50%);text-shadow:0 3px 21px #0005}
 .tour-title{font:var(--display);font-size:clamp(66px,8.5vw,206px);letter-spacing:-.047em;line-height:.89}

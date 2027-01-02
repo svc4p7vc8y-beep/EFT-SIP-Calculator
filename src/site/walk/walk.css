@@ -42,7 +42,7 @@ html.eft-walk-intro, html.eft-walk-plan {
 }
 html.eft-walk-intro.eft-walk-gutter { scrollbar-gutter:stable }
 .walk-home[inert] .river-hero > :is(header,footer,.river-winter,.river-inspect) {
-  opacity:var(--arrival,1);
+  will-change:opacity;
 }
 @media (max-aspect-ratio: 1/1) {
   .walk-home[inert] .river-hero .copy { translate:0 var(--copy-shift,0px) }
