@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { asset, contacts, houses, projectCategories } from "./data.js";
 import Panels from "./Panels.jsx";
-import HeroIntro from "./HeroIntro.jsx";
+import WalkHero from "./walk/WalkHero.jsx";
 import Escrow from "./Escrow.jsx";
 import Locations from "./Locations.jsx";
 import ChannelLinks from "./ChannelLinks.jsx";
@@ -531,7 +531,7 @@ export default function Site() {
         onCollapse={collapseExpanded}
       />
       <main id="main">
-        <HeroIntro>
+        <WalkHero phone={contacts.phones[0]}>
           <header onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))setMenuOpen(false)}}>
             <a href="#" className="brand" aria-label="ЭФТ — на главную"><AnimatedLogo /></a>
             <nav id="main-navigation" aria-label="Основная навигация" className={menuOpen ? "visible" : ""}>
@@ -546,7 +546,7 @@ export default function Site() {
               {menuOpen ? <X /> : <Menu />}
             </button>
           </header>
-        </HeroIntro>
+        </WalkHero>
         <Escrow />
         <section id="house-estimate" className="section project-collection projects-section">
           <h2>Расчёт стоимости СИП-дома</h2>

@@ -1,0 +1,64 @@
+@font-face {
+  font-family: River;
+  src: url("/site-assets/walk-v1/cg.woff2") format("woff2");
+  font-display: swap;
+  font-weight: 300;
+}
+.walk-scene { display:none }
+.walk-track[data-walk="on"] {
+  height:calc(var(--tour-length) + var(--tour-height));
+  position: relative;
+  overflow-anchor: none;
+  background:#101c1b;
+}
+.walk-track[data-walk="on"] .walk-pin {
+  position:sticky;
+  top:0;
+  isolation:isolate;
+  height:var(--tour-height);
+  overflow:hidden;
+}
+.walk-track[data-walk="on"] .walk-scene {
+  display:block;
+  position:absolute;
+  inset:0;
+  z-index:1;
+}
+.walk-track[data-walk="on"] .walk-home {
+  position:absolute;
+  inset:0;
+  z-index:2;
+}
+.walk-track[data-walk="on"] .river-hero {
+  height:100%;
+  min-height:0;
+}
+.walk-home[inert] { pointer-events:none }
+html.eft-walk-intro, html.eft-walk-plan {
+  overflow:hidden;
+  overscroll-behavior:none;
+}
+html.eft-walk-intro.eft-walk-gutter { scrollbar-gutter:stable }
+.walk-home[inert] .river-hero > :is(header,footer,.river-winter,.river-inspect) {
+  opacity:var(--arrival,1);
+}
+@media (max-aspect-ratio: 1/1) {
+  .walk-home[inert] .river-hero .copy { translate:0 var(--copy-shift,0px) }
+}
+html.eft-walk-intro .site-progress,
+html.eft-walk-intro .max-chat-entry { visibility:hidden }
+@media (scripting:enabled) and (prefers-reduced-motion:no-preference) {
+  /* Avoid a glimpse of the fallback between first paint and hydration. */
+  html:not(:has(:target)) .walk-track:not([data-walk]) .walk-pin::after {
+    content:"";
+    display:block;
+    position:absolute;
+    inset:0;
+    height:100vh;
+    z-index:4;
+    pointer-events:none;
+    background:#f6f2e9 url("/site-assets/eft-logo-dark.png") center/120px auto no-repeat;
+    animation:eft-await-scene .28s 2s both;
+  }
+  @keyframes eft-await-scene {from{opacity:1}to{opacity:0;visibility:hidden}}
+}

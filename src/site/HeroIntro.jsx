@@ -173,7 +173,7 @@ function WinterCloud() {
   );
 }
 
-export default function HeroIntro({ children }) {
+export default function HeroIntro({ children, fromWalk }) {
   const hero = useRef(null),
     frame = useRef(null),
     lens = useRef(null),
@@ -185,6 +185,12 @@ export default function HeroIntro({ children }) {
   const [pinned, setPinned] = useState(false);
   const [inView, setInView] = useState(true);
   const [missing, setMissing] = useState([]);
+  useEffect(() => {
+    if (fromWalk) {
+      setPhase("done");
+      setScene(1);
+    }
+  }, [fromWalk]);
   const playing = phase !== "done";
   const canReplay = !missing.includes("sketch") && !missing.includes("evening");
   const repeatLabel = playing ? "Пропустить анимацию" : "Повторить анимацию";
