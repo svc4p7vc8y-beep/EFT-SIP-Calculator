@@ -33,12 +33,19 @@
 .drawing-workbench .board-cut-model .production-3d-canvas{height:clamp(300px,52dvh,650px);border:0}
 .drawing-workbench .board-cut-model header button{background:#376e2d;color:#fff;gap:6px}
 @media(max-width:950px){.timber-board-maps{gap:8px;grid-template-columns:minmax(280px,1fr) minmax(0,1fr)}}
+@media(max-width:1024px){
+ /* Keep the action ahead of variable-height stock lists and clear of the mobile dock. */
+ .drawing-workbench .board-cut-column>.board-cut-locate{
+   grid-row:1;min-height:44px;height:auto;white-space:normal;
+   scroll-margin-block:120px calc(80px + env(safe-area-inset-bottom,0px));
+ }
+ .timber-board-maps{padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}
+}
 @media(min-width:691px) and (max-width:1024px){
- .timber-board-maps{padding-bottom:70px}
  .drawing-workbench .board-cut-model .production-3d-canvas{height:clamp(260px,44dvh,445px)}
 }
 @media(max-width:690px){
- .timber-board-maps{grid-template-columns:minmax(0,1fr);padding-bottom:70px;scroll-margin-top:116px}
+ .timber-board-maps{grid-template-columns:minmax(0,1fr);scroll-margin-top:116px}
  .drawing-workbench .production-3d.is-large{scroll-margin-top:116px}
  .board-cut-model{grid-row:1;padding:6px;gap:3px}
  .drawing-workbench .board-cut-model .production-3d-canvas{height:clamp(155px,25dvh,275px)}
