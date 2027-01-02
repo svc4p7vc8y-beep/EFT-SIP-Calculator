@@ -56,10 +56,13 @@ test('saved legacy 6 m spacing adopts automatic 1 m stations; manual override re
   delete p.settings.roof.layeredFramePostSpacingMode;
   assert.equal(migrateProject(JSON.parse(JSON.stringify(p))).settings.roof.layeredFramePostSpacingMode, 'auto');
   const auto = calculateProductionCutting(p, calculateProject(p)).assembly.supports.filter(item => item.role === 'post');
-  assert.equal(auto.length, 22);
+  assert.equal(auto.filter(item => item.autoLayout === 'layered-frame').length, 22);
+  assert.deepEqual(auto.filter(item => item.supportLayout).map(item => item.mark), ['ОП-КН-2', 'ОП-КН-4']);
+  assert.equal(auto.length, 24);
   p.settings.roof.layeredFramePostSpacingMode = 'manual';
   const manual = calculateProductionCutting(p, calculateProject(p)).assembly.supports.filter(item => item.role === 'post');
   assert.equal(manual.length, 6);
+  assert.ok(manual.every(item => item.autoLayout === 'layered-frame'));
 });
 
 test('sleeper follows wall plate profile, manual placement survives JSON, saved purlins suppress derived frames', () => {

@@ -1594,7 +1594,9 @@ export function calculateProductionCutting(project, calculation, {envelopeOnly=f
     const unplaced=new Set(timberStock.unplaced);
     const binding= new Set(fabrication.pieces.filter(m=>supportsByPackage.has(m.bindingId)&&unplaced.has(m.id)).map(m=>m.id));
     if(binding.size)issue('MEMBER_SIZE','Обвязка · доски 6 м. Проверьте и подтвердите стыки над сваями в «Раскрой → Обвязка» — '+[...binding].join(', '));
-    const other=timberStock.unplaced.filter(id=>!binding.has(id));
+    const ridgeDraft=new Set(layout?.axes.filter(j=>j.stud==='ОП-КН-5'&&unplaced.has(j.id)).map(j=>j.id));
+    if(ridgeDraft.size)issue('SPLICE_DRAFT','Конёк Б · '+[...ridgeDraft].join(', ')+' · стыки вразбежку на ОП-КН-5. Подтвердите рабочие узлы в разделе «Доски и стыки» до распила.');
+    const other=timberStock.unplaced.filter(id=>!binding.has(id)&&!ridgeDraft.has(id));
     if(other.length)issue('MEMBER_SIZE',`Длиннее хлыста: ${other.join(', ')}. Нужен проект стыковки или другая длина заготовки.`);
   }
   if (!surfaces.length && !members.length) issue('EMPTY', 'Нет включённых SIP-конструкций. Задайте план и состав домокомплекта.');

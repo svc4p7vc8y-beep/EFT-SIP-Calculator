@@ -6,6 +6,8 @@ import {calculateProductionCutting} from '../src/react/calculations/production-c
 import {productionScene} from '../src/react/calculations/production-scene.js';
 import {frameBoardById} from '../src/react/calculations/frame-board-selection.js';
 import {chordPieces} from '../src/react/calculations/layered-frame.js';
+import {applyStockRoute,longMemberPlans} from '../src/react/calculations/frame-stock-review.js';
+import {setSupportLayout} from '../src/react/calculations/support-splices.js';
 function house(axis='x',span=7,run=10.5){
  const p=createDefaultProject();
  p.plan={...p.plan, house:axis==='x'?{w:run,h:span}:{w:span,h:run},rooms:[],walls:[],openings:[],wallGaps:[],platforms:[]};
@@ -106,4 +108,67 @@ test('the parapet masks edge rafters only outside the structural view',()=>{
  assert.ok(revealed.some(b=>b.layer==='rafters'));
  assert.ok(revealed.some(b=>b.layer==='laths'));
  for(const b of revealed)assert.ok(frameBoardById(r,scene.beams,b.id));
+});
+
+for(const direction of ['x','y'])test('automatic ridge B, 15666 geometry, common stock and 3D on '+direction,()=>{
+ const p=house(direction);
+ const {c,r,scene,rows}=inspect(p);
+ assert.equal(p.settings.productionCutting.supportLayout,undefined);
+ const {parts,axes,ridgeStaggerMm}=r.assembly.supportLayout;
+ assert.equal(ridgeStaggerMm,618);
+ assert.deepEqual(axes.map(j=>[j.stop,j.length-j.stop]),[[5241,5859],[5859,5241]]);
+ const beam=parts.find(t=>t.id==='ОП-КН-5'),along=direction==='x'?0:1;
+ assert.equal(parts.length,5);
+ for(const [i,j] of axes.entries()){
+   assert.equal(j.stud,beam.id);
+   assert.ok(beam.a[along]<j.axis[along]&&beam.b[along]>j.axis[along]);
+   assert.equal(beam.a[1-along],j.axis[1-along]);
+   assert.equal(j.axis[2],beam.a[2]+150-i*50);
+   assert.equal(rows[i].length,11100);
+   assert.ok(frameBoardById(r,scene.beams,j.id).status.includes('Конёк Б'));
+ }
+ const stock=c.commonStock.groups.find(g=>g.catalogId==='MAT-018');
+ assert.equal(stock.missing,0);
+ for(const part of parts){
+   assert.equal(stock.bars.flatMap(b=>b.parts).filter(e=>e.id===part.id).length,1);
+   assert.ok(frameBoardById(r,scene.beams,part.id));
+   assert.ok(r.timberStock.heldSupports.includes(part.id));
+   assert.ok(!r.timberStock.bars.some(b=>b.parts.some(e=>e.id===part.id)));
+ }
+ const boards=c.commonStock.groups.find(g=>g.catalogId==='MAT-027');
+ assert.deepEqual(boards.proposed.filter(e=>e.id.startsWith('КР-КН')).map(e=>e.lengths),[[5241,5859],[5859,5241]]);
+ const disabled=inspect(migrateProject(JSON.parse(JSON.stringify(setSupportLayout(p,{ridge:false})))));
+ assert.equal(disabled.r.assembly.supportLayout,undefined);
+ assert.deepEqual(disabled.r.assembly.piles,r.assembly.piles);
+ assert.deepEqual(disabled.r.assembly.rafters,r.assembly.rafters);
+ assert.equal(disabled.r.members.length+5,r.members.length);
+});
+
+test('ridge node confirmations survive reload and cannot authorize cuts without supports',()=>{
+ let p=house();
+ for(let i=0;i<2;i++){
+   const {r}=inspect(p);
+   const plan=longMemberPlans(r).find(m=>m.item.id.startsWith('КР-КН'));
+   assert.equal(r.timberStock.heldSupports.length,5);
+   const s=p.settings.productionCutting;
+   s.memberOverrides=applyStockRoute(s,plan,'TEST-B',true);
+   assert.ok(s.memberOverrides);
+   p=migrateProject(JSON.parse(JSON.stringify(p)));
+ }
+ const approved=inspect(p);
+ const lengths=r=>r.fabricationMembers.filter(m=>m.id.startsWith('КР-КН')).map(m=>m.length);
+ assert.deepEqual(lengths(approved.r),[5241,5859,5859,5241]);
+ assert.equal(approved.r.timberStock.heldSupports,undefined);
+ assert.equal(approved.r.timberStock.bars.flatMap(b=>b.parts).filter(e=>e.id.startsWith('ОП-КН')).length,5);
+ const off=inspect(setSupportLayout(p,{ridge:false}));
+ assert.deepEqual(lengths(off.r),[11100,11100]);
+ assert.equal(off.r.issues.filter(i=>i.code==='STOCK_JOINT'&&i.message.includes('КР-КН')).length,2);
+});
+
+test('do not introduce ridge supports for short rows or unsupported spans',()=>{
+ for(const run of [5,13]){
+   const {r}=inspect(house('x',7,run));
+   assert.ok(!r.assembly.supports.some(s=>s.mark?.startsWith('ОП-КН')));
+   if(run===13)assert.ok(r.assembly.supportLayout.warnings.some(w=>w.includes('Конёк Б')));
+ }
 });

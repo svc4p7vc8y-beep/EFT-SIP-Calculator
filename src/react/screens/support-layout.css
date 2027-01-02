@@ -5,6 +5,7 @@
 .support-layout .sl-form input[type=checkbox]{flex:none;width:20px;height:20px;accent-color:#427e37}
 .support-layout .sl-warning{border-left:3px solid #b26719;padding:6px 9px;background:#fff1d8;color:#754007}
 .support-layout .sl-axis{padding:7px 0;border-top:1px solid #cbdac8}
+.support-layout .sl-ridge{display:grid;gap:4px;padding:10px;border:1px solid #cbdac8;background:#fff;border-radius:8px}
 .support-layout small{display:block;font-size:12px}
 .support-layout .sl-actions{display:flex;flex-wrap:wrap;gap:6px}
 .support-layout .sl-form button{white-space:normal;line-height:1.3;height:auto;min-height:42px;max-width:100%}

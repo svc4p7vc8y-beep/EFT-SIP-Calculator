@@ -40,6 +40,9 @@ export default function TimberBoardMaps({project,report,fullReport,selected,onSe
   if(!part&&id)return <div role="status">Эта деталь отсутствует в текущей ведомости. {index.groups.length>0&&<button type="button" onClick={()=>selectGroup(0)}>Открыть первую карту</button>}</div>;
   if(!part)return <p>В выбранном охвате нет карт древесины.</p>;
   const {bar,parts}=group,stock=bar?.stockLengthMm||report.settings.stockLengthMm;
+  const layout=fullReport.assembly?.supportLayout;
+  const ridgeJoint=layout?.axes.find(j=>j.id===part.id&&j.stud==='ОП-КН-5');
+  const ridgeSupport=layout?.parts.some(p=>p.group==='КН'&&p.id===part.id);
   return <section className="timber-board-maps" ref={root} aria-label="Карты хлыстов и расположение в доме">
     <div className="board-cut-column">
       <div className="board-cut-picker">
@@ -62,7 +65,12 @@ export default function TimberBoardMaps({project,report,fullReport,selected,onSe
         </div>
         <div><span>Хлыст {mm(stock)}</span><span>Остаток {mm(stock-bar.used)}</span></div>
       </div>:<div role="status" className="board-cut-hold"><strong>{group.label}</strong>
-        <div>{group.key==='held'?'Позиция учтена в закупке. Распил пока не разрешён.':'Для детали нет подходящей заготовки. Проверьте длину и опоры для стыка.'}</div></div>}
+        {ridgeJoint||ridgeSupport?<div>
+          <b>Конёк Б · разбежка {mm(layout.ridgeStaggerMm)}</b>
+          {ridgeJoint?<div>{ridgeJoint.stop} + {mm(ridgeJoint.length-ridgeJoint.stop)} · опора {ridgeJoint.stud}</div>:
+            <div>{name(part)} · {mm(part.length)}</div>}
+          Распил после согласования рабочих узлов.
+        </div>:<div>{group.key==='held'?'Позиция учтена в закупке. Распил пока не разрешён.':'Для детали нет подходящей заготовки. Проверьте длину и опоры для стыка.'}</div>}</div>}
       {related.length>1&&<div className="board-cut-related">Части одной детали {related.map(p=><button key={p.id} aria-pressed={p.id===part.id} onClick={()=>choose(p.id)}>{mark(p)} · {index.rows.get(p.id).bar?.id||'без карты'}</button>)}</div>}
       <div className="board-cut-rows" aria-label="Позиции раскроя">
         {parts.map((p,i)=><button type="button" key={p.id} ref={p.id===part.id?active:null} aria-pressed={p.id===part.id} onClick={()=>choose(p.id)}>

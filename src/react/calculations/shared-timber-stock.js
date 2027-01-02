@@ -156,8 +156,7 @@ export function shopTimberStock(pieces,settings){
   return result;
 }
 
-export function sharedTimberBudget(report,lines){
-  const {settings}=report;
+export function timberStockAllowances(settings){
   const kerf=missing(settings.kerfMm)?3:Number(settings.kerfMm);
   // Until equipment settings are supplied, use the approved estimate
   // allowance per blank. Explicit allowances are already in cutLength.
@@ -167,6 +166,12 @@ export function sharedTimberBudget(report,lines){
   // With a configured saw the final factory end needs no extra cut.
   const betweenOnly=!missing(settings.kerfMm);
   const endKerf=betweenOnly?0:kerf;
+  return {kerf,trim,allowance,preliminary,betweenOnly,endKerf,capacity:stock-2*allowance-trim-endKerf};
+}
+
+export function sharedTimberBudget(report,lines){
+  const {settings}=report;
+  const {kerf,trim,allowance,preliminary,betweenOnly,endKerf,capacity}=timberStockAllowances(settings);
   const plans=routesForBudget(report);
   const {items}=groupParts(report.fabricationMembers,settings);
   const groups=[],warnings=[];
@@ -186,7 +191,7 @@ export function sharedTimberBudget(report,lines){
       const route=plans.get(m.id);
       if(m.cutLength<=stock){
         cuts.push({id:m.id,length:m.cutLength,displayMark:m.displayMark});
-      }else if(route&&route.lengths.every(l=>l+2*allowance+trim+endKerf<=stock)&&
+      }else if(route&&route.lengths.every(l=>l<=capacity)&&
          Math.abs(route.lengths.reduce((n,l)=>n+l,0)-m.length)<.01){
         if(m.designedSplice&&m.seam&&m.surfaceId?.endsWith('-ПТ'))heldCeiling.set(m.id,Math.ceil(m.length/Math.max(1,stock-2*allowance-trim-endKerf)));
         proposed.push({id:m.id,...route});

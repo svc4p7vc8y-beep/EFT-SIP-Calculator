@@ -77,6 +77,8 @@ export function frameBoardSelection(report,item,point,target=null){
   const packageOnly=ply!=null&&count>1&&member.id===item.mark;
   const status=member.excluded?'Исключена из раскроя':
     stock?.heldSupports?.includes(part.id)?'До согласования узла · без карты распила':
+    member.designedSplice&&member.frameAxes?.[0]?.stud==='ОП-КН-5'&&stock?.unplaced?.includes(part.id)?
+      'Конёк Б · '+member.frameAxes[0].d+' + '+(member.length-member.frameAxes[0].d)+' мм · до согласования узла':
     stock?.unplaced?.includes(part.id)?'Не размещена на заготовке':
     !bar?'Без карты распила':'';
   return {

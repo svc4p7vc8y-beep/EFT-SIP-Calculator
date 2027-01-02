@@ -13,6 +13,10 @@ export function stockJointPieces(members,settings,supportsByPackage=new Map()) {
       pieces.push(member);continue;
     }
     const axes=(member.plateAxes||member.frameAxes)&&stops.map(stop=>(member.plateAxes||member.frameAxes).find(s=>s.d===stop));
+    if(/^КР-КН[12]-1$/.test(member.id)&&value.plateReference&&!member.designedSplice){
+      issues.push({code:'STOCK_JOINT',message:member.id+' · опоры согласованного стыка конька отсутствуют. Распил заблокирован.',target:member.key});
+      pieces.push(member);continue;
+    }
     if(axes&&(axes.some(s=>!s)||(member.role==='brace'||member.designedSplice)&&!value.plateReference||value.plateReference&&value.plateReference!==JSON.stringify([member.a,member.b,member.profile,axes]))){
       issues.push({code:'STOCK_JOINT',message:member.id+(member.axisBasis?' · '+(member.axisProblem||'Проверьте опору и подтвердите рабочий узел в разборе стыков.'):': нет подтверждаемой опоры на стене верхнего этажа. Проверьте отметки стыка и рабочий узел.'),target:member.key});
       pieces.push(member);continue;

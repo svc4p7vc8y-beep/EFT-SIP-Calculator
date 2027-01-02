@@ -2,6 +2,7 @@ import {attachPlateAxes,isWallPlate} from './wall-plate-stock.js';
 import {connectorSupportCheck} from './ceiling-supports.js';
 import {exteriorHeight} from '../../calculations/floor-height.js';
 import {layeredRidgeTop,positionRidgeRow} from './rafter-end-cuts.js';
+import {timberStockAllowances} from './shared-timber-stock.js';
 
 const near=(x,y)=>Math.abs(x-y)<1;
 const within=(x,a,b)=>x>=Math.min(a,b)&&x<=Math.max(a,b);
@@ -9,6 +10,18 @@ const free=(m,settings)=>m&&!m.excluded&&!m.notches?.length&&!m.nodeRef&&!m.proc
   m.length===m.geometricLength&&!settings.memberOverrides?.[m.key];
 const supportEditable=(settings,group)=>!Object.keys(settings.memberOverrides||{}).some(key=>key.startsWith('support-layout:ОП-'+group+'-'));
 const idFor=(group,n)=>'ОП-'+group+'-'+n;
+
+// A signed route fixes a cut on an existing row, not its overall length.
+// In particular, accepting it must not bring back the legacy extra metre.
+function ridgeRoute(value,measured){
+  if(!value?.plateReference||!value.stockBreaksMm||!value.nodeRef||
+     Object.keys(value).some(k=>!['plateReference','stockBreaksMm','nodeRef'].includes(k)))return false;
+  try{
+    const [a,b,profile,axes]=JSON.parse(value.plateReference);
+    return profile==='100×50'&&axes.length===1&&axes[0].stud==='ОП-КН-5'&&
+      near(Math.hypot(...a.map((v,i)=>v-b[i])),measured);
+  }catch{return false;}
+}
 
 export function ridgeAudit(project,assembly,roof){
   if(!assembly||assembly.roofShape!=='gable'||assembly.usesRoofPlanes||assembly.floors.length!==1||
@@ -25,7 +38,8 @@ export function ridgeAudit(project,assembly,roof){
   const planned=frameOnly?Math.round(roof.ridgeBeamLength*1000):lengths[0].length;
   const delta=planned-measured;
   return {measured,planned,delta,extra,...(frameOnly?{frameOverhangMm:roof.gableOverhang*1000}:{}),
-    correctable:delta===1000&&delta===extra&&!Object.keys(project.settings.productionCutting.memberOverrides||{}).some(k=>k.startsWith('detail:КР-КН'))};
+    correctable:delta===1000&&delta===extra&&!Object.entries(project.settings.productionCutting.memberOverrides||{})
+      .some(([k,v])=>k.startsWith('detail:КР-КН')&&!ridgeRoute(v,measured))};
 }
 
 export function setSupportLayout(project,options,removeExtra=false){
@@ -34,7 +48,7 @@ export function setSupportLayout(project,options,removeExtra=false){
     project.settings.formulas.roofRidgeExtra=0;
     delete project.settings.roof?.keepRidgeExtra;
   }
-  if(options.ceiling||options.ridge||options.plates)s.supportLayout={...options};
+  if(options.ceiling||typeof options.ridge==='boolean'||options.plates)s.supportLayout={...options};
   else delete s.supportLayout;
   return project;
 }
@@ -43,7 +57,8 @@ export function setSupportLayout(project,options,removeExtra=false){
 // Matching a total length alone could hide a shifted or incomplete row.
 export function confirmedRidgeEnds(assembly,audit,settings){
   if(!audit||assembly.ridgeChecks?.missing?.length||assembly.rafterSystem!=='layered')return false;
-  if(Object.keys(settings.memberOverrides||{}).some(k=>/^detail:КР-(КН|СТ)/.test(k)))return false;
+  if(Object.entries(settings.memberOverrides||{}).some(([k,v])=>/^detail:КР-СТ/.test(k)||
+     k.startsWith('detail:КР-КН')&&!ridgeRoute(v,audit.measured)))return false;
   const axis=assembly.axis==='x'?0:1;
   const main=assembly.rafters.filter(r=>/^КР-СТ\d+$/.test(r.id));
   const pairs=main.filter(r=>r.ridgeMate&&!r.excluded&&r.worldB);
@@ -111,7 +126,7 @@ function addSupport(ctx,group,role,name,a,b){
   const id=idFor(group,info.parts.filter(p=>p.group===group).length+1);
   const profile='100×150';
   const part={id,mark:id,name,profile,a,b,length,role,type:role==='post'?'post':'beam',
-    flat:false,normal:role==='post'?[0,1,0]:[0,0,1],supportLayout:true,referenceOnly:false,
+    flat:false,normal:role==='post'?(group==='КН'&&assembly.axis==='y'?[1,0,0]:[0,1,0]):[0,0,1],supportLayout:true,referenceOnly:false,
     loadPath:{complete:false,text:'Предварительная опора. Проверить основание и рабочий узел.'}};
   assembly.supports.push(part);
   info.parts.push({id,group,name,length,a,b,profile});
@@ -201,21 +216,25 @@ function ceilingA(ctx){
 // Two opposite rows of existing roof posts. Locate the spreader beneath
 // both seams, using separate paired rafters for the two joint stations.
 function ridgeB(ctx){
-  const {assembly:a,members,capacity,settings}=ctx;
+  const {assembly:a,members,settings}=ctx;
+  const {capacity}=timberStockAllowances(settings);
   if(!supportEditable(settings,'КН'))return false;
   const audit=ridgeAudit(ctx.project,a);
-  if(!audit||audit.delta||a.axis!=='x'||a.rafterSystem!=='layered')return false;
+  if(!audit||audit.delta||a.rafterSystem!=='layered'||a.ridgeChecks?.missing?.length)return false;
+  const along=a.axis==='x'?0:1,across=1-along;
+  const xyz=(x,y,z)=>along===0?[x,y,z]:[y,x,z];
   const rows=['КР-КН1-1','КР-КН2-1'].map(id=>members.find(m=>m.id===id));
   const wood=rows.map(m=>a.roofTimbers.find(t=>t.id===m?.id));
-  if(rows.some((m,i)=>!m||m.excluded||m.length!==m.geometricLength||m.profile!=='100×50'||
-    !wood[i]?.a||!wood[i].b||!near(wood[i].b[0]-wood[i].a[0],m.length)))return false;
-  const [start,y]=wood[0].a,end=wood[0].b[0],center=(start+end)/2;
-  if(wood.some(t=>!near(t.a[0],start)||!near(t.b[0],end)||!near(t.a[1],y)||!near(t.b[1],y)))return false;
+  if(rows.some((m,i)=>!m||m.excluded||m.notches?.length||m.length!==m.geometricLength||m.profile!=='100×50'||
+    settings.memberOverrides?.[m.key]&&!ridgeRoute(settings.memberOverrides[m.key],audit.measured)||
+    !wood[i]?.a||!wood[i].b||!near(wood[i].b[along]-wood[i].a[along],m.length)))return false;
+  const start=wood[0].a[along],y=wood[0].a[across],end=wood[0].b[along],center=(start+end)/2;
+  if(wood.some(t=>!near(t.a[along],start)||!near(t.b[along],end)||!near(t.a[across],y)||!near(t.b[across],y)))return false;
   if(a.rafters.some(t=>t.ridgeMate&&members.some(m=>m.id===t.id&&(m.excluded||m.length!==m.geometricLength))))return false;
-  const rafters=a.rafters.filter(t=>t.ridgeMate&&!t.excluded&&t.worldB&&t.worldA&&near(t.worldB[1],y)&&t.worldA[1]<y&&
-    a.rafters.some(o=>o.id===t.ridgeMate&&!o.excluded&&o.worldB&&o.worldB.every((v,i)=>near(v,t.worldB[i]))));
+  const rafters=a.rafters.filter(t=>t.ridgeMate&&!t.excluded&&t.worldB&&t.worldA&&near(t.worldB[across],y)&&t.worldA[across]<y&&
+    a.rafters.some(o=>o.id===t.ridgeMate&&o.ridgeMate===t.id&&!o.excluded&&o.worldA?.[across]>y&&o.worldB&&o.worldB.every((v,i)=>near(v,t.worldB[i]))));
   if(!rafters.length||!rafters.every(t=>near(t.worldB[2],rafters[0].worldB[2])))return false;
-  const top=layeredRidgeTop(rafters,1);
+  const top=layeredRidgeTop(rafters,across);
   if(!Number.isFinite(top))return false;
   function placeRows(){
     for(const [i,m] of rows.entries()){
@@ -224,38 +243,58 @@ function ridgeB(ctx){
     }
   }
   if(end-start<=capacity)return false;
-  const stations=rafters.map(t=>t.worldB[0]).filter(x=>Math.max(end-x,x-start)<=capacity);
-  const cuts=[Math.max(...stations.filter(x=>x<center)),Math.min(...stations.filter(x=>x>center))];
-  if(!Number.isFinite(cuts[0]+cuts[1])||cuts[1]-cuts[0]<100)return false;
+  const stations=rafters.map(t=>t.worldB[along]).filter(x=>{
+    const stop=Math.round(x-start);
+    return Math.max(end-x,x-start,stop,rows[0].length-stop)<=capacity;
+  }).sort((u,v)=>u-v);
+  if(stations.length<2)return false;
   const posts=a.supports.filter(s=>s.role==='post'&&!s.referenceOnly&&s.autoLayout==='layered-frame'&&
     free(members.find(m=>m.id===s.mark),settings)&&near(s.a[0],s.b[0])&&near(s.a[1],s.b[1]));
-  const pairs=posts.filter(s=>s.b[1]<y).map(s=>[s,posts.find(t=>t.b[1]>y&&near(t.b[0],s.b[0])&&near(t.b[2],s.b[2]))])
+  const pairs=posts.filter(s=>s.b[across]<y).map(s=>[s,posts.find(t=>t.b[across]>y&&near(t.b[along],s.b[along])&&near(t.b[2],s.b[2]))])
     .filter(pair=>pair[1]&&pair.every(s=>['purlin','sleeper'].every(role=>a.supports.some(t=>
-      t.role===role&&t.group===s.group&&within(s.a[0],t.a[0],t.b[0])&&near(t.a[1],s.a[1])&&
+      t.role===role&&t.group===s.group&&within(s.a[along],t.a[along],t.b[along])&&near(t.a[across],s.a[across])&&
       near(role==='purlin'?s.b[2]:s.a[2],t.a[2]+(role==='purlin'?-1:1)*t.heightMm/2)&&
       free(members.find(m=>m.id===t.mark),settings)))));
-  const left=pairs.filter(([s])=>s.a[0]<cuts[0]-50).sort(([a],[b])=>b.a[0]-a.a[0])[0];
-  const right=pairs.filter(([s])=>s.a[0]>cuts[1]+50).sort(([a],[b])=>a.a[0]-b.a[0])[0];
-  if(!left||!right||right[0].a[0]-left[0].a[0]+100>capacity)return false;
-  const bridges=[left,right].map(([l,h])=>{
+  const available=pairs.map(([l,h])=>{
     const face=p=>Number(p.profile.split(/[×xх]/)[1])/2;
-    return {x:l.b[0],lo:l.b[1]+face(l),hi:h.b[1]-face(h),z:l.b[2]};
-  });
-  if(!bridges.every(v=>v.lo+75<y&&v.hi-75>y&&v.hi-v.lo<=capacity&&v.z<top-250&&top-250-v.z<=capacity))return false;
+    return {x:l.b[along],lo:l.b[across]+face(l),hi:h.b[across]-face(h),z:l.b[2]};
+  }).filter(v=>v.lo+75<y&&v.hi-75>y&&v.hi-v.lo<=capacity&&v.z<top-250&&top-250-v.z<=capacity)
+    .sort((u,v)=>u.x-v.x);
+  // Prefer opposite sides of the midpoint. Try other paired rafters if
+  // that pair cannot be supported by one continuous spreader.
+  const descending=[...available].reverse();
+  let best;
+  for(const left of stations)for(const right of stations){
+    if(right-left<100)continue;
+    const a=descending.find(v=>v.x<left-50),b=available.find(v=>v.x>right+50);
+    if(!a||!b||b.x-a.x+100>capacity)continue;
+    const opposite=left<center&&right>center;
+    const distance=Math.max(Math.abs(left-center),Math.abs(right-center));
+    if(!best||opposite&&!best.opposite||opposite===best.opposite&&
+       (distance<best.distance||distance===best.distance&&b.x-a.x<best.span)){
+      best={cuts:[left,right],bridges:[a,b],opposite,distance,span:b.x-a.x};
+    }
+  }
+  if(!best)return false;
+  const {cuts,bridges}=best;
   placeRows();
   for(const {x,lo,hi,z} of bridges){
-    addSupport(ctx,'КН','beam','Конёк Б · поперечина между стойками',[x,lo,z-75],[x,hi,z-75]);
-    addSupport(ctx,'КН','post','Конёк Б · короткая стойка',[x,y,z],[x,y,top-250]);
+    addSupport(ctx,'КН','beam','Конёк Б · поперечина между стойками',xyz(x,lo,z-75),xyz(x,hi,z-75));
+    addSupport(ctx,'КН','post','Конёк Б · короткая стойка',xyz(x,y,z),xyz(x,y,top-250));
   }
-  const beam=addSupport(ctx,'КН','beam','Конёк Б · продольная балка',[bridges[0].x-50,y,top-175],[bridges[1].x+50,y,top-175]);
-  for(const [i,m] of rows.entries())connect(ctx,m,Math.round(cuts[i]-start),[cuts[i],y,m.a[2]],'КН',beam,'Конёк Б · продольная балка');
+  const beam=addSupport(ctx,'КН','beam','Конёк Б · продольная балка',xyz(bridges[0].x-50,y,top-175),xyz(bridges[1].x+50,y,top-175));
+  for(const [i,m] of rows.entries())connect(ctx,m,Math.round(cuts[i]-start),xyz(cuts[i],y,m.a[2]),'КН',beam,'Конёк Б · продольная балка');
+  ctx.info.ridgeStaggerMm=Math.round(cuts[1]-start)-Math.round(cuts[0]-start);
   return true;
 }
 
 export function planSpliceSupports(assembly,surfaces,members,settings,project){
-  const mode=settings.supportLayout;
-  if(!mode)return;
+  const mode=settings.supportLayout||{};
   const allowance=Number(settings.endAllowanceMm||0),capacity=6000-2*allowance;
+  const ridge=mode.ridge!==false&&settings.stockLengthMm===6000&&assembly.rafterSystem==='layered'&&
+    assembly.roofShape==='gable'&&!assembly.usesRoofPlanes&&
+    members.filter(m=>/^КР-КН[12]-1$/.test(m.id)&&!m.excluded&&m.length>capacity).length===2;
+  if(!mode.ceiling&&!mode.plates&&!ridge)return;
   const info=assembly.supportLayout={parts:[],axes:[],splines:[],headers:[],warnings:[]};
   const ctx={assembly,surfaces,members,settings,project,info,capacity,allowance};
   if(settings.stockLengthMm!==6000||capacity<=0||assembly.floors.length!==1||
@@ -272,5 +311,5 @@ export function planSpliceSupports(assembly,surfaces,members,settings,project){
     }
   }
   if(mode.ceiling&&!ceilingA(ctx))info.warnings.push('Потолок А · не найдена свободная пара опор на обвязке или превышен пролёт. Проверить вручную.');
-  if(mode.ridge&&!ridgeB(ctx))info.warnings.push('Конёк Б · проверьте длину конька, парные стропила, стойки и прогоны. Автоматический стык не назначен.');
+  if(ridge&&!ridgeB(ctx))info.warnings.push('Конёк Б · проверьте длину конька, парные стропила, стойки, прогоны и ручные правки. Автоматический стык не назначен.');
 }

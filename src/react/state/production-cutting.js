@@ -23,7 +23,8 @@ export function normalizeProductionCutting(value = {}) {
   const jointTolerance = value.bindingJointToleranceMm;
   return {
     ...(value.supportLayout&&typeof value.supportLayout==='object'?{supportLayout:{
-      ceiling:value.supportLayout.ceiling===true,ridge:value.supportLayout.ridge===true,
+      ceiling:value.supportLayout.ceiling===true,
+      ...(typeof value.supportLayout.ridge==='boolean'?{ridge:value.supportLayout.ridge}:{}),
       plates:value.supportLayout.plates===true,
       ...(value.supportLayout.ceilingHeaders===false?{ceilingHeaders:false}:{}),
     }}:{}),
