@@ -1,4 +1,11 @@
 .production-3d-canvas {container-type:inline-size}
+.production-3d .production-3d-canvas button.board-focus-toggle {
+  position:absolute;z-index:2;right:7px;top:7px;display:inline-flex;align-items:center;
+  gap:5px;min-height:36px;padding:5px 10px;border:1px solid #a8c1ad;border-radius:9px;
+  background:#fffffff5;color:#204931;font-size:13px;font-weight:650;
+  box-shadow:0 2px 6px #183d2812;cursor:pointer
+}
+
 .production-3d-canvas .frame-board-card {
   position:absolute;z-index:3;bottom:10px;left:10px;max-width:calc(100% - 20px);width:max-content;
   box-sizing:border-box;border:1px solid #9fbac2;border-left:4px solid #00aceb;border-radius:11px;

@@ -2,6 +2,7 @@ import {markStoreys,layerVisible} from '../calculations/scene-storeys.js';
 import {frameLayerKeys,inStructuralFrame} from '../calculations/structural-frame-view.js';
 import {frameBoardSelection,frameBoardById} from '../calculations/frame-board-selection.js';
 import FrameBoardCard,{highlightFrameBoard} from './FrameBoardCard.jsx';
+import {boardCamera} from './frame-board-focus.js';
 import ModelLayers from '../components/ModelLayers.jsx';
 import { modelIcons, toolIcons } from '../components/ProjectIcons.jsx';
 import {OPAQUE_ROOF_LAYERS,panelDisplayAppearance} from '../calculations/roof-display-clearance.js';
@@ -86,6 +87,7 @@ export default memo(function ProductionHouse3D({report,project,selected=[],board
   const dimensions=validDimensions(project.dimensions3d);
   useEffect(()=>{setPoints([]);setMeasuring(false);},[project.meta?.projectNum]);
   const [board,setBoard]=useState(null);
+  const [overview,setOverview]=useState(null);
   useEffect(()=>{const escape=e=>{if(e.key==='Escape'){setMeasuring(false);setPoints([]);setScopeOpen(false);setSpliceView(false);}};window.addEventListener('keydown',escape);return()=>window.removeEventListener('keydown',escape);},[]);
   const host=useRef(null),api=useRef(null),selection=useRef(selected),callback=useRef(onSelect),internalView=useRef(null),view=savedViewRef||internalView;
   const [error,setError]=useState(''),[showLayers,setShowLayers]=useState(viewerPreferences?.showLayers||false),[hidden,setHidden]=useState(()=>viewerPreferences?.hidden?(viewerPreferences.materialLayersVersion===1?viewerPreferences.hidden:[...new Set([...viewerPreferences.hidden,'ceilingFinish','vaporBarrier','windBarrier','facadeInsulation','roofMembrane',...(viewerPreferences.hidden.includes('roofSurface')?['roofCover']:[])])]):[...(planView?['piles']:[]),'ceiling','ceilingFinish','vaporBarrier','windBarrier','facadeInsulation','roofMembrane','platformRoof',...roofCoverLayers.filter(layer=>layer!=='drains'&&(layer!=='roofCover'||showRoofStructureByDefault))]);
@@ -96,6 +98,9 @@ export default memo(function ProductionHouse3D({report,project,selected=[],board
   const headers=layout?.headers;
   const headerView=spliceView==='headers'&&!!headers?.length;
   const frameView=compactBoard||spliceView==='frame';
+  const cutBoard=frameView&&!measuring&&(compactBoard||boardId)?board:null;
+  const closeUp=!!cutBoard&&overview!==cutBoard;
+  const cutBoardRef=useRef(null);cutBoardRef.current=cutBoard;
   const frameRef=useRef(false);frameRef.current=frameView;
   useEffect(()=>{if(!frameView||measuring)setBoard(null);},[frameView,measuring]);
   const [frameHidden,setFrameHidden]=useState([]);
@@ -269,7 +274,15 @@ export default memo(function ProductionHouse3D({report,project,selected=[],board
       }
       controls.addEventListener('start',()=>{autoFit=false;});
     }
+    const cameraFocus=boardCamera(camera,controls,center,()=>{
+      const card=el.querySelector('.frame-board-card');
+      const toggle=el.querySelector('.board-focus-toggle');
+      const height=Math.max(1,el.clientHeight);
+      return {bottom:card?(card.offsetHeight+14)/height:0,top:toggle?(toggle.offsetHeight+13)/height:0};
+    });
     const reset=()=>{
+      cameraFocus.reset();
+      if(cutBoardRef.current)setOverview(cutBoardRef.current);
       if(projected.length){
         let distance=0;
         for(const [depth,x,y] of projected)distance=Math.max(distance,depth+Math.max(x/camera.aspect,y));
@@ -329,6 +342,7 @@ export default memo(function ProductionHouse3D({report,project,selected=[],board
       renderer.setSize(nextWidth,nextHeight,false);
       camera.aspect=nextWidth/nextHeight;
       camera.updateProjectionMatrix();
+      if(cameraFocus.resize())return;
       if(autoFit||!view.current)reset();
       else if(preview&&priorAspect&&priorAspect!==camera.aspect){
         // Keep the user's orbit and relative zoom when the split view narrows.
@@ -345,7 +359,7 @@ export default memo(function ProductionHouse3D({report,project,selected=[],board
         const scale=Math.max(1,Math.min(resolution/Math.max(1,Math.min(size.x,size.y)),4096/Math.max(size.x,size.y),Math.sqrt(6000000/(size.x*size.y))));renderer.setPixelRatio(1);renderer.setSize(Math.round(size.x*scale),Math.round(size.y*scale),false);renderer.render(scene,camera);return renderer.domElement.toDataURL('image/png');
       }finally{for(const entry of saved){const {mesh}=entry;mesh.visible=entry.visible;if(entry.color)mesh.material.color.copy(entry.color);mesh.material.transparent=entry.transparent;mesh.material.opacity=entry.opacity;mesh.material.depthWrite=entry.depthWrite;entry.children.forEach(([child,visible])=>child.visible=visible);}renderer.setSize(size.x,size.y,false);renderer.setPixelRatio(ratio);renderer.render(scene,camera);}
     };
-    api.current={scene,meshes,renderer,frameItems,reset,controls,camera,captureRenderPreview,focus:id=>{
+    api.current={scene,meshes,renderer,frameItems,reset,controls,camera,boardCamera:cameraFocus,captureRenderPreview,focus:id=>{
       const mesh=meshes.find(item=>item.userData.id===id);if(!mesh)return;
       mesh.visible=true;mesh.updateWorldMatrix(true,false);
       const box=new THREE.Box3().setFromObject(mesh),center=box.getCenter(new THREE.Vector3()),size=box.getSize(new THREE.Vector3()).length();
@@ -364,8 +378,8 @@ export default memo(function ProductionHouse3D({report,project,selected=[],board
         finally{renderer.setSize(size.x,size.y,false);renderer.setPixelRatio(ratio);renderer.render(scene,camera);}
       },
     };
-    let frame;const animate=()=>{frame=requestAnimationFrame(animate);if(el.clientWidth<1||el.clientHeight<1)return;controls.update();view.current={position:camera.position.clone(),target:controls.target.clone(),aspect:camera.aspect,fitted:autoFit};for(const mesh of meshes)mesh.material.color.set(selection.current.includes(mesh.userData.id)?'#17734b':mesh.userData.focusColor||mesh.userData.color);renderer.render(scene,camera);};animate();
-    return()=>{cancelAnimationFrame(frame);observer.disconnect();el.removeEventListener('eft-3d-resize-end',resize);controls.dispose();for(const [type,fn] of Object.entries(handlers))renderer.domElement.removeEventListener(type,fn);scene.traverse(n=>{n.geometry?.dispose();if(n.material)(Array.isArray(n.material)?n.material:[n.material]).forEach(m=>m.dispose());});textures.dispose();renderer.dispose();renderer.domElement.remove();api.current=null;if(captureRef)captureRef.current=null;};
+    let frame;const animate=()=>{frame=requestAnimationFrame(animate);if(el.clientWidth<1||el.clientHeight<1)return;cameraFocus.update(performance.now());controls.update();view.current={position:camera.position.clone(),target:controls.target.clone(),aspect:camera.aspect,fitted:autoFit};for(const mesh of meshes)mesh.material.color.set(selection.current.includes(mesh.userData.id)?'#17734b':mesh.userData.focusColor||mesh.userData.color);renderer.render(scene,camera);};animate();
+    return()=>{cancelAnimationFrame(frame);observer.disconnect();el.removeEventListener('eft-3d-resize-end',resize);cameraFocus.dispose();controls.dispose();for(const [type,fn] of Object.entries(handlers))renderer.domElement.removeEventListener(type,fn);scene.traverse(n=>{n.geometry?.dispose();if(n.material)(Array.isArray(n.material)?n.material:[n.material]).forEach(m=>m.dispose());});textures.dispose();renderer.dispose();renderer.domElement.remove();api.current=null;if(captureRef)captureRef.current=null;};
   },[data,foundation,controlsRef,captureRef,initialZoom,layout,planView,large]);
   useEffect(()=>{const current=api.current;if(!current)return;const group=drawDimensions3D(dimensionsVisible?dimensions:[],points);current.scene.add(group);return()=>{current.scene.remove(group);group.traverse(n=>{n.geometry?.dispose();n.material?.map?.dispose();n.material?.dispose();});};},[project.dimensions3d,dimensionsVisible,points,data]);
   useEffect(()=>{
@@ -402,13 +416,15 @@ export default memo(function ProductionHouse3D({report,project,selected=[],board
         layerVisible(m.userData,hidden)&&!(display==='frame'&&m.userData.panel&&m.userData.layer!=='windows')&&(!m.userData.bearing||bearingsVisible);if(m.userData.panel){Object.assign(m.material,panelDisplayAppearance({layer:m.userData.layer,referencePlane:m.userData.referencePlane,windowGlass:m.userData.windowGlass,windowOpeningMark:m.userData.windowOpeningMark,display}));m.material.needsUpdate=true;}}},[hidden,display,data,bearingsVisible,spliceView,layout,headerView,headers,report,frameView,frameHidden]);
   useEffect(()=>{if(api.current){api.current.controls.mouseButtons.LEFT=THREE.MOUSE.ROTATE;api.current.controls.mouseButtons.MIDDLE=THREE.MOUSE.PAN;api.current.controls.mouseButtons.RIGHT=THREE.MOUSE.PAN;}},[data]);
   useEffect(()=>{
-    if(!api.current||!frameView||!board||measuring)return;
+    if(!api.current)return;
+    if(!closeUp)api.current.boardCamera.clear();
+    if(!frameView||!board||measuring)return;
     if(!layerVisible({...board.item,layer:isWallPlate(board.item)?'mauerlat':board.item.layer},frameHidden)){
       setBoard(null);
       return;
     }
-    return highlightFrameBoard(api.current,board);
-  },[board,data,frameView,frameHidden,measuring]);
+    return highlightFrameBoard(api.current,board,closeUp);
+  },[board,data,frameView,frameHidden,measuring,closeUp,large]);
   const makeRenderPackage=async()=>{
     if(renderBusy)return;const source=api.current;if(!source){setRenderStatus('3D-модель ещё загружается.');return;}
     setRenderBusy(true);setRenderStatus('Готовлю GLB, контрольный снимок и манифест…');
@@ -435,7 +451,11 @@ export default memo(function ProductionHouse3D({report,project,selected=[],board
     <div ref={host} style={{position:"relative"}} className="production-3d-canvas" role="group" tabIndex={-1}
       onKeyDown={e=>{if(board&&e.key==='Escape'){e.stopPropagation();e.preventDefault();setBoard(null);}}}
       aria-label="Объёмный дом: левая кнопка вращает, средняя и правая перемещают, колесо приближает">
-      {!compactBoard&&frameView&&board&&!measuring&&<FrameBoardCard board={board} onOpenCut={onOpenCut} close={()=>setBoard(null)}
+      {cutBoard&&<button type="button" className="board-focus-toggle"
+        onClick={()=>setOverview(closeUp?cutBoard:null)}>
+        {closeUp?<Box size={16}/>:<Scan size={16}/>}{closeUp?'Весь каркас':'К доске'}
+      </button>}
+      {!compactBoard&&frameView&&board&&!measuring&&<FrameBoardCard board={cutBoard?{...board,top:false}:board} onOpenCut={onOpenCut} close={()=>setBoard(null)}
         details={onSelect?()=>onSelect(board.sourceId):null}/>}
     </div>{renderStatus?<small className="render-package-status" role="status">{renderStatus}</small>:null}
 
