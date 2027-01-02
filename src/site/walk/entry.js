@@ -78,6 +78,7 @@ export function entry(q,images,f){
 // through the opening is sampled or scaled by the glass.
 export function facade(layer,images){
  const q=layer.getContext('2d');let last=null;
+ layer.style.transformOrigin='0 0';
  return f=>{
   if(last===f)return;last=f;
   if(f.t>=.38){layer.hidden=true;layer.style.display='none';return}
@@ -90,10 +91,12 @@ export function facade(layer,images){
   let u=dy+Math.min((top-dy)*m,(top-dy)*n),v=dy+Math.max((bottom-dy)*m,(bottom-dy)*n);
   const width=(r-l)*f.scale,height=(v-u)*f.scale;
   const X0=(dx-l)*f.scale,Y0=(dy-u)*f.scale;
-  layer.style.width=width+'px';layer.style.height=height+'px';
-  layer.style.left=(l-left)*f.scale+'px';layer.style.top=(u-top)*f.scale+'px';
-  layer.style.transformOrigin=X0+'px '+Y0+'px';
-  layer.style.transform='matrix3d(1,0,0,'+a/f.scale+',0,1,0,0,0,0,1,0,0,0,0,1)';
+  // Match the same four corners using compositor transforms only.
+  // Changing the canvas box on every camera step forces a new layout.
+  const sxBox=width/(f.width*f.scale),syBox=height/(f.height*f.scale);
+  layer.style.transform='translate3d('+((l-left)*f.scale+X0)+'px,'+((u-top)*f.scale+Y0)+'px,0) '+
+    'matrix3d(1,0,0,'+a/f.scale+',0,1,0,0,0,0,1,0,0,0,0,1) '+
+    'translate3d('+(-X0)+'px,'+(-Y0)+'px,0) scale('+sxBox+','+syBox+')';
   const sx=layer.width/(r-l),sy=layer.height/(v-u);
   q.resetTransform();q.clearRect(0,0,layer.width,layer.height);q.setTransform(sx,0,0,sy,-l*sx,-u*sy);
   entry(q,images,f);

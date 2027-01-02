@@ -206,7 +206,7 @@ function makeRig(image){
  }
  gl.linkProgram(prog);if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(prog));
  gl.useProgram(prog);const loc=n=>gl.getUniformLocation(prog,n);
- let vertices=[],indices=[],w=152,h=128;
+ let vertices=[],indices=[],w=110,h=96;
  for(let j=0;j<=h;j++)for(let i=0;i<=w;i++){
  const k=j*(w+1)+i;vertices.push(1+i*(382/w),2+j*(335/h));
  if(i<w&&j<h)indices.push(k,k+1,k+w+1,k+w+1,k+1,k+w+2)
@@ -397,6 +397,9 @@ export function follower(){
 }
 export function actor(image){
  let rig;try{rig=makeRig(image)}catch(err){console.warn(err.message)}
+ // Exercise both blended poses while the architectural sketch is on
+ // screen. This compiles the depth pass before the dog raises its head.
+ if(rig)rig(document.createElement('canvas').getContext('2d'),.5,0,0);
  const follow=follower();let simple;
  return (q,t,clock,portrait)=>{
  const [pose,ear]=follow(t,clock,portrait);

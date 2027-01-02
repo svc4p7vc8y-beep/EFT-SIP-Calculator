@@ -83,6 +83,13 @@ export function ScrollProgress({ expandedCategory, onCollapse }) {
   </aside>;
 }
 
+// While the scene is pinned, every catalogue section stays below the fold.
+// Read the declared track length instead of measuring the whole document.
+export function insideTour(track) {
+  return track?.dataset.walk === 'on' &&
+    window.scrollY < parseFloat(track.style.getPropertyValue('--tour-length'));
+}
+
 export function useSiteMotion() {
   useEffect(() => {
     const root = document.documentElement;
@@ -97,9 +104,17 @@ export function useSiteMotion() {
       if (entry.isIntersecting) entry.target.dataset.inView = 'true';
     }), { rootMargin: '0px 0px -8% 0px', threshold: 0.08 });
     revealItems.forEach((item) => observer.observe(item));
+    const track = document.querySelector('.walk-track');
     let frame = 0;
     const update = () => {
       frame = 0;
+      if (insideTour(track)) {
+        if (root.style.getPropertyValue('--page-progress')) {
+          root.style.removeProperty('--page-progress');
+          root.dataset.buildStage = '0';
+        }
+        return;
+      }
       const max = Math.max(1, root.scrollHeight - window.innerHeight);
       const progress = Math.min(1, Math.max(0, window.scrollY / max));
       root.style.setProperty('--page-progress', String(progress));

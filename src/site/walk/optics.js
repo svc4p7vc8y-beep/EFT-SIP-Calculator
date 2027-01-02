@@ -394,24 +394,33 @@ export function frontGPU(gl,scene){
   return k
  });
  const data=new Float32Array(scene.faces.length*15);
+ const ids=new Uint16Array(scene.faces.length);
+ const cross=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
+ const winding=scene.faces.map(t=>cross(t[1],t[2],t[3]));
  return function(o){
   gl.useProgram(program);gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
   gl.uniform1f(amber,1-sm(.035,.248,o.t));
-  let k=0;
-  for(let tri of scene.faces){
-   const [A,B,C]=tri.slice(1).map(p=>camera(o,p));
-   const cross=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
-   if(cross(A,B,C)*cross(tri[1],tri[2],tri[3])<0){data.fill(0,k,k+15);k+=15;continue}
+  // The study fills the view for the last part of the track. Only submit
+  // visible triangles, preserving the original back-to-front order.
+  const left=X-o.width/2,right=X+o.width/2,top=Y-o.height/2,bottom=Y+o.height/2;
+  let k=0,count=0;
+  for(let i=0;i<scene.faces.length;i++){
+   const tri=scene.faces[i];
+   const A=camera(o,tri[1]),B=camera(o,tri[2]),C=camera(o,tri[3]);
+   if(Math.max(A[0],B[0],C[0])<left||Math.min(A[0],B[0],C[0])>right||
+      Math.max(A[1],B[1],C[1])<top||Math.min(A[1],B[1],C[1])>bottom||
+      cross(A,B,C)*winding[i]<0)continue;
+   ids[count++]=tri[0];
    const m=scene.maps[tri[0]];
    for(const [a,b,q,u,v] of [A,B,C]){
     data[k++]=2*(a-X)/o.width;data[k++]=-2*(b-Y)/o.height;data[k++]=q;data[k++]=u/m.width;data[k++]=v/m.height;
    }
   }
-  gl.bufferData(gl.ARRAY_BUFFER,data,gl.DYNAMIC_DRAW);
-  for(let start=0,end=1;start<scene.faces.length;start=end,end++){
-   let id=scene.faces[start][0];while(end<scene.faces.length&&scene.faces[end][0]===id)end++;
-
-   gl.uniform1f(amount,1);
+  if(!count)return;
+  gl.bufferData(gl.ARRAY_BUFFER,data,gl.DYNAMIC_DRAW,0,k);
+  gl.uniform1f(amount,1);
+  for(let start=0,end=1;start<count;start=end,end++){
+   let id=ids[start];while(end<count&&ids[end]===id)end++;
    gl.bindTexture(gl.TEXTURE_2D,tex[id]);
    gl.drawArrays(gl.TRIANGLES,start*3,(end-start)*3)
   }

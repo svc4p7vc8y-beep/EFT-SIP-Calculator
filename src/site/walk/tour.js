@@ -6,6 +6,7 @@ import styles from './scene.css?raw';
 
 export function mount(track,phone,signal,stop){
  const host=track.querySelector('.walk-scene'), home=track.querySelector('.walk-home');
+ const day=home.querySelector('.river-frame');
  const scene=host.shadowRoot || host.attachShadow({mode:'open'});
  scene.innerHTML='<style>'+styles+'</style>'+template;
  for(const link of scene.querySelectorAll('a.phone')){
@@ -13,6 +14,7 @@ export function mount(track,phone,signal,stop){
    link.textContent=phone;
  }
  const $=s=>scene.querySelector(s), portal=$('#frame'), hold=$('#hold'), hud=$('#hud'), info=$('#info'), site=$('#site');
+ const cover=$('#cover'),hint=$('.hint'),stopLabel=$('#stop'),meter=$('#range span'),fill=$('#fill');
  let c=$('canvas'), opening=true, intro, travel=0, resizeFrame=0, resizeDelay, timeout;
  const root=document.documentElement;
  const on=(target,event,fn)=>target.addEventListener(event,fn,{signal,passive:true});
@@ -25,7 +27,7 @@ let W,H,L,engine,animate,raf=0,last=-1,targ=0,now=0,frame,clock=0,prev=0,timer,p
    intro?.fail();
    if(info.open)info.close();
    root.classList.remove('eft-walk-intro','eft-walk-plan','eft-walk-gutter');
-   home.inert=false;home.removeAttribute('style');
+   home.inert=false;home.removeAttribute('style');day.style.removeProperty('transform');
    host.replaceChildren();scene.replaceChildren();
    track.dataset.walk='off';
    if(scrollY>0 && !location.hash)scrollTo({top:Math.max(0,scrollY-(L||0)),behavior:'instant'});
@@ -53,7 +55,7 @@ let W,H,L,engine,animate,raf=0,last=-1,targ=0,now=0,frame,clock=0,prev=0,timer,p
  // The real React home remains mounted. Project it onto the visible monitor
  // until the camera fills the viewport, then release all transforms.
  function arrive(t){
-   const amount=sm(.918,.953,t);
+   const amount=sm(.893,.929,t);
    home.inert=t<.9999;
    // Let the browser rasterize the day scene underneath the sketch
    // before the monitor approaches, instead of on the first zoom frame.
@@ -62,49 +64,61 @@ let W,H,L,engine,animate,raf=0,last=-1,targ=0,now=0,frame,clock=0,prev=0,timer,p
    if(!amount||t>=.9999){
      home.style.removeProperty('--arrival');
      home.style.removeProperty('--copy-shift');
-     home.style.transform=''; home.style.clipPath=''; home.style.opacity=amount?'':'.001';
+     day.style.removeProperty('transform');
+     home.style.transform=''; home.style.clipPath=''; home.style.opacity=amount?'':'.004';
      return;
    }
    const [x,y,w]=frame.mon,sw=w*frame.scale,sh=sw*.5625;
    const dx=(x-X)*frame.scale,dy=(y-Y)*frame.scale;
    // Keep the content centred on the physical display. In portrait the
    // camera travels across it towards the house on the right of the page.
-   const tx=(dx+sw*frame.offset)*(1-sm(.925,.992,t)),ty=dy*(1-sm(.94,1,t));
    const z=Math.min(1,Math.max(sw/W,sh/H));
+   const tx=sw>=W?0:dx,ty=sh>=H?0:dy;
+   // Match the miniature and live photograph pixel-for-pixel while
+   // dissolving. Reframe the one remaining picture only after that.
+   const width=parseFloat(day.style.getPropertyValue('--w'));
+   if(width>0){
+     const left=parseFloat(day.style.getPropertyValue('--left'));
+     const top=parseFloat(day.style.getPropertyValue('--top'));
+     const alignment=1-sm(.929,.998,t);
+     const x=(W/2+(dx-tx-sw/2)/z-left)*alignment;
+     const y=(H/2+(dy-ty-sh/2)/z-top)*alignment;
+     const scale=1+(sw/(width*z)-1)*alignment;
+     day.style.transform='translate3d('+x+'px,'+y+'px,0) scale('+scale+')';
+   }
    const cut=(v)=>Math.max(0,v)+'px';
    home.style.clipPath='inset('+[cut(H/2+(dy-ty-sh/2)/z),cut(W/2-(dx-tx+sw/2)/z),cut(H/2-(dy-ty+sh/2)/z),cut(W/2+(dx-tx-sw/2)/z)].join(' ')+')';
    home.style.transform='translate('+tx+'px,'+ty+'px) scale('+z+')';
-   home.style.setProperty('--arrival',sm(.981,.999,t));
+   home.style.setProperty('--arrival',Math.max(.004,sm(.962,.997,t)));
    home.style.setProperty('--copy-shift',Math.max(0,(H-sh/z)*.41)*(1-sm(.955,1,t))+'px');
-   home.style.opacity=Math.max(.001,amount);
+   home.style.opacity=Math.max(.004,amount);
  }
  function studyPoint(){return .646+.082*sm(.49,1,W/H)}
 function paint(t){
  frame=stage(t,W,H,engine.flat);if(t<.9999)engine.draw(frame);
- if(t>.182&&t<.96){
+ if(t<.96){
  const [x,y,w]=frame.mon,sw=w*frame.scale,sh=sw*.5625;
- let offset=frame.offset;
+ let offset=frame.offset*1600/W;
  let left=W*.5+(x-X)*frame.scale-sw*.5,top=H*.5+(y-Y)*frame.scale-sh*.5;
- portal.style.transform='translate('+left+'px,'+top+'px) scale('+sw/1600+')';
- portal.style.visibility='visible';portal.style.opacity=sm(.182,.244,t);
- portal.style.setProperty('--br',(1-sm(.927,.98,t))*6+'px');
- portal.style.setProperty('--nav',sm(.895,.976,t));
- site.style.opacity=1-sm(.885,.922,t);
- site.style.left=(50+offset*100)+'%';
+ portal.style.transform='translate3d('+left+'px,'+top+'px,0) scale('+sw/1600+')';
+ // Composite the miniature page during the sketch, before the doors open.
+ portal.style.visibility='visible';portal.style.opacity=Math.max(.004,sm(.177,.244,t));
+ site.style.opacity=1-sm(.852,.894,t);
+ site.style.transform='translate3d('+(-50+offset*100)+'%,-50%,0) scale(var(--sc,1))';
  }else portal.style.visibility='hidden';
  arrive(t);
  hud.inert=t>.916;
  hud.style.opacity=1-sm(.851,.92,t);hud.style.visibility=t>.923?'hidden':'visible';
- $('#cover').style.opacity=1-sm(0,.081,t);
- $('#stop').hidden=t<.063;$('.hint').hidden=t>=.063;
+ cover.style.opacity=1-sm(0,.081,t);
+ if(stopLabel.hidden!==(t<.063)){stopLabel.hidden=t<.063;hint.hidden=!stopLabel.hidden}
  let clearView=1-sm(.39,.45,t)*(1-sm(.485,.51,t));
  $('#range').style.opacity=pause.style.opacity=.53+clearView*.47;
  let name=t<.146?'У воды':t<.25?'Терраса':t<.545?'Гостиная':t<studyPoint()-.02?'Кухня и столовая':'Кабинет';
- if(!$('#stop').hidden)$('#stop').textContent=name;
+ if(!stopLabel.hidden&&stopLabel.textContent!==name)stopLabel.textContent=name;
  const pos=cl((t-.19)/.663);
- $('#range span').textContent=t<.25?'План дома':(pos*12).toFixed(1).replace('.',',')+' м';
- $('#fill').style.transform='scaleX('+cl(t/.91)+')';
- $('#here').setAttribute('cy',563-457*pos);$('#route').style.strokeDashoffset=100-100*pos;
+ const distance=t<.25?'План дома':(pos*12).toFixed(1).replace('.',',')+' м';
+ if(meter.textContent!==distance)meter.textContent=distance;
+ fill.style.transform='scaleX('+cl(t/.91)+')';
  last=t
 }
 
@@ -120,14 +134,20 @@ function paint(t){
  raf=0;if(document.hidden||!engine)return;
  const dt=cl(ms-prev,0,96);prev=ms;
  if(!paused&&!info.open)clock+=dt/1000;
- const jump=scrollY>L+H*.08||last<0;
+ // An anchor jump can skip the whole scene. A flick at the monitor
+ // should still finish the zoom instead of replacing it in a single frame.
+ const jump=last<0||scrollY>L+H||(scrollY>=L&&now<.68);
  if(jump){velocity=0;now=targ}
  else if(now!==targ||velocity!==0){
   // Critically damped camera carriage. Keep the same velocity when
   // another wheel event arrives or the user reverses the gesture.
-  let secs=dt*.001,rate=18+14*sm(.92,1,targ),d=now-targ;
+  const gate=sm(.085,.147,now)*(1-sm(.253,.34,now));
+  const monitor=sm(.692,.825,now);
+  const leaving=scrollY>=L;
+  // Limit travel on a dropped frame, not the clock that drives the room.
+  const secs=Math.min(dt,40)*.001,rate=18-4*gate-3*monitor+(leaving?6:0),d=now-targ;
   const omega=velocity+rate*d,decay=Math.exp(-secs*rate);
-  const drive=.34+.48*sm(.493,.66,now)+.13*sm(.79,.95,now);
+  const drive=leaving ? .58 : .34-.155*gate+.34*sm(.493,.66,now)-.47*monitor;
   const next=targ+(d+omega*secs)*decay;
   velocity=cl((velocity-omega*secs*rate)*decay,-drive,drive);
   now=cl(now+cl(next-now,-secs*drive,secs*drive));
@@ -143,7 +163,12 @@ function paint(t){
    if(opening)return;
    if(scrollY>=L&&last===1&&targ===1)return;
    if(now===targ&&!velocity&&performance.now()-prev>28)prev=performance.now()-7;
-   targ=cl(scrollY/L);request()
+   const progress=cl(scrollY/L);
+   // Ease the final few millimetres of movement to rest before the pin
+   // releases. Scrolling back follows exactly the same path.
+   const end=cl((progress-.93)/.064);
+   targ=progress<.93?progress:end>=1?1:.93+.064*end+end*end*(.082-.076*end);
+   request()
  }
  pause.onclick=()=>{stopTour();paused=!paused;pause.setAttribute('aria-pressed',paused);pause.title=paused?'Возобновить движение':'Приостановить движение';pause.setAttribute('aria-label',pause.title);request()};
 
@@ -189,7 +214,12 @@ $('.hint').onclick=()=>{
  travel=requestAnimationFrame(forward)
 }
 
- $('#range').onclick=()=>{info.showModal();root.classList.add('eft-walk-plan')};
+ $('#range').onclick=()=>{
+   const pos=cl((now-.19)/.663);
+   $('#here').setAttribute('cy',563-457*pos);
+   $('#route').style.strokeDashoffset=100-100*pos;
+   info.showModal();root.classList.add('eft-walk-plan')
+ };
  $('#back').onclick=$('#close').onclick=()=>info.close();
  $('#desk').onclick=()=>{info.close();go(L*studyPoint())};
  info.addEventListener('click',e=>{if(e.target===info){let b=info.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)info.close()}});

@@ -12,7 +12,7 @@ header,nav,.row,.tools,.hint,.jump,.cost,footer,.modalhead{display:flex;align-it
 header,nav{position:absolute;top:0;left:0;width:100%;height:clamp(80px,7vw,128px);padding:0 var(--gx);font-size:clamp(14px,1.12vw,21px)}
 .logo{width:clamp(93px,8.2vw,164px)}
 .ghost,.button{display:inline-flex;align-items:center;justify-content:center;gap:.88em;white-space:nowrap;border-radius:10em;padding:.75em 1.4em;border:1px solid #eeeedd99;transition:background .23s,color .23s}
-.ghost{background:#08141040;backdrop-filter:blur(7px)}
+.ghost{background:#08141070}
 .button{background:var(--p);color:#152018;border-color:transparent;font-weight:600}
 .button:hover,.ghost:hover{background:var(--fg);color:#14221f}
 .arrow{stroke:currentColor;fill:none;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round;width:1.28em;height:1.28em}
@@ -84,11 +84,11 @@ canvas{transition:opacity .18s}
 #cover{top:32%;padding:0;max-width:44%}
 #cover .tour-title{font-size:clamp(61px,7.3vw,173px)}
 #cover p{margin-top:.88em}
-#frame{border-radius:var(--br,6px);will-change:auto;pointer-events:none}
+#frame{border-radius:5px;will-change:transform,opacity;pointer-events:none}
 #frame:not([inert]){pointer-events:auto}
-#frame nav,#frame .sitefoot,#frame .sitehero p,#frame .tools .ghost{opacity:var(--nav,1)}
+#frame .sitehero p{opacity:0}
 #frame .sitehero{transform:translateY(var(--pos,-45%))}
-#site{width:var(--actual,100vw)}
+#site{width:var(--actual,100vw);will-change:transform,opacity}
 #pause[hidden]{display:none}
 @media(max-width:740px){
  #cover{max-width:95%;top:17%}#cover .tour-title{font-size:clamp(44px,12vw,82px)}

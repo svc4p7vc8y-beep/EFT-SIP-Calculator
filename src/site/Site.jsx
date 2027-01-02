@@ -17,7 +17,7 @@ import WalkHero from "./walk/WalkHero.jsx";
 import Escrow from "./Escrow.jsx";
 import Locations from "./Locations.jsx";
 import ChannelLinks from "./ChannelLinks.jsx";
-import { AnimatedLogo, ScrollProgress, useSiteMotion } from "./Motion.jsx";
+import { AnimatedLogo, ScrollProgress, useSiteMotion, insideTour } from "./Motion.jsx";
 import { recordPublicVisit, submitPublicIntake } from "../shared/team-api.js";
 import { formatRussianPhone, isValidRussianPhone } from "../shared/phone.js";
 import { trackLeadSubmission } from "./analytics.js";
@@ -408,7 +408,7 @@ export default function Site() {
         setStudioLoaded(true);
         observer.disconnect();
       }
-    }, { rootMargin: "500px" });
+    }, { rootMargin: "240px" });
     observer.observe(document.getElementById("house-estimate"));
     return () => observer.disconnect();
   }, []);
@@ -498,8 +498,16 @@ export default function Site() {
   }, []);
   useEffect(() => {
     let frame = 0;
+    const track = document.querySelector('.walk-track');
+    let inTour = false;
     const update = () => {
       frame = 0;
+      if (insideTour(track)) {
+        if (!inTour) setActiveNav("");
+        inTour = true;
+        return;
+      }
+      inTour = false;
       const marker = window.innerHeight * 0.4;
       let current = "";
       nav.forEach(([id]) => {

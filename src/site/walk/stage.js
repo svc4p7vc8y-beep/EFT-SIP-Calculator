@@ -23,7 +23,13 @@ const nearTrack=[
 const travel=[
  [.506,1.435,2.209,-142,-89],[.548,1.74,2.221,-22,-33],[.589,2.082,3.144,36,-39],
  [.642,2.68,4.675,76,-47],[.697,3.61,6.14,5,-20],[.742,4.81,7.81,1,-17],
- [.788,6.51,8.81,14,-22],[.843,8.71,9.69,75,-56],[.884,9.76,10.06,53,-36],[.93,11.92,10.55,10,-8],[.975,17.9,11.075,0,0],[1,W/screenWidth*1.004,11.31,0,0]];
+ [.788,6.51,8.81,12,-20],[.843,9.12,9.69,42,-39],[.884,11.72,10.06,24,-22],
+ [.93,15.58,10.55,4,-4],[.975,20.68,11.075,0,0],[1,W/screenWidth*1.004,11.31,0,0]];
+const focusTrack=travel.map(([t,z,,x,y])=>[t,z,x,y]);
+const rearTrack=[
+ [.19,1.054],[.25,1.071],[.285,1.091],[.32,1.121],[.37,1.175],[.421,1.237],
+ [.465,1.307],[.506,1.435],...travel.slice(1).map(a=>a.slice(0,2))
+];
 const approach=[[0,1,368,37.5],[.049,1.373,262,29],[.105,2.07,110,16],[.157,2.84,21,3],[.198,3.72,0,0],[.236,5.26,0,0],[.268,8.74,0,0],[.306,16.3,0,0],[.351,32.5,0,0],[.38,42,0,0]];
 // Surveyed anchors in the 1672px facade plate. The approach starts off the
 // left corner of the house. Travel to the door progressively squares the camera.
@@ -69,17 +75,14 @@ export function stage(t,w,h,flat=false){
  let [r,m,px,py]=path(nearTrack,t);
  // The rear glazing, the desk and the display all use this one continuous optical axis.
  // Camera translation is solved from the near and far magnifications, never from a cut.
- const [target,ax,ay]=path(travel.map(([t,z,unused,x,y])=>[t,z,x,y]),t);
- let far=t<.25?r*(1-m/3.8)/(1-m/Z):path([
-  [.19,1.054],[.25,1.071],[.285,1.091],[.32,1.121],[.37,1.175],[.421,1.237],
-  [.465,1.307],[.506,1.435],...travel.slice(1).map(a=>a.slice(0,2))
- ],t)[0];
+ const [,ax,ay]=path(focusTrack,t);
+ let far=t<.25?r*(1-m/3.8)/(1-m/Z):path(rearTrack,t)[0];
  // Hold a wider view in portrait so that both ends of the desk enter
  // the shot before the camera moves past the lamp towards the screen.
  const narrow=sm(.56,1,portrait);
  if(t>.506&&t<.788){
    const vertical=path([[.465,1.307],[.506,1.435],[.548,1.65],[.589,1.812],
-     [.642,1.986],[.673,2.164],[.708,2.59],[.742,3.86],[.788,6.51],[.843,8.71]],t)[0];
+     [.642,1.986],[.673,2.164],[.708,2.59],[.742,3.86],[.788,6.51],[.843,9.12]],t)[0];
    far=mix(far,vertical,narrow);
  }
  const trans=sm(.504,.548,t);
@@ -94,14 +97,17 @@ export function stage(t,w,h,flat=false){
  const close=t<.25?r:f*dogZ/(dogZ-m),nearScale=close;
  const x=X+dx+px,y=Y+dy+py;
  let small=cl((W-width)/(W-420));
- let follow=sm(.148,.264,t)*(1-sm(.417,.504,t));
- let shift=small*(dx*.963*(1-sm(.092,.155,t))+(px+nearScale*(469+77*sm(.202,.286,t)*(1-sm(.309,.392,t))))*follow);
+ // Keep the meeting stile centred as the two panels separate. Begin the
+ // pan towards the dog only once there is room to see through the opening.
+ let follow=sm(.171,.28,t)*(1-sm(.417,.504,t));
+ let shift=small*(dx*.985*(1-sm(.16,.204,t))+(px+nearScale*(469+77*sm(.202,.286,t)*(1-sm(.309,.392,t))))*follow);
  shift-=sm(.69,1,portrait)*75*sm(.229,.286,t)*(1-sm(.324,.393,t));
  shift-=portrait*106*sm(.449,.48,t)*(1-sm(.48,.523,t));
- shift+=portrait*(67*sm(.549,.606,t)*(1-sm(.606,.705,t))-345*sm(.726,.84,t)*(1-sm(.858,.927,t)));
+ shift+=portrait*(67*sm(.549,.606,t)*(1-sm(.606,.705,t))-138*sm(.724,.836,t)*(1-sm(.836,.957,t)));
  shift=mix(shift,dx+px,narrow*sm(.554,.63,t)*(1-sm(.678,.745,t)));
  const sw=screenWidth*far;
- let offset=cl((1.34-w/h)/.59)*.258*sm(.886,.987,t);
+ // A short glance at the mug, then a continuous push into the display.
+ let offset=cl((1.34-w/h)/.59)*.144*sm(.846,1,t);
  shift+=sw*offset;
 
  let L={x:x-shift,y,zoom:f,travel:m,at(d){return f*d/(d-m)},point(u,v,d){let k=this.at(d);return [this.x+(u-X)*k,this.y+(v-470)*k]}};

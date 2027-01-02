@@ -34,6 +34,7 @@
   min-height:0;
 }
 .walk-home[inert] { pointer-events:none; will-change:transform,opacity }
+.walk-home[inert] .river-frame { transform-origin:0 0; will-change:transform }
 .walk-home[inert] .winter-snow * { animation-play-state:paused }
 html.eft-walk-intro, html.eft-walk-plan {
   overflow:hidden;
